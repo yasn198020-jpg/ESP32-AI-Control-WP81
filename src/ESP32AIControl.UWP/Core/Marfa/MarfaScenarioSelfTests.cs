@@ -71,7 +71,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     Widget("MODE", "Режим", MarfaWidgetType.TOGGLE, "1"),
                     Widget("DOOR", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "0"),
                     Widget("OPEN", "Открыть дверь", MarfaWidgetType.BUTTON, "0")) };
-                var plan = Plan("if MODE == 1 then { if DOOR == 1 then { OPEN = 1; } }",
+                var plan = Plan("if MODE == 1 then { if DOOR == 1 then { OPEN = 1; DOOR = 1; } }",
                     devices, "esp", "OPEN", "1");
                 Check(plan.BlockedReason == null, plan.BlockedReason);
                 Check(plan.Actions.Any(x => x.WidgetId == "DOOR" && x.Value == "1"), "logical door state was not selected");
