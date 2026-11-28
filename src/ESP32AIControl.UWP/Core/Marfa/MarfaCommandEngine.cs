@@ -87,6 +87,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
                 if (branchResults.All(x => x.Action == LocalCommandAction.CONTROL))
                 {
+                    lastControlCandidates = CandidatesForResults(branchResults, devices);
+                    lastAction = branches.Select(x => x.lastAction).FirstOrDefault(x => x != null);
                     var all = branchResults.SelectMany(x => x.ActionItems)
                         .GroupBy(x => x.DeviceId + "/" + x.WidgetId + "/" + x.Value).Select(g => g.First()).ToList();
                     var combined = new LocalCommandResult
