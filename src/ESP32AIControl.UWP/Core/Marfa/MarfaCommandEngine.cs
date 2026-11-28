@@ -75,7 +75,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 {
                     pending.AddRange(pendingGroups);
                     pendingResolvedResults.AddRange(branchResults.Where(x => x.Action == LocalCommandAction.CONTROL));
-                    var candidates = pendingGroups.SelectMany(x => x.Candidates).DistinctBy(x => x.Device.Id + "/" + x.Widget.Id).ToList();
+                    var candidates = pendingGroups.SelectMany(x => x.Candidates).GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
                     var actionForPrompt = pendingGroups.FirstOrDefault(x => x.Action != null);
                     dialog.BeginTurn(text);
                     dialog.SetPending(text);
@@ -291,7 +291,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 pendingResolvedResults.AddRange(resolvedNow);
                 pending.Clear();
                 pending.AddRange(unresolved);
-                var remaining = unresolved.SelectMany(x => x.Candidates).DistinctBy(x => x.Device.Id + "/" + x.Widget.Id).ToList();
+                var remaining = unresolved.SelectMany(x => x.Candidates).GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
                 var firstAction = unresolved.FirstOrDefault(x => x.Action != null);
                 return Result(LocalCommandAction.CLARIFY, BuildClarification(remaining, firstAction == null ? null : firstAction.Action));
             }
