@@ -222,7 +222,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
             foreach (var token in Tokens(text).Where(t => t.Length >= 3))
             {
-                string key = RussianSemanticNormalizer.Lemma(token);
+                string key = ContextTokenKey(token);
                 if (ContainsSemanticToken(title, key)) score += 6;
                 if (ContainsSemanticToken(widgetPage, key)) score += 3;
                 if (ContainsSemanticToken(deviceName, key)) score += 2;
@@ -251,7 +251,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (asksState && ContainsAny(title, "положен", "состоян", "статус", "открыт", "закрыт", "включен", "выключен", "режим")) score += 18;
             foreach (var token in Tokens(text).Where(t => t.Length >= 3))
             {
-                string key = RussianSemanticNormalizer.Lemma(token);
+                string key = ContextTokenKey(token);
                 if (ContainsSemanticToken(title, key)) score += 8;
                 if (ContainsSemanticToken(widgetPage, key)) score += 5;
                 if (ContainsSemanticToken(deviceName, key)) score += 3;
