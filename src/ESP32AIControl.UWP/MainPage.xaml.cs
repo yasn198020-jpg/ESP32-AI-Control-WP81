@@ -498,6 +498,7 @@ namespace ESP32AIControl.UWP
             };
             _marfaAudio = new MediaElement { AutoPlay = false, Volume = 1.0 };
             _marfaAudio.MediaEnded += (sender, args) => _marfaSpeaking = false;
+            _marfaAudio.MediaFailed += (sender, args) => _marfaSpeaking = false;
             listen.Click += async (s, a) =>
             {
                 listen.IsEnabled = false;
