@@ -1075,7 +1075,7 @@ namespace ESP32AIControl.UWP
             {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
-                if (widget != null && ValuesEquivalent(widget.Value, expected)) return true;
+                if (device != null && device.Online && widget != null && ValuesEquivalent(widget.Value, expected)) return true;
                 await Task.Delay(200);
             }
             return false;
