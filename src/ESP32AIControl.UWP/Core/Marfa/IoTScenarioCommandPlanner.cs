@@ -225,61 +225,86 @@ namespace ESP32AIControl.UWP.Core.Marfa
             IoTScenarioEvaluationContext context,
             IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved)
         {
+            if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(expression, context)))
+                return new List<List<Requirement>> { new List<Requirement>() };
+
             var result = new List<List<Requirement>>();
             var binary = expression as IoTExpr.Binary;
-            if (binary != null && binary.Operator == "&")
+            if (binary != null)
             {
-                var left = Derive(binary.Left, context, resolved);
-                var right = Derive(binary.Right, context, resolved);
-                if (left.Count == 0) left.Add(new List<Requirement>());
-                if (right.Count == 0) right.Add(new List<Requirement>());
-                foreach (var a in left)
-                    foreach (var b in right)
-                        result.Add(a.Concat(b).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList());
-                return result;
-            }
-            if (binary != null && binary.Operator == "|")
-            {
-                result.AddRange(Derive(binary.Left, context, resolved));
-                result.AddRange(Derive(binary.Right, context, resolved));
+                if (binary.Operator == "&")
+                {
+                    var left = Derive(binary.Left, context, resolved);
+                    var right = Derive(binary.Right, context, resolved);
+                    if (left.Count == 0 || right.Count == 0) return result;
+                    foreach (var a in left)
+                        foreach (var b in right)
+                            result.Add(a.Concat(b)
+                                .GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                                .Select(g => g.First()).ToList());
+                    return result;
+                }
+                if (binary.Operator == "|")
+                {
+                    result.AddRange(Derive(binary.Left, context, resolved));
+                    result.AddRange(Derive(binary.Right, context, resolved));
+                    return result;
+                }
+
+                if (binary.Operator == "==" || binary.Operator == "!=")
+                {
+                    var leftVariable = binary.Left as IoTExpr.Variable;
+                    var rightVariable = binary.Right as IoTExpr.Variable;
+                    string id = leftVariable != null ? leftVariable.Name : rightVariable != null ? rightVariable.Name : null;
+                    IoTExpr literal = leftVariable != null ? binary.Right : rightVariable != null ? binary.Left : null;
+                    if (id == null || literal == null) return result;
+                    Tuple<MarfaDevice, MarfaWidgetState> widget;
+                    if (!resolved.TryGetValue(id, out widget) || !IsControllable(widget.Item2)) return result;
+                    string required = EvaluateText(literal, context);
+                    if (required == null) return result;
+                    string current;
+                    bool hasCurrent = context.Variables.TryGetValue(id, out current);
+                    bool equal = hasCurrent && Equivalent(current, required);
+                    if (binary.Operator == "==" && !equal)
+                        result.Add(new List<Requirement> { new Requirement { WidgetId = id, Value = required } });
+                    else if (binary.Operator == "!=" && equal)
+                    {
+                        string opposite = Equivalent(required, "0") ? "1" :
+                            Equivalent(required, "1") ? "0" : null;
+                        if (opposite != null)
+                            result.Add(new List<Requirement> { new Requirement { WidgetId = id, Value = opposite } });
+                    }
+                    else if ((binary.Operator == "==" && equal) || (binary.Operator == "!=" && !equal))
+                        result.Add(new List<Requirement>());
+                    return result;
+                }
                 return result;
             }
 
             var unary = expression as IoTExpr.Unary;
             if (unary != null && unary.Operator == "!")
             {
-                var inner = unary.Expression as IoTExpr.Binary;
-                if (inner != null && (inner.Operator == "==" || inner.Operator == "!="))
-                {
-                    var inverted = new IoTExpr.Binary(inner.Operator == "==" ? "!=" : "==", inner.Left, inner.Right);
-                    return Derive(inverted, context, resolved);
-                }
+                var variable = unary.Expression as IoTExpr.Variable;
+                if (variable == null) return result;
+                Tuple<MarfaDevice, MarfaWidgetState> widget;
+                if (!resolved.TryGetValue(variable.Name, out widget) || !IsControllable(widget.Item2)) return result;
+                string current;
+                if (!context.Variables.TryGetValue(variable.Name, out current)) return result;
+                bool falseValue = Equivalent(current, "0") ||
+                    String.Equals(current, "false", StringComparison.OrdinalIgnoreCase) ||
+                    String.IsNullOrWhiteSpace(current);
+                if (falseValue) result.Add(new List<Requirement>());
+                else result.Add(new List<Requirement> { new Requirement { WidgetId = variable.Name, Value = "0" } });
                 return result;
             }
 
-            var variable = expression as IoTExpr.Variable;
-            if (variable != null)
+            var direct = expression as IoTExpr.Variable;
+            if (direct != null)
             {
-                Tuple<MarfaDevice, MarfaWidgetState> item;
-                if (resolved.TryGetValue(variable.Name, out item) && IsControllable(item.Item2))
-                    result.Add(new List<Requirement> { new Requirement { WidgetId = variable.Name, Value = "1" } });
-                return result;
+                Tuple<MarfaDevice, MarfaWidgetState> widget;
+                if (resolved.TryGetValue(direct.Name, out widget) && IsControllable(widget.Item2))
+                    result.Add(new List<Requirement> { new Requirement { WidgetId = direct.Name, Value = "1" } });
             }
-
-            if (binary == null || (binary.Operator != "==" && binary.Operator != "!=")) return result;
-            var leftVariable = binary.Left as IoTExpr.Variable;
-            var rightVariable = binary.Right as IoTExpr.Variable;
-            string id = leftVariable != null ? leftVariable.Name : rightVariable != null ? rightVariable.Name : null;
-            IoTExpr literal = leftVariable != null ? binary.Right : rightVariable != null ? binary.Left : null;
-            if (id == null || literal == null) return result;
-            Tuple<MarfaDevice, MarfaWidgetState> widget;
-            if (!resolved.TryGetValue(id, out widget) || !IsControllable(widget.Item2)) return result;
-
-            var literalValue = EvaluateText(literal, context);
-            if (literalValue == null) return result;
-            if (binary.Operator == "!=")
-                return result;
-            result.Add(new List<Requirement> { new Requirement { WidgetId = id, Value = literalValue } });
             return result;
         }
 
