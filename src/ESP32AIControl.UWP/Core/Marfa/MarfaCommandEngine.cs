@@ -481,6 +481,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     .GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
                 var chosen = resolution.Candidate != null && resolution.Candidate.Widget.Type == MarfaWidgetType.TOGGLE
                     ? resolution.Candidate : toggleCandidates.Count == 1 ? toggleCandidates[0] : null;
+                if (chosen != null && devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
+                    .Count(w => Same(w.Id, chosen.Widget.Id)) != 1)
+                    return Result(LocalCommandAction.CLARIFY,
+                        "ID переключателя «" + chosen.Widget.Id + "» повторяется на нескольких ESP. Назначьте уникальные ID, затем повторите правило.");
+                if (chosen == null && toggleCandidates.GroupBy(x => x.Widget.Id, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+                    return Result(LocalCommandAction.CLARIFY,
+                        "У нескольких переключателей совпадают ID. Для сценария с длительностью нужны уникальные ID элементов.");
                 if (chosen == null)
                 {
                     pending.Clear();
