@@ -547,6 +547,7 @@ namespace ESP32AIControl.UWP
                 Text = "Поддерживаются IF / THEN / ELSE, блоки { }, присваивания = и :=, сравнения, арифметика, логические & и |, а также функции getHours(), getMinutes(), getHHMM() и другие функции времени.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8)
             });
+            string editingScenarioId = null;
             var save = new Button { Content = "Проверить и сохранить сценарий", MinHeight = 44 };
             save.Click += (sender, args) =>
             {
@@ -568,13 +569,14 @@ namespace ESP32AIControl.UWP
                     return;
                 }
                 _marfaScenarioStore.Save(new StoredDeviceScenario {
-                    Id = Guid.NewGuid().ToString("N"),
+                    Id = String.IsNullOrWhiteSpace(editingScenarioId) ? Guid.NewGuid().ToString("N") : editingScenarioId,
                     Title = title.Text.Trim(),
                     Source = source.Text,
                     SensorIds = model.Identifiers.ToList(),
                     Enabled = true
                 });
                 MarfaCoreDiagnostics.Log("MARFA DSL scenario saved: " + title.Text.Trim() + ", rules=" + model.Rules.Count);
+                editingScenarioId = null;
                 ShowDeviceScenarios();
                 StatusText.Text = "Сценарий сохранён. Правил: " + model.Rules.Count + ".";
             };
@@ -586,13 +588,26 @@ namespace ESP32AIControl.UWP
             foreach (var scenario in saved)
             {
                 var row = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
-                row.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                string scenarioId = scenario.Id;
+                var enabled = new CheckBox { Content = scenario.Title, IsChecked = scenario.Enabled, FontSize = 16 };
+                enabled.Checked += (sender, args) => { _marfaScenarioStore.SetEnabled(scenarioId, true); MarfaCoreDiagnostics.Log("MARFA scenario enabled: " + scenarioId); };
+                enabled.Unchecked += (sender, args) => { _marfaScenarioStore.SetEnabled(scenarioId, false); MarfaCoreDiagnostics.Log("MARFA scenario disabled: " + scenarioId); };
+                row.Children.Add(enabled);
                 row.Children.Add(new TextBlock {
                     Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 12,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
                 });
+                var edit = new Button { Content = "Изменить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 6, 0) };
+                edit.Click += (sender, args) =>
+                {
+                    editingScenarioId = scenarioId;
+                    title.Text = scenario.Title;
+                    source.Text = scenario.Source;
+                    save.Content = "Проверить и обновить сценарий";
+                    StatusText.Text = "Редактирование сценария «" + scenario.Title + "».";
+                };
+                row.Children.Add(edit);
                 var remove = new Button { Content = "Удалить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
-                string scenarioId = scenario.Id;
                 remove.Click += (sender, args) =>
                 {
                     _marfaScenarioStore.Delete(scenarioId);
