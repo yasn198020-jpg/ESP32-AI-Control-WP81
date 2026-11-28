@@ -1002,8 +1002,14 @@ namespace ESP32AIControl.UWP
             bool executionFailed = false;
             foreach (var action in parsed.ActionItems)
             {
-                var target = _dashboardSnapshot.Devices.First(x => x.Id == action.DeviceId);
-                var targetWidget = target.Widgets.First(x => x.Id == action.WidgetId);
+                var target = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
+                var targetWidget = target == null ? null : target.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
+                if (target == null || targetWidget == null)
+                {
+                    output.Text += "\nУстройство или элемент исчезли из текущего состояния. Остальные команды остановлены.";
+                    executionFailed = true;
+                    break;
+                }
                 bool sent = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!sent)
                 {
