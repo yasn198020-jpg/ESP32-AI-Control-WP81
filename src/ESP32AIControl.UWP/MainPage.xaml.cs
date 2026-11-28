@@ -1549,6 +1549,10 @@ namespace ESP32AIControl.UWP
             _delayedCommandTickRunning = true;
             try
             {
+                var scheduledScenarios = _scenarioStore.Evaluate(_dashboardSnapshot.Devices);
+                if (scheduledScenarios.Count > 0)
+                    await ExecuteScenariosAsync(scheduledScenarios);
+
                 foreach (var command in _delayedCommandStore.GetAll().Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).ToList())
                 {
                     if (!_mqtt.IsConnected) break;
