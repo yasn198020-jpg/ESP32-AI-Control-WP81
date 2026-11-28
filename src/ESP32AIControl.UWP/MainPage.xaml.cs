@@ -2207,6 +2207,7 @@ namespace ESP32AIControl.UWP
 
             var devices = BuildMarfaDeviceSnapshot();
             var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? ""));
+            root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.Summary(model), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 8) });
             var labels = devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
                 .GroupBy(w => w.Id, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.OrdinalIgnoreCase);
