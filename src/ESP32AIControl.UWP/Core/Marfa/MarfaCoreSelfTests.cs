@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ESP32AIControl.UWP.Core.Marfa
+{
+    /// <summary>Offline smoke tests for Marfa language resolution, dialogue and learned phrases.</summary>
+    public static class MarfaCoreSelfTests
+    {
+        private sealed class Repository : ITrainedCommandRepository
+        {
+            private readonly IList<TrainedVoiceCommand> items;
+            public Repository(IList<TrainedVoiceCommand> commands) { items = commands; }
+            public IList<TrainedVoiceCommand> Load() { return items; }
+        }
+
+        public static string Run()
+        {
+            var output = new List<string>();
+            int passed = 0, failed = 0;
+            Case(output, "Identical sensors request clarification", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура", SensorDevices());
+                Check(result.Candidate == null && result.Clarification != null &&
+                    result.Clarification.Contains("Помидоры") && result.Clarification.Contains("Огурцы"), "sensor ambiguity not reported");
+            }, ref passed, ref failed);
+            Case(output, "Explicit page resolves identical sensors", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура на вкладке Огурцы", SensorDevices());
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "wrong sensor selected");
+            }, ref passed, ref failed);
+            Case(output, "Humidity resolves by semantic type", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая влажность", SensorDevices());
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "h1", "humidity sensor not selected");
+            }, ref passed, ref failed);
+            Case(output, "Explicit widget ID is authoritative", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("покажи датчик t2", SensorDevices());
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "explicit ID ignored");
+            }, ref passed, ref failed);
+            Case(output, "Value question is read locally", () =>
+            {
+                var result = new MarfaCommandEngine().Parse("скажи температуру огурцов", SensorDevices());
+                Check(result.Action == LocalCommandAction.READ_VALUE && result.WidgetId == "t2" &&
+                    result.Reply.Contains("26"), "value question did not resolve");
+            }, ref passed, ref failed);
+            Case(output, "Ambiguous door clarification keeps the action", () =>
+            {
+                var devices = DoorDevices();
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("открой дверь", devices);
+                var second = engine.Parse("вторую", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "first turn did not ask for clarification");
+                Check(second.Action == LocalCommandAction.CONTROL && second.WidgetId == "door2" && second.Value == "1",
+                    "ordinal follow-up did not resolve door2");
+            }, ref passed, ref failed);
+            Case(output, "Explicit page resolves duplicate door controls", () =>
+            {
+                var result = new MarfaCommandEngine().Parse("открой дверь на вкладке Теплица 2", DoorDevices());
+                Check(result.Action == LocalCommandAction.CONTROL && result.WidgetId == "door2", "page context did not resolve door2");
+            }, ref passed, ref failed);
+            Case(output, "Multi-action speech is split before target resolution", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Теплица"),
+                    Widget("LIGHT", "Свет", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var split = MarfaMultiCommandSplitter.Split("открой дверь и включи свет", devices);
+                Check(split.Count == 2, "expected two simple commands, got " + split.Count);
+            }, ref passed, ref failed);
+            Case(output, "Learned variant returns all actions for one phrase", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT1", Value = "1", Variants = new List<string> { "зажги свет" } },
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT2", Value = "1", Variants = new List<string> { "зажги свет" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("зажги свет");
+                Check(matches.Count == 2, "learned phrase did not return both actions");
+            }, ref passed, ref failed);
+            Case(output, "Clarification ordinal uses presented candidate order", () =>
+            {
+                var candidates = new List<MarfaClarificationCandidate> {
+                    new MarfaClarificationCandidate { WidgetId = "door1", Title = "Дверь", Page = "Теплица 1" },
+                    new MarfaClarificationCandidate { WidgetId = "door2", Title = "Дверь", Page = "Теплица 2" }
+                };
+                var selected = MarfaClarificationResolver.Resolve("вторую", candidates);
+                Check(selected != null && selected.Count == 1 && selected[0] == 1, "ordinal did not select second candidate");
+            }, ref passed, ref failed);
+            Case(output, "Humidity speech uses percent declension", () =>
+            {
+                Check(MarfaSpeechTextFormatter.FormatTemperatureForSpeech("61", "%", "Влажность") == "61 процентов",
+                    "humidity formatting differs");
+            }, ref passed, ref failed);
+            Case(output, "Emoji semantics are retained for speech", () =>
+            {
+                Check(EmojiSemanticText.Normalize("🌡").Contains("температур"), "thermometer emoji did not map to temperature");
+            }, ref passed, ref failed);
+
+            output.Insert(0, "MARFA LANGUAGE / DIALOGUE SELF-TESTS");
+            output.Add("");
+            output.Add("ИТОГО: " + passed + " успешно, " + failed + " ошибок.");
+            output.Add("MQTT: не использовался.");
+            return String.Join("\n", output);
+        }
+
+        private static IList<MarfaDevice> SensorDevices()
+        {
+            return new List<MarfaDevice> { Device("g1",
+                Widget("t1", "Температура", MarfaWidgetType.VALUE, "25", "Помидоры", "°C"),
+                Widget("t2", "Температура", MarfaWidgetType.VALUE, "26", "Огурцы", "°C"),
+                Widget("h1", "Влажность", MarfaWidgetType.VALUE, "61", "Помидоры", "%")) };
+        }
+
+        private static IList<MarfaDevice> DoorDevices()
+        {
+            return new List<MarfaDevice> { Device("d1",
+                Widget("door1", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "0", "Теплица 1"),
+                Widget("door2", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "0", "Теплица 2")) };
+        }
+
+        private static MarfaDevice Device(string id, params MarfaWidgetState[] widgets)
+        {
+            return new MarfaDevice { Id = id, Name = id, Online = true, Widgets = widgets.ToList() };
+        }
+
+        private static MarfaWidgetState Widget(string id, string title, MarfaWidgetType type, string value,
+            string page = "", string unit = "")
+        {
+            return new MarfaWidgetState { Id = id, Title = title, Type = type, Value = value, Page = page, Unit = unit };
+        }
+
+        private static void Case(IList<string> output, string name, Action test, ref int passed, ref int failed)
+        {
+            try { test(); passed++; output.Add("✓ " + name); }
+            catch (Exception ex) { failed++; output.Add("✗ " + name + " — " + ex.Message); }
+        }
+
+        private static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(String.IsNullOrWhiteSpace(message) ? "assertion failed" : message);
+        }
+    }
+}
