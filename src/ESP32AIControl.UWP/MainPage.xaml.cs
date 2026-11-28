@@ -51,6 +51,15 @@ namespace ESP32AIControl.UWP
         public MainPage()
         {
             InitializeComponent();
+            _marfaOutput = new TextBlock();
+            Loaded += async (sender, args) =>
+            {
+                if (IsMarfaAutoStartEnabled() && _marfaRecognizer == null)
+                {
+                    try { await StartMarfaContinuousAsync(_marfaOutput); }
+                    catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA auto-start failed: " + ex.Message); }
+                }
+            };
             _marfaScenarioMonitor = new StoredScenarioMonitor(_marfaScenarioStore);
             _marfaCommandEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
             _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
@@ -497,6 +506,29 @@ namespace ESP32AIControl.UWP
                 Content = _marfaRecognizer == null ? "🎙 Запустить Марфу" : "Остановить Марфу",
                 HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 48
             };
+            var autoStart = new CheckBox {
+                Content = "Автоматически запускать при открытии приложения (передний план)",
+                IsChecked = IsMarfaAutoStartEnabled(),
+                Margin = new Thickness(0, 8, 0, 8)
+            };
+            autoStart.Checked += async (s, args) =>
+            {
+                ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = true;
+                if (_marfaRecognizer == null)
+                {
+                    try { await StartMarfaContinuousAsync(recognized); listen.Content = "Остановить Марфу"; }
+                    catch (Exception ex) { recognized.Text = "Не удалось запустить Марфу: " + ex.Message; }
+                }
+            };
+            autoStart.Unchecked += async (s, args) =>
+            {
+                ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = false;
+                if (_marfaRecognizer != null)
+                {
+                    await StopMarfaContinuousAsync();
+                    listen.Content = "🎙 Запустить Марфу";
+                }
+            };
             _marfaAudio = new MediaElement { AutoPlay = false, Volume = 1.0 };
             _marfaAudio.MediaEnded += (sender, args) => _marfaSpeaking = false;
             _marfaAudio.MediaFailed += (sender, args) => _marfaSpeaking = false;
@@ -525,10 +557,11 @@ namespace ESP32AIControl.UWP
                 finally { listen.IsEnabled = true; }
             };
             root.Children.Add(listen);
+            root.Children.Add(autoStart);
             root.Children.Add(recognized);
             root.Children.Add(_marfaAudio);
             var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 42, Margin = new Thickness(0, 8, 0, 4) };
-            scenarioEditor.Click += (sender, args) => ShowDeviceScenarios();
+            scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
             root.Children.Add(scenarioEditor);
             root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 70, 70, 78)) });
             root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
@@ -683,6 +716,13 @@ namespace ESP32AIControl.UWP
             back.Click += (sender, args) => ShowMarfa();
             root.Children.Add(back);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        }
+
+        private bool IsMarfaAutoStartEnabled()
+        {
+            object value;
+            return ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_auto_start", out value) &&
+                value is bool && (bool)value;
         }
 
         private async Task StartMarfaContinuousAsync(TextBlock output)
