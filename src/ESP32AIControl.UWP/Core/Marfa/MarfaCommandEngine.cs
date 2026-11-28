@@ -419,7 +419,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private LocalCommandResult ParseFollowUp(string text, IList<MarfaDevice> devices)
         {
             ActionSpec action = DetectAction(text);
-            if (action == null && lastControlCandidates.Count > 1)
+            long delay = ParseTime(text);
+            bool question = IsValueQuestion(text);
+            if (action == null && !question && delay == 0 &&
+                lastControlCandidates.Count > 1 && !String.IsNullOrWhiteSpace(dialog.LastActionValue))
             {
                 var options = lastControlCandidates.Select(c => new MarfaClarificationCandidate
                 { DeviceId = c.Device.Id, WidgetId = c.Widget.Id, Title = c.Widget.Title, Page = c.Widget.Page, DeviceName = c.Device.Name }).ToList();
@@ -432,8 +435,6 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 }
             }
 
-            long delay = ParseTime(text);
-            bool question = IsValueQuestion(text);
             if (action == null && !question && delay > 0 && dialog.LastTarget != null && !String.IsNullOrEmpty(dialog.LastActionValue))
             {
                 var target = dialog.LastTarget;
