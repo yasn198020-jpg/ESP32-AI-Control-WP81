@@ -470,7 +470,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     string id = left != null ? left.Name : right != null ? right.Name : null;
                     IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
                     if (id == null || literal == null) return result;
-                    string wanted = EvaluateText(literal, context);
+                    string wanted = LiteralText(literal);
                     if (wanted == null) return result;
                     string current;
                     bool equal = context.Variables.TryGetValue(id, out current) && Equivalent(current, wanted);
@@ -523,7 +523,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         string id = left != null ? left.Name : right != null ? right.Name : null;
                         IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
                         Tuple<MarfaDevice, MarfaWidgetState> widget;
-                        if (id != null && Equivalent(EvaluateText(literal, new IoTScenarioEvaluationContext()), wanted) &&
+                        if (id != null && Equivalent(LiteralText(literal), wanted) &&
                             resolved.TryGetValue(id, out widget) && IsControllable(widget.Item2) && IsModeWidget(widget.Item2))
                             candidates.Add(id);
                     }
@@ -555,8 +555,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (b == null || b.Operator != "==") return false;
                 var left = b.Left as IoTExpr.Variable;
                 var right = b.Right as IoTExpr.Variable;
-                return (left != null && Same(left.Name, widgetId) && EvaluateText(b.Right, new IoTScenarioEvaluationContext()) != null) ||
-                    (right != null && Same(right.Name, widgetId) && EvaluateText(b.Left, new IoTScenarioEvaluationContext()) != null);
+                return (left != null && Same(left.Name, widgetId) && LiteralText(b.Right) != null) ||
+                    (right != null && Same(right.Name, widgetId) && LiteralText(b.Left) != null);
             };
             Func<IoTExpr, bool> isTrue = e =>
             {
@@ -584,7 +584,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     return Tuple.Create(rewritten, left.Item2 || right.Item2);
                 }
                 var unary = e as IoTExpr.Unary;
-                if (unary != null) return Tuple.Create(e, false);
+                if (unary != null)
+                {
+                    var inner = transform(unary.Expression);
+                    return Tuple.Create((IoTExpr)new IoTExpr.Unary(unary.Operator, inner.Item1), inner.Item2);
+                }
                 return Tuple.Create(e, false);
             };
             return transform(expression).Item1;
@@ -598,7 +602,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var right = binary.Right as IoTExpr.Variable;
             string id = left != null ? left.Name : right != null ? right.Name : null;
             IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
-            return Same(id, widgetId) && Equivalent(EvaluateText(literal, new IoTScenarioEvaluationContext()), "0");
+            return Same(id, widgetId) && Equivalent(LiteralText(literal), "0");
         }
 
         private static Requirement FindAutomaticModeRequirement(
@@ -614,7 +618,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     var right = binary.Right as IoTExpr.Variable;
                     string id = left != null ? left.Name : right != null ? right.Name : null;
                     IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
-                    string value = literal == null ? null : EvaluateText(literal, new IoTScenarioEvaluationContext());
+                    string value = LiteralText(literal);
                     Tuple<MarfaDevice, MarfaWidgetState> entry;
                     if (id != null && value != null && Equivalent(value, "0") &&
                         resolved.TryGetValue(id, out entry) && IsControllable(entry.Item2))
@@ -673,7 +677,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     if (id == null || literal == null) return result;
                     Tuple<MarfaDevice, MarfaWidgetState> widget;
                     if (!resolved.TryGetValue(id, out widget) || !IsControllable(widget.Item2)) return result;
-                    string required = EvaluateText(literal, context);
+                    string required = LiteralText(literal);
                     if (required == null) return result;
                     string current;
                     bool hasCurrent = context.Variables.TryGetValue(id, out current);
@@ -721,6 +725,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return result;
         }
 
+        private static string LiteralText(IoTExpr expression)
+        {
+            var number = expression as IoTExpr.NumberLiteral;
+            if (number != null) return number.Value.ToString("0.################", CultureInfo.InvariantCulture);
+            var text = expression as IoTExpr.StringLiteral;
+            return text == null ? null : text.Value;
+        }
+
         private static string EvaluateText(IoTExpr expression, IoTScenarioEvaluationContext context)
         {
             var n = expression as IoTExpr.NumberLiteral;
@@ -751,8 +763,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 {
                     var left = binary.Left as IoTExpr.Variable;
                     var right = binary.Right as IoTExpr.Variable;
-                    if (left != null && Same(left.Name, widgetId)) return EvaluateText(binary.Right, new IoTScenarioEvaluationContext());
-                    if (right != null && Same(right.Name, widgetId)) return EvaluateText(binary.Left, new IoTScenarioEvaluationContext());
+                    if (left != null && Same(left.Name, widgetId)) return LiteralText(binary.Right);
+                    if (right != null && Same(right.Name, widgetId)) return LiteralText(binary.Left);
                 }
                 return FindEquality(binary.Left, widgetId) ?? FindEquality(binary.Right, widgetId);
             }
