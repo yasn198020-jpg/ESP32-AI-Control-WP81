@@ -92,6 +92,24 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 .Where(x => x.Model.ParserErrors.Count == 0)
                 .ToList();
 
+            var parsedPairs = parsedModels.Select(x => Tuple.Create(x.Stored, x.Model)).ToList();
+            var logicalTarget = ResolveLogicalTargetFromActuator(requested.WidgetId, requested.Value, allWidgets, parsedPairs);
+            if (logicalTarget != null && !Same(logicalTarget.Item1, requested.WidgetId))
+            {
+                var logicalMatches = allWidgets.Where(x => Same(x.Widget.Id, logicalTarget.Item1)).ToList();
+                if (logicalMatches.Count != 1)
+                    return new ScenarioCommandPlan { Actions = baseActions,
+                        BlockedReason = "Логическое состояние «" + logicalTarget.Item1 + "» неоднозначно. Команда не отправлена." };
+                requested = new LocalCommandActionItem {
+                    DeviceId = logicalMatches[0].Device.Id,
+                    WidgetId = logicalTarget.Item1,
+                    Value = logicalTarget.Item2
+                };
+                baseActions = new List<LocalCommandActionItem> { requested };
+                targetMatches = logicalMatches;
+                MarfaCoreDiagnostics.Log("MARFA reverse actuator resolution: " + logicalTarget.Item1 + "=" + logicalTarget.Item2);
+            }
+
             var matching = parsedModels.Where(x =>
                 (x.Stored.SensorIds ?? new List<string>()).Concat(x.Model.Identifiers)
                     .Any(id => Same(id, requested.WidgetId)))
