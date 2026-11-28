@@ -2197,6 +2197,13 @@ namespace ESP32AIControl.UWP
             var back = new Button { Content = "← К списку сценариев" };
             back.Click += (s, e) => ShowMarfaDeviceScenarios();
             root.Children.Add(back);
+            var editScenario = new Button { Content = "Редактировать сценарий", Margin = new Thickness(0, 6, 0, 0) };
+            editScenario.Click += (s, e) =>
+            {
+                _editingMarfaScenarioId = item.Id;
+                ShowMarfaDeviceScenarios();
+            };
+            root.Children.Add(editScenario);
 
             var devices = BuildMarfaDeviceSnapshot();
             var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? ""));
