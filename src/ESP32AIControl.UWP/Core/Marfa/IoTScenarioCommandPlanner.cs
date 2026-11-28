@@ -125,7 +125,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
             foreach (var rule in relevantRules)
             {
                 var modeRequirement = FindAutomaticModeRequirement(rule.Condition.Expression, resolved);
-                if (modeRequirement != null)
+                if (modeRequirement != null &&
+                    Same(resolved[modeRequirement.WidgetId].Item1.Id, targetMatches[0].Device.Id) &&
+                    IsOnlyModeGate(rule.Condition.Expression, modeRequirement.WidgetId))
                 {
                     var currentMode = resolved[modeRequirement.WidgetId].Item2.Value;
                     candidatePlans.Add(Equivalent(currentMode, "1")
@@ -186,6 +188,17 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }).Concat(baseActions).GroupBy(Key).Select(x => x.First()).ToList();
 
             return new ScenarioCommandPlan { Actions = actions, Prerequisites = prerequisites };
+        }
+
+        private static bool IsOnlyModeGate(IoTExpr expression, string widgetId)
+        {
+            var binary = expression as IoTExpr.Binary;
+            if (binary == null || binary.Operator != "==") return false;
+            var left = binary.Left as IoTExpr.Variable;
+            var right = binary.Right as IoTExpr.Variable;
+            string id = left != null ? left.Name : right != null ? right.Name : null;
+            IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
+            return Same(id, widgetId) && Equivalent(EvaluateText(literal, new IoTScenarioEvaluationContext()), "0");
         }
 
         private static Requirement FindAutomaticModeRequirement(
