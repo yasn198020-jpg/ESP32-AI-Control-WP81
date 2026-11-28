@@ -975,18 +975,28 @@ namespace ESP32AIControl.UWP
             var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var rawValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var onlineDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (devices != null)
-                foreach (var device in devices)
+            var deviceList = (devices ?? Enumerable.Empty<DeviceModel>()).ToList();
+            var widgetCounts = deviceList.SelectMany(d => d.Widgets ?? new ObservableCollection<WidgetModel>())
+                .Where(w => w != null && !String.IsNullOrWhiteSpace(w.Id))
+                .GroupBy(w => w.Id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+            foreach (var device in deviceList)
+            {
+                if (device.Online) onlineDeviceIds.Add(device.Id);
+                foreach (var widget in device.Widgets ?? new ObservableCollection<WidgetModel>())
                 {
-                    if (device.Online) onlineDeviceIds.Add(device.Id);
-                    foreach (var widget in device.Widgets)
+                    if (widget == null || String.IsNullOrWhiteSpace(widget.Id)) continue;
+                    if (widgetCounts[widget.Id] != 1)
                     {
-                        rawValues[widget.Id] = widget.Value ?? "";
-                        double number;
-                        if (Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number))
-                            values[widget.Id] = number;
+                        MarfaCoreDiagnostics.Log("Automation skipped duplicate widget ID: " + widget.Id);
+                        continue;
                     }
+                    rawValues[widget.Id] = widget.Value ?? "";
+                    double number;
+                    if (Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number))
+                        values[widget.Id] = number;
                 }
+            }
 
             var triggered = new List<AutomationScenario>();
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
