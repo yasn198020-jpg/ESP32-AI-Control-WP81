@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Text;
 using System.Globalization;
+using Newtonsoft.Json;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -991,7 +992,11 @@ namespace ESP32AIControl.UWP
                         WidgetName = targetWidget.Title ?? action.WidgetId,
                         Value = action.Value,
                         CreatedAtUnixMs = now,
-                        ExecuteAtUnixMs = now + parsed.DelayMs + (isPrerequisite ? 0 : 3000)
+                        ExecuteAtUnixMs = now + parsed.DelayMs + (isPrerequisite ? 0 : 3000),
+                        ScenarioPrerequisitesJson = !isPrerequisite && parsed.ScenarioPlan != null &&
+                            parsed.ScenarioPlan.Prerequisites != null && parsed.ScenarioPlan.Prerequisites.Count > 0
+                            ? JsonConvert.SerializeObject(parsed.ScenarioPlan.Prerequisites)
+                            : null
                     });
                     queued++;
                 }
