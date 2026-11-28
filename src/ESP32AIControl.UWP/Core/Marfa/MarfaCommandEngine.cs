@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ESP32AIControl.UWP.Core.Marfa
@@ -44,6 +45,34 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private ActionSpec lastAction;
 
         public MarfaCommandEngine(IMarfaScenarioAdvisor advisor = null) { scenarioAdvisor = advisor; }
+
+        public string DiagnoseControlResolution(string command, IList<MarfaDevice> devices)
+        {
+            devices = devices ?? new List<MarfaDevice>();
+            var action = DetectAction(Normalize(command ?? ""));
+            var resolution = analytical.ResolveControl(command ?? "", devices, action == null ? null : action.Value);
+            var output = new StringBuilder();
+            output.AppendLine("=== ВОРОНКА КАНДИДАТОВ УПРАВЛЕНИЯ ===");
+            output.AppendLine("Команда: " + (command ?? ""));
+            output.AppendLine("Найдено кандидатов: " + resolution.Candidates.Count);
+            if (!String.IsNullOrWhiteSpace(resolution.Clarification))
+                output.AppendLine("Уточнение: " + resolution.Clarification);
+            int index = 0;
+            foreach (var candidate in resolution.Candidates.Take(12))
+            {
+                index++;
+                output.AppendLine(index + ". " + (candidate.Device.Name ?? candidate.Device.Id) +
+                    " / " + (candidate.Widget.Title ?? candidate.Widget.Id) +
+                    " [ID=" + candidate.Widget.Id + ", " + candidate.Widget.Type + "]" +
+                    " score=" + candidate.Score);
+                foreach (var reason in candidate.Reasons ?? new List<string>())
+                    output.AppendLine("   • " + reason);
+            }
+            if (resolution.Candidate != null)
+                output.AppendLine("Выбрано: " + resolution.Candidate.Device.Id + "/" + resolution.Candidate.Widget.Id);
+            else output.AppendLine("Однозначная цель не выбрана.");
+            return output.ToString().Trim();
+        }
 
         public LocalCommandResult Parse(string command, IList<MarfaDevice> devices)
         {
