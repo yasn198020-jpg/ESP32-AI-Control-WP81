@@ -244,7 +244,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (model == null || (desiredValue != "0" && desiredValue != "1")) return null;
 
             var modeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var linkedRules = new List<IoTScenarioRule>();
+            var linkedRules = new List<DeviceScenarioRule>();
             foreach (var actuatorRule in model.Rules)
             {
                 bool stateLinked = Same(FindEquality(actuatorRule.Condition.Expression, targetWidgetId), desiredValue) ||
