@@ -723,6 +723,11 @@ namespace ESP32AIControl.UWP
             {
                 output.Text = "Распознано: «" + phrase + "»";
                 await ExecuteTrainedVoiceCommandAsync(command, output);
+                string response = output.Text ?? "";
+                int lastLine = response.LastIndexOf('\n');
+                string spokenReply = (lastLine >= 0 ? response.Substring(lastLine + 1) : response).Trim();
+                if (!String.IsNullOrWhiteSpace(spokenReply))
+                    await SpeakMarfaAsync(spokenReply);
             }
             finally { _marfaProcessing = false; }
         }
