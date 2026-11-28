@@ -697,6 +697,7 @@ namespace ESP32AIControl.UWP
             recognizer.ContinuousRecognitionSession.AutoStopSilenceTimeout = TimeSpan.FromMinutes(1);
             recognizer.ContinuousRecognitionSession.ResultGenerated += async (sender, args) =>
             {
+                if (_marfaSpeaking) return;
                 string phrase = args.Result == null ? "" : args.Result.Text;
                 if (String.IsNullOrWhiteSpace(phrase)) return;
                 await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
@@ -726,9 +727,18 @@ namespace ESP32AIControl.UWP
 
             _marfaRecognizer = recognizer;
             _marfaWakeUntil = DateTimeOffset.MinValue;
-            await recognizer.ContinuousRecognitionSession.StartAsync();
-            output.Text = "Марфа слушает. Скажите «Марфа».";
-            MarfaCoreDiagnostics.Log("MARFA continuous speech recognition started (ru-RU).");
+            try
+            {
+                await recognizer.ContinuousRecognitionSession.StartAsync();
+                output.Text = "Марфа слушает. Скажите «Марфа».";
+                MarfaCoreDiagnostics.Log("MARFA continuous speech recognition started (ru-RU).");
+            }
+            catch
+            {
+                _marfaRecognizer = null;
+                recognizer.Dispose();
+                throw;
+            }
         }
 
         private async Task StopMarfaContinuousAsync()
