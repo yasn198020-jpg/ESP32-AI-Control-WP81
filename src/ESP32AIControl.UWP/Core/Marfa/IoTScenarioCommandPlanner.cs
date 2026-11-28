@@ -153,7 +153,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var relevantRules = selected.Model.Rules.Where(rule =>
                 rule.Actions.Any(a => Same(a.TargetId, effectiveTargetId) &&
-                    ValueMatches(a.Expression, effectiveDesiredValue, context))).ToList();
+                    ValueMatches(a.Expression, effectiveDesiredValue, context)) ||
+                (rule.Condition.Identifiers.Contains(effectiveTargetId) &&
+                    rule.Actions.Any(a => !Same(a.TargetId, effectiveTargetId)))).ToList();
             if (relevantRules.Count == 0)
                 return new ScenarioCommandPlan { Actions = baseActions };
 
