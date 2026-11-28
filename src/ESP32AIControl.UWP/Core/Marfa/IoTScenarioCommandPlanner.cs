@@ -258,12 +258,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         if (!Same(mode.Value.Item1.Id, targetDeviceId) || !IsModeWidget(mode.Value.Item2) ||
                             !IsControllable(mode.Value.Item2)) continue;
 
+                        bool manualBranch = Same(FindEquality(actuatorRule.Condition.Expression, mode.Key), "1");
                         bool linkedManualRule = model.Rules.Any(manualRule =>
                             Same(FindEquality(manualRule.Condition.Expression, mode.Key), "1") &&
                             manualRule.Actions.Any(a =>
                                 Same(a.TargetId, targetWidgetId) ||
                                 actuatorRule.Condition.Identifiers.Contains(a.TargetId)));
-                        if (linkedManualRule) modeIds.Add(mode.Key);
+                        if (manualBranch || linkedManualRule) modeIds.Add(mode.Key);
                     }
                 }
             }
