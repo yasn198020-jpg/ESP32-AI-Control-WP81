@@ -120,17 +120,31 @@ if btn32 == 1 | btn33 == 1 then timer3 = 6;";
                 var plan = Plan("if TEMP > 28 then DOOR = 1;", devices, "esp", "DOOR", "1");
                 Check(plan.Actions.Count == 1 && plan.Actions[0].WidgetId == "DOOR" && plan.Prerequisites.Count == 0, "sensor was incorrectly added as a command");
             }, ref passed, ref failed);
-            RunCase(lines, "Switches automatic mode before logical state command", () =>
+            RunCase(lines, "Discovers manual mode through an internal IoTManager variable", () =>
             {
-                var devices = new List<MarfaDevice> { Device("esp",
-                    Widget("MODE", "Ручной режим", MarfaWidgetType.TOGGLE, "0"),
-                    Widget("DOOR", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "0"),
-                    Widget("OPEN", "Открыть дверь", MarfaWidgetType.BUTTON, "0")) };
-                var plan = Plan("if MODE == 0 then { if DOOR == 0 then { OPEN = 1; DOOR = 1; } } if MODE == 1 then { if DOOR == 1 then OPEN = 1; }",
-                    devices, "esp", "DOOR", "1");
+                var devices = new List<MarfaDevice> { Device("door",
+                    Widget("vbtn90", "Ручной режим", MarfaWidgetType.TOGGLE, "0"),
+                    Widget("vbtn78", "закрыта открыта дверь", MarfaWidgetType.TOGGLE, "0"),
+                    Widget("btn43", "открыть дверь", MarfaWidgetType.BUTTON, "0"),
+                    Widget("btn42", "закрыть дверь", MarfaWidgetType.BUTTON, "0"),
+                    Widget("dstmp31", "Температура", MarfaWidgetType.VALUE, "20"),
+                    Widget("value22", "Порог", MarfaWidgetType.VALUE, "25"),
+                    Widget("value37", "Служебная переменная", MarfaWidgetType.VALUE, "0")) };
+                var source = @"if vbtn90 == 0 then {
+if dstmp31 > value22 & vbtn78 == 0 then { btn43 = 1; vbtn78 = 1; }
+}
+if vbtn90 == 1 then { value37 := 1; }
+if value37 == 1 then {
+if vbtn78 == 0 then { btn42 = 1; }
+if vbtn78 == 1 then { btn43 = 1; }
+}";
+                var plan = Plan(source, devices, "door", "vbtn78", "1");
                 Check(plan.BlockedReason == null, plan.BlockedReason);
-                Check(plan.Actions.Any(x => x.WidgetId == "MODE" && x.Value == "1"), "manual mode action missing");
-                Check(plan.Actions.Any(x => x.WidgetId == "DOOR" && x.Value == "1"), "logical state action missing");
+                Check(plan.Actions.Select(x => x.WidgetId).SequenceEqual(new[] { "vbtn90", "vbtn78" }),
+                    "manual mode was not resolved through value37");
+                Check(plan.Actions.All(x => x.Value == "1"), "unexpected planned value");
+                Check(plan.Prerequisites.Count == 1 && plan.Prerequisites[0].WidgetId == "vbtn90" &&
+                    plan.Prerequisites[0].Value == "1", "manual mode prerequisite missing");
             }, ref passed, ref failed);
             RunCase(lines, "Reverse-resolves physical actuator to logical state", () =>
             {
