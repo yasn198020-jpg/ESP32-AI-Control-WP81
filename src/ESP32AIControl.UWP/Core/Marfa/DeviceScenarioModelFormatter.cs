@@ -60,13 +60,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     if (!labels.TryGetValue(action.TargetId, out label) || String.IsNullOrWhiteSpace(label))
                         label = action.TargetId;
                     string value = LiteralText(action.Expression) ?? action.Rendered ?? "";
-                    string normalized = value.Trim().ToLowerInvariant();
-                    string verb = normalized == "1" || normalized == "true" ? "установить" :
-                        normalized == "0" || normalized == "false" ? "сбросить" : "изменить";
-                    string state = (label + " " + action.TargetId).ToLowerInvariant();
-                    if (state.Contains("откры") || state.Contains("закры"))
-                        verb = normalized == "1" || normalized == "true" ? "открыть/активировать" :
-                            normalized == "0" || normalized == "false" ? "закрыть/сбросить" : "изменить состояние";
+                    string semantic = SemanticActionName(label, value);
+                    string verb = semantic ?? (value == "1" || value == "true" ? "включить" :
+                        value == "0" || value == "false" ? "выключить" : "установить значение");
                     lines.Add("ЕСЛИ " + condition + " → " + verb + " «" + label + "» = " + value +
                         " [ID: " + action.TargetId + "]");
                 }
@@ -96,8 +92,20 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 string title;
                 if (labels == null || !labels.TryGetValue(assignment.Target, out title) || String.IsNullOrWhiteSpace(title))
                     title = assignment.Target;
-                output.AppendLine(indent + branch + title + " [" + assignment.Target + "] " +
-                    assignment.Operator + " " + Render(assignment.Expression, labels));
+                string literal = LiteralText(assignment.Expression);
+                string semanticAction = SemanticActionName(title, literal);
+                if (semanticAction != null)
+                {
+                    string state = literal == "1" ? "открыта" : literal == "0" ? "закрыта" : literal;
+                    output.AppendLine(indent + branch + "ДЕЙСТВИЕ: " + semanticAction +
+                        " → установить состояние «" + title + "» = " + state + " [ID: " + assignment.Target + "]");
+                }
+                else if (literal == "1" || literal == "0")
+                    output.AppendLine(indent + branch + "ДЕЙСТВИЕ: " + (literal == "1" ? "включить" : "выключить") +
+                        " «" + title + "» [ID: " + assignment.Target + "]");
+                else
+                    output.AppendLine(indent + branch + title + " [" + assignment.Target + "] " +
+                        assignment.Operator + " " + Render(assignment.Expression, labels));
                 return;
             }
             var block = statement as IoTStatement.Block;
@@ -132,6 +140,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var call = expression as IoTExpr.Call;
             if (call != null) return call.Name + "(" + String.Join(", ", call.Args.Select(x => Render(x, labels))) + ")";
             return "?";
+        }
+
+        private static string SemanticActionName(string label, string value)
+        {
+            string name = (label ?? "").ToLowerInvariant().Replace('ё', 'е');
+            if (value != "0" && value != "1" && value != "true" && value != "false") return null;
+            bool open = value == "1" || value == "true";
+            if (name.Contains("форточ") && (name.Contains("закрыта") || name.Contains("открыта")))
+                return open ? "открыть форточку" : "закрыть форточку";
+            if (name.Contains("двер") && (name.Contains("закрыта") || name.Contains("открыта")))
+                return open ? "открыть дверь" : "закрыть дверь";
+            return null;
         }
 
         private static string LiteralText(IoTExpr expression)
