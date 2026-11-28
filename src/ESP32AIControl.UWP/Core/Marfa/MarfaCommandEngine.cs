@@ -305,6 +305,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (unresolved.Count > 0)
             {
                 pendingResolvedResults.AddRange(resolvedNow);
+                lastControlCandidates = CandidatesForResults(pendingResolvedResults, devices);
                 pending.Clear();
                 pending.AddRange(unresolved);
                 var remaining = unresolved.SelectMany(x => x.Candidates).GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
@@ -314,16 +315,31 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var controlGroups = groups.Where(x => x.Kind == LocalCommandAction.CONTROL).ToList();
             if (controlGroups.Count > 0)
-            {
-                lastControlCandidates = controlGroups.SelectMany(x => x.Candidates)
-                    .GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
-                lastAction = controlGroups.FirstOrDefault(x => x.Action != null)?.Action;
-            }
+                lastAction = controlGroups.FirstOrDefault(x => x.Action != null)?.Action ?? lastAction;
             var allResults = pendingResolvedResults.Concat(resolvedNow).ToList();
+            lastControlCandidates = CandidatesForResults(allResults, devices);
             pending.Clear();
             pendingResolvedResults.Clear();
             dialog.ClearPending();
             return CombinePendingResults(allResults);
+        }
+
+        private static IList<Candidate> CandidatesForResults(
+            IEnumerable<LocalCommandResult> results, IList<MarfaDevice> devices)
+        {
+            var items = (results ?? Enumerable.Empty<LocalCommandResult>())
+                .Where(x => x.Action == LocalCommandAction.CONTROL)
+                .SelectMany(x => x.ActionItems ?? new List<LocalCommandActionItem>()).ToList();
+            var candidates = new List<Candidate>();
+            foreach (var item in items)
+            {
+                var device = devices.FirstOrDefault(x => x.Id == item.DeviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == item.WidgetId);
+                if (device != null && widget != null)
+                    candidates.Add(new Candidate { Device = device, Widget = widget });
+            }
+            return candidates.GroupBy(x => x.Device.Id + "/" + x.Widget.Id)
+                .Select(g => g.First()).ToList();
         }
 
         private LocalCommandResult CombinePendingResults(IList<LocalCommandResult> results)
