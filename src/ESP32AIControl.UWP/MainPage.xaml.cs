@@ -805,6 +805,21 @@ namespace ESP32AIControl.UWP
         {
             try
             {
+                object saved;
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_rate", out saved))
+                {
+                    double parsedRate;
+                    if (Double.TryParse(Convert.ToString(saved, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out parsedRate))
+                        _marfaSpeechRate = Math.Max(0.75, Math.Min(1.25, parsedRate));
+                }
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_pitch", out saved))
+                {
+                    double parsedPitch;
+                    if (Double.TryParse(Convert.ToString(saved, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out parsedPitch))
+                        _marfaSpeechPitch = Math.Max(0.75, Math.Min(1.25, parsedPitch));
+                }
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_id", out saved))
+                    _marfaVoiceId = Convert.ToString(saved) ?? "";
                 if (_marfaSynthesizer == null) _marfaSynthesizer = new SpeechSynthesizer();
                 var voice = SpeechSynthesizer.AllVoices.FirstOrDefault(v =>
                     !String.IsNullOrWhiteSpace(_marfaVoiceId) && v.Id == _marfaVoiceId) ??
