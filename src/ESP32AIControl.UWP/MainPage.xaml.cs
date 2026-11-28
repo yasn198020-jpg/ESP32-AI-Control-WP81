@@ -776,11 +776,16 @@ namespace ESP32AIControl.UWP
                     if (russianVoice != null) _marfaSynthesizer.Voice = russianVoice;
                 }
                 if (_marfaAudio == null) return;
+                _marfaSpeaking = true;
                 var stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text);
                 _marfaAudio.SetSource(stream, stream.ContentType);
                 _marfaAudio.Play();
             }
-            catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA TTS error: " + ex.Message); }
+            catch (Exception ex)
+            {
+                _marfaSpeaking = false;
+                MarfaCoreDiagnostics.Log("MARFA TTS error: " + ex.Message);
+            }
         }
 
         private IList<MarfaDevice> BuildMarfaDeviceSnapshot()
