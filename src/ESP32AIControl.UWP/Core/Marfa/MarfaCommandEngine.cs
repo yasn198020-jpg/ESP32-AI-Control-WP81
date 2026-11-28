@@ -296,6 +296,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return Result(LocalCommandAction.CLARIFY, BuildClarification(remaining, firstAction == null ? null : firstAction.Action));
             }
 
+            var controlGroups = groups.Where(x => x.Kind == LocalCommandAction.CONTROL).ToList();
+            if (controlGroups.Count > 0)
+            {
+                lastControlCandidates = controlGroups.SelectMany(x => x.Candidates)
+                    .GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
+                lastAction = controlGroups.FirstOrDefault(x => x.Action != null)?.Action;
+            }
             var allResults = pendingResolvedResults.Concat(resolvedNow).ToList();
             pending.Clear();
             pendingResolvedResults.Clear();
