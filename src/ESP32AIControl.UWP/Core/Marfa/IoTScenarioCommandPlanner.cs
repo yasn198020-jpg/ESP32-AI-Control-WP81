@@ -222,13 +222,19 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     continue;
                 }
 
+                var validCandidates = new List<List<Requirement>>();
                 foreach (var candidate in Derive(condition, context, resolved))
                 {
                     var simulated = new Dictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
                     foreach (var requirement in candidate) simulated[requirement.WidgetId] = requirement.Value;
                     var after = new IoTScenarioEvaluationContext { Variables = simulated };
                     if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(condition, after)))
-                        candidatePlans.Add(candidate);
+                        validCandidates.Add(candidate);
+                }
+                if (validCandidates.Count > 0)
+                {
+                    int cheapest = validCandidates.Min(x => x.Count);
+                    candidatePlans.Add(validCandidates.First(x => x.Count == cheapest));
                 }
             }
 
