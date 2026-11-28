@@ -31,6 +31,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             public ActionSpec Action;
             public IList<Candidate> Candidates = new List<Candidate>();
             public long DelayMs;
+            public double? DurationMinutes;
         }
 
         private const long MaxDelayMs = 7L * 24L * 60L * 60L * 1000L;
@@ -448,6 +449,40 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
         private LocalCommandResult ParseSmartRule(string text, IList<MarfaDevice> devices)
         {
+            var durationMatch = Regex.Match(text,
+                @"(?:больше|дольше|свыше|более)\s+(\d+(?:[.,]\d+)?)\s*(минут(?:а|ы)?|мин|час(?:а|ов)?|ч)\b");
+            if (durationMatch.Success &&
+                ContainsAny(text, "автомат", "управлен") &&
+                ContainsAny(text, "включен", "включена", "включено", "включены", "работает", "активен", "активна"))
+            {
+                var durationMs = ParseDurationMilliseconds(durationMatch);
+                var action = DetectAction(text);
+                if (durationMs <= 0 || action == null)
+                    return Result(LocalCommandAction.CLARIFY, "Укажите, какое действие выполнить после превышения времени работы автомата.");
+                double minutes = durationMs / 60000.0;
+                var resolution = analytical.ResolveControl(text, devices, action.Value);
+                var toggleCandidates = resolution.Candidates
+                    .Where(x => x.Widget.Type == MarfaWidgetType.TOGGLE)
+                    .GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
+                var chosen = resolution.Candidate != null && resolution.Candidate.Widget.Type == MarfaWidgetType.TOGGLE
+                    ? resolution.Candidate : toggleCandidates.Count == 1 ? toggleCandidates[0] : null;
+                if (chosen == null)
+                {
+                    pending.Clear();
+                    pending.Add(new Pending {
+                        OriginalText = text, Kind = LocalCommandAction.SMART_RULE, Action = action,
+                        Candidates = toggleCandidates.Select(x => new Candidate { Device = x.Device, Widget = x.Widget, Score = x.Score }).ToList(),
+                        DurationMinutes = minutes
+                    });
+                    dialog.SetPending(text);
+                    return Result(LocalCommandAction.CLARIFY,
+                        toggleCandidates.Count == 0
+                            ? "Не нашла переключатель автомата. Уточните, какой автомат должен выключаться по времени."
+                            : "Нашла несколько автоматов. Уточните нужный или скажите «обе», чтобы создать отдельные правила для каждого.");
+                }
+                return CreateDurationRuleResult(chosen.Device, chosen.Widget, action, minutes);
+            }
+
             var thresholdMatch = Regex.Match(text,
                 @"(?:выше|больше|превысит|достигнет|ниже|меньше|опустится)\s+(-?\d+(?:[.,]\d+)?)");
             if (!thresholdMatch.Success)
@@ -509,14 +544,50 @@ namespace ESP32AIControl.UWP.Core.Marfa
             };
         }
 
+        private static long ParseDurationMilliseconds(Match match)
+        {
+            double amount;
+            if (match == null || !Double.TryParse(match.Groups[1].Value.Replace(',', '.'),
+                NumberStyles.Number, CultureInfo.InvariantCulture, out amount) || amount <= 0) return 0;
+            string unit = match.Groups[2].Value;
+            double minutes = unit.StartsWith("ч", StringComparison.Ordinal) ? amount * 60.0 : amount;
+            return (long)Math.Min(MaxDelayMs, minutes * 60000.0);
+        }
+
+        private static LocalCommandResult CreateDurationRuleResult(
+            MarfaDevice device, MarfaWidgetState widget, ActionSpec action, double durationMinutes)
+        {
+            string title = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title;
+            long durationMs = (long)(durationMinutes * 60000.0);
+            var item = new LocalCommandActionItem { DeviceId = device.Id, WidgetId = widget.Id, Value = action.Value };
+            return new LocalCommandResult
+            {
+                Action = LocalCommandAction.SMART_RULE,
+                Reply = "Поняла правило: если " + title + " включён дольше " + FormatDelay(durationMs) + " — " + action.Infinitive,
+                ConditionDeviceId = device.Id,
+                ConditionWidgetId = widget.Id,
+                ConditionOperator = "ON_FOR_GT",
+                ConditionThreshold = durationMinutes,
+                ActionDeviceId = device.Id,
+                ActionWidgetId = widget.Id,
+                ActionValue = action.Value,
+                ActionItems = new List<LocalCommandActionItem> { item }
+            };
+        }
+
         private static bool IsValueQuestion(string text)
         {
             return ContainsAny(text, "сколько", "какая", "какое", "покажи", "показать", "скажи", "сказать", "узнай", "узнать", "что там");
         }
         private static bool LooksLikeSmartRule(string text)
         {
-            return (ContainsAny(text, "если ", "когда ", "при температур", "как только", "при условии")) &&
-                ContainsAny(text, "температур", "градус", "жарко", "холодно");
+            bool conditional = ContainsAny(text, "если ", "когда ", "при температур", "как только", "при условии");
+            bool temperature = ContainsAny(text, "температур", "градус", "жарко", "холодно");
+            bool duration = ContainsAny(text, "автомат", "управлен") &&
+                ContainsAny(text, "дольше", "больше", "свыше", "более") &&
+                ContainsAny(text, "минут", "мин ", "час", " ч ") &&
+                ContainsAny(text, "включен", "включена", "включено", "включены", "работает", "активен", "активна");
+            return conditional && (temperature || duration);
         }
         private static bool IsStop(string text) { return text == "стоп" || text == "остановись" || text == "отмена" || text == "отменить"; }
         private static bool HasNegatedAction(string text)
