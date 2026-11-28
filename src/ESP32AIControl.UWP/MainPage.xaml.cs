@@ -155,7 +155,7 @@ namespace ESP32AIControl.UWP
             _delayedCommandTimer.Start();
             _udpPruneTimer.Start();
             TryRestoreMqttConnection();
-            if (_marfaWasListeningBeforeSuspend && _marfaOutput != null)
+            if ((_marfaWasListeningBeforeSuspend || IsMarfaAutoStartEnabled()) && _marfaOutput != null)
             {
                 _marfaWasListeningBeforeSuspend = false;
                 var restartMarfa = StartMarfaContinuousAsync(_marfaOutput);
