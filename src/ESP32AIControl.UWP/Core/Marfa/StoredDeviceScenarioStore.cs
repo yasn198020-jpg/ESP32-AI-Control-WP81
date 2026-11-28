@@ -15,6 +15,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private const string FileName = "marfa-device-scenarios.json";
         private readonly object gate = new object();
         private List<StoredDeviceScenario> items;
+        private long revision;
+        public long Revision { get { lock (gate) return revision; } }
 
         public StoredDeviceScenarioStore() { LoadLocked(); }
 
@@ -32,6 +34,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 int index = items.FindIndex(x => x.Id == scenario.Id);
                 if (index < 0) items.Add(Clone(scenario)); else items[index] = Clone(scenario);
                 PersistLocked();
+                revision++;
             }
         }
 
@@ -41,8 +44,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
             {
                 var item = items.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
                 if (item == null) return false;
+                if (item.Enabled == enabled) return true;
                 item.Enabled = enabled;
                 PersistLocked();
+                revision++;
                 return true;
             }
         }
@@ -52,7 +57,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             lock (gate)
             {
                 int count = items.RemoveAll(x => String.Equals(x.Id, id, StringComparison.Ordinal));
-                if (count > 0) PersistLocked();
+                if (count > 0) { PersistLocked(); revision++; }
                 return count > 0;
             }
         }
