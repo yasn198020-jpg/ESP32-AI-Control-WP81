@@ -2142,7 +2142,8 @@ namespace ESP32AIControl.UWP
             var check = new Button { Content = "Проверить команду", MinHeight = 42 };
             check.Click += (s, e) =>
             {
-                var parsed = _marfaCommandEngine.Parse(command.Text, devices);
+                var previewEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
+                var parsed = previewEngine.Parse(command.Text, devices);
                 if (parsed.Action != LocalCommandAction.CONTROL || parsed.ActionItems == null || parsed.ActionItems.Count == 0)
                 {
                     preview.Text = "Марфа: " + parsed.Reply;
