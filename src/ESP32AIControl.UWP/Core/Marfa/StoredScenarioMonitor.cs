@@ -38,6 +38,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
             public StoredScenarioDeviation Deviation;
             public long FirstSeenUnixMs;
         }
+        private sealed class CompiledScenario
+        {
+            public StoredDeviceScenario Stored;
+            public DeviceScenarioModel Model;
+            public IList<string> Ids;
+        }
 
         private const long GraceMs = 4000L;
         private const long RepeatMs = 10L * 60L * 1000L;
@@ -45,10 +51,37 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private readonly object gate = new object();
         private readonly Dictionary<string, Pending> active = new Dictionary<string, Pending>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> notifiedAt = new Dictionary<string, long>(StringComparer.Ordinal);
+        private IList<CompiledScenario> compiledIndex = new List<CompiledScenario>();
+        private long compiledRevision = -1;
 
         public StoredScenarioMonitor(StoredDeviceScenarioStore scenarioStore)
         {
             store = scenarioStore;
+        }
+
+        private void RefreshModels()
+        {
+            long currentRevision = store.Revision;
+            lock (gate)
+            {
+                if (compiledRevision == currentRevision) return;
+                var compiled = new List<CompiledScenario>();
+                foreach (var stored in store.GetAll())
+                {
+                    var parsed = IoTScenarioParser.Parse(stored.Source ?? "");
+                    if (parsed.Errors.Count > 0) continue;
+                    var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
+                    if (model.ParserErrors.Count > 0) continue;
+                    compiled.Add(new CompiledScenario {
+                        Stored = stored, Model = model,
+                        Ids = (stored.SensorIds ?? new List<string>()).Concat(model.Identifiers)
+                            .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                    });
+                }
+                compiledIndex = compiled;
+                compiledRevision = currentRevision;
+                MarfaCoreDiagnostics.Log("MARFA scenario index compiled: scenarios=" + compiled.Count + " revision=" + currentRevision);
+            }
         }
 
         public IList<StoredScenarioDeviation> Snapshot()
@@ -59,6 +92,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         public IList<StoredScenarioDeviation> OnDevicesUpdated(IList<MarfaDevice> devices)
         {
             devices = devices ?? new List<MarfaDevice>();
+            RefreshModels();
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var notify = new List<StoredScenarioDeviation>();
@@ -67,15 +101,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             lock (gate)
             {
-                foreach (var stored in store.GetAll().Where(x => x.Enabled))
+                foreach (var compiled in compiledIndex.Where(x => x.Stored.Enabled))
                 {
-                    var parsed = IoTScenarioParser.Parse(stored.Source ?? "");
-                    if (parsed.Errors.Count > 0) continue;
-                    var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
-                    if (model.ParserErrors.Count > 0) continue;
-
-                    var ids = (stored.SensorIds ?? new List<string>()).Concat(model.Identifiers)
-                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    var stored = compiled.Stored;
+                    var model = compiled.Model;
+                    var ids = compiled.Ids;
                     var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var id in ids)
                     {
