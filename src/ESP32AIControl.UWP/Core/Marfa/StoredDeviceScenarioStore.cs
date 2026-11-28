@@ -32,6 +32,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
         }
 
+        public bool SetEnabled(string id, bool enabled)
+        {
+            lock (gate)
+            {
+                var item = items.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                if (item == null) return false;
+                item.Enabled = enabled;
+                PersistLocked();
+                return true;
+            }
+        }
+
         public bool Delete(string id)
         {
             lock (gate)
