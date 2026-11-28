@@ -105,8 +105,8 @@ if btn32 == 1 | btn33 == 1 then timer3 = 6;";
             RunCase(lines, "Blocks equally plausible dependencies from separate rules", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
-                    Widget("MODE_A", "Режим A", MarfaWidgetType.TOGGLE, "1"),
-                    Widget("MODE_B", "Режим B", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("MODE_A", "Флаг A", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("MODE_B", "Флаг B", MarfaWidgetType.TOGGLE, "1"),
                     Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
                 var plan = Plan("if MODE_A == 0 then TARGET = 1; if MODE_B == 0 then TARGET = 1;",
                     devices, "esp", "TARGET", "1");
