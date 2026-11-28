@@ -313,6 +313,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return (left != null && Same(left.Name, widgetId) && EvaluateText(b.Right, new IoTScenarioEvaluationContext()) != null) ||
                     (right != null && Same(right.Name, widgetId) && EvaluateText(b.Left, new IoTScenarioEvaluationContext()) != null);
             };
+            Func<IoTExpr, bool> isTrue = e =>
+            {
+                var number = e as IoTExpr.NumberLiteral;
+                return number != null && Math.Abs(number.Value - 1.0) < 0.000001;
+            };
             Func<IoTExpr, Tuple<IoTExpr, bool>> transform = null;
             transform = e =>
             {
@@ -325,13 +330,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     IoTExpr rewritten = new IoTExpr.Binary(b.Operator, left.Item1, right.Item1);
                     if (b.Operator == "&")
                     {
-                        if (left.Item2 && right.Item2) rewritten = truth;
-                        else if (left.Item2) rewritten = right.Item1;
-                        else if (right.Item2) rewritten = left.Item1;
-                        else if (left.Item1 is IoTExpr.NumberLiteral && ((IoTExpr.NumberLiteral)left.Item1).Value == 1) rewritten = right.Item1;
-                        else if (right.Item1 is IoTExpr.NumberLiteral && ((IoTExpr.NumberLiteral)right.Item1).Value == 1) rewritten = left.Item1;
+                        if (isTrue(left.Item1) && isTrue(right.Item1)) rewritten = truth;
+                        else if (isTrue(left.Item1)) rewritten = right.Item1;
+                        else if (isTrue(right.Item1)) rewritten = left.Item1;
                     }
-                    else if (b.Operator == "|" && (left.Item2 || right.Item2)) rewritten = truth;
+                    else if (b.Operator == "|" && (isTrue(left.Item1) || isTrue(right.Item1)))
+                        rewritten = truth;
                     return Tuple.Create(rewritten, left.Item2 || right.Item2);
                 }
                 var unary = e as IoTExpr.Unary;
