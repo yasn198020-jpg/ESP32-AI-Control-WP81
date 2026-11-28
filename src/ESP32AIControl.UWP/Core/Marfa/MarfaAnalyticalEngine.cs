@@ -71,7 +71,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
 
             var contextPages = page == null ? MatchingContextPages(normalized, devices, desiredValue) : new List<string>();
-            var unknown = page == null && contextPages.Count == 0 ? UnknownContextWords(normalized, devices) : new List<string>();
+            var contextTokens = page == null ? ContextTokens(normalized, devices) : new List<ContextToken>();
+            bool hasNonLexicalPage = devices.SelectMany(SafeWidgets).Select(w => w.Page)
+                .Where(x => !String.IsNullOrWhiteSpace(x)).Any(IsNonLexicalPage);
+            var unknown = page == null && contextPages.Count == 0 && !hasNonLexicalPage
+                ? UnknownContextWords(normalized, devices) : new List<string>();
+            if (page == null && contextPages.Count == 0 && contextTokens.Count > 0 &&
+                hasNonLexicalPage && unknown.Count == 0)
+                return new ControlResolution();
             if (unknown.Count > 0)
                 return new ControlResolution { Clarification = "Я нашла объект «" + EntityName(DetectEntityKind(normalized)) +
                     "», но не нашла совпадение контекста «" + String.Join(", ", unknown) +
@@ -511,6 +518,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return Tokens(text).Select(ContextTokenKey).Any(target =>
                 target == key || (target.Length >= 5 && key.Length >= 5 &&
                     (target.StartsWith(key, StringComparison.Ordinal) || key.StartsWith(target, StringComparison.Ordinal))));
+        }
+
+        private static bool IsNonLexicalPage(string page)
+        {
+            if (String.IsNullOrWhiteSpace(page)) return false;
+            return String.IsNullOrWhiteSpace(Normalize(page)) &&
+                page.Any(ch => !Char.IsLetterOrDigit(ch) && !Char.IsWhiteSpace(ch));
         }
 
         private static string SemanticSearchText(string value)
