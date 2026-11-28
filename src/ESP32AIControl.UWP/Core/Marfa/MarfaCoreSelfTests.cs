@@ -96,6 +96,27 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var result = new MarfaCommandEngine().Parse("открой дверь на вкладке Теплица 2", DoorDevices());
                 Check(result.Action == LocalCommandAction.CONTROL && result.WidgetId == "door2", "page context did not resolve door2");
             }, ref passed, ref failed);
+            Case(output, "Smart rule resolves sensor and action using trailing page context", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если температура выше 25 градусов на вкладке Огурцы, открой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP" && result.ActionWidgetId == "VENT" &&
+                    result.ConditionOperator == ">", "threshold smart rule did not resolve its sensor and target");
+            }, ref passed, ref failed);
+            Case(output, "Smart rule accepts falling-temperature grammar", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "19", "Теплица", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если температура опустилась ниже 18 градусов, закрой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE && result.ConditionOperator == "<" &&
+                    result.ConditionThreshold == 18, "falling-temperature threshold was not parsed");
+            }, ref passed, ref failed);
             Case(output, "Multi-action speech is split before target resolution", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
