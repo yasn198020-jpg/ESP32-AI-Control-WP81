@@ -312,8 +312,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         BlockedReason = "Сценарий задаёт противоречивые требования к элементу «" + dependency.Key + "»." };
                 Tuple<MarfaDevice, MarfaWidgetState> entry;
                 if (!resolved.TryGetValue(dependency.Key, out entry) || !IsControllable(entry.Item2))
-                    return new ScenarioCommandPlan { Actions = baseActions.ToList(),
-                        BlockedReason = "Не удалось безопасно разрешить зависимость «" + dependency.Key + "»." };
+                    continue; // Read-only scenario variables may be produced by the linked manual-mode rule.
                 if (Equivalent(entry.Item2.Value, dependency.Value)) continue;
                 prerequisites.Add(new ScenarioPrerequisite {
                     DeviceId = entry.Item1.Id, WidgetId = dependency.Key, Value = dependency.Value,
