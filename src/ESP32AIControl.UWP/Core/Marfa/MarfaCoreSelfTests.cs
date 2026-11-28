@@ -39,6 +39,26 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var result = new MarfaAnalyticalEngine().ResolveSensor("покажи датчик t2", SensorDevices());
                 Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "explicit ID ignored");
             }, ref passed, ref failed);
+            Case(output, "Russian inflection and emoji page context resolve the right sensor", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("g",
+                    Widget("t1", "Температура", MarfaWidgetType.VALUE, "25", "Теплица 🍅", "°C"),
+                    Widget("t2", "Температура", MarfaWidgetType.VALUE, "26", "Теплица 🥒", "°C")) };
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура огурцами", devices);
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "emoji page context was not matched");
+            }, ref passed, ref failed);
+            Case(output, "Unknown object context never falls back to an arbitrary sensor", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура баклажанов", SensorDevices());
+                Check(result.Candidate == null && result.Clarification != null &&
+                    result.Clarification.Contains("баклажанов"), "unknown context did not request clarification");
+            }, ref passed, ref failed);
+            Case(output, "Explicit limit-switch request never falls back to temperature", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("покажи концевик", SensorDevices());
+                Check(result.Candidate == null && result.Clarification != null &&
+                    result.Clarification.Contains("концевик"), "limit-switch fallback was not blocked");
+            }, ref passed, ref failed);
             Case(output, "Value question is read locally", () =>
             {
                 var result = new MarfaCommandEngine().Parse("скажи температуру огурцов", SensorDevices());
