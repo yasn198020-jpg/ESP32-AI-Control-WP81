@@ -915,6 +915,8 @@ namespace ESP32AIControl.UWP
         private readonly object _gate = new object();
         private List<AutomationScenario> _items;
         private Dictionary<string, bool> _edges;
+        private Dictionary<string, long> _durationStartedAt;
+        private HashSet<string> _durationFired;
 
         public ScenarioAutomationStore() { Load(); }
 
@@ -931,6 +933,8 @@ namespace ESP32AIControl.UWP
                 int index = _items.FindIndex(x => x.Id == scenario.Id);
                 if (index < 0) _items.Add(Clone(scenario)); else _items[index] = Clone(scenario);
                 _edges.Remove(scenario.Id);
+                _durationStartedAt.Remove(scenario.Id);
+                _durationFired.Remove(scenario.Id);
                 PersistLocked();
             }
         }
@@ -941,6 +945,8 @@ namespace ESP32AIControl.UWP
             {
                 _items.RemoveAll(x => x.Id == id);
                 _edges.Remove(id);
+                _durationStartedAt.Remove(id);
+                _durationFired.Remove(id);
                 PersistLocked();
             }
         }
@@ -953,6 +959,8 @@ namespace ESP32AIControl.UWP
                 if (item == null) return;
                 item.Enabled = enabled;
                 _edges.Remove(id);
+                _durationStartedAt.Remove(id);
+                _durationFired.Remove(id);
                 PersistLocked();
             }
         }
@@ -960,20 +968,50 @@ namespace ESP32AIControl.UWP
         public IList<AutomationScenario> Evaluate(IEnumerable<DeviceModel> devices)
         {
             var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var rawValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (devices != null)
                 foreach (var device in devices)
                     foreach (var widget in device.Widgets)
                     {
+                        rawValues[widget.Id] = widget.Value ?? "";
                         double number;
                         if (Double.TryParse(widget.Value, NumberStyles.Any, CultureInfo.InvariantCulture, out number))
                             values[widget.Id] = number;
                     }
 
             var triggered = new List<AutomationScenario>();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             lock (_gate)
             {
                 foreach (var scenario in _items.Where(x => x.Enabled))
                 {
+                    if (scenario.Conditions != null && scenario.Conditions.Count == 1 &&
+                        String.Equals(scenario.Conditions[0].Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var condition = scenario.Conditions[0];
+                        string raw;
+                        if (!rawValues.TryGetValue(condition.WidgetId, out raw)) continue;
+                        if (!IsOnValue(raw))
+                        {
+                            _durationStartedAt.Remove(scenario.Id);
+                            _durationFired.Remove(scenario.Id);
+                            continue;
+                        }
+                        long started;
+                        if (!_durationStartedAt.TryGetValue(scenario.Id, out started))
+                        {
+                            started = now;
+                            _durationStartedAt[scenario.Id] = started;
+                        }
+                        long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
+                        if (!_durationFired.Contains(scenario.Id) && now - started >= durationMs)
+                        {
+                            triggered.Add(Clone(scenario));
+                            _durationFired.Add(scenario.Id);
+                        }
+                        continue;
+                    }
+
                     bool? match = EvaluateConditions(scenario.Conditions, values);
                     if (!match.HasValue) continue;
                     bool wasTrue;
@@ -1036,6 +1074,22 @@ namespace ESP32AIControl.UWP
                         (JsonConvert.DeserializeObject<Dictionary<string, bool>>(json) ?? new Dictionary<string, bool>());
                 }
                 catch { _edges = new Dictionary<string, bool>(); }
+                try
+                {
+                    object raw;
+                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey + "_duration_started", out raw) ? Convert.ToString(raw) : "";
+                    _durationStartedAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>() :
+                        (JsonConvert.DeserializeObject<Dictionary<string, long>>(json) ?? new Dictionary<string, long>());
+                }
+                catch { _durationStartedAt = new Dictionary<string, long>(); }
+                try
+                {
+                    object raw;
+                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey + "_duration_fired", out raw) ? Convert.ToString(raw) : "";
+                    _durationFired = String.IsNullOrWhiteSpace(json) ? new HashSet<string>() :
+                        (JsonConvert.DeserializeObject<HashSet<string>>(json) ?? new HashSet<string>());
+                }
+                catch { _durationFired = new HashSet<string>(); }
             }
         }
 
@@ -1048,8 +1102,30 @@ namespace ESP32AIControl.UWP
 
         private void PersistEdgesLocked()
         {
-            try { ApplicationData.Current.LocalSettings.Values[RuntimeKey] = JsonConvert.SerializeObject(_edges); }
+            try
+            {
+                ApplicationData.Current.LocalSettings.Values[RuntimeKey] = JsonConvert.SerializeObject(_edges);
+                ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_started"] = JsonConvert.SerializeObject(_durationStartedAt);
+                ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_fired"] = JsonConvert.SerializeObject(_durationFired);
+            }
             catch { }
+        }
+
+        private static bool IsOnValue(string value)
+        {
+            double number;
+            string normalized = (value ?? "").Trim().Replace(',', '.');
+            if (Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number))
+                return number > 0.000001;
+            return normalized.Equals("true", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("on", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("включен", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("включена", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("включено", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("включены", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("работает", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("активен", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("активна", StringComparison.OrdinalIgnoreCase);
         }
 
         private static AutomationScenario Clone(AutomationScenario item)
