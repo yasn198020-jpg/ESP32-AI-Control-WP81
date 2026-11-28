@@ -1206,6 +1206,13 @@ namespace ESP32AIControl.UWP
             bool failed = false;
             foreach (var action in scenarioPlan.Actions)
             {
+                var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
+                if (targetDevice == null || !targetDevice.Online)
+                {
+                    output.Text += "\nУстройство " + action.DeviceId + " не в сети. Обученная команда остановлена.";
+                    failed = true;
+                    break;
+                }
                 bool ok = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!ok)
                 {
