@@ -237,7 +237,7 @@ namespace ESP32AIControl.UWP
                         if (widget.Type == "VALUE" || widget.Type == "STATUS")
                             _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
                 }
-            var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices);
+            var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
             if (triggered.Count > 0) _ = ExecuteScenariosAsync(triggered);
             var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
             if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
@@ -1578,7 +1578,7 @@ namespace ESP32AIControl.UWP
             _delayedCommandTickRunning = true;
             try
             {
-                var scheduledScenarios = _scenarioStore.Evaluate(_dashboardSnapshot.Devices);
+                var scheduledScenarios = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
                 if (scheduledScenarios.Count > 0)
                     await ExecuteScenariosAsync(scheduledScenarios);
 
