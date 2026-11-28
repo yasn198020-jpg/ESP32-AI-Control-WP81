@@ -501,7 +501,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var thresholdMatch = Regex.Match(text,
                 @"(?:выше|больше|превысит|достигнет|ниже|меньше|опустится)\s+(-?\d+(?:[.,]\d+)?)");
             if (!thresholdMatch.Success)
+            {
+                RememberUnresolvedSmartRule(text);
                 return Result(LocalCommandAction.CLARIFY, "Укажите порог условия, например: «если температура выше 25 градусов, открой форточку».");
+            }
 
             double threshold;
             if (!Double.TryParse(thresholdMatch.Groups[1].Value.Replace(',', '.'),
@@ -511,20 +514,29 @@ namespace ESP32AIControl.UWP.Core.Marfa
             string operatorText = ContainsAny(thresholdMatch.Value, "ниже", "меньше", "опустится") ? "<" : ">";
             var action = DetectAction(text);
             if (action == null)
+            {
+                RememberUnresolvedSmartRule(text);
                 return Result(LocalCommandAction.CLARIFY, "Укажите действие после условия: что Марфа должна включить, выключить, открыть или закрыть?");
+            }
 
             string sensorText = text.Substring(0, thresholdMatch.Index);
             var sensorResolution = analytical.ResolveSensor(sensorText, devices);
             if (sensorResolution.Candidate == null)
+            {
+                RememberUnresolvedSmartRule(text);
                 return Result(LocalCommandAction.CLARIFY,
                     sensorResolution.Clarification ?? "Уточните датчик, по которому проверять условие.");
+            }
 
             string targetText = (sensorText + " " +
                 text.Substring(thresholdMatch.Index + thresholdMatch.Length)).Trim();
             var targetResolution = analytical.ResolveControl(targetText, devices, action.Value);
             if (targetResolution.Candidate == null)
+            {
+                RememberUnresolvedSmartRule(text);
                 return Result(LocalCommandAction.CLARIFY,
                     targetResolution.Clarification ?? "Уточните устройство, которым управлять при выполнении условия.");
+            }
 
             var sensor = sensorResolution.Candidate;
             var target = targetResolution.Candidate;
@@ -557,6 +569,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 ActionItems = new List<LocalCommandActionItem> { item },
                 ScenarioPlan = plan
             };
+        }
+
+        private void RememberUnresolvedSmartRule(string text)
+        {
+            pending.Clear();
+            pending.Add(new Pending {
+                OriginalText = text,
+                Kind = LocalCommandAction.SMART_RULE,
+                Action = DetectAction(text),
+                Candidates = new List<Candidate>()
+            });
+            dialog.SetPending(text);
         }
 
         private static long ParseDurationMilliseconds(Match match)
