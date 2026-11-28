@@ -815,9 +815,19 @@ namespace ESP32AIControl.UWP.Core.Marfa
             string clean = Regex.Replace(title ?? "", @"(?i)\b(?:закрыта|закрыто|закрыт|открыта|открыто|открыт)\b", " ");
             clean = Regex.Replace(clean, @"\s+", " ").Trim();
             if (clean.Length == 0) clean = title ?? "объект";
-            string baseText = count > 1 ? action.Reply + ": выполняю " + count + " элементов" : action.Reply + ": " + clean;
+            string baseText = count > 1 ? action.Reply + ": выполняю " + count + " " + RussianItemForm(count) : action.Reply + ": " + clean;
             return delay > 0 ? baseText + " через " + FormatDelay(delay) : baseText;
         }
+        private static string RussianItemForm(int count)
+        {
+            int value = Math.Abs(count) % 100;
+            if (value >= 11 && value <= 14) return "элементов";
+            value %= 10;
+            if (value == 1) return "элемент";
+            if (value >= 2 && value <= 4) return "элемента";
+            return "элементов";
+        }
+
         private static string FormatDelay(long ms)
         {
             long minutes = Math.Max(1, ms / 60000), hours = minutes / 60, rest = minutes % 60;
