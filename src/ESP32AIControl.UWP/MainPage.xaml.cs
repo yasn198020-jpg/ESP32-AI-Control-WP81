@@ -1688,6 +1688,9 @@ namespace ESP32AIControl.UWP
                 var scheduledScenarios = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
                 if (scheduledScenarios.Count > 0)
                     await ExecuteScenariosAsync(scheduledScenarios);
+                var scenarioDeviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
+                if (scenarioDeviations.Count > 0)
+                    await ExecuteScenarioDeviationsAsync(scenarioDeviations);
 
                 foreach (var command in _delayedCommandStore.GetAll().Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).ToList())
                 {
