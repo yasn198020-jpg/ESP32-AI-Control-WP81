@@ -285,7 +285,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var device = devices.FirstOrDefault(x => Same(x.Id, targetDeviceId));
             var modes = device == null ? new List<MarfaWidgetState>() :
-                device.Widgets.Where(w => IsControllable(w) && IsModeWidget(w)).ToList();
+                (device.Widgets ?? new List<MarfaWidgetState>()).Where(w => IsControllable(w) && IsModeWidget(w)).ToList();
             if (modes.Count != 1) return null;
             var mode = modes[0];
 
