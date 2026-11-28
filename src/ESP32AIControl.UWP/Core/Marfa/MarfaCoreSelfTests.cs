@@ -73,6 +73,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Action == LocalCommandAction.READ_VALUE && result.WidgetId == "t2" &&
                     result.Reply.Contains("26"), "value question did not resolve");
             }, ref passed, ref failed);
+            Case(output, "Parses spoken Russian absolute clock time", () =>
+            {
+                var devices = DoorDevices();
+                var result = new MarfaCommandEngine().Parse("открой дверь в двадцать один час", devices);
+                Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs > 0 &&
+                    result.DelayMs <= 24L * 60L * 60L * 1000L, "spoken absolute time was not converted to a delay");
+            }, ref passed, ref failed);
             Case(output, "Ambiguous door clarification keeps the action", () =>
             {
                 var devices = DoorDevices();
