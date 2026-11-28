@@ -2055,6 +2055,14 @@ namespace ESP32AIControl.UWP
                 AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                 MinHeight = 75
             };
+            var editingScenario = String.IsNullOrWhiteSpace(_editingMarfaScenarioId) ? null :
+                _marfaScenarioStore.GetAll().FirstOrDefault(x => x.Id == _editingMarfaScenarioId);
+            if (editingScenario != null)
+            {
+                title.Text = editingScenario.Title;
+                source.Text = editingScenario.Source;
+                ids.Text = String.Join("\n", editingScenario.SensorIds ?? new List<string>());
+            }
             var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             var import = new Button { Content = "Загрузить JSON IoTManager", MinHeight = 44 };
             import.Click += async (s, e) =>
@@ -2099,9 +2107,11 @@ namespace ESP32AIControl.UWP
                     return;
                 }
                 _marfaScenarioStore.Save(new StoredDeviceScenario {
-                    Id = Guid.NewGuid().ToString("N"), Title = title.Text.Trim(),
-                    Source = source.Text.Trim(), SensorIds = sensorIds, Enabled = true
+                    Id = editingScenario == null ? Guid.NewGuid().ToString("N") : editingScenario.Id,
+                    Title = title.Text.Trim(), Source = source.Text.Trim(),
+                    SensorIds = sensorIds, Enabled = editingScenario == null || editingScenario.Enabled
                 });
+                _editingMarfaScenarioId = null;
                 message.Text = "Сценарий сохранён. Правил: " + model.Rules.Count +
                     ". ID: " + sensorIds.Count + ". Контроль отклонений включён.";
                 ShowMarfaDeviceScenarios();
@@ -2144,6 +2154,12 @@ namespace ESP32AIControl.UWP
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
                 var open = new Button { Content = "Открыть / проверить", Tag = item.Id };
                 open.Click += (s, e) => ShowMarfaScenarioDetails(Convert.ToString(((Button)s).Tag));
+                var edit = new Button { Content = "Изменить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
+                edit.Click += (s, e) =>
+                {
+                    _editingMarfaScenarioId = Convert.ToString(((Button)s).Tag);
+                    ShowMarfaDeviceScenarios();
+                };
                 var toggle = new Button { Content = item.Enabled ? "Выключить" : "Включить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
                 toggle.Click += (s, e) =>
                 {
@@ -2161,7 +2177,7 @@ namespace ESP32AIControl.UWP
                         ShowMarfaDeviceScenarios();
                     }
                 };
-                buttons.Children.Add(open); buttons.Children.Add(toggle); buttons.Children.Add(remove);
+                buttons.Children.Add(open); buttons.Children.Add(edit); buttons.Children.Add(toggle); buttons.Children.Add(remove);
                 cardBody.Children.Add(buttons);
                 root.Children.Add(new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 42, 44, 54)),
