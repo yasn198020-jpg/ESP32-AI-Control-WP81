@@ -970,8 +970,11 @@ namespace ESP32AIControl.UWP
         {
             var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var rawValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var onlineDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (devices != null)
                 foreach (var device in devices)
+                {
+                    if (device.Online) onlineDeviceIds.Add(device.Id);
                     foreach (var widget in device.Widgets)
                     {
                         rawValues[widget.Id] = widget.Value ?? "";
@@ -979,6 +982,7 @@ namespace ESP32AIControl.UWP
                         if (Double.TryParse(widget.Value, NumberStyles.Any, CultureInfo.InvariantCulture, out number))
                             values[widget.Id] = number;
                     }
+                }
 
             var triggered = new List<AutomationScenario>();
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -1026,7 +1030,8 @@ namespace ESP32AIControl.UWP
                             stateChanged = true;
                         }
                         long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
-                        bool actionReady = !String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) || mqttAvailable;
+                        bool actionReady = !String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) ||
+                            (mqttAvailable && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId)));
                         if (!_durationFired.Contains(scenario.Id) && actionReady && now - started >= durationMs)
                         {
                             triggered.Add(Clone(scenario));
@@ -1037,8 +1042,9 @@ namespace ESP32AIControl.UWP
 
                     bool? match = EvaluateConditions(scenario.Conditions, values);
                     if (!match.HasValue) continue;
-                    if (match.Value && !mqttAvailable &&
-                        String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase))
+                    if (match.Value &&
+                        String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) &&
+                        (!mqttAvailable || !scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId))))
                         continue;
                     bool wasTrue;
                     bool hadEdge = _edges.TryGetValue(scenario.Id, out wasTrue);
