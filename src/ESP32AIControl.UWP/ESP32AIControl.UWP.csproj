@@ -75,6 +75,7 @@
     <Compile Include="Core\\Marfa\\StoredScenarioMonitor.cs" />
     <Compile Include="Core\\Marfa\\IoTManagerJsonImporter.cs" />
     <Compile Include="Core\\Marfa\\DeviceScenarioModelFormatter.cs" />
+    <Compile Include="Core\\Marfa\\MarfaScenarioSelfTests.cs" />
     <ApplicationDefinition Include="App.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></ApplicationDefinition>
     <Page Include="MainPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
