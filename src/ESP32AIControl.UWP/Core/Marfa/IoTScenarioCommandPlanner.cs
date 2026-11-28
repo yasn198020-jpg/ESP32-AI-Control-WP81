@@ -197,7 +197,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     ValueMatches(a.Expression, effectiveDesiredValue, context)) ||
                 (rule.Condition.Identifiers.Contains(effectiveTargetId) &&
                     rule.Actions.Any(a => !Same(a.TargetId, effectiveTargetId)))).ToList();
-            if (relevantRules.Count == 0)
+            if (relevantRules.Count == 0 && reversePlanCandidates.Count == 0)
                 return new ScenarioCommandPlan { Actions = baseActions };
 
             var candidatePlans = new List<List<Requirement>>();
@@ -266,6 +266,116 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }).Concat(baseActions).GroupBy(Key).Select(x => x.First()).ToList();
 
             return new ScenarioCommandPlan { Actions = actions, Prerequisites = prerequisites };
+        }
+
+        private static ScenarioCommandPlan BuildModeFallbackPlan(
+            DeviceScenarioModel model,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved,
+            string targetWidgetId,
+            string desiredValue,
+            string targetDeviceId,
+            IList<LocalCommandActionItem> baseActions,
+            IList<MarfaDevice> devices)
+        {
+            var device = devices.FirstOrDefault(x => Same(x.Id, targetDeviceId));
+            var modes = device == null ? new List<MarfaWidgetState>() :
+                device.Widgets.Where(w => IsControllable(w) && IsModeWidget(w)).ToList();
+            if (modes.Count != 1) return null;
+            var mode = modes[0];
+
+            bool managed = model.Rules.Any(rule => rule.Actions.Any(action =>
+            {
+                Tuple<MarfaDevice, MarfaWidgetState> actuator;
+                if (!resolved.TryGetValue(action.TargetId, out actuator) ||
+                    !Same(actuator.Item1.Id, targetDeviceId) ||
+                    !IsActuatorAction(action, desiredValue, resolved)) return false;
+                string stateCondition = FindEquality(rule.Condition.Expression, targetWidgetId);
+                bool stateWritten = rule.Actions.Any(stateAction =>
+                    Same(stateAction.TargetId, targetWidgetId) &&
+                    Equivalent(LiteralText(stateAction.Expression), desiredValue));
+                bool stateMatches = stateCondition != null && Equivalent(stateCondition, desiredValue);
+                return stateMatches || stateWritten;
+            }));
+            if (!managed) return null;
+
+            var actions = new List<LocalCommandActionItem>();
+            var prerequisites = new List<ScenarioPrerequisite>();
+            if (!Equivalent(mode.Value, "1"))
+            {
+                actions.Add(new LocalCommandActionItem { DeviceId = targetDeviceId, WidgetId = mode.Id, Value = "1" });
+                prerequisites.Add(new ScenarioPrerequisite {
+                    DeviceId = targetDeviceId, WidgetId = mode.Id, Value = "1",
+                    Reason = "Переключить «" + (mode.Title ?? mode.Id) + "» в ручной режим"
+                });
+            }
+            actions.AddRange(baseActions);
+            return new ScenarioCommandPlan {
+                Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
+                Prerequisites = prerequisites
+            };
+        }
+
+        private static IList<List<Requirement>> BuildReverseActuatorPlans(
+            DeviceScenarioModel model,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved,
+            string targetWidgetId,
+            string desiredValue,
+            string targetDeviceId,
+            IoTScenarioEvaluationContext context)
+        {
+            var result = new List<List<Requirement>>();
+            string targetDesired = Normalize(desiredValue);
+            if (targetDesired != "0" && targetDesired != "1") return result;
+            foreach (var rule in model.Rules)
+            foreach (var action in rule.Actions)
+            {
+                if (!IsActuatorAction(action, targetDesired, resolved)) continue;
+                Tuple<MarfaDevice, MarfaWidgetState> actuator;
+                if (!resolved.TryGetValue(action.TargetId, out actuator) ||
+                    !Same(actuator.Item1.Id, targetDeviceId)) continue;
+                string targetCondition = FindEquality(rule.Condition.Expression, targetWidgetId);
+                if (targetCondition == null || !Equivalent(targetCondition, targetDesired)) continue;
+
+                var branchCondition = RemoveEquality(rule.Condition.Expression, targetWidgetId);
+                var candidates = Derive(branchCondition, context, resolved);
+                bool branchAlreadyActive = IoTScenarioEvaluator.IsTruthy(
+                    IoTScenarioEvaluator.Evaluate(branchCondition, context));
+                foreach (var candidate in candidates)
+                {
+                    var filtered = candidate.Where(requirement =>
+                    {
+                        Tuple<MarfaDevice, MarfaWidgetState> entry;
+                        return resolved.TryGetValue(requirement.WidgetId, out entry) &&
+                            IsControllable(entry.Item2) &&
+                            !Equivalent(entry.Item2.Value, requirement.Value);
+                    }).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                      .Select(x => x.First()).ToList();
+                    if (filtered.Count > 0 || branchAlreadyActive) result.Add(filtered);
+                }
+            }
+            return result;
+        }
+
+        private static bool IsActuatorAction(
+            DeviceScenarioAction action,
+            string desiredValue,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved)
+        {
+            if (action == null || !Equivalent(LiteralText(action.Expression), "1")) return false;
+            Tuple<MarfaDevice, MarfaWidgetState> entry;
+            return resolved.TryGetValue(action.TargetId, out entry) && IsActuatorWidget(entry.Item2, desiredValue);
+        }
+
+        private static List<Requirement> ChooseUniquePlan(IList<List<Requirement>> candidates)
+        {
+            if (candidates == null || candidates.Count == 0) return null;
+            var unique = candidates.Select(candidate => candidate
+                    .GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.First()).OrderBy(x => x.WidgetId, StringComparer.OrdinalIgnoreCase).ToList())
+                .GroupBy(PlanKey, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            int minCount = unique.Min(x => x.Count);
+            var best = unique.Where(x => x.Count == minCount).ToList();
+            return best.Count == 1 ? best[0] : null;
         }
 
         private static Tuple<string, string> ResolveLogicalTargetFromActuator(
