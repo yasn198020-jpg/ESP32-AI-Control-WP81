@@ -236,6 +236,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     unresolved.Add(group);
                     continue;
                 }
+                if (group.Kind == LocalCommandAction.SMART_RULE &&
+                    selected.Any(candidate => devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
+                        .Count(w => Same(w.Id, candidate.Widget.Id)) != 1))
+                {
+                    pending.Clear();
+                    pendingResolvedResults.Clear();
+                    dialog.ClearPending();
+                    return Result(LocalCommandAction.NOT_FOUND,
+                        "Нельзя создать правило: ID одного из переключателей повторяется на нескольких ESP. Сначала назначьте уникальные ID.");
+                }
 
                 if (group.Kind == LocalCommandAction.READ_VALUE)
                 {
