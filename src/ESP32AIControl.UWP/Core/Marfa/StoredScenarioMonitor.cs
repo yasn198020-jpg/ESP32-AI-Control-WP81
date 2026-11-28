@@ -107,11 +107,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     var model = compiled.Model;
                     var ids = compiled.Ids;
                     var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    bool inventoryReady = true;
                     foreach (var id in ids)
                     {
                         var matches = all.Where(x => String.Equals(x.Widget.Id, id, StringComparison.OrdinalIgnoreCase)).ToList();
-                        if (matches.Count == 1) variables[id] = matches[0].Widget.Value ?? "";
+                        if (matches.Count != 1 || !matches[0].Device.Online)
+                        {
+                            inventoryReady = false;
+                            break;
+                        }
+                        variables[id] = matches[0].Widget.Value ?? "";
                     }
+                    if (!inventoryReady) continue;
                     var context = new IoTScenarioEvaluationContext { Variables = variables };
 
                     foreach (var rule in model.Rules)
@@ -122,7 +129,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         foreach (var action in rule.Actions)
                         {
                             var targets = all.Where(x => String.Equals(x.Widget.Id, action.TargetId, StringComparison.OrdinalIgnoreCase)).ToList();
-                            if (targets.Count != 1) continue;
+                            if (targets.Count != 1 || !targets[0].Device.Online) continue;
                             var expected = ComparableText(IoTScenarioEvaluator.Evaluate(action.Expression, context));
                             if (expected == null) continue;
                             string actual = (targets[0].Widget.Value ?? "").Trim();
