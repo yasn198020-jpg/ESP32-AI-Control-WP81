@@ -623,6 +623,18 @@ namespace ESP32AIControl.UWP
                     Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = row
                 });
             }
+            root.Children.Add(new TextBlock { Text = "Текущие отклонения сценариев", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) });
+            var deviations = _marfaScenarioMonitor.Snapshot();
+            if (deviations.Count == 0)
+                root.Children.Add(new TextBlock { Text = "По сохранённым DSL-сценариям отклонений не обнаружено.", TextWrapping = TextWrapping.Wrap });
+            foreach (var deviation in deviations)
+                root.Children.Add(new TextBlock {
+                    Text = deviation.Message,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 4, 0, 8),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 190, 110))
+                });
+
             var back = new Button { Content = "Назад к Марфе", Margin = new Thickness(0, 12, 0, 0) };
             back.Click += (sender, args) => ShowMarfa();
             root.Children.Add(back);
