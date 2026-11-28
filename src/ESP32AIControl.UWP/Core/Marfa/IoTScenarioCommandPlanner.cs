@@ -185,7 +185,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var modeFallbackPlan = BuildModeFallbackPlan(
                 selected.Model, resolved, effectiveTargetId, effectiveDesiredValue,
-                targetMatches[0].Device.Id, baseActions);
+                targetMatches[0].Device.Id, baseActions, devices);
             if (modeFallbackPlan != null) return modeFallbackPlan;
 
             var reversePlanCandidates = BuildReverseActuatorPlans(
