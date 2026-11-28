@@ -102,6 +102,7 @@
                         <StackPanel x:Name="DashboardHost"/>
                     </StackPanel>
                 </ScrollViewer>
+                <MediaElement x:Name="MarfaAudio" AutoPlay="False" Volume="1" Visibility="Collapsed"/>
             </Grid>
         </Grid>
 
