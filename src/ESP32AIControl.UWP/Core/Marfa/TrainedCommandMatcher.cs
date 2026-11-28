@@ -25,37 +25,30 @@ namespace ESP32AIControl.UWP.Core.Marfa
             foreach (var command in commands)
                 if ((command.Variants ?? new List<string>()).Any(v => Normalize(v) == normalized) || Normalize(command.Phrase) == normalized)
                     if (Normalize(command.Phrase).Length > 0) exactKeys.Add(Normalize(command.Phrase));
-            if (exactKeys.Count == 1) return commands.Where(c => exactKeys.Contains(Normalize(c.Phrase))).ToList();
-            if (exactKeys.Count > 1) return new List<TrainedVoiceCommand>();
+            if (exactKeys.Count > 0) return commands.Where(c => exactKeys.Contains(Normalize(c.Phrase))).ToList();
 
-            var contained = new Dictionary<string, int>();
+            var containedKeys = new HashSet<string>();
             foreach (var group in commands.GroupBy(c => Normalize(c.Phrase)))
-            {
-                int specificity = (group.SelectMany(c => c.Variants ?? new List<string>()).Select(Normalize)
-                    .Where(v => v.Length > 0 && ContainsPhrase(normalized, v)).Select(v => v.Length).DefaultIfEmpty(0).Max());
-                if (specificity > 0) contained[group.Key] = specificity;
-            }
-            if (contained.Count > 0)
-            {
-                int best = contained.Values.Max();
-                var keys = new HashSet<string>(contained.Where(x => x.Value == best).Select(x => x.Key));
-                return keys.Count == 1 ? commands.Where(c => keys.Contains(Normalize(c.Phrase))).ToList() : new List<TrainedVoiceCommand>();
-            }
+                if (group.SelectMany(c => c.Variants ?? new List<string>())
+                    .Any(variant => {
+                        string value = Normalize(variant);
+                        return value.Length > 0 && ContainsPhrase(normalized, value);
+                    }))
+                    containedKeys.Add(group.Key);
+            if (containedKeys.Count > 0)
+                return commands.Where(c => containedKeys.Contains(Normalize(c.Phrase))).ToList();
 
-            var partial = new Dictionary<string, double>();
-            foreach (var group in commands.GroupBy(c => Normalize(c.Phrase)))
-            {
-                var scores = group.SelectMany(c => c.Variants ?? new List<string>()).Select(Normalize)
-                    .Where(v => v.Length > 0 && PhraseWordsContainedInText(normalized, v))
-                    .Select(v => SimilarityAgainstText(normalized, v)).ToList();
-                if (scores.Count > 0) partial[group.Key] = scores.Max();
-            }
-            if (partial.Count > 0)
-            {
-                double best = partial.Values.Max();
-                var keys = new HashSet<string>(partial.Where(x => x.Value >= best - 0.04).Select(x => x.Key));
-                return keys.Count == 1 ? commands.Where(c => keys.Contains(Normalize(c.Phrase))).ToList() : new List<TrainedVoiceCommand>();
-            }
+            var partial = commands.GroupBy(c => Normalize(c.Phrase))
+                .Select(group => new {
+                    Key = group.Key,
+                    Score = group.SelectMany(c => c.Variants ?? new List<string>())
+                        .Select(Normalize).Where(v => v.Length > 0 && PhraseWordsContainedInText(normalized, v))
+                        .Select(v => SimilarityAgainstText(normalized, v)).DefaultIfEmpty(0.0).Max()
+                })
+                .Where(x => x.Score > 0)
+                .OrderByDescending(x => x.Score).FirstOrDefault();
+            if (partial != null)
+                return commands.Where(c => Normalize(c.Phrase) == partial.Key).ToList();
 
             var candidates = new Dictionary<string, double>();
             foreach (var group in commands.GroupBy(c => Normalize(c.Phrase)))
@@ -71,7 +64,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (candidates.Count == 0) return new List<TrainedVoiceCommand>();
             double bestScore = candidates.Values.Max();
             var bestGroups = new HashSet<string>(candidates.Where(x => x.Value >= bestScore - 0.04).Select(x => x.Key));
-            return bestGroups.Count == 1 ? commands.Where(c => bestGroups.Contains(Normalize(c.Phrase))).ToList() : new List<TrainedVoiceCommand>();
+            return commands.Where(c => bestGroups.Contains(Normalize(c.Phrase))).ToList();
         }
 
         private static bool ContainsPhrase(string text, string phrase)
