@@ -146,6 +146,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
             foreach (var pair in resolved) variables[pair.Key] = pair.Value.Item2.Value ?? "";
             var context = new IoTScenarioEvaluationContext { Variables = variables };
 
+            var manualModePlan = BuildLinkedManualModePlan(
+                selected.Model, resolved, effectiveTargetId, effectiveDesiredValue,
+                targetMatches[0].Device.Id, baseActions);
+            if (manualModePlan != null) return manualModePlan;
+
             var relevantRules = selected.Model.Rules.Where(rule =>
                 rule.Actions.Any(a => Same(a.TargetId, effectiveTargetId) &&
                     ValueMatches(a.Expression, effectiveDesiredValue, context))).ToList();
@@ -155,10 +160,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var candidatePlans = new List<List<Requirement>>();
             foreach (var rule in relevantRules)
             {
-                var modeRequirement = FindAutomaticModeRequirement(rule.Condition.Expression, resolved);
+                var condition = RemoveEquality(rule.Condition.Expression, effectiveTargetId);
+                var modeRequirement = FindAutomaticModeRequirement(condition, resolved);
                 if (modeRequirement != null &&
                     Same(resolved[modeRequirement.WidgetId].Item1.Id, targetMatches[0].Device.Id) &&
-                    IsOnlyModeGate(rule.Condition.Expression, modeRequirement.WidgetId))
+                    IsOnlyModeGate(condition, modeRequirement.WidgetId))
                 {
                     var currentMode = resolved[modeRequirement.WidgetId].Item2.Value;
                     candidatePlans.Add(Equivalent(currentMode, "1")
@@ -167,18 +173,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     continue;
                 }
 
-                if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(rule.Condition.Expression, context)))
+                if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(condition, context)))
                 {
                     candidatePlans.Add(new List<Requirement>());
                     continue;
                 }
 
-                foreach (var candidate in Derive(rule.Condition.Expression, context, resolved))
+                foreach (var candidate in Derive(condition, context, resolved))
                 {
                     var simulated = new Dictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
                     foreach (var requirement in candidate) simulated[requirement.WidgetId] = requirement.Value;
                     var after = new IoTScenarioEvaluationContext { Variables = simulated };
-                    if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(rule.Condition.Expression, after)))
+                    if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(condition, after)))
                         candidatePlans.Add(candidate);
                 }
             }
@@ -219,6 +225,118 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }).Concat(baseActions).GroupBy(Key).Select(x => x.First()).ToList();
 
             return new ScenarioCommandPlan { Actions = actions, Prerequisites = prerequisites };
+        }
+
+        private static ScenarioCommandPlan BuildLinkedManualModePlan(
+            DeviceScenarioModel model,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved,
+            string targetWidgetId,
+            string desiredValue,
+            string targetDeviceId,
+            IList<LocalCommandActionItem> baseActions)
+        {
+            if (model == null || (desiredValue != "0" && desiredValue != "1")) return null;
+            var modeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var actuatorRule in model.Rules)
+            {
+                bool stateLinked = Same(FindEquality(actuatorRule.Condition.Expression, targetWidgetId), desiredValue) ||
+                    actuatorRule.Actions.Any(a => Same(a.TargetId, targetWidgetId) &&
+                        Equivalent(EvaluateText(a.Expression, new IoTScenarioEvaluationContext()), desiredValue));
+                if (!stateLinked) continue;
+
+                foreach (var actuatorAction in actuatorRule.Actions)
+                {
+                    Tuple<MarfaDevice, MarfaWidgetState> actuator;
+                    if (!resolved.TryGetValue(actuatorAction.TargetId, out actuator) ||
+                        !Same(actuator.Item1.Id, targetDeviceId) ||
+                        !IsActuatorWidget(actuator.Item2, desiredValue) ||
+                        !Equivalent(EvaluateText(actuatorAction.Expression, new IoTScenarioEvaluationContext()), "1"))
+                        continue;
+
+                    foreach (var mode in resolved)
+                    {
+                        if (!Same(mode.Value.Item1.Id, targetDeviceId) || !IsModeWidget(mode.Value.Item2) ||
+                            !IsControllable(mode.Value.Item2)) continue;
+
+                        bool linkedManualRule = model.Rules.Any(manualRule =>
+                            Same(FindEquality(manualRule.Condition.Expression, mode.Key), "1") &&
+                            manualRule.Actions.Any(a =>
+                                Same(a.TargetId, targetWidgetId) ||
+                                actuatorRule.Condition.Identifiers.Contains(a.TargetId)));
+                        if (linkedManualRule) modeIds.Add(mode.Key);
+                    }
+                }
+            }
+
+            if (modeIds.Count == 0) return null;
+            if (modeIds.Count > 1)
+                return new ScenarioCommandPlan { Actions = baseActions.ToList(),
+                    BlockedReason = "В сценарии найдено несколько связанных переключателей ручного режима." };
+
+            string modeId = modeIds.Single();
+            var modeEntry = resolved[modeId];
+            var prerequisites = new List<ScenarioPrerequisite>();
+            var actions = new List<LocalCommandActionItem>();
+            if (!Equivalent(modeEntry.Item2.Value, "1"))
+            {
+                prerequisites.Add(new ScenarioPrerequisite {
+                    DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1",
+                    Reason = "Переключить «" + (modeEntry.Item2.Title ?? modeId) + "» в ручной режим"
+                });
+                actions.Add(new LocalCommandActionItem { DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1" });
+            }
+            actions.AddRange(baseActions);
+            MarfaCoreDiagnostics.Log("MARFA manual-mode scenario plan: " + modeId + "=1 -> " + targetWidgetId + "=" + desiredValue);
+            return new ScenarioCommandPlan {
+                Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
+                Prerequisites = prerequisites
+            };
+        }
+
+        private static bool IsModeWidget(MarfaWidgetState widget)
+        {
+            string value = ((widget == null ? "" : widget.Id) + " " + (widget == null ? "" : widget.Title)).ToLowerInvariant();
+            return value.Contains("режим") || value.Contains("автомат") || value.Contains("ручн") || value.Contains("mode");
+        }
+
+        private static IoTExpr RemoveEquality(IoTExpr expression, string widgetId)
+        {
+            var truth = new IoTExpr.NumberLiteral(1.0);
+            Func<IoTExpr, bool> isTargetEquality = e =>
+            {
+                var b = e as IoTExpr.Binary;
+                if (b == null || b.Operator != "==") return false;
+                var left = b.Left as IoTExpr.Variable;
+                var right = b.Right as IoTExpr.Variable;
+                return (left != null && Same(left.Name, widgetId) && EvaluateText(b.Right, new IoTScenarioEvaluationContext()) != null) ||
+                    (right != null && Same(right.Name, widgetId) && EvaluateText(b.Left, new IoTScenarioEvaluationContext()) != null);
+            };
+            Func<IoTExpr, Tuple<IoTExpr, bool>> transform = null;
+            transform = e =>
+            {
+                if (isTargetEquality(e)) return Tuple.Create((IoTExpr)truth, true);
+                var b = e as IoTExpr.Binary;
+                if (b != null)
+                {
+                    var left = transform(b.Left);
+                    var right = transform(b.Right);
+                    IoTExpr rewritten = new IoTExpr.Binary(b.Operator, left.Item1, right.Item1);
+                    if (b.Operator == "&")
+                    {
+                        if (left.Item2 && right.Item2) rewritten = truth;
+                        else if (left.Item2) rewritten = right.Item1;
+                        else if (right.Item2) rewritten = left.Item1;
+                        else if (left.Item1 is IoTExpr.NumberLiteral && ((IoTExpr.NumberLiteral)left.Item1).Value == 1) rewritten = right.Item1;
+                        else if (right.Item1 is IoTExpr.NumberLiteral && ((IoTExpr.NumberLiteral)right.Item1).Value == 1) rewritten = left.Item1;
+                    }
+                    else if (b.Operator == "|" && (left.Item2 || right.Item2)) rewritten = truth;
+                    return Tuple.Create(rewritten, left.Item2 || right.Item2);
+                }
+                var unary = e as IoTExpr.Unary;
+                if (unary != null) return Tuple.Create(e, false);
+                return Tuple.Create(e, false);
+            };
+            return transform(expression).Item1;
         }
 
         private static bool IsOnlyModeGate(IoTExpr expression, string widgetId)
