@@ -1938,7 +1938,7 @@ namespace ESP32AIControl.UWP
         {
             var dialog = new ContentDialog {
                 Title = "Очистить локальные данные?",
-                Content = "Будут удалены история телеметрии, отложенные команды и сценарии автоматизации. Настройки MQTT и голосовые команды останутся.",
+                Content = "Будут удалены история телеметрии, отложенные команды, сценарии автоматизации и сценарии Марфы. Настройки MQTT и голосовые команды останутся.",
                 PrimaryButtonText = "Очистить", CloseButtonText = "Отмена"
             };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
@@ -1947,6 +1947,7 @@ namespace ESP32AIControl.UWP
                 await _historyStore.ClearAsync();
                 foreach (var item in _delayedCommandStore.GetAll()) _delayedCommandStore.Remove(item.Id);
                 foreach (var item in _scenarioStore.GetAll()) _scenarioStore.Delete(item.Id);
+                foreach (var item in _marfaScenarioStore.GetAll()) _marfaScenarioStore.Delete(item.Id);
                 _udpDiscovery.Clear();
                 _diagnostics.Add("Settings", "Пользователь очистил историю, очередь отложенных команд, сценарии и список UDP-устройств.");
                 StatusText.Text = "История, отложенные команды и сценарии очищены.";
