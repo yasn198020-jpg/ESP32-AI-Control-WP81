@@ -17,6 +17,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
             public string WidgetId;
             public string Value;
         }
+        private sealed class WidgetEntry
+        {
+            public MarfaDevice Device;
+            public MarfaWidgetState Widget;
+        }
 
         private sealed class ChainResult
         {
@@ -69,7 +74,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return new ScenarioCommandPlan { Actions = baseActions, BlockedReason = "Не задан ID элемента команды." };
 
             var allWidgets = devices.SelectMany(d => (d.Widgets ?? new List<MarfaWidgetState>())
-                .Where(w => w != null).Select(w => new { Device = d, Widget = w })).ToList();
+                .Where(w => w != null).Select(w => new WidgetEntry { Device = d, Widget = w })).ToList();
             var targetMatches = allWidgets.Where(x => Same(x.Widget.Id, requested.WidgetId)).ToList();
             if (targetMatches.Count != 1)
                 return new ScenarioCommandPlan
@@ -231,6 +236,74 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }).Concat(baseActions).GroupBy(Key).Select(x => x.First()).ToList();
 
             return new ScenarioCommandPlan { Actions = actions, Prerequisites = prerequisites };
+        }
+
+        private static Tuple<string, string> ResolveLogicalTargetFromActuator(
+            string targetWidgetId,
+            string desiredValue,
+            IList<WidgetEntry> allWidgets,
+            IList<Tuple<StoredDeviceScenario, DeviceScenarioModel>> models)
+        {
+            string desired = Normalize(desiredValue);
+            if (desired != "0" && desired != "1") return null;
+            var byId = allWidgets.GroupBy(x => x.Widget.Id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+            List<WidgetEntry> requestedEntries;
+            if (!byId.TryGetValue(targetWidgetId, out requestedEntries) || requestedEntries.Count != 1) return null;
+
+            var direct = new List<Tuple<string, string>>();
+            foreach (var pair in models)
+            foreach (var rule in pair.Item2.Rules)
+            {
+                bool writesRequestedActuator = rule.Actions.Any(action =>
+                    Same(action.TargetId, targetWidgetId) &&
+                    Equivalent(LiteralText(action.Expression), desired));
+                if (!writesRequestedActuator) continue;
+                foreach (var stateAction in rule.Actions.Where(action => !Same(action.TargetId, targetWidgetId)))
+                {
+                    string stateValue = LiteralText(stateAction.Expression);
+                    if (stateValue == null || (!Equivalent(stateValue, "0") && !Equivalent(stateValue, "1"))) continue;
+                    List<WidgetEntry> entries;
+                    if (!byId.TryGetValue(stateAction.TargetId, out entries) || entries.Count != 1) continue;
+                    var widget = entries[0].Widget;
+                    if (!Same(entries[0].Device.Id, requestedEntries[0].Device.Id) ||
+                        !IsControllable(widget) ||
+                        FindEquality(rule.Condition.Expression, stateAction.TargetId) == null ||
+                        IsActuatorWidget(widget, stateValue)) continue;
+                    direct.Add(Tuple.Create(stateAction.TargetId, stateValue));
+                }
+            }
+            var uniqueDirect = direct.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First()).ToList();
+            if (uniqueDirect.Count == 1) return uniqueDirect[0];
+            if (uniqueDirect.Count > 1) return null;
+
+            string requestedTitle = (requestedEntries[0].Widget.Title ?? "").Trim();
+            if (requestedTitle.Length == 0) return null;
+            var graph = new List<Tuple<string, string>>();
+            foreach (var pair in models)
+            foreach (var rule in pair.Item2.Rules)
+            {
+                bool hasDesiredActuator = rule.Actions.Any(action =>
+                    !Same(action.TargetId, targetWidgetId) &&
+                    Equivalent(LiteralText(action.Expression), desired));
+                if (!hasDesiredActuator) continue;
+                foreach (var id in rule.Condition.Identifiers)
+                {
+                    if (Same(id, targetWidgetId)) continue;
+                    List<WidgetEntry> entries;
+                    if (!byId.TryGetValue(id, out entries) || entries.Count != 1) continue;
+                    var widget = entries[0].Widget;
+                    if (!Same(entries[0].Device.Id, requestedEntries[0].Device.Id) ||
+                        !IsControllable(widget) ||
+                        !String.Equals((widget.Title ?? "").Trim(), requestedTitle, StringComparison.OrdinalIgnoreCase) ||
+                        FindEquality(rule.Condition.Expression, id) == null) continue;
+                    graph.Add(Tuple.Create(id, desired));
+                }
+            }
+            var uniqueGraph = graph.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First()).ToList();
+            return uniqueGraph.Count == 1 ? uniqueGraph[0] : null;
         }
 
         private static ScenarioCommandPlan BuildLinkedManualModePlan(
