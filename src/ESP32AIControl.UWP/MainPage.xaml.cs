@@ -925,19 +925,25 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
+            var missingTarget = parsed.ActionItems.FirstOrDefault(action =>
+            {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
+                return device == null || !device.Widgets.Any(x => x.Id == action.WidgetId);
+            });
+            if (missingTarget != null)
+            {
+                output.Text += "\nНе найдено устройство или элемент " + missingTarget.WidgetId + ". Ничего не отправлено.";
+                return;
+            }
+
             if (parsed.DelayMs > 0)
             {
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 int queued = 0;
                 foreach (var action in parsed.ActionItems)
                 {
-                    var target = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
-                    var targetWidget = target == null ? null : target.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
-                    if (target == null || targetWidget == null)
-                    {
-                        output.Text += "\nНе найдено устройство или элемент " + action.WidgetId + ". Остальные команды не поставлены в очередь.";
-                        break;
-                    }
+                    var target = _dashboardSnapshot.Devices.First(x => x.Id == action.DeviceId);
+                    var targetWidget = target.Widgets.First(x => x.Id == action.WidgetId);
                     bool isPrerequisite = parsed.ScenarioPlan != null &&
                         parsed.ScenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
                             x.WidgetId == action.WidgetId && x.Value == action.Value);
@@ -963,13 +969,8 @@ namespace ESP32AIControl.UWP
             int sentCount = 0;
             foreach (var action in parsed.ActionItems)
             {
-                var target = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
-                var targetWidget = target == null ? null : target.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
-                if (target == null || targetWidget == null)
-                {
-                    output.Text += "\nНе найдено устройство или элемент " + action.WidgetId + ". Остальные команды остановлены.";
-                    break;
-                }
+                var target = _dashboardSnapshot.Devices.First(x => x.Id == action.DeviceId);
+                var targetWidget = target.Widgets.First(x => x.Id == action.WidgetId);
                 bool sent = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!sent)
                 {
