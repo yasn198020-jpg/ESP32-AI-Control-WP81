@@ -548,6 +548,7 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8)
             });
             string editingScenarioId = null;
+            bool editingScenarioEnabled = true;
             var save = new Button { Content = "Проверить и сохранить сценарий", MinHeight = 44 };
             save.Click += (sender, args) =>
             {
@@ -573,10 +574,11 @@ namespace ESP32AIControl.UWP
                     Title = title.Text.Trim(),
                     Source = source.Text,
                     SensorIds = model.Identifiers.ToList(),
-                    Enabled = true
+                    Enabled = editingScenarioEnabled
                 });
                 MarfaCoreDiagnostics.Log("MARFA DSL scenario saved: " + title.Text.Trim() + ", rules=" + model.Rules.Count);
                 editingScenarioId = null;
+                editingScenarioEnabled = true;
                 ShowDeviceScenarios();
                 StatusText.Text = "Сценарий сохранён. Правил: " + model.Rules.Count + ".";
             };
@@ -601,6 +603,7 @@ namespace ESP32AIControl.UWP
                 edit.Click += (sender, args) =>
                 {
                     editingScenarioId = scenarioId;
+                    editingScenarioEnabled = scenario.Enabled;
                     title.Text = scenario.Title;
                     source.Text = scenario.Source;
                     save.Content = "Проверить и обновить сценарий";
