@@ -599,6 +599,17 @@ namespace ESP32AIControl.UWP
                     Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 12,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
                 });
+                var scenarioParse = IoTScenarioParser.Parse(scenario.Source ?? "");
+                var scenarioModel = IoTScenarioSemanticAnalyzer.Analyze(scenarioParse);
+                row.Children.Add(new TextBlock {
+                    Text = IoTScenarioSemanticAnalyzer.Summary(scenarioModel),
+                    FontSize = 12, Margin = new Thickness(0, 5, 0, 2)
+                });
+                row.Children.Add(new TextBlock {
+                    Text = IoTScenarioSemanticAnalyzer.Tree(scenarioModel),
+                    TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
+                });
                 var edit = new Button { Content = "Изменить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 6, 0) };
                 edit.Click += (sender, args) =>
                 {
