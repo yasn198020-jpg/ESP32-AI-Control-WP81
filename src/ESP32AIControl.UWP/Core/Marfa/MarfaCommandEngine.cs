@@ -564,8 +564,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return CreateDurationRuleResult(chosen.Device, chosen.Widget, action, minutes);
             }
 
-            var thresholdMatch = Regex.Match(text,
-                @"(?:выше|больше|превысит|достигнет|ниже|меньше|опустится)\s+(-?\d+(?:[.,]\d+)?)");
+            var upperMatch = Regex.Match(text,
+                @"(?:стала?\s+|поднялась?\s+|станет?\s+)?(?:выше|больше|превысит|достигнет)\s*(-?\d+(?:[.,]\d+)?)");
+            var lowerMatch = Regex.Match(text,
+                @"(?:стала?\s+|опустилась?\s+|станет?\s+)?(?:ниже|меньше|опустится)\s*(-?\d+(?:[.,]\d+)?)");
+            var thresholdMatch = upperMatch.Success ? upperMatch : lowerMatch;
             if (!thresholdMatch.Success)
             {
                 RememberUnresolvedSmartRule(text);
@@ -577,16 +580,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 NumberStyles.Number, CultureInfo.InvariantCulture, out threshold))
                 return Result(LocalCommandAction.CLARIFY, "Не удалось разобрать числовой порог условия.");
 
-            string operatorText = ContainsAny(thresholdMatch.Value, "ниже", "меньше", "опустится") ? "<" : ">";
-            var action = DetectAction(text);
+            string operatorText = lowerMatch.Success && !upperMatch.Success ? "<" : ">";
+            string tail = text.Substring(Math.Min(text.Length, thresholdMatch.Index + thresholdMatch.Length));
+            tail = Regex.Replace(tail, @"^\s*(?:градусов?|градуса?|град)?\s*(?:тогда|то|и)?\s*", "");
+            tail = tail.Trim(' ', ',', '.', ':', ';', '-');
+            var action = DetectAction(tail) ?? DetectAction(text);
             if (action == null)
             {
                 RememberUnresolvedSmartRule(text);
                 return Result(LocalCommandAction.CLARIFY, "Укажите действие после условия: что Марфа должна включить, выключить, открыть или закрыть?");
             }
 
-            string sensorText = text.Substring(0, thresholdMatch.Index);
-            var sensorResolution = analytical.ResolveSensor(sensorText, devices);
+            var sensorResolution = analytical.ResolveSensor(text, devices);
             if (sensorResolution.Candidate == null)
             {
                 RememberUnresolvedSmartRule(text);
@@ -594,8 +599,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     sensorResolution.Clarification ?? "Уточните датчик, по которому проверять условие.");
             }
 
-            string targetText = (sensorText + " " +
-                text.Substring(thresholdMatch.Index + thresholdMatch.Length)).Trim();
+            string sensorText = text.Substring(0, thresholdMatch.Index);
+            string targetText = (sensorText + " " + tail).Trim();
             var targetResolution = analytical.ResolveControl(targetText, devices, action.Value);
             if (targetResolution.Candidate == null)
             {
