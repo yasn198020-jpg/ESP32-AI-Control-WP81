@@ -2282,8 +2282,10 @@ namespace ESP32AIControl.UWP
                 var snapshot = BuildMarfaDeviceSnapshot();
                 var testEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
                 var started = DateTimeOffset.UtcNow;
+                var candidateTrace = testEngine.DiagnoseControlResolution(diagnosticCommand.Text, snapshot);
                 var first = testEngine.Parse(diagnosticCommand.Text, snapshot);
                 var report = new StringBuilder();
+                report.AppendLine(candidateTrace);
                 report.AppendLine("КОМАНДА: " + diagnosticCommand.Text);
                 report.AppendLine("РЕЗУЛЬТАТ: " + first.Action);
                 report.AppendLine("ОТВЕТ: " + first.Reply);
