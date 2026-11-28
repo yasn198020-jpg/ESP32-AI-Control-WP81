@@ -103,18 +103,121 @@ namespace ESP32AIControl.UWP.Core.Marfa
         public IList<string> RefineControlCandidatesBeforeClarification(
             IList<string> candidateIds, string desiredValue, IList<MarfaDevice> devices)
         {
-            if (candidateIds == null || candidateIds.Count < 2 || store == null) return new List<string>();
-            var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var scenario in store.GetAll().Where(x => x.Enabled))
+            if (candidateIds == null || candidateIds.Count < 2 || store == null)
+                return candidateIds ?? new List<string>();
+            devices = devices ?? new List<MarfaDevice>();
+
+            var models = store.GetAll().Where(x => x.Enabled)
+                .Select(x => new { Stored = x, Parsed = IoTScenarioParser.Parse(x.Source ?? "") })
+                .Where(x => x.Parsed.Errors.Count == 0)
+                .Select(x => new { x.Stored, Model = IoTScenarioSemanticAnalyzer.Analyze(x.Parsed) })
+                .Where(x => x.Model.ParserErrors.Count == 0).ToList();
+            if (models.Count == 0) return candidateIds;
+
+            var actionTargets = new HashSet<string>(
+                models.SelectMany(x => x.Model.Rules).SelectMany(x => x.Actions).Select(x => x.TargetId),
+                StringComparer.OrdinalIgnoreCase);
+            var conditionIds = new HashSet<string>(
+                models.SelectMany(x => x.Model.Rules).SelectMany(x => x.Condition.Identifiers),
+                StringComparer.OrdinalIgnoreCase);
+            var stateIds = new HashSet<string>(actionTargets, StringComparer.OrdinalIgnoreCase);
+            stateIds.IntersectWith(conditionIds);
+            var controllableIds = new HashSet<string>(
+                devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
+                    .Where(IsControllable).Select(w => w.Id),
+                StringComparer.OrdinalIgnoreCase);
+            var shortlist = new HashSet<string>(candidateIds, StringComparer.OrdinalIgnoreCase);
+            var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var candidate in candidateIds)
             {
-                var parsed = IoTScenarioParser.Parse(scenario.Source);
-                if (parsed.Errors.Count > 0) continue;
-                var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
-                foreach (var id in scenario.SensorIds ?? new List<string>()) referenced.Add(id);
-                foreach (var id in model.Identifiers) referenced.Add(id);
+                bool referenced = models.Any(x => x.Model.Identifiers.Contains(candidate));
+                bool graphController = models.Any(x => x.Model.Rules.Any(rule =>
+                    Same(Normalize(FindEquality(rule.Condition.Expression, candidate)), Normalize(desiredValue)) &&
+                    rule.Actions.Any(action => !Same(action.TargetId, candidate) && stateIds.Contains(action.TargetId))));
+                if (referenced && !actionTargets.Contains(candidate) && !graphController)
+                {
+                    removed.Add(candidate);
+                    continue;
+                }
+
+                bool graphActuator = models.Any(x => x.Model.Rules.Any(rule =>
+                    rule.Actions.Any(action => Same(action.TargetId, candidate)) &&
+                    shortlist.Any(logicalId => !Same(logicalId, candidate) &&
+                        controllableIds.Contains(logicalId) &&
+                        Same(Normalize(FindEquality(rule.Condition.Expression, logicalId)), Normalize(desiredValue)))));
+                if (graphActuator) removed.Add(candidate);
             }
-            var matches = candidateIds.Where(id => referenced.Contains(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            return matches.Count == 1 ? matches : new List<string>();
+
+            var refined = candidateIds.Where(x => !removed.Contains(x)).ToList();
+            if (refined.Count == 0) refined = candidateIds.ToList();
+
+            foreach (var candidate in refined)
+            {
+                var match = devices.SelectMany(d => (d.Widgets ?? new List<MarfaWidgetState>())
+                    .Where(w => Same(w.Id, candidate)).Select(w => new { Device = d, Widget = w })).ToList();
+                if (match.Count != 1) continue;
+                var action = new LocalCommandActionItem {
+                    DeviceId = match[0].Device.Id, WidgetId = candidate, Value = desiredValue
+                };
+                var plan = IoTScenarioCommandPlanner.Plan(new List<LocalCommandActionItem> { action }, devices, store.GetAll());
+                MarfaCoreDiagnostics.Log("MARFA pre-clarify scenario candidate=" + candidate +
+                    " actions=" + String.Join(",", (plan.Actions ?? new List<LocalCommandActionItem>()).Select(x => x.WidgetId + "=" + x.Value)) +
+                    " prerequisites=" + String.Join(",", (plan.Prerequisites ?? new List<ScenarioPrerequisite>()).Select(x => x.WidgetId + "=" + x.Value)) +
+                    " blocked=" + (plan.BlockedReason ?? ""));
+            }
+
+            MarfaCoreDiagnostics.Log("MARFA scenario candidate roles: actionTargets=" + actionTargets.Count +
+                " conditionIds=" + conditionIds.Count + " stateIds=" + stateIds.Count +
+                " removed=" + String.Join(",", removed));
+            return refined;
+        }
+
+        private static bool IsControllable(MarfaWidgetState widget)
+        {
+            return widget != null && (widget.Type == MarfaWidgetType.TOGGLE ||
+                widget.Type == MarfaWidgetType.BUTTON || widget.Type == MarfaWidgetType.INPUT);
+        }
+
+        private static string FindEquality(IoTExpr expression, string widgetId)
+        {
+            var binary = expression as IoTExpr.Binary;
+            if (binary != null)
+            {
+                if (binary.Operator == "==")
+                {
+                    var left = binary.Left as IoTExpr.Variable;
+                    var right = binary.Right as IoTExpr.Variable;
+                    if (left != null && Same(left.Name, widgetId)) return Literal(binary.Right);
+                    if (right != null && Same(right.Name, widgetId)) return Literal(binary.Left);
+                }
+                return FindEquality(binary.Left, widgetId) ?? FindEquality(binary.Right, widgetId);
+            }
+            var unary = expression as IoTExpr.Unary;
+            return unary == null ? null : FindEquality(unary.Expression, widgetId);
+        }
+
+        private static string Literal(IoTExpr expression)
+        {
+            var number = expression as IoTExpr.NumberLiteral;
+            if (number != null) return number.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var text = expression as IoTExpr.StringLiteral;
+            return text == null ? null : text.Value;
+        }
+
+        private static string Normalize(string value)
+        {
+            double number;
+            string text = (value ?? "").Trim().Replace(',', '.');
+            if (Double.TryParse(text, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out number))
+                return number.ToString("0.################", System.Globalization.CultureInfo.InvariantCulture);
+            return text.ToLowerInvariant();
+        }
+
+        private static bool Same(string left, string right)
+        {
+            return String.Equals(left ?? "", right ?? "", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
