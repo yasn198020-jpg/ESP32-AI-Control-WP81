@@ -270,6 +270,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     lastAction = group.Action;
                     lastControlCandidates = selected;
                 }
+                else if (group.Kind == LocalCommandAction.SMART_RULE && group.Action != null && group.DurationMinutes.HasValue)
+                {
+                    foreach (var candidate in selected)
+                        resolvedNow.Add(CreateDurationRuleResult(candidate.Device, candidate.Widget, group.Action, group.DurationMinutes.Value));
+                }
             }
 
             if (unresolved.Any(x => x.Candidates == null || x.Candidates.Count == 0))
@@ -335,6 +340,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var first = reads[0];
                 first.Reply = String.Join("; ", reads.Select(x => x.Reply));
                 first.SubResults = reads;
+                return first;
+            }
+            var rules = results.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList();
+            if (rules.Count == results.Count)
+            {
+                var first = rules[0];
+                first.Reply = rules.Count == 1 ? first.Reply :
+                    "Поняла: создам " + rules.Count + " отдельных правила — " +
+                    String.Join("; ", rules.Select(x => x.Reply.Replace("Поняла правило: ", "")));
+                first.SubResults = rules;
                 return first;
             }
             var firstResult = results[0];
