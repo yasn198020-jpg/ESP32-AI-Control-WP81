@@ -794,6 +794,9 @@ namespace ESP32AIControl.UWP
         public string Value { get; set; }
         public long ExecuteAtUnixMs { get; set; }
         public long CreatedAtUnixMs { get; set; }
+        // Serialized prerequisite snapshot for a delayed logical command.
+        // The target command is held until live telemetry confirms every prerequisite.
+        public string ScenarioPrerequisitesJson { get; set; }
     }
 
     public sealed class DelayedCommandStore
