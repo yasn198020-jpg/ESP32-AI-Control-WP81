@@ -181,7 +181,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     continue;
                 }
 
-                bool graphActuator = models.Any(x => x.Model.Rules.Any(rule =>
+                bool graphActuator = models.Any(x => x.Item2.Rules.Any(rule =>
                     rule.Actions.Any(action => Same(action.TargetId, candidate)) &&
                     shortlist.Any(logicalId => !Same(logicalId, candidate) &&
                         controllableIds.Contains(logicalId) &&
