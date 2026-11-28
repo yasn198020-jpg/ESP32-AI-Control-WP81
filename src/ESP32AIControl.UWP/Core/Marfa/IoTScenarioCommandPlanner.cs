@@ -111,13 +111,44 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (found.Count == 1) resolved[id] = Tuple.Create(found[0].Device, found[0].Widget);
             }
 
+            string effectiveTargetId = requested.WidgetId;
+            string effectiveDesiredValue = requested.Value ?? "1";
+            var reverseCandidates = selected.Model.Rules.SelectMany(rule =>
+            {
+                bool writesRequestedActuator = rule.Actions.Any(a =>
+                    Same(a.TargetId, requested.WidgetId) && ValueMatches(a.Expression, requested.Value, new IoTScenarioEvaluationContext()));
+                if (!writesRequestedActuator) return new List<Tuple<string, string>>();
+                return rule.Actions.Where(a => !Same(a.TargetId, requested.WidgetId))
+                    .Select(a => new { Action = a, Value = EvaluateText(a.Expression, new IoTScenarioEvaluationContext()) })
+                    .Where(x => x.Value != null && (Equivalent(x.Value, "0") || Equivalent(x.Value, "1")))
+                    .Where(x => FindEquality(rule.Condition.Expression, x.Action.TargetId) != null)
+                    .Where(x => resolved.ContainsKey(x.Action.TargetId) &&
+                        Same(resolved[x.Action.TargetId].Item1.Id, targetMatches[0].Device.Id) &&
+                        IsControllable(resolved[x.Action.TargetId].Item2) &&
+                        !IsActuatorWidget(resolved[x.Action.TargetId].Item2, x.Value))
+                    .Select(x => Tuple.Create(x.Action.TargetId, x.Value)).ToList();
+            }).Distinct().ToList();
+
+            if (reverseCandidates.Count == 1)
+            {
+                effectiveTargetId = reverseCandidates[0].Item1;
+                effectiveDesiredValue = reverseCandidates[0].Item2;
+                var logical = resolved[effectiveTargetId];
+                baseActions = new List<LocalCommandActionItem>
+                {
+                    new LocalCommandActionItem { DeviceId = logical.Item1.Id, WidgetId = effectiveTargetId, Value = effectiveDesiredValue }
+                };
+                MarfaCoreDiagnostics.Log("MARFA scenario reverse-resolved actuator " + requested.WidgetId +
+                    " to logical state " + effectiveTargetId + "=" + effectiveDesiredValue);
+            }
+
             var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var pair in resolved) variables[pair.Key] = pair.Value.Item2.Value ?? "";
             var context = new IoTScenarioEvaluationContext { Variables = variables };
 
             var relevantRules = selected.Model.Rules.Where(rule =>
-                rule.Actions.Any(a => Same(a.TargetId, requested.WidgetId) &&
-                    ValueMatches(a.Expression, requested.Value, context))).ToList();
+                rule.Actions.Any(a => Same(a.TargetId, effectiveTargetId) &&
+                    ValueMatches(a.Expression, effectiveDesiredValue, context))).ToList();
             if (relevantRules.Count == 0)
                 return new ScenarioCommandPlan { Actions = baseActions };
 
@@ -340,6 +371,34 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             string value = EvaluateText(expression, context);
             return value != null && Equivalent(value, desired);
+        }
+
+        private static string FindEquality(IoTExpr expression, string widgetId)
+        {
+            var binary = expression as IoTExpr.Binary;
+            if (binary != null)
+            {
+                if (binary.Operator == "==")
+                {
+                    var left = binary.Left as IoTExpr.Variable;
+                    var right = binary.Right as IoTExpr.Variable;
+                    if (left != null && Same(left.Name, widgetId)) return EvaluateText(binary.Right, new IoTScenarioEvaluationContext());
+                    if (right != null && Same(right.Name, widgetId)) return EvaluateText(binary.Left, new IoTScenarioEvaluationContext());
+                }
+                return FindEquality(binary.Left, widgetId) ?? FindEquality(binary.Right, widgetId);
+            }
+            var unary = expression as IoTExpr.Unary;
+            return unary == null ? null : FindEquality(unary.Expression, widgetId);
+        }
+
+        private static bool IsActuatorWidget(MarfaWidgetState widget, string desiredValue)
+        {
+            if (widget == null || (widget.Type != MarfaWidgetType.TOGGLE && widget.Type != MarfaWidgetType.BUTTON))
+                return false;
+            string title = (widget.Title ?? "").ToLowerInvariant();
+            bool open = new[] { "откры", "open", "подним", "распах", "отпер" }.Any(x => title.Contains(x));
+            bool close = new[] { "закры", "close", "опуст", "запер" }.Any(x => title.Contains(x));
+            return Equivalent(desiredValue, "1") ? open && !close : close && !open;
         }
 
         private static bool IsControllable(MarfaWidgetState widget)
