@@ -133,6 +133,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                                 {
                                     notifiedAt[key] = now;
                                     notify.Add(previous.Deviation);
+                                    MarfaCoreDiagnostics.Log("MARFA scenario deviation: " + previous.Deviation.Message);
                                 }
                             }
                         }
