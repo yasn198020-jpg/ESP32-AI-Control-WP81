@@ -1007,11 +1007,19 @@ namespace ESP32AIControl.UWP
             return false;
         }
 
+        private static string NormalizeControlValue(string value)
+        {
+            string text = (value ?? "").Trim().Replace(',', '.').ToLowerInvariant();
+            if (new[] { "true", "on", "вкл", "включен", "включена", "включено", "работает", "открыт", "открыта" }.Contains(text)) return "1";
+            if (new[] { "false", "off", "выкл", "выключен", "выключена", "выключено", "закрыт", "закрыта" }.Contains(text)) return "0";
+            return text;
+        }
+
         private static bool ValuesEquivalent(string left, string right)
         {
             double a, b;
-            string x = (left ?? "").Trim().Replace(',', '.');
-            string y = (right ?? "").Trim().Replace(',', '.');
+            string x = NormalizeControlValue(left);
+            string y = NormalizeControlValue(right);
             if (Double.TryParse(x, NumberStyles.Any, CultureInfo.InvariantCulture, out a) &&
                 Double.TryParse(y, NumberStyles.Any, CultureInfo.InvariantCulture, out b))
                 return Math.Abs(a - b) < 0.000001;
