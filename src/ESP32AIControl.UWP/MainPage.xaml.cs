@@ -788,6 +788,9 @@ namespace ESP32AIControl.UWP
             {
                 output.Text = "Распознано: «" + phrase + "»";
                 await ExecuteTrainedVoiceCommandAsync(command, output);
+                // Keep a short follow-up window so Marfa can resolve a clarification
+                // without requiring the wake word a second time.
+                _marfaWakeUntil = DateTimeOffset.UtcNow.AddSeconds(15);
                 string response = output.Text ?? "";
                 int lastLine = response.LastIndexOf('\n');
                 string spokenReply = (lastLine >= 0 ? response.Substring(lastLine + 1) : response).Trim();
