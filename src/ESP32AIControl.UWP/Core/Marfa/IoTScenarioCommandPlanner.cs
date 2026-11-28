@@ -183,6 +183,15 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 targetMatches[0].Device.Id, baseActions);
             if (manualModePlan != null) return manualModePlan;
 
+            var modeFallbackPlan = BuildModeFallbackPlan(
+                selected.Model, resolved, effectiveTargetId, effectiveDesiredValue,
+                targetMatches[0].Device.Id, baseActions);
+            if (modeFallbackPlan != null) return modeFallbackPlan;
+
+            var reversePlanCandidates = BuildReverseActuatorPlans(
+                selected.Model, resolved, effectiveTargetId, effectiveDesiredValue,
+                targetMatches[0].Device.Id, context);
+
             var relevantRules = selected.Model.Rules.Where(rule =>
                 rule.Actions.Any(a => Same(a.TargetId, effectiveTargetId) &&
                     ValueMatches(a.Expression, effectiveDesiredValue, context)) ||
@@ -223,19 +232,19 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 }
             }
 
+            candidatePlans.AddRange(reversePlanCandidates);
             if (candidatePlans.Count == 0)
                 return new ScenarioCommandPlan { Actions = baseActions };
 
-            int min = candidatePlans.Min(x => x.Count);
-            var shortest = candidatePlans.Where(x => x.Count == min)
-                .Select(x => x.GroupBy(r => r.WidgetId + "=" + r.Value, StringComparer.OrdinalIgnoreCase)
-                    .Select(g => g.First()).OrderBy(r => r.WidgetId, StringComparer.OrdinalIgnoreCase).ToList())
-                .GroupBy(PlanKey, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            var chosenPlan = ChooseUniquePlan(candidatePlans);
+            if (chosenPlan == null)
+                return new ScenarioCommandPlan {
+                    Actions = baseActions,
+                    BlockedReason = "Не удалось однозначно определить зависимость команды: найдено несколько равнозначных условий сценария."
+                };
 
-            // Equal-cost OR branches are safe alternatives. Keep the first
-            // source-order candidate so the result is deterministic and repeatable.
             var prerequisites = new List<ScenarioPrerequisite>();
-            foreach (var requirement in shortest[0])
+            foreach (var requirement in chosenPlan)
             {
                 Tuple<MarfaDevice, MarfaWidgetState> entry;
                 if (!resolved.TryGetValue(requirement.WidgetId, out entry) || !IsControllable(entry.Item2))
