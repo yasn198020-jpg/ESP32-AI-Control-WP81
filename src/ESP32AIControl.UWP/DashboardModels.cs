@@ -979,7 +979,7 @@ namespace ESP32AIControl.UWP
                     {
                         rawValues[widget.Id] = widget.Value ?? "";
                         double number;
-                        if (Double.TryParse(widget.Value, NumberStyles.Any, CultureInfo.InvariantCulture, out number))
+                        if (Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number))
                             values[widget.Id] = number;
                     }
                 }
