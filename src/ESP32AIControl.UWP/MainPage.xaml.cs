@@ -910,7 +910,7 @@ namespace ESP32AIControl.UWP
             {
                 Title = "Подтвердить команду Марфы",
                 Content = parsed.Reply + "\n\nПлан действий:\n" + String.Join("\n", actionDescriptions) +
-                    (parsed.DelayMs > 0 ? "\n\nВыполнить через " + TimeSpan.FromMilliseconds(parsed.DelayMs).ToString(@"h\\:mm\\:ss") : "") +
+                    (parsed.DelayMs > 0 ? "\n\nВыполнить через " + TimeSpan.FromMilliseconds(parsed.DelayMs).ToString() : "") +
                     ((parsed.ScenarioPlan != null && parsed.ScenarioPlan.Prerequisites != null && parsed.ScenarioPlan.Prerequisites.Count > 0)
                         ? "\n\nЗависимости сценария будут подготовлены до основной команды."
                         : ""),
