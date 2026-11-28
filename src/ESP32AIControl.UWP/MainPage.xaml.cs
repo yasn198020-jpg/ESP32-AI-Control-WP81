@@ -533,6 +533,16 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            root.Children.Add(new TextBlock { Text = "Доступные элементы ESP32", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            var available = BuildMarfaDeviceSnapshot().SelectMany(d => d.Widgets.Select(w =>
+                d.Name + ": " + w.Id + " — " + (String.IsNullOrWhiteSpace(w.Title) ? w.Id : w.Title) +
+                " [" + w.Type + ", " + (w.Value ?? "—") + (String.IsNullOrWhiteSpace(w.Unit) ? "" : " " + w.Unit) + "]")).ToList();
+            root.Children.Add(new TextBlock {
+                Text = available.Count == 0 ? "Устройства пока не подключены." : String.Join("\n", available),
+                TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190)),
+                Margin = new Thickness(0, 4, 0, 12)
+            });
             root.Children.Add(new TextBlock { Text = "Новый сценарий", FontSize = 21, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var title = new TextBox { Header = "Название", PlaceholderText = "Например, Управление дверью" };
             var source = new TextBox {
