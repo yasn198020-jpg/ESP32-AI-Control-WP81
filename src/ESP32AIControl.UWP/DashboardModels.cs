@@ -1037,6 +1037,9 @@ namespace ESP32AIControl.UWP
 
                     bool? match = EvaluateConditions(scenario.Conditions, values);
                     if (!match.HasValue) continue;
+                    if (match.Value && !mqttAvailable &&
+                        String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase))
+                        continue;
                     bool wasTrue;
                     bool hadEdge = _edges.TryGetValue(scenario.Id, out wasTrue);
                     if (match.Value && !wasTrue) triggered.Add(Clone(scenario));
