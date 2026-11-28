@@ -171,7 +171,36 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
             return Regex.Replace(output.ToString().ToLowerInvariant().Replace('ё','е'), @"\s+", " ").Trim();
         }
-        public static string ForSpeech(string value) { return Normalize(value); }
+        public static string ForSpeech(string value)
+        {
+            if (String.IsNullOrWhiteSpace(value)) return value ?? "";
+            string text = ReplaceKnown(value);
+            var output = new StringBuilder(text.Length + 16);
+            for (int i = 0; i < text.Length;)
+            {
+                int codePoint = Char.ConvertToUtf32(text, i);
+                int width = Char.IsSurrogatePair(text, i) ? 2 : 1;
+                UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(text, i);
+                bool punctuation = category == UnicodeCategory.ConnectorPunctuation ||
+                    category == UnicodeCategory.DashPunctuation ||
+                    category == UnicodeCategory.StartPunctuation ||
+                    category == UnicodeCategory.EndPunctuation ||
+                    category == UnicodeCategory.OtherPunctuation ||
+                    category == UnicodeCategory.InitialQuotePunctuation ||
+                    category == UnicodeCategory.FinalQuotePunctuation;
+                if (Char.IsLetterOrDigit(text, i) || Char.IsWhiteSpace(text, i) || punctuation)
+                    output.Append(Char.ConvertFromUtf32(codePoint));
+                else if (codePoint == 0x200D || codePoint == 0xFE0E || codePoint == 0xFE0F ||
+                    (codePoint >= 0x1F3FB && codePoint <= 0x1F3FF) || codePoint == 0x20E3 ||
+                    (codePoint >= 0xE0020 && codePoint <= 0xE007F))
+                {
+                    // Ignore emoji joiners, variation selectors and skin-tone modifiers.
+                }
+                else output.Append(" эмодзи ");
+                i += width;
+            }
+            return Regex.Replace(output.ToString(), @"\s+", " ").Trim();
+        }
         public static bool IsEmojiOnly(string value)
         {
             if (String.IsNullOrWhiteSpace(value)) return false;
