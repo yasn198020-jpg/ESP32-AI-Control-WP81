@@ -76,6 +76,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 {
                     pending.AddRange(pendingGroups);
                     pendingResolvedResults.AddRange(branchResults.Where(x => x.Action == LocalCommandAction.CONTROL));
+                    lastControlCandidates = CandidatesForResults(pendingResolvedResults, devices);
                     var candidates = pendingGroups.SelectMany(x => x.Candidates).GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
                     var actionForPrompt = pendingGroups.FirstOrDefault(x => x.Action != null);
                     dialog.BeginTurn(text);
