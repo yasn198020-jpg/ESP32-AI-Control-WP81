@@ -749,14 +749,40 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (Int32.TryParse(absolute.Groups[1].Value, out hour) &&
                     (absolute.Groups[2].Value.Length == 0 || Int32.TryParse(absolute.Groups[2].Value, out minute)) &&
                     hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)
-                {
-                    DateTime now = DateTime.Now;
-                    DateTime target = new DateTime(now.Year, now.Month, now.Day, hour, minute, 0);
-                    if (target <= now) target = target.AddDays(1);
-                    return (long)Math.Min(MaxDelayMs, (target - now).TotalMilliseconds);
-                }
+                    return DelayUntil(hour, minute);
+            }
+
+            var wordTime = Regex.Match(text,
+                @"\b(?:в|к)\s+(один|два|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|тринадцать|четырнадцать|пятнадцать|шестнадцать|семнадцать|восемнадцать|девятнадцать|двадцать|двадцать один|двадцать два|двадцать три)\s*(?:час(?:а|ов)?|ч)?\b");
+            if (wordTime.Success)
+            {
+                int hour = ParseRussianNumber(wordTime.Groups[1].Value);
+                if (hour >= 0 && hour <= 23) return DelayUntil(hour, 0);
             }
             return 0;
+        }
+
+        private static int ParseRussianNumber(string value)
+        {
+            string number = Normalize(value ?? "");
+            var values = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) {
+                { "один",1 }, { "одна",1 }, { "одно",1 }, { "два",2 }, { "две",2 }, { "три",3 },
+                { "четыре",4 }, { "пять",5 }, { "шесть",6 }, { "семь",7 }, { "восемь",8 }, { "девять",9 },
+                { "десять",10 }, { "одиннадцать",11 }, { "двенадцать",12 }, { "тринадцать",13 },
+                { "четырнадцать",14 }, { "пятнадцать",15 }, { "шестнадцать",16 }, { "семнадцать",17 },
+                { "восемнадцать",18 }, { "девятнадцать",19 }, { "двадцать",20 },
+                { "двадцать один",21 }, { "двадцать два",22 }, { "двадцать три",23 }
+            };
+            int result;
+            return values.TryGetValue(number, out result) ? result : -1;
+        }
+
+        private static long DelayUntil(int hour, int minute)
+        {
+            DateTime now = DateTime.Now;
+            DateTime target = new DateTime(now.Year, now.Month, now.Day, hour, minute, 0);
+            if (target <= now) target = target.AddDays(1);
+            return (long)Math.Min(MaxDelayMs, (target - now).TotalMilliseconds);
         }
 
         private static string BuildClarification(IList<Candidate> candidates, ActionSpec action)
