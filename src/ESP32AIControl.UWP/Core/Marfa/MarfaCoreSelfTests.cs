@@ -53,6 +53,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Candidate == null && result.Clarification != null &&
                     result.Clarification.Contains("баклажанов"), "unknown context did not request clarification");
             }, ref passed, ref failed);
+            Case(output, "Control context matches object name and generic widget title together", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("AUTO", "Автомат управления", MarfaWidgetType.TOGGLE, "1", "Огурцы")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("выключи автомат управления огурцами", devices, "0");
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "AUTO",
+                    "generic control was not resolved using the object context");
+            }, ref passed, ref failed);
             Case(output, "Explicit limit-switch request never falls back to temperature", () =>
             {
                 var result = new MarfaAnalyticalEngine().ResolveSensor("покажи концевик", SensorDevices());
