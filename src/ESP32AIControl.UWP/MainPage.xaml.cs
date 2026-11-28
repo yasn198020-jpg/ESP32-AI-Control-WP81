@@ -967,6 +967,7 @@ namespace ESP32AIControl.UWP
             }
 
             int sentCount = 0;
+            bool executionFailed = false;
             foreach (var action in parsed.ActionItems)
             {
                 var target = _dashboardSnapshot.Devices.First(x => x.Id == action.DeviceId);
@@ -975,6 +976,7 @@ namespace ESP32AIControl.UWP
                 if (!sent)
                 {
                     output.Text += "\nMQTT не отправил команду. Проверьте соединение.";
+                    executionFailed = true;
                     break;
                 }
                 sentCount++;
@@ -988,11 +990,13 @@ namespace ESP32AIControl.UWP
                     {
                         output.Text += "\nНе дождалась подтверждения подготовки «" + (targetWidget.Title ?? action.WidgetId) +
                             "». Основная команда остановлена, чтобы не выполнить её в неправильном режиме.";
+                        executionFailed = true;
                         break;
                     }
                 }
             }
-            if (sentCount > 0) output.Text += "\nОтправлено команд: " + sentCount + " из " + parsed.ActionItems.Count + ". Ожидаю подтверждения ESP32.";
+            if (sentCount > 0 && !executionFailed)
+                output.Text += "\nОтправлено команд: " + sentCount + " из " + parsed.ActionItems.Count + ". Ожидаю подтверждения ESP32.";
         }
 
         private async Task<bool> WaitForWidgetValueAsync(string deviceId, string widgetId, string expected, int timeoutMs)
