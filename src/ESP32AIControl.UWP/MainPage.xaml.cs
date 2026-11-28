@@ -987,7 +987,7 @@ namespace ESP32AIControl.UWP
                         WidgetName = targetWidget.Title ?? action.WidgetId,
                         Value = action.Value,
                         CreatedAtUnixMs = now,
-                        ExecuteAtUnixMs = now + parsed.DelayMs + (isPrerequisite ? 0 : 1500)
+                        ExecuteAtUnixMs = now + parsed.DelayMs + (isPrerequisite ? 0 : 3000)
                     });
                     queued++;
                 }
