@@ -1787,7 +1787,7 @@ namespace ESP32AIControl.UWP
                             var matches = liveDevices.SelectMany(d => (d.Widgets ?? new List<MarfaWidgetState>())
                                 .Where(w => String.Equals(w.Id, requirement.WidgetId, StringComparison.OrdinalIgnoreCase))
                                 .Select(w => new { Device = d, Widget = w })).ToList();
-                            return matches.Count == 1 &&
+                            return matches.Count == 1 && matches[0].Device.Online &&
                                 String.Equals(matches[0].Device.Id, requirement.DeviceId, StringComparison.OrdinalIgnoreCase) &&
                                 ValuesEquivalent(matches[0].Widget.Value, requirement.Value);
                         });
