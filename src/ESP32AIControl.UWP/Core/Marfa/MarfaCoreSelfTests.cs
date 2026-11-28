@@ -117,6 +117,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Action == LocalCommandAction.SMART_RULE && result.ConditionOperator == "<" &&
                     result.ConditionThreshold == 18, "falling-temperature threshold was not parsed");
             }, ref passed, ref failed);
+            Case(output, "Duration smart rule resolves the target from its action clause", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если автомат включен дольше 20 минут, выключи насос", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "PUMP" && result.ConditionOperator == "ON_FOR_GT" &&
+                    result.ConditionThreshold == 20, "duration automation rule was not created");
+            }, ref passed, ref failed);
             Case(output, "Multi-action speech is split before target resolution", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
