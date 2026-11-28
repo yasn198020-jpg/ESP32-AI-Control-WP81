@@ -51,6 +51,9 @@ namespace ESP32AIControl.UWP
         public MainPage()
         {
             InitializeComponent();
+            _marfaAudio = MarfaAudio;
+            _marfaAudio.MediaEnded += (sender, args) => _marfaSpeaking = false;
+            _marfaAudio.MediaFailed += (sender, args) => _marfaSpeaking = false;
             _marfaOutput = new TextBlock();
             Loaded += async (sender, args) =>
             {
@@ -536,9 +539,6 @@ namespace ESP32AIControl.UWP
                     listen.Content = "🎙 Запустить Марфу";
                 }
             };
-            _marfaAudio = new MediaElement { AutoPlay = false, Volume = 1.0 };
-            _marfaAudio.MediaEnded += (sender, args) => _marfaSpeaking = false;
-            _marfaAudio.MediaFailed += (sender, args) => _marfaSpeaking = false;
             listen.Click += async (s, a) =>
             {
                 listen.IsEnabled = false;
