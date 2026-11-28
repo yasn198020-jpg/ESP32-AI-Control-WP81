@@ -2169,6 +2169,8 @@ namespace ESP32AIControl.UWP
 
             root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
             var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+            var rate = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechRate)) };
+            var pitch = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechPitch)) };
             Action<string, string, double, double> addPreset = (id, label, rateValue, pitchValue) =>
             {
                 var button = new Button { Content = label, Tag = id, Margin = new Thickness(0, 0, 6, 0) };
@@ -2180,8 +2182,6 @@ namespace ESP32AIControl.UWP
                 };
                 presets.Children.Add(button);
             };
-            var rate = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechRate)) };
-            var pitch = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechPitch)) };
             addPreset("soft", "Мягкий", 0.88, 1.12);
             addPreset("friendly", "Дружелюбный", 0.92, 1.05);
             addPreset("natural", "Естественный", 0.98, 1.00);
