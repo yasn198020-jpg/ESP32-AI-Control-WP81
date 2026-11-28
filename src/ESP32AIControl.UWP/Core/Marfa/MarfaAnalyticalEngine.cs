@@ -324,44 +324,254 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 default: return Tuple.Create(new string[0],new string[0]);
             }
         }
-        private static string EntityName(EntityKind k) { return k == EntityKind.GENERIC ? "объект" : k.ToString().ToLowerInvariant(); }
+        private static string EntityName(EntityKind kind)
+        {
+            switch (kind)
+            {
+                case EntityKind.DOOR: return "дверь";
+                case EntityKind.VENT: return "форточку";
+                case EntityKind.WINDOW: return "окно";
+                case EntityKind.GATE: return "ворота";
+                case EntityKind.PUMP: return "насос";
+                case EntityKind.FAN: return "вентилятор";
+                case EntityKind.HEATER: return "обогрев";
+                case EntityKind.VALVE: return "клапан";
+                case EntityKind.LIGHT: return "свет";
+                case EntityKind.IRRIGATION: return "полив";
+                default: return "объект";
+            }
+        }
 
         private IList<string> MatchingContextPages(string text, IList<MarfaDevice> devices, string desired)
         {
-            var command = ContextTokens(text, devices); if (command.Count == 0) return new List<string>();
-            var ranked = new List<Tuple<string,int>>();
-            foreach (var page in devices.SelectMany(SafeWidgets).Select(w=>w.Page).Where(p=>!String.IsNullOrWhiteSpace(p)).Distinct())
+            var commandTokens = ContextTokens(text, devices);
+            if (commandTokens.Count == 0) return new List<string>();
+            var ranked = new List<Tuple<string, int>>();
+            var rawPages = devices.SelectMany(SafeWidgets).Select(w => w.Page)
+                .Where(p => !String.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var rawPage in rawPages)
             {
-                string p = Normalize(page); var pageTokens = Tokens(p).Select(RussianSemanticNormalizer.Lemma).ToList();
-                var relevant = command.Where(t=>pageTokens.Any(pt=>LexicalMatch(t,pt))).ToList();
+                string lexicalPage = SearchableText(rawPage).Trim();
+                if (lexicalPage.Length == 0) continue;
+                var pageTokens = Tokens(lexicalPage).Select(ContextTokenKey).Where(x => x.Length > 0).ToList();
+                if (pageTokens.Count == 0) continue;
+                var relevant = commandTokens.Where(commandToken =>
+                    pageTokens.Any(pageToken => LexicalMatch(commandToken, pageToken))).ToList();
                 if (relevant.Count == 0) continue;
-                int score = relevant.Count * 1000;
-                foreach(var c in devices.SelectMany(d=>SafeWidgets(d).Where(w=>Normalize(w.Page)==p).Select(w=>new {Device=d,Widget=w})).Where(x=>IsControllable(x.Widget)))
-                    score = Math.Max(score, relevant.Count*1000 + Math.Max(0, ControlScore(text,null,null,c.Device,c.Widget,desired)));
-                ranked.Add(Tuple.Create(p,score));
+                int matched = relevant.Count;
+                if (matched != relevant.Count) continue;
+
+                int pageControlScore = devices.SelectMany(device => SafeWidgets(device)
+                    .Where(widget => SearchableText(widget.Page).Trim() == lexicalPage)
+                    .Select(widget => new { Device = device, Widget = widget }))
+                    .Where(x => IsControllable(x.Widget))
+                    .Select(x => ControlScore(text, null, null, x.Device, x.Widget, DesiredValueFromText(text)))
+                    .DefaultIfEmpty(0).Max();
+                ranked.Add(Tuple.Create(lexicalPage, matched * 1000 + pageControlScore));
             }
             if (ranked.Count == 0) return new List<string>();
-            int best=ranked.Max(x=>x.Item2);
-            return ranked.Where(x=>x.Item2==best).Select(x=>x.Item1).ToList();
+            int bestScore = ranked.Max(x => x.Item2);
+            return ranked.Where(x => x.Item2 == bestScore).Select(x => x.Item1).ToList();
         }
+
         private static IList<string> UnknownContextWords(string text, IList<MarfaDevice> devices)
         {
-            var context=ContextTokens(text,devices); var pages=new HashSet<string>(devices.SelectMany(SafeWidgets).SelectMany(w=>Tokens(Normalize(w.Page))).Select(RussianSemanticNormalizer.Lemma));
-            return context.Where(t=>!IsSelectionToken(t) && !pages.Any(p=>LexicalMatch(t,p))).Distinct().ToList();
+            var context = ContextTokens(text, devices);
+            var pages = new HashSet<string>(devices.SelectMany(SafeWidgets)
+                .SelectMany(w => Tokens(SearchableText(w.Page)))
+                .Select(ContextTokenKey).Where(x => x.Length > 0), StringComparer.OrdinalIgnoreCase);
+            return context.Where(token => !IsSelectionToken(token.Key) &&
+                !pages.Any(page => LexicalMatch(token, page)))
+                .Select(token => token.Original).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
-        private static IList<string> ContextTokens(string text, IList<MarfaDevice> devices)
+
+        private static IList<ContextToken> ContextTokens(string text, IList<MarfaDevice> devices)
         {
-            var skip=new HashSet<string>(new[]{"открой","открыть","открывай","закрой","закрыть","закрывай","включи","включить","выключи","выключить","запусти","останови","покажи","показать","скажи","узнай","марфа","марфу","на","в","во","и","а","по","к","для","с","со","если","когда","сейчас","потом","позже","через","час","часа","часов","минут","минуту","минуты","секунд","градус","градуса","температура","температуры","температур","влажность","влажности","давление","давления","датчик","датчики","реле","выход","кнопка","кнопки","gpio","канал","состояние","статус","положение","открыт","закрыт","какая","какой","какое","какие","сколько","номер","вкладка","вкладке","страница","странице"});
-            var ids=new HashSet<string>(devices.SelectMany(SafeWidgets).Select(w=>Normalize(w.Id)));
-            return Tokens(EmojiSemanticText.Normalize(text)).Where(t=>t.Length>=2 && !skip.Contains(t) && !Regex.IsMatch(t,@"^\d+$") && !ids.Contains(Normalize(t)))
-                .Select(RussianSemanticNormalizer.Lemma).Where(t=>t.Length>0).Distinct().ToList();
+            var actionWords = new HashSet<string>(new[] {
+                "открой","открыть","открывай","подними","поднять","распахни","раскрой",
+                "закрой","закрыть","закрывай","опусти","опустить","запечатай",
+                "включи","включить","включай","запусти","запустить","зажги",
+                "выключи","выключить","выключай","останови","остановить","погаси",
+                "установи","установить","поставь","поставить","задай","задать","назначь","назначить"
+            }.Select(Normalize), StringComparer.OrdinalIgnoreCase);
+            var grammarWords = new HashSet<string>(new[] {
+                "а","и","на","во","в","по","к","ко","у","из","для","от","до","с","со",
+                "это","эта","этот","этого","там","здесь","нет","да","если","когда","при","условии","как","только",
+                "выше","больше","превысит","достигнет","ниже","меньше","опустится","стала","стали","поднялась","поднялись","станет",
+                "пожалуйста","марфа","марфу","марфе","марфой","сейчас","сегодня","завтра","потом","позже","сразу",
+                "мне","меня","его","ее","её","эту","сюда","туда","тогда","через","спустя",
+                "час","часа","часов","ч","минут","минуту","минуты","мин","секунд","секунду","секунды",
+                "градус","градуса","градусов","вкладка","вкладке","вкладку","страница","странице","страницу",
+                "номер","значение","режим","состояние","состояния","состоянием","состоянии",
+                "статус","статуса","статусе","статусом","статусы","открыт","открыта","открыто","закрыт","закрыта","закрыто",
+                "какая","какое","какие","какую","какой","сколько","покажи","показать","показывай","скажи","сказать","узнай","узнать",
+                "что","датчик","датчики","температура","температуры","температур","темп","темпа",
+                "влажность","влажности","влажн","давление","давления","давлен",
+                "реле","выход","выхода","выходной","выходного","кнопка","кнопки","кнопку","кнопкой",
+                "gpio","канал","канала","исполнитель","исполнителя",
+                "положение","положен","положена","положено","положены",
+                "концевик","концевика","концевику","концевиком","концевики","концевиков","концевикам","концевиками"
+            }.Select(Normalize), StringComparer.OrdinalIgnoreCase);
+            var numberWords = new HashSet<string>(new[] {
+                "ноль","один","одна","одно","два","две","три","четыре","пять","шесть","семь","восемь","девять","десять",
+                "одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать",
+                "девятнадцать","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто","сто"
+            }.Select(Normalize), StringComparer.OrdinalIgnoreCase);
+            var timeUnits = new HashSet<string>(new[] {
+                "секунда","секунды","секунду","секунд","минута","минуты","минуту","минут","мин","час","часа","часов","ч"
+            }.Select(Normalize), StringComparer.OrdinalIgnoreCase);
+
+            var entityAliases = new HashSet<string>(
+                EntityAliases(DetectEntityKind(SemanticSearchText(text))).Item1.Select(Normalize),
+                StringComparer.OrdinalIgnoreCase);
+            var knownIds = new HashSet<string>(devices.SelectMany(SafeWidgets)
+                .Select(w => Normalize(w.Id)).Where(x => x.Length > 0), StringComparer.OrdinalIgnoreCase);
+            var tokens = Tokens(EmojiSemanticText.Normalize(text).ToLowerInvariant().Replace('ё', 'е'));
+            var durationNumberIndexes = new HashSet<int>();
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                if (!numberWords.Contains(Normalize(tokens[i]))) continue;
+                int j = i + 1, numberCount = 0;
+                while (j < tokens.Count && numberCount < 3 && numberWords.Contains(Normalize(tokens[j])))
+                { numberCount++; j++; }
+                if (j < tokens.Count && timeUnits.Contains(Normalize(tokens[j])))
+                {
+                    durationNumberIndexes.Add(i);
+                    for (int k = i + 1; k < j; k++) durationNumberIndexes.Add(k);
+                }
+            }
+
+            var result = new List<ContextToken>();
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                string token = tokens[i], normalized = Normalize(token);
+                if (actionWords.Contains(normalized) || grammarWords.Contains(normalized)) continue;
+                if (Regex.IsMatch(token, @"^\d+$") || durationNumberIndexes.Contains(i)) continue;
+                if (knownIds.Contains(normalized)) continue;
+                if (entityAliases.Any(alias => alias.Length > 0 && normalized.StartsWith(alias, StringComparison.Ordinal))) continue;
+                if (token.Length < 2) continue;
+                string key = ContextTokenKey(token);
+                if (key.Length > 0) result.Add(new ContextToken { Original = token, Key = key });
+            }
+            return result;
         }
-        private static bool IsSelectionToken(string t) { return Regex.IsMatch(t,@"^\d+$") || ContainsAny(t,"перв","втор","трет","четвер","пят","один","два","две","три","четыре","пять","шесть","семь","восемь","девять","десять"); }
-        private static bool LexicalMatch(string a,string b) { return a==b || (a.Length>=5 && b.Length>=5 && (a.StartsWith(b) || b.StartsWith(a))); }
-        private static bool ContainsSemanticToken(string text,string key) { return Tokens(text).Select(RussianSemanticNormalizer.Lemma).Any(t=>LexicalMatch(t,key)); }
-        private static IList<string> Tokens(string s) { return Regex.Split(s??"",@"\s+").Where(t=>t.Length>0).ToList(); }
-        private static string Normalize(string s) { return RussianSemanticNormalizer.Normalize(s??""); }
-        private static bool ContainsAny(string text, params string[] words) { return words.Any(w=>(text??"").Contains(w)); }
+
+        private static string ContextTokenKey(string token)
+        {
+            string normalized = Normalize(token).Trim();
+            if (Regex.IsMatch(normalized, @"^\d+$")) return normalized;
+            var cardinal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                { "ноль","0" }, { "один","1" }, { "одна","1" }, { "одно","1" },
+                { "два","2" }, { "две","2" }, { "три","3" }, { "четыре","4" },
+                { "пять","5" }, { "шесть","6" }, { "семь","7" }, { "восемь","8" },
+                { "девять","9" }, { "десять","10" }
+            };
+            string value;
+            if (cardinal.TryGetValue(normalized, out value)) return value;
+            var ordinal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                { "первый","1" }, { "первая","1" }, { "первое","1" }, { "первую","1" }, { "первого","1" }, { "первом","1" }, { "первых","1" },
+                { "второй","2" }, { "вторая","2" }, { "второе","2" }, { "вторую","2" }, { "второго","2" }, { "втором","2" }, { "вторых","2" },
+                { "третий","3" }, { "третья","3" }, { "третье","3" }, { "третью","3" }, { "третьего","3" }, { "третьем","3" }, { "третьих","3" },
+                { "четвертый","4" }, { "четвертая","4" }, { "четвертую","4" }, { "четвертого","4" }, { "четвертом","4" }, { "четвертых","4" },
+                { "пятый","5" }, { "пятая","5" }, { "пятое","5" }, { "пятую","5" }, { "пятого","5" }, { "пятом","5" }, { "пятых","5" }
+            };
+            if (ordinal.TryGetValue(normalized, out value)) return value;
+            return StemRussian(normalized);
+        }
+
+        private static string StemRussian(string word)
+        {
+            string[] endings = {
+                "иями","ями","ами","ию","ью","ою","ею","ого","ему","ому","ыми","ими","ей","ов","ев",
+                "ам","ям","ах","ях","ом","ем","ым","им","ую","юю","ая","яя","ое","ее","ые","ие",
+                "ать","ить","еть","ять","ой","ый","ий","ь","й","ы","и","а","я","у","ю","о","е"
+            };
+            foreach (var ending in endings)
+                if (word.Length > ending.Length + 2 && word.EndsWith(ending, StringComparison.Ordinal))
+                    return word.Substring(0, word.Length - ending.Length);
+            return word;
+        }
+
+        private static bool IsSelectionToken(string token)
+        {
+            return Regex.IsMatch(token ?? "", @"^\d+$") ||
+                ContainsAny(token, "перв","втор","трет","четвер","пят","один","два","две","три","четыре","пять","шесть","семь","восемь","девять","десять");
+        }
+
+        private static bool LexicalMatch(ContextToken a, string b)
+        {
+            return a != null && (a.Key == b ||
+                (a.Key.Length >= 5 && b.Length >= 5 &&
+                    (a.Key.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a.Key, StringComparison.Ordinal))));
+        }
+
+        private static bool ContainsSemanticToken(string text, string key)
+        {
+            if (String.IsNullOrWhiteSpace(key)) return false;
+            return Tokens(text).Select(ContextTokenKey).Any(target =>
+                target == key || (target.Length >= 5 && key.Length >= 5 &&
+                    (target.StartsWith(key, StringComparison.Ordinal) || key.StartsWith(target, StringComparison.Ordinal))));
+        }
+
+        private static string SemanticSearchText(string value)
+        {
+            return RussianSemanticNormalizer.Normalize(EmojiSemanticText.Normalize(value ?? ""));
+        }
+
+        private static string SearchableText(string value) { return SemanticSearchText(value); }
+
+        private static string ClarificationName(string value)
+        {
+            string semantic = EmojiSemanticText.ForSpeech(value ?? "").Trim();
+            return String.IsNullOrWhiteSpace(semantic) ? (value ?? "") : semantic;
+        }
+
+        private static IList<string> AvailablePageNames(IList<MarfaDevice> devices)
+        {
+            var pages = devices.SelectMany(SafeWidgets).Select(w => (w.Page ?? "").Trim())
+                .Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(ClarificationName).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+            return pages.Count == 0 ? new List<string> { "название вкладки не передано" } : pages;
+        }
+
+        private static string PrettyPage(string page, IList<MarfaDevice> devices)
+        {
+            var original = devices.SelectMany(SafeWidgets).Select(w => w.Page)
+                .FirstOrDefault(x => SearchableText(x).Trim() == page) ?? page;
+            return ClarificationName(original);
+        }
+
+        private static string ClarificationForControls(IList<ControlCandidate> candidates)
+        {
+            var names = candidates.Take(5).Select(x =>
+            {
+                string title = ClarificationName(String.IsNullOrWhiteSpace(x.Widget.Title) ? x.Widget.Id : x.Widget.Title);
+                return String.IsNullOrWhiteSpace(x.Widget.Page) ? title :
+                    title + " (вкладка " + ClarificationName(x.Widget.Page) + ")";
+            }).Distinct().ToList();
+            return names.Count == 0 ? "Уточните, чем именно управлять." :
+                "Уточните, что именно выбрать: " + String.Join(" или ", names);
+        }
+
+        private static string ClarificationForSensors(IList<SensorCandidate> candidates)
+        {
+            var names = candidates.Take(5).Select(x =>
+            {
+                string title = ClarificationName(String.IsNullOrWhiteSpace(x.Widget.Title) ? x.Widget.Id : x.Widget.Title);
+                return String.IsNullOrWhiteSpace(x.Widget.Page) ? title :
+                    title + " (вкладка " + ClarificationName(x.Widget.Page) + ")";
+            }).Distinct().ToList();
+            return names.Count == 0 ? "Уточните, какой датчик нужен." :
+                "Уточните, какой датчик использовать: " + String.Join(" или ", names);
+        }
+
+        private static IList<string> Tokens(string value)
+        {
+            return Regex.Split(value ?? "", @"\s+").Where(x => x.Length > 0).ToList();
+        }
+
+        private static string Normalize(string value) { return RussianSemanticNormalizer.Normalize(value ?? ""); }
+
         private static IEnumerable<MarfaWidgetState> SafeWidgets(MarfaDevice d) { return d.Widgets ?? new List<MarfaWidgetState>(); }
         private static string ClarificationForControls(IList<ControlCandidate> c) { return "Уточните, что именно выбрать: " + String.Join(" или ", c.Take(5).Select(x=>(String.IsNullOrWhiteSpace(x.Widget.Title)?x.Widget.Id:x.Widget.Title)+(String.IsNullOrWhiteSpace(x.Widget.Page)?"":" (вкладка "+x.Widget.Page+")")).Distinct()); }
         private static string ClarificationForSensors(IList<SensorCandidate> c) { return "Уточните, какой датчик использовать: " + String.Join(" или ", c.Take(5).Select(x=>(String.IsNullOrWhiteSpace(x.Widget.Title)?x.Widget.Id:x.Widget.Title)+(String.IsNullOrWhiteSpace(x.Widget.Page)?"":" (вкладка "+x.Widget.Page+")")).Distinct()); }
