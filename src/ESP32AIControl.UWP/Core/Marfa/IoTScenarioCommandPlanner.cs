@@ -200,10 +200,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     .Select(g => g.First()).OrderBy(r => r.WidgetId, StringComparer.OrdinalIgnoreCase).ToList())
                 .GroupBy(PlanKey, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
 
-            if (shortest.Count > 1)
-                return new ScenarioCommandPlan { Actions = baseActions,
-                    BlockedReason = "Найдено несколько равнозначных способов выполнить зависимости сценария. Уточните режим работы устройства." };
-
+            // Equal-cost OR branches are safe alternatives. Keep the first
+            // source-order candidate so the result is deterministic and repeatable.
             var prerequisites = new List<ScenarioPrerequisite>();
             foreach (var requirement in shortest[0])
             {
