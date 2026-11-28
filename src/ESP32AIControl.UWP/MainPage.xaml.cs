@@ -898,13 +898,21 @@ namespace ESP32AIControl.UWP
             if (parsed.Action != LocalCommandAction.CONTROL || parsed.ActionItems == null || parsed.ActionItems.Count == 0)
                 return;
 
+            var actionDescriptions = parsed.ActionItems.Select(action =>
+            {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
+                string deviceName = device == null ? action.DeviceId : (device.Name ?? action.DeviceId);
+                string widgetName = widget == null ? action.WidgetId : (widget.Title ?? action.WidgetId);
+                return "• " + deviceName + " / " + widgetName + " → " + action.Value;
+            }).ToList();
             var confirmation = new ContentDialog
             {
                 Title = "Подтвердить команду Марфы",
-                Content = parsed.Reply + "\n\nБудут отправлены команды: " + parsed.ActionItems.Count +
+                Content = parsed.Reply + "\n\nПлан действий:\n" + String.Join("\n", actionDescriptions) +
+                    (parsed.DelayMs > 0 ? "\n\nВыполнить через " + TimeSpan.FromMilliseconds(parsed.DelayMs).ToString(@"h\\:mm\\:ss") : "") +
                     ((parsed.ScenarioPlan != null && parsed.ScenarioPlan.Prerequisites != null && parsed.ScenarioPlan.Prerequisites.Count > 0)
-                        ? "\n\nПеред основной командой Марфа подготовит зависимости сценария:\n" +
-                            String.Join("\n", parsed.ScenarioPlan.Prerequisites.Select(x => "• " + x.Reason))
+                        ? "\n\nЗависимости сценария будут подготовлены до основной команды."
                         : ""),
                 PrimaryButtonText = "Выполнить",
                 CloseButtonText = "Отмена"
