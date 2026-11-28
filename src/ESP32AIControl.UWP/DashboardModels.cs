@@ -1031,7 +1031,7 @@ namespace ESP32AIControl.UWP
                         }
                         long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
                         bool actionReady = !String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) ||
-                            (mqttAvailable && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId)));
+                            (mqttAvailable && (scenario.Actions != null && scenario.Actions.Count > 0 && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId))));
                         if (!_durationFired.Contains(scenario.Id) && actionReady && now - started >= durationMs)
                         {
                             triggered.Add(Clone(scenario));
@@ -1044,7 +1044,7 @@ namespace ESP32AIControl.UWP
                     if (!match.HasValue) continue;
                     if (match.Value &&
                         String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) &&
-                        (!mqttAvailable || !scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId))))
+                        (!mqttAvailable || !(scenario.Actions != null && scenario.Actions.Count > 0 && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId)))))
                         continue;
                     bool wasTrue;
                     bool hadEdge = _edges.TryGetValue(scenario.Id, out wasTrue);
