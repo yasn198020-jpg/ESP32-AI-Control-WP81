@@ -18,6 +18,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
             public string Value;
         }
 
+        private sealed class ChainResult
+        {
+            public IList<LocalCommandActionItem> Actions;
+            public IList<string> ControllableDependencies;
+        }
+
         public static ScenarioCommandPlan Plan(
             IList<LocalCommandActionItem> baseActions,
             IList<MarfaDevice> devices,
@@ -236,8 +242,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
             IList<LocalCommandActionItem> baseActions)
         {
             if (model == null || (desiredValue != "0" && desiredValue != "1")) return null;
+
             var modeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var extraDependencies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var linkedRules = new List<IoTScenarioRule>();
             foreach (var actuatorRule in model.Rules)
             {
                 bool stateLinked = Same(FindEquality(actuatorRule.Condition.Expression, targetWidgetId), desiredValue) ||
@@ -245,46 +252,30 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         Equivalent(EvaluateText(a.Expression, new IoTScenarioEvaluationContext()), desiredValue));
                 if (!stateLinked) continue;
 
-                foreach (var actuatorAction in actuatorRule.Actions)
+                bool hasActuator = actuatorRule.Actions.Any(actuatorAction =>
                 {
                     Tuple<MarfaDevice, MarfaWidgetState> actuator;
-                    if (!resolved.TryGetValue(actuatorAction.TargetId, out actuator) ||
-                        !Same(actuator.Item1.Id, targetDeviceId) ||
-                        !IsActuatorWidget(actuator.Item2, desiredValue) ||
-                        !Equivalent(EvaluateText(actuatorAction.Expression, new IoTScenarioEvaluationContext()), "1"))
-                        continue;
+                    return resolved.TryGetValue(actuatorAction.TargetId, out actuator) &&
+                        Same(actuator.Item1.Id, targetDeviceId) &&
+                        IsActuatorWidget(actuator.Item2, desiredValue) &&
+                        Equivalent(EvaluateText(actuatorAction.Expression, new IoTScenarioEvaluationContext()), "1");
+                });
+                if (!hasActuator) continue;
 
-                    foreach (var mode in resolved)
-                    {
-                        if (!Same(mode.Value.Item1.Id, targetDeviceId) || !IsModeWidget(mode.Value.Item2) ||
-                            !IsControllable(mode.Value.Item2)) continue;
+                linkedRules.Add(actuatorRule);
+                var automaticMode = FindModeEquality(actuatorRule.Condition.Expression, resolved, "0");
+                if (automaticMode != null) modeIds.Add(automaticMode);
+                var directManualMode = FindModeEquality(actuatorRule.Condition.Expression, resolved, "1");
+                if (directManualMode != null) modeIds.Add(directManualMode);
 
-                        bool manualBranch = Same(FindEquality(actuatorRule.Condition.Expression, mode.Key), "1");
-                        bool linkedManualRule = model.Rules.Any(manualRule =>
-                            Same(FindEquality(manualRule.Condition.Expression, mode.Key), "1") &&
-                            manualRule.Actions.Any(a =>
-                                Same(a.TargetId, targetWidgetId) ||
-                                actuatorRule.Condition.Identifiers.Contains(a.TargetId)));
-                        if (manualBranch || linkedManualRule)
-                        {
-                            modeIds.Add(mode.Key);
-                            foreach (var dependencyId in actuatorRule.Condition.Identifiers)
-                            {
-                                if (Same(dependencyId, targetWidgetId) || Same(dependencyId, mode.Key)) continue;
-                                var requiredValue = FindEquality(actuatorRule.Condition.Expression, dependencyId);
-                                if (requiredValue == null) continue;
-                                string existing;
-                                if (extraDependencies.TryGetValue(dependencyId, out existing) && !Equivalent(existing, requiredValue))
-                                {
-                                    extraDependencies[dependencyId] = null;
-                                }
-                                else if (!extraDependencies.ContainsKey(dependencyId))
-                                {
-                                    extraDependencies[dependencyId] = requiredValue;
-                                }
-                            }
-                        }
-                    }
+                foreach (var manualRule in model.Rules)
+                {
+                    var manualMode = FindModeEquality(manualRule.Condition.Expression, resolved, "1");
+                    if (manualMode == null) continue;
+                    bool linked = manualRule.Actions.Any(a =>
+                        Same(a.TargetId, targetWidgetId) ||
+                        actuatorRule.Condition.Identifiers.Contains(a.TargetId));
+                    if (linked) modeIds.Add(manualMode);
                 }
             }
 
@@ -294,38 +285,270 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     BlockedReason = "В сценарии найдено несколько связанных переключателей ручного режима." };
 
             string modeId = modeIds.Single();
-            var modeEntry = resolved[modeId];
+            Tuple<MarfaDevice, MarfaWidgetState> modeEntry;
+            if (!resolved.TryGetValue(modeId, out modeEntry) ||
+                !Same(modeEntry.Item1.Id, targetDeviceId) || !IsControllable(modeEntry.Item2) || !IsModeWidget(modeEntry.Item2))
+                return new ScenarioCommandPlan { Actions = baseActions.ToList(),
+                    BlockedReason = "Не удалось безопасно разрешить переключатель ручного режима." };
+
+            var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in resolved) variables[pair.Key] = pair.Value.Item2.Value ?? "";
+            var context = new IoTScenarioEvaluationContext { Variables = variables };
+            var candidateChains = new List<ChainResult>();
+
+            foreach (var actuatorRule in linkedRules)
+            {
+                var condition = RemoveEquality(actuatorRule.Condition.Expression, targetWidgetId);
+                foreach (var requirements in DeriveRaw(condition, context))
+                {
+                    var actions = new List<LocalCommandActionItem>();
+                    var dependencies = new List<string> { modeId };
+                    bool valid = true;
+
+                    if (!Equivalent(modeEntry.Item2.Value, "1"))
+                        actions.Add(new LocalCommandActionItem { DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1" });
+
+                    foreach (var requirement in requirements)
+                    {
+                        if (!valid) break;
+                        string wanted = Normalize(requirement.Value);
+                        if (Same(requirement.WidgetId, targetWidgetId))
+                        {
+                            if (!Equivalent(wanted, desiredValue)) valid = false;
+                            continue;
+                        }
+                        if (Same(requirement.WidgetId, modeId))
+                        {
+                            // MODE==0 is the automatic branch; the voice plan deliberately replaces it with MODE=1.
+                            if (!Equivalent(wanted, "0") && !Equivalent(wanted, "1")) valid = false;
+                            continue;
+                        }
+
+                        var child = ResolveVariable(requirement.WidgetId, wanted, model, resolved, context, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                        if (child == null)
+                        {
+                            Tuple<MarfaDevice, MarfaWidgetState> current;
+                            if (!resolved.TryGetValue(requirement.WidgetId, out current) ||
+                                !Equivalent(current.Item2.Value, wanted))
+                                valid = false;
+                        }
+                        else
+                        {
+                            actions.AddRange(child.Actions);
+                            dependencies.AddRange(child.ControllableDependencies);
+                        }
+                    }
+
+                    if (!valid) continue;
+                    actions.AddRange(baseActions);
+                    candidateChains.Add(new ChainResult
+                    {
+                        Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
+                        ControllableDependencies = dependencies.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                    });
+                }
+            }
+
+            if (candidateChains.Count == 0)
+            {
+                var fallback = new List<LocalCommandActionItem>();
+                if (!Equivalent(modeEntry.Item2.Value, "1"))
+                    fallback.Add(new LocalCommandActionItem { DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1" });
+                fallback.AddRange(baseActions);
+                return new ScenarioCommandPlan
+                {
+                    Actions = fallback.GroupBy(Key).Select(x => x.First()).ToList(),
+                    Prerequisites = !Equivalent(modeEntry.Item2.Value, "1")
+                        ? new List<ScenarioPrerequisite> { new ScenarioPrerequisite {
+                            DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1",
+                            Reason = "Переключить «" + (modeEntry.Item2.Title ?? modeId) + "» в ручной режим"
+                        } }
+                        : new List<ScenarioPrerequisite>()
+                };
+            }
+
+            var best = candidateChains.OrderBy(x => x.Actions.Count).First();
+            var prerequisiteItems = best.Actions.Where(x => !Same(x.WidgetId, targetWidgetId)).ToList();
             var prerequisites = new List<ScenarioPrerequisite>();
-            var actions = new List<LocalCommandActionItem>();
-            if (!Equivalent(modeEntry.Item2.Value, "1"))
+            foreach (var item in prerequisiteItems)
             {
+                Tuple<MarfaDevice, MarfaWidgetState> widget;
+                if (!resolved.TryGetValue(item.WidgetId, out widget)) continue;
+                if (Equivalent(widget.Item2.Value, item.Value)) continue;
                 prerequisites.Add(new ScenarioPrerequisite {
-                    DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1",
-                    Reason = "Переключить «" + (modeEntry.Item2.Title ?? modeId) + "» в ручной режим"
+                    DeviceId = item.DeviceId, WidgetId = item.WidgetId, Value = item.Value,
+                    Reason = Same(item.WidgetId, modeId)
+                        ? "Переключить «" + (widget.Item2.Title ?? item.WidgetId) + "» в ручной режим"
+                        : "Зависимость сценария: " + (widget.Item2.Title ?? item.WidgetId) + " = " + item.Value
                 });
-                actions.Add(new LocalCommandActionItem { DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1" });
             }
-            foreach (var dependency in extraDependencies)
+
+            MarfaCoreDiagnostics.Log("MARFA manual-mode dependency chain: mode=" + modeId +
+                ", dependencies=" + String.Join(",", best.ControllableDependencies) +
+                ", actions=" + String.Join(",", best.Actions.Select(x => x.WidgetId + "=" + x.Value)));
+            return new ScenarioCommandPlan { Actions = best.Actions, Prerequisites = prerequisites };
+        }
+
+        private static ChainResult ResolveVariable(
+            string variable,
+            string wanted,
+            DeviceScenarioModel model,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved,
+            IoTScenarioEvaluationContext context,
+            ISet<string> visiting)
+        {
+            Tuple<MarfaDevice, MarfaWidgetState> widget;
+            if (resolved.TryGetValue(variable, out widget) && IsControllable(widget.Item2))
             {
-                if (dependency.Value == null)
-                    return new ScenarioCommandPlan { Actions = baseActions.ToList(),
-                        BlockedReason = "Сценарий задаёт противоречивые требования к элементу «" + dependency.Key + "»." };
-                Tuple<MarfaDevice, MarfaWidgetState> entry;
-                if (!resolved.TryGetValue(dependency.Key, out entry) || !IsControllable(entry.Item2))
-                    continue; // Read-only scenario variables may be produced by the linked manual-mode rule.
-                if (Equivalent(entry.Item2.Value, dependency.Value)) continue;
-                prerequisites.Add(new ScenarioPrerequisite {
-                    DeviceId = entry.Item1.Id, WidgetId = dependency.Key, Value = dependency.Value,
-                    Reason = "Зависимость сценария: " + (entry.Item2.Title ?? dependency.Key) + " = " + dependency.Value
-                });
-                actions.Add(new LocalCommandActionItem { DeviceId = entry.Item1.Id, WidgetId = dependency.Key, Value = dependency.Value });
+                var actions = Equivalent(widget.Item2.Value, wanted)
+                    ? new List<LocalCommandActionItem>()
+                    : new List<LocalCommandActionItem> {
+                        new LocalCommandActionItem { DeviceId = widget.Item1.Id, WidgetId = variable, Value = wanted }
+                    };
+                return new ChainResult { Actions = actions, ControllableDependencies = new List<string> { variable } };
             }
-            actions.AddRange(baseActions);
-            MarfaCoreDiagnostics.Log("MARFA manual-mode scenario plan: " + modeId + "=1 -> " + targetWidgetId + "=" + desiredValue);
-            return new ScenarioCommandPlan {
-                Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
-                Prerequisites = prerequisites
+
+            if (visiting.Contains(variable)) return null;
+            var next = new HashSet<string>(visiting, StringComparer.OrdinalIgnoreCase) { variable };
+            var writers = model.Rules.Where(rule => rule.Actions.Any(action =>
+                Same(action.TargetId, variable) &&
+                Equivalent(EvaluateText(action.Expression, context), wanted))).ToList();
+
+            foreach (var writer in writers)
+            {
+                foreach (var requirements in DeriveRaw(writer.Condition.Expression, context))
+                {
+                    var actions = new List<LocalCommandActionItem>();
+                    var dependencies = new List<string>();
+                    bool valid = true;
+                    foreach (var requirement in requirements)
+                    {
+                        var child = ResolveVariable(requirement.WidgetId, Normalize(requirement.Value),
+                            model, resolved, context, next);
+                        if (child == null)
+                        {
+                            Tuple<MarfaDevice, MarfaWidgetState> current;
+                            if (!resolved.TryGetValue(requirement.WidgetId, out current) ||
+                                !Equivalent(current.Item2.Value, Normalize(requirement.Value)))
+                                valid = false;
+                        }
+                        else
+                        {
+                            actions.AddRange(child.Actions);
+                            dependencies.AddRange(child.ControllableDependencies);
+                        }
+                    }
+                    if (valid && dependencies.Count > 0)
+                        return new ChainResult {
+                            Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
+                            ControllableDependencies = dependencies.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                        };
+                }
+            }
+            return null;
+        }
+
+        private static IList<List<Requirement>> DeriveRaw(
+            IoTExpr expression, IoTScenarioEvaluationContext context)
+        {
+            if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(expression, context)))
+                return new List<List<Requirement>> { new List<Requirement>() };
+            var result = new List<List<Requirement>>();
+            var binary = expression as IoTExpr.Binary;
+            if (binary != null)
+            {
+                if (binary.Operator == "&")
+                {
+                    var left = DeriveRaw(binary.Left, context);
+                    var right = DeriveRaw(binary.Right, context);
+                    if (left.Count == 0 || right.Count == 0) return result;
+                    foreach (var a in left)
+                        foreach (var b in right)
+                            result.Add(a.Concat(b).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                                .Select(g => g.First()).ToList());
+                    return result;
+                }
+                if (binary.Operator == "|")
+                {
+                    result.AddRange(DeriveRaw(binary.Left, context));
+                    result.AddRange(DeriveRaw(binary.Right, context));
+                    return result;
+                }
+                if (binary.Operator == "==" || binary.Operator == "!=")
+                {
+                    var left = binary.Left as IoTExpr.Variable;
+                    var right = binary.Right as IoTExpr.Variable;
+                    string id = left != null ? left.Name : right != null ? right.Name : null;
+                    IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
+                    if (id == null || literal == null) return result;
+                    string wanted = EvaluateText(literal, context);
+                    if (wanted == null) return result;
+                    string current;
+                    bool equal = context.Variables.TryGetValue(id, out current) && Equivalent(current, wanted);
+                    if (binary.Operator == "==" && !equal)
+                        result.Add(new List<Requirement> { new Requirement { WidgetId = id, Value = wanted } });
+                    else if (binary.Operator == "!=" && equal)
+                    {
+                        string opposite = Equivalent(wanted, "0") ? "1" : Equivalent(wanted, "1") ? "0" : null;
+                        if (opposite != null) result.Add(new List<Requirement> { new Requirement { WidgetId = id, Value = opposite } });
+                    }
+                    else if ((binary.Operator == "==" && equal) || (binary.Operator == "!=" && !equal))
+                        result.Add(new List<Requirement>());
+                    return result;
+                }
+                return result;
+            }
+            var unary = expression as IoTExpr.Unary;
+            if (unary != null && unary.Operator == "!")
+            {
+                var variable = unary.Expression as IoTExpr.Variable;
+                if (variable == null) return result;
+                string current;
+                if (!context.Variables.TryGetValue(variable.Name, out current)) return result;
+                bool isFalse = Equivalent(current, "0") || String.Equals(current, "false", StringComparison.OrdinalIgnoreCase) || String.IsNullOrWhiteSpace(current);
+                if (isFalse) result.Add(new List<Requirement>());
+                else result.Add(new List<Requirement> { new Requirement { WidgetId = variable.Name, Value = "0" } });
+                return result;
+            }
+            var direct = expression as IoTExpr.Variable;
+            if (direct != null) result.Add(new List<Requirement> { new Requirement { WidgetId = direct.Name, Value = "1" } });
+            return result;
+        }
+
+        private static string FindModeEquality(
+            IoTExpr expression,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved,
+            string wanted)
+        {
+            var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<IoTExpr> visit = null;
+            visit = e =>
+            {
+                var binary = e as IoTExpr.Binary;
+                if (binary != null)
+                {
+                    if (binary.Operator == "==")
+                    {
+                        var left = binary.Left as IoTExpr.Variable;
+                        var right = binary.Right as IoTExpr.Variable;
+                        string id = left != null ? left.Name : right != null ? right.Name : null;
+                        IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
+                        Tuple<MarfaDevice, MarfaWidgetState> widget;
+                        if (id != null && Equivalent(EvaluateText(literal, new IoTScenarioEvaluationContext()), wanted) &&
+                            resolved.TryGetValue(id, out widget) && IsControllable(widget.Item2) && IsModeWidget(widget.Item2))
+                            candidates.Add(id);
+                    }
+                    visit(binary.Left);
+                    visit(binary.Right);
+                }
+                else
+                {
+                    var unary = e as IoTExpr.Unary;
+                    if (unary != null) visit(unary.Expression);
+                }
             };
+            visit(expression);
+            return candidates.Count == 1 ? candidates.First() : null;
         }
 
         private static bool IsModeWidget(MarfaWidgetState widget)
