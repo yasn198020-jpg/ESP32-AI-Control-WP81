@@ -20,6 +20,73 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
                 Check(parsed.Errors.Count == 0 && model.Valid && model.Rules.Count == 1, "scenario export did not parse");
             }, ref passed, ref failed);
+            RunCase(lines, "Evaluates live numeric sensor conditions", () =>
+            {
+                var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse("if TEMP > 28 then WINDOW = 1;"));
+                var rule = model.Rules.Single();
+                var context = new IoTScenarioEvaluationContext {
+                    Variables = new Dictionary<string, string> { { "TEMP", "29.2" }, { "WINDOW", "0" } }
+                };
+                Check(IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(rule.Condition.Expression, context)),
+                    "TEMP > 28 was not true");
+            }, ref passed, ref failed);
+            RunCase(lines, "Uses scenario identifiers when imported sensor metadata is empty", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("dev-a",
+                    Widget("MODE", "Автоматический режим", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
+                var source = "if MODE == 0 then TARGET = 1;";
+                var plan = Plan(source, devices, "dev-a", "TARGET", "1");
+                Check(plan.BlockedReason == null && plan.Actions.Count == 1 &&
+                    plan.Actions[0].WidgetId == "TARGET" && plan.Prerequisites.Count == 0,
+                    "model identifiers were not used for dependency discovery");
+            }, ref passed, ref failed);
+            RunCase(lines, "Reverse-resolves the close actuator to logical state zero", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("door",
+                    Widget("MODE", "Автомат управление", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("DOOR", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("OPEN", "Открыть дверь", MarfaWidgetType.BUTTON, "0"),
+                    Widget("CLOSE", "Закрыть дверь", MarfaWidgetType.BUTTON, "0")) };
+                var source = "if MODE == 1 then { if DOOR == 0 then { CLOSE = 1; OPEN = 0; DOOR = 0; } if DOOR == 1 then { OPEN = 1; CLOSE = 0; DOOR = 1; } }";
+                var plan = Plan(source, devices, "door", "OPEN", "0");
+                Check(plan.BlockedReason == null && plan.Actions.Any(x => x.WidgetId == "DOOR" && x.Value == "0"),
+                    "close physical button did not resolve to logical state");
+                Check(!plan.Actions.Any(x => x.WidgetId == "OPEN"), "physical open button was sent directly");
+            }, ref passed, ref failed);
+            RunCase(lines, "Parses a real IoTManager scenario export", () =>
+            {
+                var source = @"scenario=>if onStart then {
+timer3 = 2
+timer33 = 2
+btn32 = 0
+btn33 = 0
+btn42 = 0
+btn43 = 0
+}
+if vbtn90 == 0 then {
+value27 := 0;
+value37 := 0;
+if dstmp31 > t31 & vbtn68 == 0 then { btn33 = 1; vbtn68 = 1; }
+if dstmp31 < t32 & vbtn68 == 1 then { value83 = 0; btn32 = 1; vbtn68 = 0; }
+if dstmp31 > value22 & vbtn78 == 0 then { btn43 = 1; vbtn78 = 1; }
+}
+if vbtn90 == 1 then { value27 := 1; value37 := 1; timer53 = 7200; }
+if btn59 == 1 & btn32 == 1 then { btn32 = 0; value83 = 1; }
+if btn32 == 1 | btn33 == 1 then timer3 = 6;";
+                var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(source));
+                Check(model.ParserErrors.Count == 0 && model.Rules.Count == 8, "IoTManager rule count or parser diagnostics differ: " + DeviceScenarioModelFormatter.Summary(model));
+                Check(model.Identifiers.Contains("vbtn90") && model.Identifiers.Contains("timer3") && model.Identifiers.Contains("btn59"),
+                    "scenario identifiers are incomplete");
+            }, ref passed, ref failed);
+            RunCase(lines, "Parses silent assignment without spaces", () =>
+            {
+                var parsed = IoTScenarioParser.Parse("if MODE==1 then VALUE:=2;");
+                var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
+                Check(parsed.Errors.Count == 0 && model.Rules.Count == 1 &&
+                    model.Rules[0].Actions[0].TargetId == "VALUE" && model.Rules[0].Actions[0].Operator == ":=",
+                    "compact assignment syntax failed");
+            }, ref passed, ref failed);
             RunCase(lines, "Adds controllable mode prerequisite", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp", Widget("MODE", "Режим", MarfaWidgetType.TOGGLE, "0"), Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0")) };
