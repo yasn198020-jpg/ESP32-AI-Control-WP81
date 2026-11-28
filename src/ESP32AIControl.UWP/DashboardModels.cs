@@ -966,7 +966,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        public IList<AutomationScenario> Evaluate(IEnumerable<DeviceModel> devices)
+        public IList<AutomationScenario> Evaluate(IEnumerable<DeviceModel> devices, bool mqttAvailable = true)
         {
             var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var rawValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1026,7 +1026,8 @@ namespace ESP32AIControl.UWP
                             stateChanged = true;
                         }
                         long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
-                        if (!_durationFired.Contains(scenario.Id) && now - started >= durationMs)
+                        bool actionReady = !String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) || mqttAvailable;
+                        if (!_durationFired.Contains(scenario.Id) && actionReady && now - started >= durationMs)
                         {
                             triggered.Add(Clone(scenario));
                             if (_durationFired.Add(scenario.Id)) stateChanged = true;
