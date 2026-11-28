@@ -94,6 +94,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var parsedPairs = parsedModels.Select(x => Tuple.Create(x.Stored, x.Model)).ToList();
             var logicalTarget = ResolveLogicalTargetFromActuator(requested.WidgetId, requested.Value, allWidgets, parsedPairs);
+            if (logicalTarget != null && String.IsNullOrWhiteSpace(logicalTarget.Item1))
+                return new ScenarioCommandPlan { Actions = baseActions,
+                    BlockedReason = "Сценарий связывает физический элемент с несколькими логическими состояниями. Нельзя безопасно выбрать цель." };
             if (logicalTarget != null && !Same(logicalTarget.Item1, requested.WidgetId))
             {
                 var logicalMatches = allWidgets.Where(x => Same(x.Widget.Id, logicalTarget.Item1)).ToList();
@@ -294,7 +297,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var uniqueDirect = direct.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.First()).ToList();
             if (uniqueDirect.Count == 1) return uniqueDirect[0];
-            if (uniqueDirect.Count > 1) return null;
+            if (uniqueDirect.Count > 1) return Tuple.Create("", "");
 
             string requestedTitle = (requestedEntries[0].Widget.Title ?? "").Trim();
             if (requestedTitle.Length == 0) return null;
@@ -321,7 +324,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
             var uniqueGraph = graph.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.First()).ToList();
-            return uniqueGraph.Count == 1 ? uniqueGraph[0] : null;
+            return uniqueGraph.Count == 1 ? uniqueGraph[0] : uniqueGraph.Count > 1 ? Tuple.Create("", "") : null;
         }
 
         private static ScenarioCommandPlan BuildLinkedManualModePlan(
