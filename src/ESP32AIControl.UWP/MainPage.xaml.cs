@@ -486,9 +486,18 @@ namespace ESP32AIControl.UWP
                 Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. Прослушивание действует, пока приложение открыто.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
             });
-            var recognized = new TextBlock { Text = "Прослушивание выключено.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var listen = new Button { Content = "🎙 Запустить Марфу", HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 48 };
+            if (_marfaOutput == null) _marfaOutput = new TextBlock();
+            var recognized = _marfaOutput;
+            recognized.TextWrapping = TextWrapping.Wrap;
+            recognized.Margin = new Thickness(0, 8, 0, 8);
+            if (_marfaRecognizer == null && String.IsNullOrWhiteSpace(recognized.Text))
+                recognized.Text = "Прослушивание выключено.";
+            var listen = new Button {
+                Content = _marfaRecognizer == null ? "🎙 Запустить Марфу" : "Остановить Марфу",
+                HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 48
+            };
             _marfaAudio = new MediaElement { AutoPlay = false, Volume = 1.0 };
+            _marfaAudio.MediaEnded += (sender, args) => _marfaSpeaking = false;
             listen.Click += async (s, a) =>
             {
                 listen.IsEnabled = false;
