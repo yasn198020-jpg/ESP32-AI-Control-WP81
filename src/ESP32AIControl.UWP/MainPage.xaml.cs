@@ -938,6 +938,9 @@ namespace ESP32AIControl.UWP
                         output.Text += "\nНе найдено устройство или элемент " + action.WidgetId + ". Остальные команды не поставлены в очередь.";
                         break;
                     }
+                    bool isPrerequisite = parsed.ScenarioPlan != null &&
+                        parsed.ScenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
+                            x.WidgetId == action.WidgetId && x.Value == action.Value);
                     _delayedCommandStore.Add(new DelayedDeviceCommand
                     {
                         Id = Guid.NewGuid().ToString("N"),
@@ -947,7 +950,7 @@ namespace ESP32AIControl.UWP
                         WidgetName = targetWidget.Title ?? action.WidgetId,
                         Value = action.Value,
                         CreatedAtUnixMs = now,
-                        ExecuteAtUnixMs = now + parsed.DelayMs
+                        ExecuteAtUnixMs = now + parsed.DelayMs + (isPrerequisite ? 0 : 1500)
                     });
                     queued++;
                 }
@@ -974,8 +977,45 @@ namespace ESP32AIControl.UWP
                     break;
                 }
                 sentCount++;
+                bool isPrerequisite = parsed.ScenarioPlan != null &&
+                    parsed.ScenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
+                        x.WidgetId == action.WidgetId && x.Value == action.Value);
+                if (isPrerequisite)
+                {
+                    bool confirmed = await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 3000);
+                    if (!confirmed)
+                    {
+                        output.Text += "\nНе дождалась подтверждения подготовки «" + (targetWidget.Title ?? action.WidgetId) +
+                            "». Основная команда остановлена, чтобы не выполнить её в неправильном режиме.";
+                        break;
+                    }
+                }
             }
             if (sentCount > 0) output.Text += "\nОтправлено команд: " + sentCount + " из " + parsed.ActionItems.Count + ". Ожидаю подтверждения ESP32.";
+        }
+
+        private async Task<bool> WaitForWidgetValueAsync(string deviceId, string widgetId, string expected, int timeoutMs)
+        {
+            var deadline = DateTimeOffset.UtcNow.AddMilliseconds(timeoutMs);
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
+                if (widget != null && ValuesEquivalent(widget.Value, expected)) return true;
+                await Task.Delay(200);
+            }
+            return false;
+        }
+
+        private static bool ValuesEquivalent(string left, string right)
+        {
+            double a, b;
+            string x = (left ?? "").Trim().Replace(',', '.');
+            string y = (right ?? "").Trim().Replace(',', '.');
+            if (Double.TryParse(x, NumberStyles.Any, CultureInfo.InvariantCulture, out a) &&
+                Double.TryParse(y, NumberStyles.Any, CultureInfo.InvariantCulture, out b))
+                return Math.Abs(a - b) < 0.000001;
+            return String.Equals(x, y, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string NormalizeVoicePhrase(string value)
