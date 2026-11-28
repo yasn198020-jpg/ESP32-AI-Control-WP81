@@ -829,10 +829,14 @@ namespace ESP32AIControl.UWP
                 string rate = Math.Round(_marfaSpeechRate * 100).ToString(CultureInfo.InvariantCulture) + "%";
                 string pitch = Math.Round(_marfaSpeechPitch * 100).ToString(CultureInfo.InvariantCulture) + "%";
                 string escaped = System.Security.SecurityElement.Escape(text ?? "");
-                string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ru-RU'>" +
-                    "<prosody rate='" + rate + "' pitch='" + pitch + "'>" + escaped + "</prosody></speak>";
+                string language = voice == null ? "ru-RU" : voice.Language;
+                string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" +
+                    System.Security.SecurityElement.Escape(language) + "'><prosody rate='" + rate +
+                    "' pitch='" + pitch + "'>" + escaped + "</prosody></speak>";
                 _marfaSpeaking = true;
-                var stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml);
+                Windows.Media.SpeechSynthesis.SpeechSynthesisStream stream;
+                try { stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml); }
+                catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text ?? ""); }
                 _marfaAudio.SetSource(stream, stream.ContentType);
                 _marfaAudio.Play();
             }
