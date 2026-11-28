@@ -168,7 +168,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     String.Join(", ", unknown) + "». Уточните вкладку или объект. Доступные вкладки: " + AvailablePageNames(devices) + "." };
             }
 
-            var candidates = scoped.OrderByDescending(c => c.Score).ThenBy(c => Normalize(c.Widget.Page))
+            var candidates = scoped.OrderByDescending(c => c.Score).ThenBy(c => SearchableText(c.Widget.Page))
                 .ThenBy(c => c.Widget.Order).ThenBy(c => c.Widget.Id ?? "").ToList();
             if (candidates.Count == 0)
             {
