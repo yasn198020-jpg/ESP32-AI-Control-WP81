@@ -1041,6 +1041,12 @@ namespace ESP32AIControl.UWP
                     executionFailed = true;
                     break;
                 }
+                if (!target.Online)
+                {
+                    output.Text += "\nУстройство «" + target.Name + "» сейчас не в сети. Команды остановлены.";
+                    executionFailed = true;
+                    break;
+                }
                 bool sent = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!sent)
                 {
