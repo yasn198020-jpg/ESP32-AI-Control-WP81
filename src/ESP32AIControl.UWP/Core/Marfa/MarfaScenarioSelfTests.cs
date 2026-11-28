@@ -102,6 +102,17 @@ if btn32 == 1 | btn33 == 1 then timer3 = 6;";
                 Check(plan.Prerequisites.Count == 1, "expected one prerequisite for OR");
                 Check(new[] { "A", "B" }.Contains(plan.Prerequisites[0].WidgetId), "wrong OR branch");
             }, ref passed, ref failed);
+            RunCase(lines, "Blocks equally plausible dependencies from separate rules", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("MODE_A", "Режим A", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("MODE_B", "Режим B", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
+                var plan = Plan("if MODE_A == 0 then TARGET = 1; if MODE_B == 0 then TARGET = 1;",
+                    devices, "esp", "TARGET", "1");
+                Check(!String.IsNullOrWhiteSpace(plan.BlockedReason),
+                    "planner guessed between two separate equally plausible rules");
+            }, ref passed, ref failed);
             RunCase(lines, "Keeps all sibling AND dependencies", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp", Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0"), Widget("MODE", "Режим", MarfaWidgetType.TOGGLE, "0"), Widget("SAFE", "Защита", MarfaWidgetType.TOGGLE, "0"), Widget("RELAY", "Реле", MarfaWidgetType.BUTTON, "0")) };
