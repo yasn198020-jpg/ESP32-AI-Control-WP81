@@ -264,7 +264,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             string desired = Normalize(desiredValue);
             if (desired != "0" && desired != "1") return null;
-            var byId = allWidgets.GroupBy(x => x.Widget.Id, StringComparer.OrdinalIgnoreCase)
+            var byId = allWidgets.Where(x => !String.IsNullOrWhiteSpace(x.Widget.Id)).GroupBy(x => x.Widget.Id, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
             List<WidgetEntry> requestedEntries;
             if (!byId.TryGetValue(targetWidgetId, out requestedEntries) || requestedEntries.Count != 1) return null;
