@@ -137,6 +137,9 @@ namespace ESP32AIControl.UWP
         {
             if (_isSuspended) return;
             _isSuspended = true;
+            _marfaAwaitingVoiceConfirmation = false;
+            _marfaVoiceConfirmation = false;
+            _marfaActiveDialog?.Hide();
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
             _marfaSpeaking = false;
             var stopMarfa = StopMarfaContinuousAsync();
