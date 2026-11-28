@@ -350,22 +350,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
 
             if (candidateChains.Count == 0)
-            {
-                var fallback = new List<LocalCommandActionItem>();
-                if (!Equivalent(modeEntry.Item2.Value, "1"))
-                    fallback.Add(new LocalCommandActionItem { DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1" });
-                fallback.AddRange(baseActions);
                 return new ScenarioCommandPlan
                 {
-                    Actions = fallback.GroupBy(Key).Select(x => x.First()).ToList(),
-                    Prerequisites = !Equivalent(modeEntry.Item2.Value, "1")
-                        ? new List<ScenarioPrerequisite> { new ScenarioPrerequisite {
-                            DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1",
-                            Reason = "Переключить «" + (modeEntry.Item2.Title ?? modeId) + "» в ручной режим"
-                        } }
-                        : new List<ScenarioPrerequisite>()
+                    Actions = baseActions.ToList(),
+                    BlockedReason = "Марфа нашла связанный сценарий ручного режима, но не смогла безопасно разрешить все его зависимости. Команда не отправлена."
                 };
-            }
 
             var best = candidateChains.OrderBy(x => x.Actions.Count).First();
             var prerequisiteItems = best.Actions.Where(x => !Same(x.WidgetId, targetWidgetId)).ToList();
