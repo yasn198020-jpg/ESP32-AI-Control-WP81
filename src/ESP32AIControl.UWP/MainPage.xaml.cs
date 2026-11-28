@@ -2235,6 +2235,53 @@ namespace ESP32AIControl.UWP
                     "Установлено голосов Windows: " + voices.Count + ". Для русского языка нужен установленный пакет речи ru-RU.",
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 10, 0, 0)
             });
+
+            root.Children.Add(new TextBlock { Text = "Проверка команд Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Локальный разбор и план сценария. Проверка не отправляет MQTT-команды и не меняет состояние ESP32.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+            var diagnosticCommand = new TextBox { Header = "Команда", Text = "Выключи автомат управления", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
+            var diagnosticFollowUp = new TextBox { Header = "Ответ на уточнение (необязательно)", PlaceholderText = "Например: теплица", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 48 };
+            var diagnosticOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
+            var diagnose = new Button { Content = "Проверить Marfa без MQTT", MinHeight = 42 };
+            diagnose.Click += (s, args) =>
+            {
+                var snapshot = BuildMarfaDeviceSnapshot();
+                var testEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
+                var started = DateTimeOffset.UtcNow;
+                var first = testEngine.Parse(diagnosticCommand.Text, snapshot);
+                var report = new StringBuilder();
+                report.AppendLine("КОМАНДА: " + diagnosticCommand.Text);
+                report.AppendLine("РЕЗУЛЬТАТ: " + first.Action);
+                report.AppendLine("ОТВЕТ: " + first.Reply);
+                report.AppendLine("ЦЕЛИ: " + String.Join(", ", (first.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.DeviceId + "/" + x.WidgetId + "=" + x.Value)));
+                if (first.Action == LocalCommandAction.CONTROL && first.ActionItems != null && first.ActionItems.Count > 0)
+                {
+                    var plan = IoTScenarioCommandPlanner.Plan(first.ActionItems, snapshot, _marfaScenarioStore.GetAll());
+                    report.AppendLine("ЗАВИСИМОСТИ: " + String.Join(", ", plan.Prerequisites.Select(x => x.WidgetId + "=" + x.Value)));
+                    report.AppendLine("ПОРЯДОК: " + String.Join(", ", plan.Actions.Select(x => x.WidgetId + "=" + x.Value)));
+                    report.AppendLine("БЛОКИРОВКА: " + (plan.BlockedReason ?? "нет"));
+                }
+                if (!String.IsNullOrWhiteSpace(diagnosticFollowUp.Text))
+                {
+                    report.AppendLine();
+                    report.AppendLine("ПРОДОЛЖЕНИЕ ДИАЛОГА: " + diagnosticFollowUp.Text);
+                    var follow = testEngine.Parse(diagnosticFollowUp.Text, snapshot);
+                    report.AppendLine("РЕЗУЛЬТАТ: " + follow.Action);
+                    report.AppendLine("ОТВЕТ: " + follow.Reply);
+                    report.AppendLine("ЦЕЛИ: " + String.Join(", ", (follow.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.DeviceId + "/" + x.WidgetId + "=" + x.Value)));
+                    if (follow.Action == LocalCommandAction.CONTROL && follow.ActionItems != null && follow.ActionItems.Count > 0)
+                    {
+                        var plan = IoTScenarioCommandPlanner.Plan(follow.ActionItems, snapshot, _marfaScenarioStore.GetAll());
+                        report.AppendLine("ЗАВИСИМОСТИ: " + String.Join(", ", plan.Prerequisites.Select(x => x.WidgetId + "=" + x.Value)));
+                        report.AppendLine("ПОРЯДОК: " + String.Join(", ", plan.Actions.Select(x => x.WidgetId + "=" + x.Value)));
+                        report.AppendLine("БЛОКИРОВКА: " + (plan.BlockedReason ?? "нет"));
+                    }
+                }
+                report.AppendLine();
+                report.AppendLine("ВРЕМЯ: " + (DateTimeOffset.UtcNow - started).TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " мс");
+                report.AppendLine("MQTT: НЕ ОТПРАВЛЯЛСЯ");
+                diagnosticOutput.Text = report.ToString();
+            };
+            root.Children.Add(diagnosticCommand); root.Children.Add(diagnosticFollowUp); root.Children.Add(diagnose); root.Children.Add(diagnosticOutput);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         }
 
