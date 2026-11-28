@@ -122,7 +122,27 @@ namespace ESP32AIControl.UWP.Core.Marfa
     public sealed class StoredScenarioAdvisor : IMarfaScenarioAdvisor
     {
         private readonly StoredDeviceScenarioStore store;
+        private readonly object cacheGate = new object();
+        private IList<Tuple<StoredDeviceScenario, DeviceScenarioModel>> cachedModels = new List<Tuple<StoredDeviceScenario, DeviceScenarioModel>>();
+        private long cachedRevision = -1;
         public StoredScenarioAdvisor(StoredDeviceScenarioStore scenarioStore) { store = scenarioStore; }
+
+        private IList<Tuple<StoredDeviceScenario, DeviceScenarioModel>> GetModels()
+        {
+            long revision = store.Revision;
+            lock (cacheGate)
+            {
+                if (cachedRevision == revision) return cachedModels;
+                cachedModels = store.GetAll().Where(x => x.Enabled)
+                    .Select(x => new { Stored = x, Parsed = IoTScenarioParser.Parse(x.Source ?? "") })
+                    .Where(x => x.Parsed.Errors.Count == 0)
+                    .Select(x => new { x.Stored, Model = IoTScenarioSemanticAnalyzer.Analyze(x.Parsed) })
+                    .Where(x => x.Model.ParserErrors.Count == 0)
+                    .Select(x => Tuple.Create(x.Stored, x.Model)).ToList();
+                cachedRevision = revision;
+                return cachedModels;
+            }
+        }
 
         public IList<string> RefineControlCandidatesBeforeClarification(
             IList<string> candidateIds, string desiredValue, IList<MarfaDevice> devices)
@@ -131,18 +151,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return candidateIds ?? new List<string>();
             devices = devices ?? new List<MarfaDevice>();
 
-            var models = store.GetAll().Where(x => x.Enabled)
-                .Select(x => new { Stored = x, Parsed = IoTScenarioParser.Parse(x.Source ?? "") })
-                .Where(x => x.Parsed.Errors.Count == 0)
-                .Select(x => new { x.Stored, Model = IoTScenarioSemanticAnalyzer.Analyze(x.Parsed) })
-                .Where(x => x.Model.ParserErrors.Count == 0).ToList();
+            var models = GetModels();
             if (models.Count == 0) return candidateIds;
 
             var actionTargets = new HashSet<string>(
-                models.SelectMany(x => x.Model.Rules).SelectMany(x => x.Actions).Select(x => x.TargetId),
+                models.SelectMany(x => x.Item2.Rules).SelectMany(x => x.Actions).Select(x => x.TargetId),
                 StringComparer.OrdinalIgnoreCase);
             var conditionIds = new HashSet<string>(
-                models.SelectMany(x => x.Model.Rules).SelectMany(x => x.Condition.Identifiers),
+                models.SelectMany(x => x.Item2.Rules).SelectMany(x => x.Condition.Identifiers),
                 StringComparer.OrdinalIgnoreCase);
             var stateIds = new HashSet<string>(actionTargets, StringComparer.OrdinalIgnoreCase);
             stateIds.IntersectWith(conditionIds);
@@ -155,8 +171,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             foreach (var candidate in candidateIds)
             {
-                bool referenced = models.Any(x => x.Model.Identifiers.Contains(candidate));
-                bool graphController = models.Any(x => x.Model.Rules.Any(rule =>
+                bool referenced = models.Any(x => x.Item2.Identifiers.Contains(candidate));
+                bool graphController = models.Any(x => x.Item2.Rules.Any(rule =>
                     Same(Normalize(FindEquality(rule.Condition.Expression, candidate)), Normalize(desiredValue)) &&
                     rule.Actions.Any(action => !Same(action.TargetId, candidate) && stateIds.Contains(action.TargetId))));
                 if (referenced && !actionTargets.Contains(candidate) && !graphController)
