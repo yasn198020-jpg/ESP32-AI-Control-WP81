@@ -640,7 +640,7 @@ namespace ESP32AIControl.UWP
                 throw new InvalidOperationException("Не удалось подготовить русский речевой пакет: " + compile.Status);
             }
 
-            recognizer.ContinuousRecognitionSession.AutoStopSilenceTimeout = TimeSpan.FromSeconds(5);
+            recognizer.ContinuousRecognitionSession.AutoStopSilenceTimeout = TimeSpan.FromMinutes(1);
             recognizer.ContinuousRecognitionSession.ResultGenerated += async (sender, args) =>
             {
                 string phrase = args.Result == null ? "" : args.Result.Text;
@@ -650,10 +650,24 @@ namespace ESP32AIControl.UWP
                     await HandleMarfaRecognizedTextAsync(phrase, output);
                 });
             };
-            recognizer.ContinuousRecognitionSession.Completed += (sender, args) =>
+            recognizer.ContinuousRecognitionSession.Completed += async (sender, args) =>
             {
-                if (args.Status != SpeechRecognitionResultStatus.Success)
-                    MarfaCoreDiagnostics.Log("MARFA speech session completed: " + args.Status);
+                MarfaCoreDiagnostics.Log("MARFA speech session completed: " + args.Status);
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                {
+                    // UWP ends continuous dictation after its silence timeout.
+                    // Restart only if the user still has Marfa enabled.
+                    if (_marfaRecognizer != recognizer || _isSuspended) return;
+                    try
+                    {
+                        await recognizer.ContinuousRecognitionSession.StartAsync();
+                        MarfaCoreDiagnostics.Log("MARFA continuous speech session restarted after silence.");
+                    }
+                    catch (Exception ex)
+                    {
+                        MarfaCoreDiagnostics.Log("MARFA speech restart failed: " + ex.Message);
+                    }
+                });
             };
 
             _marfaRecognizer = recognizer;
