@@ -127,6 +127,7 @@ namespace ESP32AIControl.UWP
         {
             if (_isSuspended) return;
             _isSuspended = true;
+            _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
             var stopMarfa = StopMarfaContinuousAsync();
             _delayedCommandTimer.Stop();
             _udpPruneTimer.Stop();
@@ -143,6 +144,16 @@ namespace ESP32AIControl.UWP
             _delayedCommandTimer.Start();
             _udpPruneTimer.Start();
             TryRestoreMqttConnection();
+            if (_marfaWasListeningBeforeSuspend && _marfaOutput != null)
+            {
+                _marfaWasListeningBeforeSuspend = false;
+                var restartMarfa = StartMarfaContinuousAsync(_marfaOutput);
+                restartMarfa.ContinueWith(task =>
+                {
+                    if (task.IsFaulted)
+                        MarfaCoreDiagnostics.Log("MARFA resume failed: " + task.Exception.GetBaseException().Message);
+                });
+            }
 
             var udpStart = _udpDiscovery.StartAsync();
             udpStart.ContinueWith(task =>
