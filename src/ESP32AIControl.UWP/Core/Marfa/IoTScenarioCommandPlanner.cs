@@ -124,6 +124,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var candidatePlans = new List<List<Requirement>>();
             foreach (var rule in relevantRules)
             {
+                var modeRequirement = FindAutomaticModeRequirement(rule.Condition.Expression, resolved);
+                if (modeRequirement != null)
+                {
+                    var currentMode = resolved[modeRequirement.WidgetId].Item2.Value;
+                    candidatePlans.Add(Equivalent(currentMode, "1")
+                        ? new List<Requirement>()
+                        : new List<Requirement> { modeRequirement });
+                    continue;
+                }
+
                 if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(rule.Condition.Expression, context)))
                 {
                     candidatePlans.Add(new List<Requirement>());
@@ -176,6 +186,38 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }).Concat(baseActions).GroupBy(Key).Select(x => x.First()).ToList();
 
             return new ScenarioCommandPlan { Actions = actions, Prerequisites = prerequisites };
+        }
+
+        private static Requirement FindAutomaticModeRequirement(
+            IoTExpr expression,
+            IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved)
+        {
+            var binary = expression as IoTExpr.Binary;
+            if (binary != null)
+            {
+                if (binary.Operator == "==" || binary.Operator == "=")
+                {
+                    var left = binary.Left as IoTExpr.Variable;
+                    var right = binary.Right as IoTExpr.Variable;
+                    string id = left != null ? left.Name : right != null ? right.Name : null;
+                    IoTExpr literal = left != null ? binary.Right : right != null ? binary.Left : null;
+                    string value = literal == null ? null : EvaluateText(literal, new IoTScenarioEvaluationContext());
+                    Tuple<MarfaDevice, MarfaWidgetState> entry;
+                    if (id != null && value != null && Equivalent(value, "0") &&
+                        resolved.TryGetValue(id, out entry) && IsControllable(entry.Item2))
+                    {
+                        string title = (entry.Item2.Title ?? "").ToLowerInvariant();
+                        string widgetId = (entry.Item2.Id ?? "").ToLowerInvariant();
+                        if (title.Contains("режим") || title.Contains("автомат") ||
+                            title.Contains("ручн") || widgetId.Contains("mode"))
+                            return new Requirement { WidgetId = id, Value = "1" };
+                    }
+                }
+                var fromLeft = FindAutomaticModeRequirement(binary.Left, resolved);
+                return fromLeft ?? FindAutomaticModeRequirement(binary.Right, resolved);
+            }
+            var unary = expression as IoTExpr.Unary;
+            return unary == null ? null : FindAutomaticModeRequirement(unary.Expression, resolved);
         }
 
         private static IList<List<Requirement>> Derive(
