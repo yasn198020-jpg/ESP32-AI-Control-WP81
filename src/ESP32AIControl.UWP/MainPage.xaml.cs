@@ -1777,6 +1777,9 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var deviceLogic = new Button { Content = "Логика устройств IoTManager / Marfa", MinHeight = 46 };
+            deviceLogic.Click += (s, e) => ShowMarfaDeviceScenarios();
+            root.Children.Add(deviceLogic);
             var add = new Button { Content = "+ Добавить сценарий" };
             add.Click += (s, e) => ShowScenarioEditor(null);
             root.Children.Add(add);
