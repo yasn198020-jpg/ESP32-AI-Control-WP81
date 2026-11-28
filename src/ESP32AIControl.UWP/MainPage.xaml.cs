@@ -499,6 +499,10 @@ namespace ESP32AIControl.UWP
                 Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. При сворачивании Windows приостанавливает микрофон; при возвращении в приложение Марфа запускается снова.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
             });
+            root.Children.Add(new TextBlock {
+                Text = "Подтверждение действий можно произносить голосом: «да» — выполнить, «нет» — отменить.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+            });
             if (_marfaOutput == null) _marfaOutput = new TextBlock();
             var recognized = _marfaOutput;
             recognized.TextWrapping = TextWrapping.Wrap;
