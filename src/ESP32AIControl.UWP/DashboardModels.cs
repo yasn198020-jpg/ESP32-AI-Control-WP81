@@ -982,15 +982,20 @@ namespace ESP32AIControl.UWP
 
             var triggered = new List<AutomationScenario>();
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            bool stateChanged = false;
             lock (_gate)
             {
                 foreach (var pair in rawValues)
                 {
                     if (IsOnValue(pair.Value))
                     {
-                        if (!_widgetOnSinceAt.ContainsKey(pair.Key)) _widgetOnSinceAt[pair.Key] = now;
+                        if (!_widgetOnSinceAt.ContainsKey(pair.Key))
+                        {
+                            _widgetOnSinceAt[pair.Key] = now;
+                            stateChanged = true;
+                        }
                     }
-                    else _widgetOnSinceAt.Remove(pair.Key);
+                    else if (_widgetOnSinceAt.Remove(pair.Key)) stateChanged = true;
                 }
 
                 foreach (var scenario in _items.Where(x => x.Enabled))
@@ -1003,8 +1008,8 @@ namespace ESP32AIControl.UWP
                         if (!rawValues.TryGetValue(condition.WidgetId, out raw)) continue;
                         if (!IsOnValue(raw))
                         {
-                            _durationStartedAt.Remove(scenario.Id);
-                            _durationFired.Remove(scenario.Id);
+                            if (_durationStartedAt.Remove(scenario.Id)) stateChanged = true;
+                            if (_durationFired.Remove(scenario.Id)) stateChanged = true;
                             continue;
                         }
                         long started;
@@ -1012,13 +1017,19 @@ namespace ESP32AIControl.UWP
                         {
                             started = now;
                             _widgetOnSinceAt[condition.WidgetId] = started;
+                            stateChanged = true;
                         }
-                        _durationStartedAt[scenario.Id] = started;
+                        long previousStarted;
+                        if (!_durationStartedAt.TryGetValue(scenario.Id, out previousStarted) || previousStarted != started)
+                        {
+                            _durationStartedAt[scenario.Id] = started;
+                            stateChanged = true;
+                        }
                         long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
                         if (!_durationFired.Contains(scenario.Id) && now - started >= durationMs)
                         {
                             triggered.Add(Clone(scenario));
-                            _durationFired.Add(scenario.Id);
+                            if (_durationFired.Add(scenario.Id)) stateChanged = true;
                         }
                         continue;
                     }
@@ -1026,11 +1037,15 @@ namespace ESP32AIControl.UWP
                     bool? match = EvaluateConditions(scenario.Conditions, values);
                     if (!match.HasValue) continue;
                     bool wasTrue;
-                    _edges.TryGetValue(scenario.Id, out wasTrue);
+                    bool hadEdge = _edges.TryGetValue(scenario.Id, out wasTrue);
                     if (match.Value && !wasTrue) triggered.Add(Clone(scenario));
-                    _edges[scenario.Id] = match.Value;
+                    if (!hadEdge || wasTrue != match.Value)
+                    {
+                        _edges[scenario.Id] = match.Value;
+                        stateChanged = true;
+                    }
                 }
-                PersistEdgesLocked();
+                if (stateChanged) PersistEdgesLocked();
             }
             return triggered;
         }
