@@ -1016,7 +1016,7 @@ namespace ESP32AIControl.UWP
                         x.WidgetId == action.WidgetId && x.Value == action.Value);
                 if (isPrerequisite)
                 {
-                    bool confirmed = await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 3000);
+                    bool confirmed = await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000);
                     if (!confirmed)
                     {
                         output.Text += "\nНе дождалась подтверждения подготовки «" + (targetWidget.Title ?? action.WidgetId) +
