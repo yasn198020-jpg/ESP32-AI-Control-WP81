@@ -2372,9 +2372,12 @@ namespace ESP32AIControl.UWP
                 diagnosticOutput.Text = report.ToString();
             };
             root.Children.Add(diagnosticCommand); root.Children.Add(diagnosticFollowUp); root.Children.Add(diagnose); root.Children.Add(diagnosticOutput);
-            var selfTest = new Button { Content = "Запустить тесты сценарного ядра (без MQTT)", MinHeight = 42, Margin = new Thickness(0, 8, 0, 0) };
+            var selfTest = new Button { Content = "Тесты сценарного ядра (без MQTT)", MinHeight = 42, Margin = new Thickness(0, 8, 0, 0) };
             selfTest.Click += (s, args) => diagnosticOutput.Text = MarfaScenarioSelfTests.Run();
             root.Children.Add(selfTest);
+            var languageTest = new Button { Content = "Тесты языка, уточнений и обученных команд", MinHeight = 42, Margin = new Thickness(0, 6, 0, 0) };
+            languageTest.Click += (s, args) => diagnosticOutput.Text = MarfaCoreSelfTests.Run();
+            root.Children.Add(languageTest);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         }
 
