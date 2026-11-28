@@ -75,7 +75,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }, ref passed, ref failed);
             Case(output, "Parses spoken Russian absolute clock time", () =>
             {
-                var devices = DoorDevices();
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("door1", "Дверь", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
                 var result = new MarfaCommandEngine().Parse("открой дверь в двадцать один час", devices);
                 Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs > 0 &&
                     result.DelayMs <= 24L * 60L * 60L * 1000L, "spoken absolute time was not converted to a delay");
