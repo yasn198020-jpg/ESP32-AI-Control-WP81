@@ -797,7 +797,26 @@ namespace ESP32AIControl.UWP
 
         private async Task HandleMarfaRecognizedTextAsync(string phrase, TextBlock output)
         {
-            if (_isSuspended || _marfaProcessing) return;
+            if (_isSuspended) return;
+            if (_marfaAwaitingVoiceConfirmation)
+            {
+                string confirmation = NormalizeVoicePhrase(phrase);
+                bool? answer = null;
+                if (System.Text.RegularExpressions.Regex.IsMatch(confirmation, @"\b(да|подтверждаю|выполняй|выполни|сохрани|согласен)\b"))
+                    answer = true;
+                else if (System.Text.RegularExpressions.Regex.IsMatch(confirmation, @"\b(нет|отмена|отмени|не надо|не выполняй)\b"))
+                    answer = false;
+                if (answer.HasValue)
+                {
+                    _marfaVoiceConfirmation = answer.Value;
+                    if (_marfaOutput != null)
+                        _marfaOutput.Text = answer.Value ? "Голосовое подтверждение получено." : "Команда отменена голосом.";
+                    _marfaActiveDialog?.Hide();
+                }
+                else MarfaCoreDiagnostics.Log("MARFA ignored non-confirmation while awaiting yes/no: " + phrase);
+                return;
+            }
+            if (_marfaProcessing) return;
             string normalized = NormalizeVoicePhrase(phrase);
             var wake = System.Text.RegularExpressions.Regex.Match(normalized, @"^\s*марфа\b\s*(.*)$");
             string command = "";
@@ -839,6 +858,25 @@ namespace ESP32AIControl.UWP
                     await SpeakMarfaAsync(spokenReply);
             }
             finally { _marfaProcessing = false; }
+        }
+
+        private async Task<bool> ShowMarfaConfirmationAsync(ContentDialog dialog, TextBlock output)
+        {
+            _marfaActiveDialog = dialog;
+            _marfaVoiceConfirmation = null;
+            _marfaAwaitingVoiceConfirmation = true;
+            try
+            {
+                await SpeakMarfaAsync("Скажите да для подтверждения или нет для отмены.");
+                var result = await dialog.ShowAsync();
+                return result == ContentDialogResult.Primary || _marfaVoiceConfirmation == true;
+            }
+            finally
+            {
+                _marfaAwaitingVoiceConfirmation = false;
+                _marfaActiveDialog = null;
+                _marfaVoiceConfirmation = null;
+            }
         }
 
         private async Task SpeakMarfaAsync(string text)
@@ -946,7 +984,7 @@ namespace ESP32AIControl.UWP
                     PrimaryButtonText = "Сохранить",
                     CloseButtonText = "Отмена"
                 };
-                if (await confirmRule.ShowAsync() != ContentDialogResult.Primary)
+                if (!await ShowMarfaConfirmationAsync(confirmRule, output))
                 {
                     output.Text += "\nСоздание сценария отменено.";
                     return;
@@ -1016,8 +1054,8 @@ namespace ESP32AIControl.UWP
                 PrimaryButtonText = "Выполнить",
                 CloseButtonText = "Отмена"
             };
-            var choice = await confirmation.ShowAsync();
-            if (choice != ContentDialogResult.Primary)
+            bool confirmed = await ShowMarfaConfirmationAsync(confirmation, output);
+            if (!confirmed)
             {
                 _marfaCommandEngine.ClearDialogContext();
                 output.Text += "\nКоманда отменена.";
@@ -1235,7 +1273,7 @@ namespace ESP32AIControl.UWP
                     PrimaryButtonText = "Выполнить",
                     CloseButtonText = "Отмена"
                 };
-                if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+                if (!await ShowMarfaConfirmationAsync(confirm, output))
                 {
                     output.Text += "\nОбученная команда отменена.";
                     return;
