@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Text;
 using Newtonsoft.Json;
 using Windows.Storage;
 
@@ -10,6 +12,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
     public sealed class StoredDeviceScenarioStore
     {
         private const string Key = "marfa_device_scenarios_v1";
+        private const string FileName = "marfa-device-scenarios.json";
         private readonly object gate = new object();
         private List<StoredDeviceScenario> items;
 
@@ -60,11 +63,23 @@ namespace ESP32AIControl.UWP.Core.Marfa
             {
                 try
                 {
-                    object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(Key, out raw) ? Convert.ToString(raw) : "";
+                    string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+                    string json = File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : "";
+                    bool migrated = false;
+                    if (String.IsNullOrWhiteSpace(json))
+                    {
+                        object raw;
+                        json = ApplicationData.Current.LocalSettings.Values.TryGetValue(Key, out raw) ? Convert.ToString(raw) : "";
+                        migrated = !String.IsNullOrWhiteSpace(json);
+                    }
                     items = String.IsNullOrWhiteSpace(json)
                         ? new List<StoredDeviceScenario>()
                         : (JsonConvert.DeserializeObject<List<StoredDeviceScenario>>(json) ?? new List<StoredDeviceScenario>());
+                    if (migrated)
+                    {
+                        PersistLocked();
+                        ApplicationData.Current.LocalSettings.Values.Remove(Key);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -76,7 +91,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
         private void PersistLocked()
         {
-            try { ApplicationData.Current.LocalSettings.Values[Key] = JsonConvert.SerializeObject(items); }
+            try
+            {
+                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+                File.WriteAllText(path, JsonConvert.SerializeObject(items), Encoding.UTF8);
+            }
             catch (Exception ex) { MarfaCoreDiagnostics.Log("Scenario store save failed: " + ex.Message); }
         }
 
