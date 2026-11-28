@@ -847,10 +847,8 @@ namespace ESP32AIControl.UWP
 
             if (parsed.Action == LocalCommandAction.READ_VALUE)
             {
-                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == parsed.DeviceId);
-                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == parsed.WidgetId);
-                if (widget != null)
-                    output.Text += "\nТекущее значение: " + widget.Value + (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit);
+                // parsed.Reply already contains the sensor-aware spoken value.
+                // Keep it as the final line so TTS reads the same normalized result.
                 return;
             }
             if (parsed.Action != LocalCommandAction.CONTROL || parsed.ActionItems == null || parsed.ActionItems.Count == 0)
