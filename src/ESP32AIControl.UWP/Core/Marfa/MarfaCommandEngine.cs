@@ -38,6 +38,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private readonly DialogContext dialog = new DialogContext();
         private readonly IMarfaScenarioAdvisor scenarioAdvisor;
         private readonly List<Pending> pending = new List<Pending>();
+        private readonly List<LocalCommandResult> pendingResolvedResults = new List<LocalCommandResult>();
         private IList<Candidate> lastControlCandidates = new List<Candidate>();
         private ActionSpec lastAction;
 
@@ -65,13 +66,27 @@ namespace ESP32AIControl.UWP.Core.Marfa
             IList<string> pieces = MarfaMultiCommandSplitter.Split(text, devices);
             if (pieces.Count > 1)
             {
-                var branchResults = pieces.Select(p => new MarfaCommandEngine(scenarioAdvisor).Parse(p, devices)).ToList();
-                var unresolved = branchResults.Where(x => x.Action == LocalCommandAction.CLARIFY).ToList();
-                if (unresolved.Count > 0)
-                    return Result(LocalCommandAction.CLARIFY, String.Join(" Затем уточните: ", unresolved.Select(x => x.Reply)));
+                pending.Clear();
+                pendingResolvedResults.Clear();
+                var branches = pieces.Select(p => new MarfaCommandEngine(scenarioAdvisor)).ToList();
+                var branchResults = branches.Select((branch, index) => branch.Parse(pieces[index], devices)).ToList();
+                var pendingGroups = branches.SelectMany(branch => branch.pending).ToList();
+                if (pendingGroups.Count > 0)
+                {
+                    pending.AddRange(pendingGroups);
+                    pendingResolvedResults.AddRange(branchResults.Where(x => x.Action == LocalCommandAction.CONTROL));
+                    var candidates = pendingGroups.SelectMany(x => x.Candidates).DistinctBy(x => x.Device.Id + "/" + x.Widget.Id).ToList();
+                    var actionForPrompt = pendingGroups.FirstOrDefault(x => x.Action != null);
+                    dialog.BeginTurn(text);
+                    dialog.SetPending(text);
+                    return Result(LocalCommandAction.CLARIFY,
+                        BuildClarification(candidates, actionForPrompt == null ? null : actionForPrompt.Action));
+                }
+
                 if (branchResults.All(x => x.Action == LocalCommandAction.CONTROL))
                 {
-                    var all = branchResults.SelectMany(x => x.ActionItems).GroupBy(x => x.DeviceId + "/" + x.WidgetId + "/" + x.Value).Select(g => g.First()).ToList();
+                    var all = branchResults.SelectMany(x => x.ActionItems)
+                        .GroupBy(x => x.DeviceId + "/" + x.WidgetId + "/" + x.Value).Select(g => g.First()).ToList();
                     var combined = new LocalCommandResult
                     {
                         Action = LocalCommandAction.CONTROL, DeviceId = all[0].DeviceId, WidgetId = all[0].WidgetId,
@@ -83,7 +98,6 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     return Remember(combined, text);
                 }
             }
-
             dialog.BeginTurn(text);
             var pendingResult = ResolvePending(text, devices);
             if (pendingResult != null) return Remember(pendingResult, text);
@@ -185,46 +199,141 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (pending.Count == 0) return null;
             if (ContainsAny(text, "отмена", "отменяй", "не надо", "не выполняй", "забудь"))
             {
-                pending.Clear(); dialog.ClearPending();
+                pending.Clear();
+                pendingResolvedResults.Clear();
+                dialog.ClearPending();
                 return Result(LocalCommandAction.NOT_FOUND, "Хорошо, отменяю уточнение");
             }
-            var p = pending[0];
-            if (p.Candidates.Count == 0)
+
+            var groups = pending.ToList();
+            var resolvedNow = new List<LocalCommandResult>();
+            var unresolved = new List<Pending>();
+            foreach (var group in groups)
             {
-                string combined = p.OriginalText + " " + text;
-                pending.Clear(); dialog.ClearPending();
-                return Parse(combined, devices);
+                if (group.Candidates == null || group.Candidates.Count == 0)
+                {
+                    unresolved.Add(group);
+                    continue;
+                }
+
+                var options = group.Candidates.Select(x => new MarfaClarificationCandidate
+                {
+                    DeviceId = x.Device.Id, WidgetId = x.Widget.Id, Title = x.Widget.Title,
+                    Page = x.Widget.Page, DeviceName = x.Device.Name
+                }).ToList();
+                var selection = MarfaClarificationResolver.Resolve(text, options);
+                if (selection == null || selection.Count == 0)
+                {
+                    unresolved.Add(group);
+                    continue;
+                }
+
+                var selected = selection.Where(i => i >= 0 && i < group.Candidates.Count)
+                    .Select(i => group.Candidates[i]).ToList();
+                if (selected.Count == 0)
+                {
+                    unresolved.Add(group);
+                    continue;
+                }
+
+                if (group.Kind == LocalCommandAction.READ_VALUE)
+                {
+                    foreach (var candidate in selected)
+                        resolvedNow.Add(new LocalCommandResult
+                        {
+                            Action = LocalCommandAction.READ_VALUE,
+                            DeviceId = candidate.Device.Id,
+                            WidgetId = candidate.Widget.Id,
+                            Value = candidate.Widget.Value ?? "",
+                            Reply = (candidate.Widget.Title ?? candidate.Widget.Id) + ": " +
+                                MarfaSpeechTextFormatter.FormatTemperatureForSpeech(candidate.Widget.Value, candidate.Widget.Unit, candidate.Widget.Title)
+                        });
+                }
+                else if (group.Kind == LocalCommandAction.CONTROL && group.Action != null)
+                {
+                    var items = selected.Select(x => new LocalCommandActionItem
+                    {
+                        DeviceId = x.Device.Id, WidgetId = x.Widget.Id, Value = group.Action.Value
+                    }).ToList();
+                    resolvedNow.Add(new LocalCommandResult
+                    {
+                        Action = LocalCommandAction.CONTROL,
+                        DeviceId = items[0].DeviceId,
+                        WidgetId = items[0].WidgetId,
+                        Value = items[0].Value,
+                        Reply = ControlReply(group.Action, String.Join(" и ", selected.Select(x => x.Widget.Title)), group.DelayMs, items.Count),
+                        DelayMs = group.DelayMs,
+                        ActionItems = items,
+                        NeedsConfirmation = true
+                    });
+                    lastAction = group.Action;
+                    lastControlCandidates = selected;
+                }
             }
-            var options = p.Candidates.Select(x => new MarfaClarificationCandidate
+
+            if (unresolved.Any(x => x.Candidates == null || x.Candidates.Count == 0))
             {
-                DeviceId = x.Device.Id, WidgetId = x.Widget.Id, Title = x.Widget.Title,
-                Page = x.Widget.Page, DeviceName = x.Device.Name
-            }).ToList();
-            var selection = MarfaClarificationResolver.Resolve(text, options);
-            if (selection == null || selection.Count == 0)
-                return Result(LocalCommandAction.CLARIFY, BuildClarification(p.Candidates, p.Action));
-            pending.Clear(); dialog.ClearPending();
-            var selected = selection.Select(i => p.Candidates[i]).Where(x => x != null).ToList();
-            if (p.Kind == LocalCommandAction.READ_VALUE)
-            {
-                if (selected.Count != 1) return Result(LocalCommandAction.CLARIFY, "Выберите один датчик, значение которого нужно сообщить.");
-                var c = selected[0];
-                return new LocalCommandResult { Action = LocalCommandAction.READ_VALUE, DeviceId = c.Device.Id,
-                    WidgetId = c.Widget.Id, Value = c.Widget.Value ?? "",
-                    Reply = (c.Widget.Title ?? c.Widget.Id) + ": " + MarfaSpeechTextFormatter.FormatTemperatureForSpeech(c.Widget.Value, c.Widget.Unit, c.Widget.Title) };
+                string combined = String.Join(" ", unresolved.Select(x => x.OriginalText).Where(x => !String.IsNullOrWhiteSpace(x))) + " " + text;
+                var alreadyResolved = pendingResolvedResults.Concat(resolvedNow).ToList();
+                pending.Clear();
+                pendingResolvedResults.Clear();
+                dialog.ClearPending();
+                var resumed = Parse(combined, devices);
+                if (resumed.Action == LocalCommandAction.CONTROL && pending.Count == 0)
+                    return CombinePendingResults(alreadyResolved.Concat(new[] { resumed }).ToList());
+                if (resumed.Action == LocalCommandAction.CLARIFY)
+                    pendingResolvedResults.AddRange(alreadyResolved);
+                return resumed;
             }
-            var action = p.Action;
-            var items = selected.Select(c => new LocalCommandActionItem { DeviceId = c.Device.Id, WidgetId = c.Widget.Id, Value = action.Value }).ToList();
-            var first = selected[0];
-            lastAction = action; lastControlCandidates = selected;
-            return new LocalCommandResult
+
+            if (unresolved.Count > 0)
             {
-                Action = LocalCommandAction.CONTROL, DeviceId = first.Device.Id, WidgetId = first.Widget.Id,
-                Value = action.Value, ActionItems = items, DelayMs = p.DelayMs, NeedsConfirmation = true,
-                Reply = ControlReply(action, first.Widget.Title, p.DelayMs, items.Count)
-            };
+                pendingResolvedResults.AddRange(resolvedNow);
+                pending.Clear();
+                pending.AddRange(unresolved);
+                var remaining = unresolved.SelectMany(x => x.Candidates).DistinctBy(x => x.Device.Id + "/" + x.Widget.Id).ToList();
+                var firstAction = unresolved.FirstOrDefault(x => x.Action != null);
+                return Result(LocalCommandAction.CLARIFY, BuildClarification(remaining, firstAction == null ? null : firstAction.Action));
+            }
+
+            var allResults = pendingResolvedResults.Concat(resolvedNow).ToList();
+            pending.Clear();
+            pendingResolvedResults.Clear();
+            dialog.ClearPending();
+            return CombinePendingResults(allResults);
         }
 
+        private LocalCommandResult CombinePendingResults(IList<LocalCommandResult> results)
+        {
+            if (results == null || results.Count == 0)
+                return Result(LocalCommandAction.NOT_FOUND, "Не удалось разрешить уточнение.");
+            var controls = results.Where(x => x.Action == LocalCommandAction.CONTROL).ToList();
+            if (controls.Count == results.Count)
+            {
+                var first = controls[0];
+                var items = controls.SelectMany(x => x.ActionItems ?? new List<LocalCommandActionItem>())
+                    .GroupBy(x => x.DeviceId + "/" + x.WidgetId + "/" + x.Value).Select(g => g.First()).ToList();
+                return new LocalCommandResult
+                {
+                    Action = LocalCommandAction.CONTROL, DeviceId = first.DeviceId, WidgetId = first.WidgetId,
+                    Value = first.Value, ActionItems = items, NeedsConfirmation = controls.Any(x => x.NeedsConfirmation),
+                    DelayMs = controls.Max(x => x.DelayMs),
+                    Reply = String.Join("; ", controls.Select(x => x.Reply)), SubResults = controls
+                };
+            }
+            var reads = results.Where(x => x.Action == LocalCommandAction.READ_VALUE).ToList();
+            if (reads.Count == results.Count)
+            {
+                var first = reads[0];
+                first.Reply = String.Join("; ", reads.Select(x => x.Reply));
+                first.SubResults = reads;
+                return first;
+            }
+            var firstResult = results[0];
+            firstResult.Reply = String.Join("; ", results.Select(x => x.Reply));
+            firstResult.SubResults = results;
+            return firstResult;
+        }
         private LocalCommandResult ParseFollowUp(string text, IList<MarfaDevice> devices)
         {
             ActionSpec action = DetectAction(text);
@@ -509,7 +618,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         public DialogTargetContext DialogSnapshot() { return dialog.Snapshot(); }
         public void ClearDialogContext()
         {
-            dialog.Clear(); pending.Clear(); lastControlCandidates.Clear(); lastAction = null;
+            dialog.Clear(); pending.Clear(); pendingResolvedResults.Clear(); lastControlCandidates.Clear(); lastAction = null;
         }
         private static LocalCommandResult Result(LocalCommandAction action, string reply, long delay = 0)
         { return new LocalCommandResult { Action = action, Reply = reply, DelayMs = delay }; }
