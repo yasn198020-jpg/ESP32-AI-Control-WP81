@@ -93,7 +93,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var candidates = scoped.Where(c => c.Score > 0)
                 .OrderByDescending(c => c.Score).ThenBy(c => c.Widget.Order)
-                .ThenBy(c => Normalize(c.Widget.Page)).ThenBy(c => c.Widget.Id ?? "").ToList();
+                .ThenBy(c => SearchableText(c.Widget.Page)).ThenBy(c => c.Widget.Id ?? "").ToList();
             if (candidates.Count == 0)
             {
                 string suffix = page == null ? "" : " на вкладке «" + PrettyPage(page, devices) + "»";
@@ -275,7 +275,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private IList<string> SensorReasons(string text, Kind kind, string page, MarfaWidgetState widget)
         {
             var result = new List<string>(); if (kind != Kind.VALUE) result.Add(kind.ToString().ToLowerInvariant());
-            if (page != null && Normalize(widget.Page) == page) result.Add("вкладка " + widget.Page);
+            if (page != null && SearchableText(widget.Page).Trim() == page) result.Add("вкладка " + ClarificationName(widget.Page));
             if (Tokens(text).Any(t => String.Equals(t, widget.Id, StringComparison.OrdinalIgnoreCase))) result.Add("ID " + widget.Id);
             if (!String.IsNullOrWhiteSpace(widget.Unit)) result.Add("единица " + widget.Unit);
             return result;
@@ -526,12 +526,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return String.IsNullOrWhiteSpace(semantic) ? (value ?? "") : semantic;
         }
 
-        private static IList<string> AvailablePageNames(IList<MarfaDevice> devices)
+        private static string AvailablePageNames(IList<MarfaDevice> devices)
         {
             var pages = devices.SelectMany(SafeWidgets).Select(w => (w.Page ?? "").Trim())
                 .Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(ClarificationName).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
-            return pages.Count == 0 ? new List<string> { "название вкладки не передано" } : pages;
+            return pages.Count == 0 ? "название вкладки не передано" : String.Join(", ", pages);
         }
 
         private static string PrettyPage(string page, IList<MarfaDevice> devices)
@@ -570,13 +570,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return Regex.Split(value ?? "", @"\s+").Where(x => x.Length > 0).ToList();
         }
 
-        private static string Normalize(string value) { return RussianSemanticNormalizer.Normalize(value ?? ""); }
+        private static string DesiredValueFromText(string text)
+        {
+            if (ContainsAny(text, "открой", "открыть", "открывай", "подними", "поднять", "распахни", "раскрой",
+                "включи", "включить", "включай", "запусти", "запустить", "зажги")) return "1";
+            if (ContainsAny(text, "закрой", "закрыть", "закрывай", "опусти", "опустить", "запечатай",
+                "выключи", "выключить", "выключай", "останови", "остановить", "погаси")) return "0";
+            return null;
+        }
 
         private static IEnumerable<MarfaWidgetState> SafeWidgets(MarfaDevice d) { return d.Widgets ?? new List<MarfaWidgetState>(); }
-        private static string ClarificationForControls(IList<ControlCandidate> c) { return "Уточните, что именно выбрать: " + String.Join(" или ", c.Take(5).Select(x=>(String.IsNullOrWhiteSpace(x.Widget.Title)?x.Widget.Id:x.Widget.Title)+(String.IsNullOrWhiteSpace(x.Widget.Page)?"":" (вкладка "+x.Widget.Page+")")).Distinct()); }
-        private static string ClarificationForSensors(IList<SensorCandidate> c) { return "Уточните, какой датчик использовать: " + String.Join(" или ", c.Take(5).Select(x=>(String.IsNullOrWhiteSpace(x.Widget.Title)?x.Widget.Id:x.Widget.Title)+(String.IsNullOrWhiteSpace(x.Widget.Page)?"":" (вкладка "+x.Widget.Page+")")).Distinct()); }
-        private static string AvailablePageNames(IList<MarfaDevice> d) { var pages=d.SelectMany(SafeWidgets).Select(w=>w.Page).Where(p=>!String.IsNullOrWhiteSpace(p)).Distinct().Take(8).ToList(); return pages.Count==0?"название вкладки не передано":String.Join(", ",pages); }
-        private static string PrettyPage(string p,IList<MarfaDevice>d) { return d.SelectMany(SafeWidgets).Select(w=>w.Page).FirstOrDefault(x=>Normalize(x)==p)??p; }
         private static string ExplicitElementId(string text,IList<MarfaDevice>d) { var tokens=Tokens(text); return d.SelectMany(SafeWidgets).Select(w=>w.Id).Where(id=>!String.IsNullOrWhiteSpace(id)).Distinct().OrderByDescending(id=>id.Length).FirstOrDefault(id=>tokens.Any(t=>String.Equals(t,id,StringComparison.OrdinalIgnoreCase))); }
     }
 }
