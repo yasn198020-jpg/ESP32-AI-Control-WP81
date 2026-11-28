@@ -79,14 +79,30 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (page == null && contextPages.Count == 0 && contextTokens.Count > 0 &&
                 hasNonLexicalPage && unknown.Count == 0)
                 return new ControlResolution();
-            if (unknown.Count > 0)
+            IEnumerable<ControlCandidate> scoped = all;
+            if (page != null)
+                scoped = all;
+            else if (contextTokens.Count > 0)
+            {
+                var matching = all.Where(candidate =>
+                {
+                    string corpus = SemanticSearchText((candidate.Device.Name ?? "") + " " +
+                        (candidate.Widget.Page ?? "") + " " + (candidate.Widget.Title ?? "") + " " +
+                        (candidate.Widget.DefinitionName ?? ""));
+                    return contextTokens.All(token => ContainsSemanticToken(corpus, token.Key));
+                }).ToList();
+                if (matching.Count == 0)
+                    return new ControlResolution { Clarification = "Я нашла объект «" + EntityName(DetectEntityKind(normalized)) +
+                        "», но не нашла совпадение контекста «" + String.Join(", ", contextTokens.Select(x => x.Original)) +
+                        "». Уточните вкладку или объект. Доступные вкладки: " + AvailablePageNames(devices) + "." };
+                scoped = matching;
+            }
+            else if (contextPages.Count > 0)
+                scoped = all.Where(candidate => contextPages.Contains(SearchableText(candidate.Widget.Page).Trim()));
+            else if (unknown.Count > 0)
                 return new ControlResolution { Clarification = "Я нашла объект «" + EntityName(DetectEntityKind(normalized)) +
                     "», но не нашла совпадение контекста «" + String.Join(", ", unknown) +
                     "». Уточните вкладку. Доступные вкладки: " + AvailablePageNames(devices) + "." };
-
-            IEnumerable<ControlCandidate> scoped = all;
-            if (page != null) scoped = scoped.Where(c => SearchableText(c.Widget.Page).Trim() == page);
-            else if (contextPages.Count > 0) scoped = scoped.Where(c => contextPages.Contains(SearchableText(c.Widget.Page).Trim()));
 
             var entity = DetectEntityKind(normalized);
             if (entity != EntityKind.GENERIC) scoped = scoped.Where(c => EntityMatches(entity, c.Widget));
