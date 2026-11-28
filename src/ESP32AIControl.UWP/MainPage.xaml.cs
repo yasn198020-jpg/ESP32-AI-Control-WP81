@@ -805,15 +805,19 @@ namespace ESP32AIControl.UWP
         {
             try
             {
-                if (_marfaSynthesizer == null)
-                {
-                    _marfaSynthesizer = new SpeechSynthesizer();
-                    var russianVoice = SpeechSynthesizer.AllVoices.FirstOrDefault(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase));
-                    if (russianVoice != null) _marfaSynthesizer.Voice = russianVoice;
-                }
+                if (_marfaSynthesizer == null) _marfaSynthesizer = new SpeechSynthesizer();
+                var voice = SpeechSynthesizer.AllVoices.FirstOrDefault(v =>
+                    !String.IsNullOrWhiteSpace(_marfaVoiceId) && v.Id == _marfaVoiceId) ??
+                    SpeechSynthesizer.AllVoices.FirstOrDefault(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase));
+                if (voice != null) _marfaSynthesizer.Voice = voice;
                 if (_marfaAudio == null) return;
+                string rate = Math.Round(_marfaSpeechRate * 100).ToString(CultureInfo.InvariantCulture) + "%";
+                string pitch = Math.Round(_marfaSpeechPitch * 100).ToString(CultureInfo.InvariantCulture) + "%";
+                string escaped = System.Security.SecurityElement.Escape(text ?? "");
+                string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ru-RU'>" +
+                    "<prosody rate='" + rate + "' pitch='" + pitch + "'>" + escaped + "</prosody></speak>";
                 _marfaSpeaking = true;
-                var stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text);
+                var stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml);
                 _marfaAudio.SetSource(stream, stream.ContentType);
                 _marfaAudio.Play();
             }
@@ -2130,7 +2134,102 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         }
 
-        private void Voice_Click(object sender, RoutedEventArgs e) { SetSection("Голос", "Настройки голоса", "Настройки распознавания и синтеза речи."); }
+        private void Voice_Click(object sender, RoutedEventArgs e)
+        {
+            SetSection("Голос", "Настройки голоса", "Голос Марфы: темп, высота, установленный голос и тест произношения.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+            object value;
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_rate", out value))
+                Double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out _marfaSpeechRate);
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_pitch", out value))
+                Double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out _marfaSpeechPitch);
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_id", out value))
+                _marfaVoiceId = Convert.ToString(value) ?? "";
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_preset", out value))
+                _marfaVoicePreset = Convert.ToString(value) ?? "custom";
+
+            var root = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 21, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Выберите установленный голос Windows и настройте звучание ответов.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
+            var voice = new ComboBox { Header = "Голос Windows", MinWidth = 250 };
+            var voices = SpeechSynthesizer.AllVoices.OrderBy(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(v => v.DisplayName).ToList();
+            foreach (var item in voices)
+                voice.Items.Add(new ComboBoxItem { Content = item.DisplayName + " · " + item.Language, Tag = item.Id });
+            int selectedVoice = voices.FindIndex(v => v.Id == _marfaVoiceId);
+            if (selectedVoice < 0) selectedVoice = voices.FindIndex(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase));
+            if (selectedVoice >= 0) voice.SelectedIndex = selectedVoice;
+            voice.SelectionChanged += (s, args) =>
+            {
+                var selected = voice.SelectedItem as ComboBoxItem;
+                if (selected != null) _marfaVoiceId = Convert.ToString(selected.Tag);
+            };
+            root.Children.Add(voice);
+
+            root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
+            var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+            Action<string, string, double, double> addPreset = (id, label, rateValue, pitchValue) =>
+            {
+                var button = new Button { Content = label, Tag = id, Margin = new Thickness(0, 0, 6, 0) };
+                button.Click += (s, args) =>
+                {
+                    _marfaVoicePreset = id; _marfaSpeechRate = rateValue; _marfaSpeechPitch = pitchValue;
+                    rate.Value = rateValue; pitch.Value = pitchValue;
+                    SaveMarfaVoiceSettings();
+                };
+                presets.Children.Add(button);
+            };
+            var rate = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechRate)) };
+            var pitch = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechPitch)) };
+            addPreset("soft", "Мягкий", 0.88, 1.12);
+            addPreset("friendly", "Дружелюбный", 0.92, 1.05);
+            addPreset("natural", "Естественный", 0.98, 1.00);
+            addPreset("assistant", "Ассистент", 0.94, 0.96);
+            root.Children.Add(presets);
+
+            var rateLabel = new TextBlock { Text = "Скорость речи: " + rate.Value.ToString("0.00", CultureInfo.InvariantCulture), Margin = new Thickness(0, 12, 0, 0) };
+            rate.ValueChanged += (s, args) => { _marfaSpeechRate = args.NewValue; _marfaVoicePreset = "custom"; rateLabel.Text = "Скорость речи: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
+            root.Children.Add(rateLabel); root.Children.Add(rate);
+            var pitchLabel = new TextBlock { Text = "Высота голоса: " + pitch.Value.ToString("0.00", CultureInfo.InvariantCulture), Margin = new Thickness(0, 8, 0, 0) };
+            pitch.ValueChanged += (s, args) => { _marfaSpeechPitch = args.NewValue; _marfaVoicePreset = "custom"; pitchLabel.Text = "Высота голоса: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
+            root.Children.Add(pitchLabel); root.Children.Add(pitch);
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            var save = new Button { Content = "Сохранить настройки" };
+            save.Click += (s, args) =>
+            {
+                var selected = voice.SelectedItem as ComboBoxItem;
+                if (selected != null) _marfaVoiceId = Convert.ToString(selected.Tag);
+                _marfaSpeechRate = rate.Value; _marfaSpeechPitch = pitch.Value;
+                SaveMarfaVoiceSettings();
+                StatusText.Text = "Настройки голоса сохранены.";
+            };
+            var test = new Button { Content = "Прослушать Марфу", Margin = new Thickness(8, 0, 0, 0) };
+            test.Click += async (s, args) =>
+            {
+                var selected = voice.SelectedItem as ComboBoxItem;
+                if (selected != null) _marfaVoiceId = Convert.ToString(selected.Tag);
+                _marfaSpeechRate = rate.Value; _marfaSpeechPitch = pitch.Value;
+                SaveMarfaVoiceSettings();
+                await SpeakMarfaAsync("Здравствуйте. Я Марфа. Проверка настроек голоса завершена.");
+            };
+            buttons.Children.Add(save); buttons.Children.Add(test); root.Children.Add(buttons);
+            root.Children.Add(new TextBlock {
+                Text = voices.Count == 0 ? "Системные голоса не найдены." :
+                    "Установлено голосов Windows: " + voices.Count + ". Для русского языка нужен установленный пакет речи ru-RU.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 10, 0, 0)
+            });
+            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        }
+
+        private void SaveMarfaVoiceSettings()
+        {
+            ApplicationData.Current.LocalSettings.Values["marfa_voice_rate"] = _marfaSpeechRate;
+            ApplicationData.Current.LocalSettings.Values["marfa_voice_pitch"] = _marfaSpeechPitch;
+            ApplicationData.Current.LocalSettings.Values["marfa_voice_id"] = _marfaVoiceId ?? "";
+            ApplicationData.Current.LocalSettings.Values["marfa_voice_preset"] = _marfaVoicePreset ?? "custom";
+        }
         private void Journal_Click(object sender, RoutedEventArgs e) { ShowJournal(); }
 
         private void ShowJournal()
