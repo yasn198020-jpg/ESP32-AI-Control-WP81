@@ -30,6 +30,15 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(rule.Condition.Expression, context)),
                     "TEMP > 28 was not true");
             }, ref passed, ref failed);
+            RunCase(lines, "Honors a zero-valued automatic mode gate when currently in manual mode", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("MODE", "Режим", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
+                var plan = Plan("if MODE == 0 then TARGET = 1;", devices, "esp", "TARGET", "1");
+                Check(plan.Prerequisites.Count == 1 && plan.Prerequisites[0].WidgetId == "MODE" &&
+                    plan.Prerequisites[0].Value == "0", "MODE=0 gate was not restored");
+            }, ref passed, ref failed);
             RunCase(lines, "Uses scenario identifiers when imported sensor metadata is empty", () =>
             {
                 var devices = new List<MarfaDevice> { Device("dev-a",
