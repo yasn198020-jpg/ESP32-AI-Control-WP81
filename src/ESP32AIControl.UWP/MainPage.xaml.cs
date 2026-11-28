@@ -872,6 +872,7 @@ namespace ESP32AIControl.UWP
             _marfaActiveDialog = dialog;
             _marfaVoiceConfirmation = null;
             _marfaAwaitingVoiceConfirmation = true;
+            if (output != null) output.Text += "\nСкажите «да» для подтверждения или «нет» для отмены.";
             try
             {
                 await SpeakMarfaAsync("Скажите да для подтверждения или нет для отмены.");
