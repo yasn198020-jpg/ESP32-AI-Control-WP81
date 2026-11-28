@@ -483,7 +483,7 @@ namespace ESP32AIControl.UWP
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             root.Children.Add(new TextBlock { Text = "Марфа", FontSize = 24, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock {
-                Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. Прослушивание действует, пока приложение открыто.",
+                Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. При сворачивании Windows приостанавливает микрофон; при возвращении в приложение Марфа запускается снова.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
             });
             if (_marfaOutput == null) _marfaOutput = new TextBlock();
