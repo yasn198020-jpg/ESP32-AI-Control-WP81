@@ -128,6 +128,7 @@ namespace ESP32AIControl.UWP
             if (_isSuspended) return;
             _isSuspended = true;
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
+            _marfaSpeaking = false;
             var stopMarfa = StopMarfaContinuousAsync();
             _delayedCommandTimer.Stop();
             _udpPruneTimer.Stop();
