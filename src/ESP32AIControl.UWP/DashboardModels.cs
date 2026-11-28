@@ -917,6 +917,7 @@ namespace ESP32AIControl.UWP
         private Dictionary<string, bool> _edges;
         private Dictionary<string, long> _durationStartedAt;
         private HashSet<string> _durationFired;
+        private Dictionary<string, long> _widgetOnSinceAt;
 
         public ScenarioAutomationStore() { Load(); }
 
@@ -983,6 +984,15 @@ namespace ESP32AIControl.UWP
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             lock (_gate)
             {
+                foreach (var pair in rawValues)
+                {
+                    if (IsOnValue(pair.Value))
+                    {
+                        if (!_widgetOnSinceAt.ContainsKey(pair.Key)) _widgetOnSinceAt[pair.Key] = now;
+                    }
+                    else _widgetOnSinceAt.Remove(pair.Key);
+                }
+
                 foreach (var scenario in _items.Where(x => x.Enabled))
                 {
                     if (scenario.Conditions != null && scenario.Conditions.Count == 1 &&
@@ -998,11 +1008,12 @@ namespace ESP32AIControl.UWP
                             continue;
                         }
                         long started;
-                        if (!_durationStartedAt.TryGetValue(scenario.Id, out started))
+                        if (!_widgetOnSinceAt.TryGetValue(condition.WidgetId, out started))
                         {
                             started = now;
-                            _durationStartedAt[scenario.Id] = started;
+                            _widgetOnSinceAt[condition.WidgetId] = started;
                         }
+                        _durationStartedAt[scenario.Id] = started;
                         long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
                         if (!_durationFired.Contains(scenario.Id) && now - started >= durationMs)
                         {
@@ -1090,6 +1101,14 @@ namespace ESP32AIControl.UWP
                         (JsonConvert.DeserializeObject<HashSet<string>>(json) ?? new HashSet<string>());
                 }
                 catch { _durationFired = new HashSet<string>(); }
+                try
+                {
+                    object raw;
+                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey + "_widget_on_since", out raw) ? Convert.ToString(raw) : "";
+                    _widgetOnSinceAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>() :
+                        (JsonConvert.DeserializeObject<Dictionary<string, long>>(json) ?? new Dictionary<string, long>());
+                }
+                catch { _widgetOnSinceAt = new Dictionary<string, long>(); }
             }
         }
 
@@ -1107,6 +1126,7 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values[RuntimeKey] = JsonConvert.SerializeObject(_edges);
                 ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_started"] = JsonConvert.SerializeObject(_durationStartedAt);
                 ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_fired"] = JsonConvert.SerializeObject(_durationFired);
+                ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_widget_on_since"] = JsonConvert.SerializeObject(_widgetOnSinceAt);
             }
             catch { }
         }
