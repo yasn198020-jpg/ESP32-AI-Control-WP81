@@ -237,6 +237,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             if (model == null || (desiredValue != "0" && desiredValue != "1")) return null;
             var modeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var extraDependencies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var actuatorRule in model.Rules)
             {
                 bool stateLinked = Same(FindEquality(actuatorRule.Condition.Expression, targetWidgetId), desiredValue) ||
@@ -264,7 +265,25 @@ namespace ESP32AIControl.UWP.Core.Marfa
                             manualRule.Actions.Any(a =>
                                 Same(a.TargetId, targetWidgetId) ||
                                 actuatorRule.Condition.Identifiers.Contains(a.TargetId)));
-                        if (manualBranch || linkedManualRule) modeIds.Add(mode.Key);
+                        if (manualBranch || linkedManualRule)
+                        {
+                            modeIds.Add(mode.Key);
+                            foreach (var dependencyId in actuatorRule.Condition.Identifiers)
+                            {
+                                if (Same(dependencyId, targetWidgetId) || Same(dependencyId, mode.Key)) continue;
+                                var requiredValue = FindEquality(actuatorRule.Condition.Expression, dependencyId);
+                                if (requiredValue == null) continue;
+                                string existing;
+                                if (extraDependencies.TryGetValue(dependencyId, out existing) && !Equivalent(existing, requiredValue))
+                                {
+                                    extraDependencies[dependencyId] = null;
+                                }
+                                else if (!extraDependencies.ContainsKey(dependencyId))
+                                {
+                                    extraDependencies[dependencyId] = requiredValue;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -285,6 +304,22 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     Reason = "Переключить «" + (modeEntry.Item2.Title ?? modeId) + "» в ручной режим"
                 });
                 actions.Add(new LocalCommandActionItem { DeviceId = modeEntry.Item1.Id, WidgetId = modeId, Value = "1" });
+            }
+            foreach (var dependency in extraDependencies)
+            {
+                if (dependency.Value == null)
+                    return new ScenarioCommandPlan { Actions = baseActions.ToList(),
+                        BlockedReason = "Сценарий задаёт противоречивые требования к элементу «" + dependency.Key + "»." };
+                Tuple<MarfaDevice, MarfaWidgetState> entry;
+                if (!resolved.TryGetValue(dependency.Key, out entry) || !IsControllable(entry.Item2))
+                    return new ScenarioCommandPlan { Actions = baseActions.ToList(),
+                        BlockedReason = "Не удалось безопасно разрешить зависимость «" + dependency.Key + "»." };
+                if (Equivalent(entry.Item2.Value, dependency.Value)) continue;
+                prerequisites.Add(new ScenarioPrerequisite {
+                    DeviceId = entry.Item1.Id, WidgetId = dependency.Key, Value = dependency.Value,
+                    Reason = "Зависимость сценария: " + (entry.Item2.Title ?? dependency.Key) + " = " + dependency.Value
+                });
+                actions.Add(new LocalCommandActionItem { DeviceId = entry.Item1.Id, WidgetId = dependency.Key, Value = dependency.Value });
             }
             actions.AddRange(baseActions);
             MarfaCoreDiagnostics.Log("MARFA manual-mode scenario plan: " + modeId + "=1 -> " + targetWidgetId + "=" + desiredValue);
