@@ -115,34 +115,6 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if(Match(T.Lp)){var e=Expr();if(!Match(T.Rp))Error("Ожидалась ')'");return e;}
                 Error("Ожидалось выражение");if(!Check(T.End))Advance();return new IoTExpr.NumberLiteral(0);
             }
-            public static string Summary(DeviceScenarioModel model)
-        {
-            if (model == null) return "Сценарий не разобран.";
-            if (model.ParserErrors.Count > 0) return "Ошибок разбора: " + model.ParserErrors.Count;
-            return "Правил: " + model.Rules.Count + "; элементов в зависимостях: " +
-                model.Identifiers.Count + "; действий: " + model.Rules.Sum(x => x.Actions.Count) + ".";
-        }
-
-        public static string Tree(DeviceScenarioModel model)
-        {
-            if (model == null || model.Rules.Count == 0) return "Дерево сценария пусто.";
-            var lines = new List<string>();
-            foreach (var rule in model.Rules)
-            {
-                lines.Add("Если " + rule.Condition.Rendered);
-                foreach (var action in rule.Actions)
-                    lines.Add("  → " + action.Rendered);
-            }
-            return String.Join("\n", lines);
-        }
-
-        public static string ActionOverview(DeviceScenarioModel model)
-        {
-            if (model == null) return "";
-            return String.Join("; ", model.Rules.SelectMany(x => x.Actions)
-                .Select(x => x.TargetId + " = " + Render(x.Expression)).Distinct());
-        }
-
         private static void CollectExpr(IoTExpr e,ISet<string> ids){var v=e as IoTExpr.Variable;if(v!=null){ids.Add(v.Name);return;}var u=e as IoTExpr.Unary;if(u!=null){CollectExpr(u.Expression,ids);return;}var b=e as IoTExpr.Binary;if(b!=null){CollectExpr(b.Left,ids);CollectExpr(b.Right,ids);return;}var c=e as IoTExpr.Call;if(c!=null)foreach(var x in c.Args)CollectExpr(x,ids);}
             private static void Collect(IoTStatement s,ISet<string> ids){var a=s as IoTStatement.Assignment;if(a!=null){ids.Add(a.Target);CollectExpr(a.Expression,ids);return;}var e=s as IoTStatement.ExpressionStatement;if(e!=null){CollectExpr(e.Expression,ids);return;}var f=s as IoTStatement.If;if(f!=null){CollectExpr(f.Condition,ids);Collect(f.ThenBranch,ids);if(f.ElseBranch!=null)Collect(f.ElseBranch,ids);return;}var block=s as IoTStatement.Block;if(block!=null)foreach(var x in block.Statements)Collect(x,ids);}
         }
@@ -172,6 +144,34 @@ namespace ESP32AIControl.UWP.Core.Marfa
             };
             foreach(var s in parsed.Statements)walk(s,null);return model;
         }
+        public static string Summary(DeviceScenarioModel model)
+        {
+            if (model == null) return "Сценарий не разобран.";
+            if (model.ParserErrors.Count > 0) return "Ошибок разбора: " + model.ParserErrors.Count;
+            return "Правил: " + model.Rules.Count + "; элементов в зависимостях: " +
+                model.Identifiers.Count + "; действий: " + model.Rules.Sum(x => x.Actions.Count) + ".";
+        }
+
+        public static string Tree(DeviceScenarioModel model)
+        {
+            if (model == null || model.Rules.Count == 0) return "Дерево сценария пусто.";
+            var lines = new List<string>();
+            foreach (var rule in model.Rules)
+            {
+                lines.Add("Если " + rule.Condition.Rendered);
+                foreach (var action in rule.Actions)
+                    lines.Add("  → " + action.Rendered);
+            }
+            return String.Join("\n", lines);
+        }
+
+        public static string ActionOverview(DeviceScenarioModel model)
+        {
+            if (model == null) return "";
+            return String.Join("; ", model.Rules.SelectMany(x => x.Actions)
+                .Select(x => x.TargetId + " = " + IoTScenarioParser.Render(x.Expression)).Distinct());
+        }
+
         private static void CollectExpr(IoTExpr e,ISet<string> ids){var v=e as IoTExpr.Variable;if(v!=null){ids.Add(v.Name);return;}var u=e as IoTExpr.Unary;if(u!=null){CollectExpr(u.Expression,ids);return;}var b=e as IoTExpr.Binary;if(b!=null){CollectExpr(b.Left,ids);CollectExpr(b.Right,ids);return;}var c=e as IoTExpr.Call;if(c!=null)foreach(var x in c.Args)CollectExpr(x,ids);}
         public static string Render(IoTExpr e)
         {
