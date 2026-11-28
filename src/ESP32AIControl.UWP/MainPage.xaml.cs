@@ -1710,6 +1710,46 @@ namespace ESP32AIControl.UWP
                 foreach (var command in _delayedCommandStore.GetAll().Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).ToList())
                 {
                     if (!_mqtt.IsConnected) break;
+                    var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
+                    if (targetDevice == null || !targetDevice.Online) continue;
+                    var targetWidget = targetDevice.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
+                    if (targetWidget == null) continue;
+
+                    // A delayed logical action must not run merely because its timer expired.
+                    // Wait until live ESP32 telemetry confirms every scenario prerequisite.
+                    if (!String.IsNullOrWhiteSpace(command.ScenarioPrerequisitesJson))
+                    {
+                        IList<ScenarioPrerequisite> prerequisites;
+                        try { prerequisites = JsonConvert.DeserializeObject<List<ScenarioPrerequisite>>(command.ScenarioPrerequisitesJson); }
+                        catch { prerequisites = null; }
+                        if (prerequisites == null)
+                        {
+                            _delayedCommandStore.Remove(command.Id);
+                            MarfaCoreDiagnostics.Log("MARFA delayed command cancelled: invalid prerequisite data");
+                            continue;
+                        }
+                        var liveDevices = BuildMarfaDeviceSnapshot();
+                        bool prerequisitesConfirmed = prerequisites.All(requirement =>
+                        {
+                            var matches = liveDevices.SelectMany(d => (d.Widgets ?? new List<MarfaWidgetState>())
+                                .Where(w => String.Equals(w.Id, requirement.WidgetId, StringComparison.OrdinalIgnoreCase))
+                                .Select(w => new { Device = d, Widget = w })).ToList();
+                            return matches.Count == 1 &&
+                                String.Equals(matches[0].Device.Id, requirement.DeviceId, StringComparison.OrdinalIgnoreCase) &&
+                                ValuesEquivalent(matches[0].Widget.Value, requirement.Value);
+                        });
+                        if (!prerequisitesConfirmed)
+                        {
+                            if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - command.ExecuteAtUnixMs > 30000)
+                            {
+                                _delayedCommandStore.Remove(command.Id);
+                                StatusText.Text = "Отложенная команда Марфы отменена: ESP32 не подтвердила подготовку сценария.";
+                                MarfaCoreDiagnostics.Log("MARFA delayed command cancelled: prerequisite acknowledgement timeout");
+                            }
+                            continue;
+                        }
+                    }
+
                     bool sent = await _mqtt.SendControlAsync(command.DeviceId, command.WidgetId, command.Value);
                     if (sent) _delayedCommandStore.Remove(command.Id);
                     else break;
