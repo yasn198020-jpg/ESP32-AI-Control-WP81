@@ -867,7 +867,8 @@ namespace ESP32AIControl.UWP
             return new DelayedDeviceCommand {
                 Id = item.Id, DeviceId = item.DeviceId, DeviceName = item.DeviceName,
                 WidgetId = item.WidgetId, WidgetName = item.WidgetName, Value = item.Value,
-                ExecuteAtUnixMs = item.ExecuteAtUnixMs, CreatedAtUnixMs = item.CreatedAtUnixMs
+                ExecuteAtUnixMs = item.ExecuteAtUnixMs, CreatedAtUnixMs = item.CreatedAtUnixMs,
+                ScenarioPrerequisitesJson = item.ScenarioPrerequisitesJson
             };
         }
     }
