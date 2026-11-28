@@ -814,34 +814,40 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
-                _scenarioStore.Save(new AutomationScenario
+                var smartRules = parsed.SubResults != null && parsed.SubResults.Count > 0
+                    ? parsed.SubResults.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList()
+                    : new List<LocalCommandResult> { parsed };
+                foreach (var smartRule in smartRules)
                 {
-                    Title = parsed.Reply,
-                    Message = "Условие выполнено: {value}",
-                    Enabled = true,
-                    NotificationEnabled = true,
-                    ActionType = "MQTT_CONTROL",
-                    Conditions = new List<AutomationCondition>
+                    _scenarioStore.Save(new AutomationScenario
                     {
-                        new AutomationCondition
+                        Title = smartRule.Reply,
+                        Message = "Условие выполнено: {value}",
+                        Enabled = true,
+                        NotificationEnabled = true,
+                        ActionType = "MQTT_CONTROL",
+                        Conditions = new List<AutomationCondition>
                         {
-                            WidgetId = parsed.ConditionWidgetId,
-                            Operator = parsed.ConditionOperator,
-                            Threshold = parsed.ConditionThreshold,
-                            Connector = "AND"
-                        }
-                    },
-                    Actions = new List<AutomationAction>
-                    {
-                        new AutomationAction
+                            new AutomationCondition
+                            {
+                                WidgetId = smartRule.ConditionWidgetId,
+                                Operator = smartRule.ConditionOperator,
+                                Threshold = smartRule.ConditionThreshold,
+                                Connector = "AND"
+                            }
+                        },
+                        Actions = new List<AutomationAction>
                         {
-                            DeviceId = parsed.ActionDeviceId,
-                            WidgetId = parsed.ActionWidgetId,
-                            Value = parsed.ActionValue
+                            new AutomationAction
+                            {
+                                DeviceId = smartRule.ActionDeviceId,
+                                WidgetId = smartRule.ActionWidgetId,
+                                Value = smartRule.ActionValue
+                            }
                         }
-                    }
-                });
-                output.Text += "\nСценарий сохранён. Марфа будет отслеживать условие по данным ESP32.";
+                    });
+                }
+                output.Text += "\nСценариев сохранено: " + smartRules.Count + ". Марфа будет отслеживать условия по данным ESP32.";
                 return;
             }
 
