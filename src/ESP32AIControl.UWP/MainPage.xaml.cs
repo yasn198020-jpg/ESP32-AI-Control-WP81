@@ -480,6 +480,9 @@ namespace ESP32AIControl.UWP
             root.Children.Add(listen);
             root.Children.Add(recognized);
             root.Children.Add(_marfaAudio);
+            var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 42, Margin = new Thickness(0, 8, 0, 4) };
+            scenarioEditor.Click += (sender, args) => ShowDeviceScenarios();
+            root.Children.Add(scenarioEditor);
             root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 70, 70, 78)) });
             root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var commands = _trainedCommandStore.Load();
@@ -496,6 +499,91 @@ namespace ESP32AIControl.UWP
                     Margin = new Thickness(0, 5, 0, 5)
                 });
             }
+            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        }
+
+        private void ShowDeviceScenarios()
+        {
+            SetSection("Марфа", "Сценарии устройств", "Сценарии DSL используются ядром Марфы для определения зависимостей между логическими элементами ESP32.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+
+            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            root.Children.Add(new TextBlock { Text = "Новый сценарий", FontSize = 21, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            var title = new TextBox { Header = "Название", PlaceholderText = "Например, Управление дверью" };
+            var source = new TextBox {
+                Header = "Текст сценария",
+                PlaceholderText = "if vbtn78 == 1 then { btn43 = 1; }",
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                MinHeight = 120, VerticalAlignment = VerticalAlignment.Stretch
+            };
+            root.Children.Add(title);
+            root.Children.Add(source);
+            root.Children.Add(new TextBlock {
+                Text = "Поддерживаются IF / THEN / ELSE, блоки { }, присваивания = и :=, сравнения, арифметика, логические & и |, а также функции getHours(), getMinutes(), getHHMM() и другие функции времени.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8)
+            });
+            var save = new Button { Content = "Проверить и сохранить сценарий", MinHeight = 44 };
+            save.Click += (sender, args) =>
+            {
+                if (String.IsNullOrWhiteSpace(title.Text) || String.IsNullOrWhiteSpace(source.Text))
+                {
+                    StatusText.Text = "Укажите название и текст сценария.";
+                    return;
+                }
+                var parsed = IoTScenarioParser.Parse(source.Text);
+                if (parsed.Errors.Count > 0)
+                {
+                    StatusText.Text = "Ошибка сценария: " + String.Join("; ", parsed.Errors);
+                    return;
+                }
+                var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
+                if (model.Rules.Count == 0)
+                {
+                    StatusText.Text = "В сценарии не найдено ни одного правила с действиями.";
+                    return;
+                }
+                _marfaScenarioStore.Save(new StoredDeviceScenario {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Title = title.Text.Trim(),
+                    Source = source.Text,
+                    SensorIds = model.Identifiers.ToList(),
+                    Enabled = true
+                });
+                MarfaCoreDiagnostics.Log("MARFA DSL scenario saved: " + title.Text.Trim() + ", rules=" + model.Rules.Count);
+                ShowDeviceScenarios();
+                StatusText.Text = "Сценарий сохранён. Правил: " + model.Rules.Count + ".";
+            };
+            root.Children.Add(save);
+            root.Children.Add(new TextBlock { Text = "Сохранённые сценарии", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) });
+            var saved = _marfaScenarioStore.GetAll();
+            if (saved.Count == 0)
+                root.Children.Add(new TextBlock { Text = "Пока нет сценариев. Добавьте сценарий выше.", TextWrapping = TextWrapping.Wrap });
+            foreach (var scenario in saved)
+            {
+                var row = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
+                row.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                row.Children.Add(new TextBlock {
+                    Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
+                });
+                var remove = new Button { Content = "Удалить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+                string scenarioId = scenario.Id;
+                remove.Click += (sender, args) =>
+                {
+                    _marfaScenarioStore.Delete(scenarioId);
+                    ShowDeviceScenarios();
+                    StatusText.Text = "Сценарий удалён.";
+                };
+                row.Children.Add(remove);
+                root.Children.Add(new Border {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 42, 44, 54)),
+                    Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = row
+                });
+            }
+            var back = new Button { Content = "Назад к Марфе", Margin = new Thickness(0, 12, 0, 0) };
+            back.Click += (sender, args) => ShowMarfa();
+            root.Children.Add(back);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         }
 
