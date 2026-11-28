@@ -43,13 +43,19 @@ namespace ESP32AIControl.UWP.Core.Marfa
             public SensorResolution() { Candidates = new List<SensorCandidate>(); }
         }
 
+        private sealed class ContextToken
+        {
+            public string Original;
+            public string Key;
+        }
+
         private static readonly string[] PhysicalWords = { "реле", "выход", "выходной", "кнопк", "gpio", "канал", "исполнитель" };
         private static readonly string[] StateWords = { "состояние", "статус", "индикатор", "положение" };
 
         public ControlResolution ResolveControl(string text, IList<MarfaDevice> devices, string desiredValue = null)
         {
             devices = devices ?? new List<MarfaDevice>();
-            string normalized = Normalize(text);
+            string normalized = SemanticSearchText(text);
             string page = ExplicitPage(normalized, devices);
             string exactId = ExplicitElementId(normalized, devices);
             var all = devices.SelectMany(d => SafeWidgets(d).Where(IsControllable).Select(w =>
@@ -72,8 +78,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     "». Уточните вкладку. Доступные вкладки: " + AvailablePageNames(devices) + "." };
 
             IEnumerable<ControlCandidate> scoped = all;
-            if (page != null) scoped = scoped.Where(c => Normalize(c.Widget.Page) == page);
-            else if (contextPages.Count > 0) scoped = scoped.Where(c => contextPages.Contains(Normalize(c.Widget.Page)));
+            if (page != null) scoped = scoped.Where(c => SearchableText(c.Widget.Page).Trim() == page);
+            else if (contextPages.Count > 0) scoped = scoped.Where(c => contextPages.Contains(SearchableText(c.Widget.Page).Trim()));
 
             var entity = DetectEntityKind(normalized);
             if (entity != EntityKind.GENERIC) scoped = scoped.Where(c => EntityMatches(entity, c.Widget));
@@ -137,19 +143,24 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return new SensorResolution { Clarification = "Не нашла концевик в данных устройств. Проверьте, что виджет концевика передаётся Марфе как датчик или статус." };
 
             var contextPages = page == null ? MatchingContextPages(normalized, devices, null) : new List<string>();
-            var contextTokens = ContextTokens(normalized, devices);
+            var contextTokens = page == null ? ContextTokens(normalized, devices) : new List<ContextToken>();
             IEnumerable<SensorCandidate> scoped = all;
-            if (page != null) scoped = scoped.Where(c => Normalize(c.Widget.Page) == page);
+            if (page != null) scoped = scoped.Where(c => SearchableText(c.Widget.Page).Trim() == page);
             else if (contextTokens.Count > 0)
             {
-                var matching = all.Where(c => contextTokens.All(t => ContainsSemanticToken(
-                    Normalize((c.Device.Name ?? "") + " " + (c.Widget.Page ?? "") + " " + (c.Widget.Title ?? "") + " " + (c.Widget.DefinitionName ?? "")), t))).ToList();
+                var matching = all.Where(candidate =>
+                {
+                    string corpus = SemanticSearchText((candidate.Device.Name ?? "") + " " +
+                        (candidate.Widget.Page ?? "") + " " + (candidate.Widget.Title ?? "") + " " +
+                        (candidate.Widget.DefinitionName ?? ""));
+                    return contextTokens.All(token => ContainsSemanticToken(corpus, token.Key));
+                }).ToList();
                 if (matching.Count == 0)
                     return new SensorResolution { Clarification = "Я нашла датчик, но не нашла совпадение контекста «" +
-                        String.Join(", ", contextTokens) + "». Уточните вкладку или объект. Доступные вкладки: " + AvailablePageNames(devices) + "." };
+                        String.Join(", ", contextTokens.Select(x => x.Original)) + "». Уточните вкладку или объект. Доступные вкладки: " + AvailablePageNames(devices) + "." };
                 scoped = matching;
             }
-            else if (contextPages.Count > 0) scoped = scoped.Where(c => contextPages.Contains(Normalize(c.Widget.Page)));
+            else if (contextPages.Count > 0) scoped = scoped.Where(c => contextPages.Contains(SearchableText(c.Widget.Page).Trim()));
             else
             {
                 var unknown = UnknownContextWords(normalized, devices);
@@ -193,14 +204,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var marker = Regex.Match(text ?? "", @"(?:на\s+страниц(?:е|у)|на\s+вкладк(?:е|у)|во\s+вкладк(?:е|у)|в\s+вкладк(?:е|у)|страниц(?:а|у)|вкладк(?:а|у))\s+");
             if (!marker.Success) return null;
             string tail = " " + text.Substring(marker.Index + marker.Length).Trim() + " ";
-            return devices.SelectMany(SafeWidgets).Select(w => Normalize(w.Page)).Where(p => p.Length > 0)
+            return devices.SelectMany(SafeWidgets).Select(w => SearchableText(w.Page).Trim()).Where(p => p.Length > 0)
                 .Distinct().OrderByDescending(p => p.Length).FirstOrDefault(p => tail.Contains(" " + p + " "));
         }
 
         private int ControlScore(string text, string page, string exactId, MarfaDevice device, MarfaWidgetState widget, string desired)
         {
             if (exactId != null && !String.Equals(widget.Id, exactId, StringComparison.OrdinalIgnoreCase)) return -100000;
-            string title = Normalize(widget.Title), widgetPage = Normalize(widget.Page), deviceName = Normalize(device.Name);
+            string title = SemanticSearchText(widget.Title), widgetPage = SemanticSearchText(widget.Page), deviceName = SemanticSearchText(device.Name);
             int score = 0;
             var aliases = EntityAliases(DetectEntityKind(text));
             if (aliases.Item1.Any(text.Contains))
@@ -230,7 +241,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
         private int SensorScore(string text, Kind kind, string page, MarfaDevice device, MarfaWidgetState widget)
         {
-            string title = Normalize(widget.Title), widgetPage = Normalize(widget.Page), deviceName = Normalize(device.Name);
+            string title = SemanticSearchText(widget.Title), widgetPage = SemanticSearchText(widget.Page), deviceName = SemanticSearchText(device.Name);
             int score = 0;
             if (kind == Kind.TEMPERATURE) { if (title.Contains("температур") || title.Contains("темп")) score += 22; if ((widget.Unit ?? "").Contains("°") || String.Equals(widget.Unit, "c", StringComparison.OrdinalIgnoreCase)) score += 10; }
             if (kind == Kind.HUMIDITY) { if (title.Contains("влажн")) score += 22; if ((widget.Unit ?? "").Contains("%")) score += 7; }
@@ -255,7 +266,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var result = new List<string>(); var entity = DetectEntityKind(text);
             if (entity != EntityKind.GENERIC) result.Add(entity.ToString().ToLowerInvariant());
-            if (page != null && Normalize(widget.Page) == page) result.Add("вкладка " + widget.Page);
+            if (page != null && SearchableText(widget.Page).Trim() == page) result.Add("вкладка " + widget.Page);
             if (id != null && String.Equals(widget.Id, id, StringComparison.OrdinalIgnoreCase)) result.Add("ID " + widget.Id);
             if (desired != null) result.Add("значение " + desired);
             if (!String.IsNullOrWhiteSpace(widget.Title)) result.Add("название " + widget.Title);
@@ -274,12 +285,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static bool IsLogicalStateWidget(MarfaWidgetState w)
         {
             if (w.Type != MarfaWidgetType.TOGGLE && w.Type != MarfaWidgetType.INPUT) return false;
-            string title = Normalize((w.Title ?? "") + " " + (w.DefinitionName ?? ""));
+            string title = SemanticSearchText((w.Title ?? "") + " " + (w.DefinitionName ?? ""));
             return (title.Contains("открыт") && title.Contains("закрыт")) || ContainsAny(title, "состояние", "статус", "положение", "режим");
         }
         private static bool EntityMatches(EntityKind kind, MarfaWidgetState w)
         {
-            string s = Normalize((w.Title ?? "") + " " + (w.Page ?? "") + " " + (w.DefinitionName ?? "") + " " + (w.ConfigJson ?? ""));
+            string s = SemanticSearchText((w.Title ?? "") + " " + (w.Page ?? "") + " " + (w.DefinitionName ?? "") + " " + (w.ConfigJson ?? ""));
             return EntityAliases(kind).Item2.Any(s.Contains);
         }
         private static EntityKind DetectEntityKind(string s)
