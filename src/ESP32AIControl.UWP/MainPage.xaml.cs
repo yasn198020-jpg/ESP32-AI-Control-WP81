@@ -1602,7 +1602,10 @@ namespace ESP32AIControl.UWP
                 foreach (var condition in scenario.Conditions)
                 {
                     var widget = _dashboardSnapshot.Devices.SelectMany(x => x.Widgets).FirstOrDefault(x => x.Id == condition.WidgetId);
-                    body.Children.Add(new TextBlock { Text = (condition.Connector == "OR" ? "ИЛИ " : "") + (widget == null ? condition.WidgetId : widget.Title) + " " + condition.Operator + " " + condition.Threshold.ToString(CultureInfo.InvariantCulture), TextWrapping = TextWrapping.Wrap });
+                    string conditionLabel = String.Equals(condition.Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase)
+                        ? "включён дольше " + condition.Threshold.ToString("0.##", CultureInfo.InvariantCulture) + " мин"
+                        : condition.Operator + " " + condition.Threshold.ToString(CultureInfo.InvariantCulture);
+                    body.Children.Add(new TextBlock { Text = (condition.Connector == "OR" ? "ИЛИ " : "") + (widget == null ? condition.WidgetId : widget.Title) + " " + conditionLabel, TextWrapping = TextWrapping.Wrap });
                 }
                 body.Children.Add(new TextBlock { Text = scenario.ActionType == "MQTT_CONTROL" ? "MQTT-действий: " + scenario.Actions.Count : "Только уведомление" });
                 body.Children.Add(new TextBlock { Text = scenario.Enabled ? "Включён" : "Выключен" });
