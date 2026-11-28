@@ -1156,13 +1156,32 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
-            if (resolved.Count > 1)
+            var trainedActions = resolved.Select(x => new LocalCommandActionItem {
+                DeviceId = x.Item1.DeviceId, WidgetId = x.Item1.WidgetId, Value = x.Item1.Value
+            }).ToList();
+            var scenarioPlan = IoTScenarioCommandPlanner.Plan(trainedActions, BuildMarfaDeviceSnapshot(), _marfaScenarioStore.GetAll());
+            if (!String.IsNullOrWhiteSpace(scenarioPlan.BlockedReason))
+            {
+                output.Text += "\nОбученная команда остановлена сценарием: " + scenarioPlan.BlockedReason;
+                return;
+            }
+            var planDescriptions = scenarioPlan.Actions.Select(action =>
+            {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
+                return "• " + (device == null ? action.DeviceId : device.Name) + " / " +
+                    (widget == null ? action.WidgetId : widget.Title) + " → " + action.Value;
+            }).ToList();
+            if (scenarioPlan.Actions.Count > 1 || scenarioPlan.Prerequisites.Count > 0)
             {
                 var confirm = new ContentDialog
                 {
                     Title = "Подтвердить обученную команду",
-                    Content = "Одна фраза управляет элементами: " +
-                        String.Join(", ", resolved.Select(x => x.Item3.Title ?? x.Item2.Name)),
+                    Content = "Марфа выполнит:\n" + String.Join("\n", planDescriptions) +
+                        (scenarioPlan.Prerequisites.Count > 0
+                            ? "\n\nПеред основной командой будут подготовлены зависимости сценария:\n" +
+                                String.Join("\n", scenarioPlan.Prerequisites.Select(x => "• " + x.Reason))
+                            : ""),
                     PrimaryButtonText = "Выполнить",
                     CloseButtonText = "Отмена"
                 };
@@ -1174,17 +1193,28 @@ namespace ESP32AIControl.UWP
             }
 
             int sent = 0;
-            foreach (var item in resolved)
+            bool failed = false;
+            foreach (var action in scenarioPlan.Actions)
             {
-                bool ok = await _mqtt.SendControlAsync(item.Item1.DeviceId, item.Item1.WidgetId, item.Item1.Value);
+                bool ok = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!ok)
                 {
                     output.Text += "\nНе удалось отправить команду. Остальные действия остановлены.";
+                    failed = true;
                     break;
                 }
                 sent++;
+                bool prerequisite = scenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
+                    x.WidgetId == action.WidgetId && x.Value == action.Value);
+                if (prerequisite && !await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000))
+                {
+                    output.Text += "\nESP32 не подтвердила подготовительную зависимость. Основное действие остановлено.";
+                    failed = true;
+                    break;
+                }
             }
-            output.Text += "\nОтправлено обученных действий: " + sent + " из " + resolved.Count + ".";
+            output.Text += "\nОтправлено обученных действий: " + sent + " из " + scenarioPlan.Actions.Count +
+                (failed ? ". Выполнение остановлено." : ".");
         }
 
         private readonly TrainedVoiceCommandStore _trainedCommandStore = new TrainedVoiceCommandStore();
