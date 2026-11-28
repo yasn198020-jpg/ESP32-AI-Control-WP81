@@ -34,6 +34,7 @@ namespace ESP32AIControl.UWP
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
         private readonly StoredDeviceScenarioStore _marfaScenarioStore = new StoredDeviceScenarioStore();
+        private readonly StoredScenarioMonitor _marfaScenarioMonitor;
         private readonly MarfaCommandEngine _marfaCommandEngine;
         private SpeechRecognizer _marfaRecognizer;
         private SpeechSynthesizer _marfaSynthesizer;
@@ -49,6 +50,7 @@ namespace ESP32AIControl.UWP
         public MainPage()
         {
             InitializeComponent();
+            _marfaScenarioMonitor = new StoredScenarioMonitor(_marfaScenarioStore);
             _marfaCommandEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
             _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
                 page => { StatusText.Text = "Страница: " + page; },
@@ -237,6 +239,8 @@ namespace ESP32AIControl.UWP
                 }
             var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices);
             if (triggered.Count > 0) _ = ExecuteScenariosAsync(triggered);
+            var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
+            if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
         }
 
@@ -271,6 +275,26 @@ namespace ESP32AIControl.UWP
                         if (!sent) break;
                     }
                 }
+            }
+        }
+
+        private async Task ExecuteScenarioDeviationsAsync(IList<StoredScenarioDeviation> deviations)
+        {
+            foreach (var deviation in deviations)
+            {
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    StatusText.Text = deviation.Message;
+                    try
+                    {
+                        var toastXml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
+                        var textNodes = toastXml.GetElementsByTagName("text");
+                        textNodes.Item(0).AppendChild(toastXml.CreateTextNode("Марфа: отклонение от сценария"));
+                        textNodes.Item(1).AppendChild(toastXml.CreateTextNode(deviation.Message));
+                        ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(toastXml));
+                    }
+                    catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA scenario toast failed: " + ex.Message); }
+                });
             }
         }
 
