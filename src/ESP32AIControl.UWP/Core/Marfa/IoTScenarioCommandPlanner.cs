@@ -210,7 +210,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     IsOnlyModeGate(condition, modeRequirement.WidgetId))
                 {
                     var currentMode = resolved[modeRequirement.WidgetId].Item2.Value;
-                    candidatePlans.Add(Equivalent(currentMode, modeRequirement.Value)
+                    candidatePlans.Add(Equivalent(currentMode, "1")
                         ? new List<Requirement>()
                         : new List<Requirement> { modeRequirement });
                     continue;
