@@ -1337,3 +1337,12 @@
 - Self-tests покрывают `1.0 → "1"`, `10000000.0 → "1.0E7"`, `0.0001 → "1.0E-4"`, а mixed-type evaluator дополнен проверками `10000000 == "1.0E7"` и `0.0001 == "1.0E-4"`.
 - Коммиты WP10: 58217b60b95e6202f55eca58e0082a1c50ae7366 — Kotlin-compatible NumberText thresholds; b178a35c66384901e90f2185177683b9820d62c5 — shared NumberLiteralText in language model; f20702e28000190dc4e6d2be1bd807cebb4417f1 — shared formatter in diagnostics; 8b019daf40d7f63ca90b7915a1c2a04eda157bba — восстановление структуры self-tests и добавление проверок rendering/exponent coercion.
 - Статические проверки после повторного fetch: 11/11 условий выполнены; lexical brace scan `IoTScenarioLanguage.cs`, `DeviceScenarioModelFormatter.cs` и `MarfaScenarioSelfTests.cs` сбалансирован. Тесты не запускались; C# compilation, ARM build и Lumia не проверялись. Android reference не изменялся.
+
+## 114. Smart-rule ID uniqueness: остаточные сравнения без учёта регистра
+
+- После блока 113 проверен `MarfaCommandEngine.ParseSmartRule()` в контексте уже выполненного перехода идентификаторов на exact/ordinal matching.
+- Найдены три оставшихся сравнения, нарушавших эту политику: группировка переключателей по ID `OrdinalIgnoreCase` и подсчёт уникальности ConditionWidgetId/ActionWidgetId через `StringComparison.OrdinalIgnoreCase`. Это могло считать `TEMP` и `temp` одним ID и блокировать/ошибочно трактовать SMART_RULE.
+- Исправлено: группировка использует `StringComparer.Ordinal`, а глобальные подсчёты ID sensor/target используют общий helper `Same()`, соответствующий точному идентификаторному сопоставлению WP10 после блока 111.
+- Изменён файл `src/ESP32AIControl.UWP/Core/Marfa/MarfaCommandEngine.cs`. Commit: `08fc51d58ac43a8f4e3f5b83793fa4b7184eab34`.
+- Проверка замен по исходному файлу подтверждает, что три остаточных case-insensitive места заменены; числовые словари и текстовые сравнения не затронуты. Самостоятельная сборка или запуск тестов не выполнялись.
+- Android reference, WP8.1 и main не изменялись.
