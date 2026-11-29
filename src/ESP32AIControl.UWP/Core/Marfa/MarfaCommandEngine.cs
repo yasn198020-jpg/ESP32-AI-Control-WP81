@@ -864,8 +864,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
         { return new LocalCommandResult { Action = action, Reply = reply, DelayMs = delay }; }
         private static string Normalize(string value)
         {
-            return RussianSemanticNormalizer.Normalize(EmojiSemanticText.Normalize(value ?? ""))
-                .Replace(':', ' ').Replace(',', ' ').Replace('.', ' ').Trim();
+            // Keep internal time/decimal separators: Android normalize() preserves
+            // ':' and ',' so ParseTime can read HH:mm and decimal durations.
+            return RussianSemanticNormalizer.Normalize(EmojiSemanticText.Normalize(value ?? ""));
         }
         private static bool ContainsAny(string text, params string[] words) { return words.Any(w => (text ?? "").Contains(w)); }
     }
