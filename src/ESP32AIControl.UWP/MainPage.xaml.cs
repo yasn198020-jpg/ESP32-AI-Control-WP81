@@ -961,18 +961,24 @@ namespace ESP32AIControl.UWP
                 string phrase = args.Result == null ? "" : args.Result.Text;
                 if (String.IsNullOrWhiteSpace(phrase)) return;
                 await _marfaResultSemaphore.WaitAsync();
+                int resultGateReleased = 0;
                 try
                 {
                     await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
                     {
                         try { await HandleMarfaRecognizedTextAsync(phrase, output); }
-                        finally { _marfaResultSemaphore.Release(); }
+                        finally
+                        {
+                            if (System.Threading.Interlocked.Exchange(ref resultGateReleased, 1) == 0)
+                                _marfaResultSemaphore.Release();
+                        }
                     });
                 }
                 catch
                 {
-                    // If dispatch itself fails, release the result gate here.
-                    try { _marfaResultSemaphore.Release(); } catch (SemaphoreFullException) { }
+                    // Release only if the dispatched callback never released it.
+                    if (System.Threading.Interlocked.Exchange(ref resultGateReleased, 1) == 0)
+                        _marfaResultSemaphore.Release();
                     throw;
                 }
             };
