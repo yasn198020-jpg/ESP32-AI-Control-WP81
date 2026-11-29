@@ -307,7 +307,7 @@ namespace ESP32AIControl.UWP
                 }
             }
             var payload = JsonConvert.SerializeObject(new { status = value ?? "" });
-            bool sent = await PublishAsync("/" + _settings.Prefix + "/" + deviceId + "/" + widgetId + "/control", payload);
+            bool sent = await PublishAsync("/" + _settings.Prefix + "/" + deviceId + "/" + widgetId + "/control", payload, cancellationVersion);
             if (!sent)
             {
                 lock (_stateLock)
@@ -767,7 +767,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private async Task<bool> PublishAsync(string topic, string payload)
+        private async Task<bool> PublishAsync(string topic, string payload, long? commandCancellationVersion = null)
         {
             if (!IsConnected || _lifetime == null) return false;
             var body = new List<byte>();
@@ -779,17 +779,25 @@ namespace ESP32AIControl.UWP
             body.AddRange(Encoding.UTF8.GetBytes(payload ?? ""));
             try
             {
-                await SendPacketAsync(0x32, body.ToArray(), _lifetime.Token);
+                await SendPacketAsync(0x32, body.ToArray(), _lifetime.Token, commandCancellationVersion);
                 return true;
             }
             catch (Exception ex) { WriteLog("MQTT publish: " + ex.Message); return false; }
         }
 
-        private async Task SendPacketAsync(byte header, byte[] body, CancellationToken token)
+        private async Task SendPacketAsync(byte header, byte[] body, CancellationToken token, long? commandCancellationVersion = null)
         {
             await _writeLock.WaitAsync(token);
             try
             {
+                // The command can be cancelled while waiting behind another MQTT
+                // packet. Check again only after owning the wire-write gate.
+                if (commandCancellationVersion.HasValue)
+                {
+                    lock (_stateLock)
+                        if (commandCancellationVersion.Value != _commandCancellationVersion)
+                            throw new OperationCanceledException("MQTT command cancelled before wire publish.");
+                }
                 if (_writer == null) throw new InvalidOperationException("MQTT output stream is closed.");
                 var packet = new List<byte> { header };
                 int length = body == null ? 0 : body.Length;
