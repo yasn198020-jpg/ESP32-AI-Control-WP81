@@ -672,6 +672,20 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(followUp.Action != LocalCommandAction.CONTROL,
                     "pronoun follow-up reused a target after stop");
             }, ref passed, ref failed);
+            Case(output, "Stop clears unresolved control clarification and blocks stale ordinal reply", () =>
+            {
+                var devices = DoorDevices();
+                var engine = new MarfaCommandEngine();
+                Check(engine.Parse("открой дверь", devices).Action == LocalCommandAction.CLARIFY,
+                    "ambiguous door setup did not create clarification");
+                var stopped = engine.Parse("стоп", devices);
+                Check(stopped.Action == LocalCommandAction.STOP && engine.DialogSnapshot() == null,
+                    "stop did not clear the pending dialogue context");
+                var stale = engine.Parse("вторую", devices);
+                Check(stale.Action != LocalCommandAction.CONTROL &&
+                    (stale.ActionItems == null || stale.ActionItems.Count == 0),
+                    "ordinal follow-up resurrected cancelled command");
+            }, ref passed, ref failed);
             Case(output, "Normalized stop and cancel words cannot become actuator commands", () =>
             {
                 var devices = DoorDevices();
