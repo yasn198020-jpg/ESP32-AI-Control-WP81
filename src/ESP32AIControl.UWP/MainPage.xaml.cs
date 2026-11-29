@@ -1301,6 +1301,8 @@ namespace ESP32AIControl.UWP
             try
             {
                 output.Text = "Распознано: «" + phrase + "»";
+                if (IsLikelyContextualMarfaCommand(command))
+                    await SpeakMarfaAsync(MarfaContextAcknowledgement(command));
                 await ExecuteTrainedVoiceCommandAsync(command, output);
                 // Only a genuine parser clarification opens a short follow-up
                 // window. Ordinary completed commands must require the wake word.
@@ -2110,6 +2112,38 @@ namespace ESP32AIControl.UWP
             }
             output.Text = "Ожидание и ещё не начатые отправки отменены на стороне приложения. Уже переданный MQTT-пакет отозвать нельзя.\n" + output.Text;
             return true;
+        }
+
+        // Android MarfaIntelligence acknowledges context-rich utterances before
+        // semantic resolution. Keep that conversational feedback on UWP while
+        // using the platform speech synthesizer instead of Android TTS.
+        private static bool IsLikelyContextualMarfaCommand(string command)
+        {
+            string normalized = EmojiSemanticText.Normalize(command ?? "")
+                .ToLowerInvariant().Replace('ё', 'е');
+            normalized = System.Text.RegularExpressions.Regex.Replace(
+                normalized, @"[^a-zа-я0-9:,.]+", " ");
+            normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"\s+", " ")
+                .Trim();
+            normalized = System.Text.RegularExpressions.Regex.Replace(
+                normalized, @"\b(?:пожалуйста|прошу|марф|марфа|марфу|марфе|марфой)\b", " ");
+            normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"\s+", " ")
+                .Trim();
+            if (normalized.Length == 0) return false;
+            string padded = " " + normalized + " ";
+            return new[] { " там ", " здесь ", " где ", " у ", " около ", " возле ",
+                " рядом ", " для ", " внутри ", " снаружи ", " в ", " на " }
+                .Any(token => padded.Contains(token)) || normalized.Split(' ').Length >= 5;
+        }
+
+        private static string MarfaContextAcknowledgement(string command)
+        {
+            string normalized = EmojiSemanticText.Normalize(command ?? "")
+                .ToLowerInvariant().Replace('ё', 'е');
+            return normalized.Contains("где ") || normalized.Contains(" там") ||
+                normalized.Contains("у ") || normalized.Contains("для ")
+                ? "Поняла. Уточняю, какой объект вы имеете в виду."
+                : "Поняла. Уточняю команду.";
         }
 
         private static string NormalizeVoicePhrase(string value)
