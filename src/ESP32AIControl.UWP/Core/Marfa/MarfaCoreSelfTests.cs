@@ -61,6 +61,20 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Candidate != null && result.Candidate.Widget.Id == "AUTO",
                     "generic control was not resolved using the object context");
             }, ref passed, ref failed);
+            Case(output, "Spoken door does not select generic close buttons", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("close1", "закрыть", MarfaWidgetType.BUTTON, "0", "Теплица 1"),
+                    Widget("door1", "дверь", MarfaWidgetType.TOGGLE, "1", "Теплица 1"),
+                    Widget("close2", "закрыть", MarfaWidgetType.BUTTON, "0", "Теплица 2"),
+                    Widget("door2", "дверь", MarfaWidgetType.TOGGLE, "1", "Теплица 2")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("закрой дверь", devices, "0");
+                Check(result.Candidate == null, "ambiguous door request selected a generic close button or one door");
+                Check(result.Candidates.All(x => (x.Widget.Title ?? "").IndexOf("дверь", StringComparison.OrdinalIgnoreCase) >= 0),
+                    "candidate list contains a generic close button");
+                Check(result.Clarification != null && result.Clarification.IndexOf("дверь", StringComparison.OrdinalIgnoreCase) >= 0,
+                    "door clarification was not produced");
+            }, ref passed, ref failed);
             Case(output, "Explicit limit-switch request never falls back to temperature", () =>
             {
                 var result = new MarfaAnalyticalEngine().ResolveSensor("покажи концевик", SensorDevices());
