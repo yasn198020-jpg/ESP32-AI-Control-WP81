@@ -16,6 +16,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private readonly object gate = new object();
         private List<StoredDeviceScenario> items;
         private long revision;
+        private bool loadFailed;
         public long Revision { get { lock (gate) return revision; } }
 
         public StoredDeviceScenarioStore() { LoadLocked(); }
@@ -31,6 +32,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (String.IsNullOrWhiteSpace(scenario.Title)) throw new ArgumentException("Название сценария не задано.");
             lock (gate)
             {
+                if (loadFailed) return false;
                 var next = items.Select(Clone).ToList();
                 int index = next.FindIndex(x => x.Id == scenario.Id);
                 if (index < 0) next.Add(Clone(scenario)); else next[index] = Clone(scenario);
@@ -45,6 +47,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             lock (gate)
             {
+                if (loadFailed) return false;
                 var item = items.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
                 if (item == null) return false;
                 if (item.Enabled == enabled) return true;
@@ -62,6 +65,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             lock (gate)
             {
+                if (loadFailed) return false;
                 var next = items.Select(Clone).ToList();
                 int count = next.RemoveAll(x => String.Equals(x.Id, id, StringComparison.Ordinal));
                 if (count == 0) return false;
@@ -87,9 +91,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         json = ApplicationData.Current.LocalSettings.Values.TryGetValue(Key, out raw) ? Convert.ToString(raw) : "";
                         migrated = !String.IsNullOrWhiteSpace(json);
                     }
-                    items = String.IsNullOrWhiteSpace(json)
+                    var loaded = String.IsNullOrWhiteSpace(json)
                         ? new List<StoredDeviceScenario>()
                         : (JsonConvert.DeserializeObject<List<StoredDeviceScenario>>(json) ?? new List<StoredDeviceScenario>());
+                    items = loaded;
+                    loadFailed = false;
                     if (migrated)
                     {
                         // Do not remove the legacy copy until the file copy is durable.
@@ -102,7 +108,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 catch (Exception ex)
                 {
                     items = new List<StoredDeviceScenario>();
-                    MarfaCoreDiagnostics.Log("Scenario store load failed: " + ex.Message);
+                    loadFailed = true;
+                    MarfaCoreDiagnostics.Log("Scenario store load failed; writes disabled to protect existing scenario data: " + ex.Message);
                 }
             }
         }
