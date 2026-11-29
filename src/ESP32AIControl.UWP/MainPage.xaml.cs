@@ -54,6 +54,7 @@ namespace ESP32AIControl.UWP
         // command but persisting its queue removal failed.
         private readonly HashSet<string> _delayedCommandsCompletedButNotRemoved = new HashSet<string>();
         private bool _isSuspended;
+        private bool _marfaConfirmationIsSmartRule;
         private LocalCommandResult _marfaPendingSmartRule;
         private bool _marfaPendingSmartRuleResumeRunning;
         private const string MarfaPendingSmartRuleKey = "marfa_pending_smart_rule_json";
@@ -979,12 +980,17 @@ namespace ESP32AIControl.UWP
                 bool? answer = null;
                 // Rejections must win over positive verb tokens: "не выполняй"
                 // contains "выполняй" and must never be treated as approval.
-                bool rejected = System.Text.RegularExpressions.Regex.IsMatch(
-                    confirmation,
-                    @"\b(нет|отмена|отмени|отменить)\b|\bне\s+(?:(?:надо|нужно|следует)\s+)?(?:делай|делать|выполняй|выполнять|сохраняй|сохранять|создавай|создавать|создай|создать|открой|открывай|открыть|открывать|закрой|закрывай|закрыть|закрывать|включи|включай|включить|включать|выключи|выключай|выключить|выключать|вруби|врубить|выруби|вырубить|запусти|запустить|останови|остановить|погаси|погасить|распахни|распахнуть|подними|поднять|опусти|опустить)\b");
-                bool accepted = System.Text.RegularExpressions.Regex.IsMatch(
-                    confirmation,
-                    @"\b(да|давай|подтверждаю|выполняй|выполни|сохрани|сохранить|верно|правильно|точно|сделай|согласен|согласна)\b");
+                string actionNegation = @"\bне\s+(?:(?:надо|нужно|следует)\s+)?(?:делай|делать|выполняй|выполнять|сохраняй|сохранять|создавай|создавать|создай|создать|открой|открывай|открыть|открывать|закрой|закрывай|закрыть|закрывать|включи|включай|включить|включать|выключи|выключай|выключить|выключать|вруби|врубить|выруби|вырубить|запусти|запустить|останови|остановить|погаси|погасить|распахни|распахнуть|подними|поднять|опусти|опустить)\b";
+                bool rejected = _marfaConfirmationIsSmartRule
+                    ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
+                        @"^\s*нет\b|\b(отмена|отменить)\b|\bне\s+(?:сохраняй|сохранять|создавай|создавать|создай|создать|надо|нужно)\b|" + actionNegation)
+                    : System.Text.RegularExpressions.Regex.IsMatch(confirmation,
+                        @"^\s*(?:нет|отмена|отменить|не\s+надо|не\s+делай|не\s+выполняй|стоп)[.!?\s]*$|\bотмен\w*\b|" + actionNegation);
+                bool accepted = _marfaConfirmationIsSmartRule
+                    ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
+                        @"^\s*(?:да|сохрани|сохранить|подтверждаю|верно|правильно|согласен|согласна)[.!?\s]*$")
+                    : System.Text.RegularExpressions.Regex.IsMatch(confirmation,
+                        @"^\s*(?:да|давай|выполняй|выполни|подтверждаю|верно|точно|сделай|согласен|согласна)[.!?\s]*$");
                 if (rejected) answer = false;
                 else if (accepted) answer = true;
                 if (answer.HasValue)
@@ -1059,8 +1065,9 @@ namespace ESP32AIControl.UWP
             finally { _marfaProcessing = false; }
         }
 
-        private async Task<bool> ShowMarfaConfirmationAsync(ContentDialog dialog, TextBlock output)
+        private async Task<bool> ShowMarfaConfirmationAsync(ContentDialog dialog, TextBlock output, bool isSmartRule = false)
         {
+            _marfaConfirmationIsSmartRule = isSmartRule;
             _marfaActiveDialog = dialog;
             _marfaVoiceConfirmation = null;
             _marfaAwaitingVoiceConfirmation = true;
@@ -1086,6 +1093,7 @@ namespace ESP32AIControl.UWP
             finally
             {
                 _marfaAwaitingVoiceConfirmation = false;
+                _marfaConfirmationIsSmartRule = false;
                 _marfaActiveDialog = null;
                 _marfaVoiceConfirmation = null;
             }
@@ -1307,7 +1315,7 @@ namespace ESP32AIControl.UWP
                     PrimaryButtonText = "Сохранить",
                     CloseButtonText = "Отмена"
                 };
-                if (!await ShowMarfaConfirmationAsync(dialog, output))
+                if (!await ShowMarfaConfirmationAsync(dialog, output, true))
                 {
                     if (_isSuspended) return;
                     ClearPendingMarfaSmartRule();
@@ -1402,7 +1410,7 @@ namespace ESP32AIControl.UWP
                     PrimaryButtonText = "Сохранить",
                     CloseButtonText = "Отмена"
                 };
-                if (!await ShowMarfaConfirmationAsync(confirmRule, output))
+                if (!await ShowMarfaConfirmationAsync(confirmRule, output, true))
                 {
                     // Suspension closes the transient dialog, but Android keeps
                     // the pending rule so the user can answer after service restart.
