@@ -1044,3 +1044,13 @@
 - Коммит исправления: 76f630e787d0b324330ea7b2de591cec377e8d82.
 - Статические проверки: поле операции; cancel при suspend; cancel при гонке создания; отбрасывание результата после suspend; очистка состояния в finally. Отмена UWP RecognizeAsync() и фактическое освобождение микрофона после suspend требуют проверки на Lumia.
 - Изменялась только целевая ветка feature/windows10-mobile-android-ui-port; Android reference compat/android-5.1.1-api22-vosk, WP8.1 и main не менялись. Сборка, C# compilation, self-tests, ARM build и тест на Lumia не выполнялись.
+
+
+## 87. Сериализация TTS: защита от наложения двух голосовых ответов
+
+- Проверены все call sites SpeakMarfaAsync(): обычный ответ команды, wake prompt «Слушаю», голосовое подтверждение, ответ STOP и кнопка теста голоса в настройках. Основной голосовой поток сериализован ResultSemaphore, но тестовая кнопка может вызвать TTS параллельно с ответом команды; общего gate у самого SpeakMarfaAsync() не было.
+- Это создавало риск двух одновременных StopAsync()/Synthesize/Play и перезаписи единственного _marfaSpeechPlaybackCompletion. В результате один MediaEnded мог завершить не тот вызов, а один из TTS-вызовов мог потерять сигнал завершения и задержать возврат к распознаванию.
+- Исправлено в WP10: добавлен _marfaTtsSemaphore; SpeakMarfaAsync() удерживает его на всём интервале остановки распознавания, синтеза, воспроизведения и восстановления. Любой ранний return проходит через внешний finally и освобождает gate.
+- Дополнительно добавлен _marfaSpeechGeneration. OnAppSuspendingAsync() увеличивает поколение; каждый вызов TTS запоминает поколение до ожидания semaphore и после получения gate сравнивает его с текущим. Поэтому TTS, поставленный в ожидание до suspend, не начнёт неожиданно звучать после resume.
+- Коммиты: d240d6b286c3d4ab7faaaef98c675850c2f4e76c (TTS semaphore), f556cfb452976203abd071025b6ef8ad3d78d763 (generation guard).
+- Статические проверки: gate field/wait/release; generation snapshot; increment on suspend; stale queued TTS guard; все call sites используют общий метод. Реальные гонки MediaElement/dispatcher и TTS timing требуют теста на Lumia.
