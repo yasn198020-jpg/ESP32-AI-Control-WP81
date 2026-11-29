@@ -607,21 +607,52 @@ namespace ESP32AIControl.UWP
                         widget.LastUpdatedUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                         if (leaf == "status")
                         {
-                            PendingCommand pending;
+                            PendingCommand pending = null;
                             string pendingKey = deviceId + "/" + widgetId;
+                            string matchedPendingKey = pendingKey;
+                            if (!_pendingCommands.TryGetValue(pendingKey, out pending))
+                            {
+                                // Android DeviceRepository keys pending commands by
+                                // globally unique widget ID, not by the publishing
+                                // device. Preserve that contract if firmware reports
+                                // the STATUS under a different device topic.
+                                var candidate = _pendingCommands.FirstOrDefault(entry =>
+                                    entry.Key.EndsWith("/" + widgetId, StringComparison.OrdinalIgnoreCase));
+                                matchedPendingKey = candidate.Key;
+                                pending = candidate.Value;
+                            }
                             if (retained)
                             {
                                 // A broker replay is a snapshot, not evidence that
                                 // this app's newly issued command reached the ESP32.
                                 // Keep the value for display, but never use retained
                                 // STATUS to complete an in-flight command.
-                                if (_pendingCommands.ContainsKey(pendingKey))
-                                    WriteLog("MQTT retained STATUS ignored for command acknowledgement: " + pendingKey);
+                                if (pending != null)
+                                    WriteLog("MQTT retained STATUS ignored for command acknowledgement: " + matchedPendingKey);
                             }
-                            else if (_pendingCommands.TryGetValue(pendingKey, out pending) && ValuesMatch(pending.ExpectedStatus, value))
+                            else if (pending != null && ValuesMatch(pending.ExpectedStatus, value))
                             {
-                                _pendingCommands.Remove(pendingKey);
-                                widget.CommandState = "CONFIRMED";
+                                // STATUS has no wire-level command ID. This local
+                                // ticket prevents cross-command UI completion, but
+                                // cannot distinguish a late same-value STATUS from
+                                // the acknowledgement of a newer identical request.
+                                _pendingCommands.Remove(matchedPendingKey);
+                                int separator = matchedPendingKey.LastIndexOf('/');
+                                string commandDeviceId = separator > 0
+                                    ? matchedPendingKey.Substring(0, separator) : deviceId;
+                                DeviceModel commandDevice;
+                                if (_devices.TryGetValue(commandDeviceId, out commandDevice))
+                                {
+                                    var commandWidget = commandDevice.Widgets.FirstOrDefault(x =>
+                                        String.Equals(x.Id, widgetId, StringComparison.OrdinalIgnoreCase));
+                                    if (commandWidget != null)
+                                    {
+                                        commandWidget.CommandState = "CONFIRMED";
+                                        commandWidget.CommandId = pending.Id;
+                                        commandWidget.Value = value;
+                                        commandWidget.LastUpdatedUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                    }
+                                }
                             }
                         }
                     }
