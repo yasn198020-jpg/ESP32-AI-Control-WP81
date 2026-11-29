@@ -1699,13 +1699,13 @@ namespace ESP32AIControl.UWP
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
 
-            // Match Android's cancel-latest-scheduled behavior. Do not delete
-            // every queued command: only the newest pending action is cancelled.
-            IList<DelayedDeviceCommand> pendingCommands;
+            // Android chooses the newest scheduled item first and attempts one
+            // atomic cancellation. If that newest item has already started, it
+            // does not fall back and cancel an older queued command.
+            IList<DelayedDeviceCommand> queuedCommands;
             try
             {
-                pendingCommands = _delayedCommandStore.GetAll()
-                    .Where(item => !_delayedCommandsInFlight.Contains(item.Id)).ToList();
+                queuedCommands = _delayedCommandStore.GetAll();
             }
             catch (Exception ex)
             {
@@ -1713,8 +1713,13 @@ namespace ESP32AIControl.UWP
                 MarfaCoreDiagnostics.Log("MARFA stop: delayed command queue read failed: " + ex.Message);
                 return true;
             }
-            var latest = pendingCommands.OrderByDescending(item => item.ExecuteAtUnixMs).FirstOrDefault();
-            if (latest != null)
+            var latest = queuedCommands.OrderByDescending(item => item.ExecuteAtUnixMs).FirstOrDefault();
+            if (latest != null && _delayedCommandsInFlight.Contains(latest.Id))
+            {
+                output.Text = "Последняя команда уже отправляется устройству и не может быть отменена.";
+                MarfaCoreDiagnostics.Log("MARFA stop: latest delayed command is already in flight " + latest.Id);
+            }
+            else if (latest != null)
             {
                 if (_delayedCommandStore.Remove(latest.Id))
                 {
@@ -1726,11 +1731,6 @@ namespace ESP32AIControl.UWP
                     output.Text = "Не удалось сохранить отмену команды. Очередь не изменена.";
                     MarfaCoreDiagnostics.Log("MARFA stop: delayed command cancellation persistence failed " + latest.Id);
                 }
-            }
-            else if (_delayedCommandStore.GetAll().Any(item => _delayedCommandsInFlight.Contains(item.Id)))
-            {
-                output.Text = "Команда уже отправляется устройству и не может быть отменена.";
-                MarfaCoreDiagnostics.Log("MARFA stop: delayed command is already in flight");
             }
             else
             {
