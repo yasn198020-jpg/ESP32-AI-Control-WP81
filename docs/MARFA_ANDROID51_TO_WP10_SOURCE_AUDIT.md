@@ -1097,3 +1097,11 @@
 - Коммит: 2e51ff0f4609e76230bd304d53e86118f06df78e.
 - Статически проверены catch OperationCanceledException, return пустого результата, cleanup/finally и one-shot gate. Отмена UWP async operation на устройстве не проверена.
 - Изменялась только ветка feature/windows10-mobile-android-ui-port. Android reference compat/android-5.1.1-api22-vosk, WP8.1 и main не изменялись. Сборка, C# compilation, self-tests, ARM build и тест на Lumia не выполнялись.
+
+
+## 93. Атомарная публикация запроса запуска относительно suspend
+
+- При повторной проверке блока 90 обнаружено ещё одно узкое окно: порядок «проверить _isSuspended → увеличить _marfaStartRequests» не был атомарным. Suspend мог вклиниться между этими операциями, увидеть нулевой счётчик и не запомнить ожидающий запуск.
+- Исправлено: запрос запуска теперь сначала публикуется через Interlocked.Increment, затем проверяется _isSuspended; если suspend уже начался, счётчик сразу уменьшается и запуск прекращается. Если suspend начнётся после публикации, lifecycle увидит ненулевой счётчик и сохранит намерение восстановить Марфу.
+- Коммит: 5b5ba17e70b988aa3d92fe7fa1c53f178375701f.
+- Статически проверен порядок increment → suspended check → decrement/return либо semaphore wait; на Lumia требуется проверка системного lifecycle scheduling.
