@@ -696,10 +696,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static bool LooksLikeSmartRule(string text)
         {
             bool conditional = ContainsAny(text, "если ", "когда ", "при температур", "как только", "при условии");
-            bool temperature = ContainsAny(text, "температур", "градус", "жарко", "холодно");
+            bool temperature = ContainsAny(text, "температур", "темп", "градус", "жарко", "холодно");
             bool duration = ContainsAny(text, "автомат", "управлен") &&
-                ContainsAny(text, "дольше", "больше", "свыше", "более") &&
-                ContainsAny(text, "минут", "мин ", "час", " ч ") &&
+                Regex.IsMatch(text, @"(?:дольше|больше|свыше|более)\s+\d+(?:[.,]\d+)?\s*(?:минут(?:а|ы)?|мин|час(?:а|ов)?|ч)") &&
                 ContainsAny(text, "включен", "включена", "включено", "включены", "работает", "активен", "активна");
             return conditional && (temperature || duration);
         }
@@ -727,20 +726,29 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     minutes += unit.StartsWith("ч") ? n * 60.0 : unit.StartsWith("сек") || unit == "сек" ? n / 60.0 : n;
                     found = true;
                 }
-                if (!found)
+                var nums = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) {
+                    {"один",1},{"одна",1},{"одно",1},{"два",2},{"две",2},{"три",3},{"четыре",4},{"пять",5},
+                    {"шесть",6},{"семь",7},{"восемь",8},{"девять",9},{"десять",10},{"одиннадцать",11},
+                    {"двенадцать",12},{"пятнадцать",15},{"двадцать",20},{"тридцать",30},{"сорок",40},
+                    {"пятьдесят",50},{"шестьдесят",60}
+                };
+                foreach (Match word in Regex.Matches(tail,
+                    @"\b(один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|пятнадцать|двадцать|тридцать|сорок|пятьдесят|шестьдесят)\s+(час(?:а|ов)?|ч|минут(?:а|ы)?|мин)\b"))
                 {
-                    var word = Regex.Match(tail, @"\b(один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|пятнадцать|двадцать|тридцать|сорок|пятьдесят|шестьдесят)\s+(час(?:а|ов)?|ч|минут(?:а|ы)?|мин)\b");
-                    if (word.Success)
+                    int n;
+                    if (!nums.TryGetValue(word.Groups[1].Value, out n)) continue;
+                    minutes += word.Groups[2].Value.StartsWith("ч", StringComparison.Ordinal) ? n * 60.0 : n;
+                    found = true;
+                }
+                var halfHour = Regex.Match(tail, @"(\d+)\s+с\s+половиной\s+час");
+                if (halfHour.Success)
+                {
+                    double wholeHours;
+                    if (Double.TryParse(halfHour.Groups[1].Value, NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out wholeHours))
                     {
-                        var nums = new Dictionary<string, int> {
-                            {"один",1},{"одна",1},{"одно",1},{"два",2},{"две",2},{"три",3},{"четыре",4},{"пять",5},
-                            {"шесть",6},{"семь",7},{"восемь",8},{"девять",9},{"десять",10},{"одиннадцать",11},
-                            {"двенадцать",12},{"пятнадцать",15},{"двадцать",20},{"тридцать",30},{"сорок",40},
-                            {"пятьдесят",50},{"шестьдесят",60}
-                        };
-                        int n;
-                        if (nums.TryGetValue(word.Groups[1].Value, out n))
-                        { minutes = word.Groups[2].Value.StartsWith("ч") ? n * 60.0 : n; found = true; }
+                        minutes += wholeHours * 60.0 + 30.0;
+                        found = true;
                     }
                 }
                 if (!found || minutes <= 0) return 0;
