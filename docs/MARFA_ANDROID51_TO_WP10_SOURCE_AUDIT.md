@@ -1382,3 +1382,12 @@
 - Добавлен self-test: `включи RELAY-1` выбирает Toggle с ID `  RELAY-1  `.
 - Commits: `61596ffbde7bd8aa682d616d26f339cc3fb89c75`, `2c442ff71850f043d1e305a0bfc7c62e4bd18c0a` (fixes); `e8c465b41889ae81c9516211575fdd027ac830a1`, `53843d62bc511b66f443eb2b8808d380ccd96ba2` (tests; initial sensor-oriented test replaced by control-specific case).
 - Static code review only; tests/build/device not run. Android unchanged.
+
+
+## 119. Sensor scoring: whitespace-padded widget IDs
+
+- Следом за блоком 118 проверена отдельная ветка точного ID в Android `sensorScore()` и WP10 `SensorScore()`. Android сравнивает токен с ID виджета через ignoreCase; в нормальной модели ID уже нормализован, но WP10 теперь дополнительно trim-ит ID перед сравнением, согласуя поведение с новым trim-контрактом явного ID из блока 118.
+- До исправления WP10 мог не начислить +1000 за точный ID датчика, если в исходных данных ID содержал внешние пробелы. Теперь сравнивается `(widget.Id ?? "").Trim()`.
+- Добавлен отдельный self-test: команда `покажи датчик TEMP-C` должна выбрать VALUE с ID `  TEMP-C  `.
+- Commits: fix `5fbce9826dafeea66e11606e4e7b6bfd1a0bfa7e`; test `bcd27b20116aeb4f094165db0413019a20d7665a`.
+- Static source review only; tests/build/device not run. Android unchanged.
