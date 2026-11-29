@@ -548,10 +548,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (durationMs <= 0 || action == null)
                     return Result(LocalCommandAction.CLARIFY, "Укажите, какое действие выполнить после превышения времени работы автомата.");
                 double minutes = durationMs / 60000.0;
-                int actionStart = String.IsNullOrWhiteSpace(action.Infinitive) ? -1 :
-                    text.IndexOf(action.Infinitive, StringComparison.OrdinalIgnoreCase);
-                string targetText = actionStart >= 0 ? text.Substring(actionStart) : text;
-                var resolution = analytical.ResolveControl(targetText, devices, action.Value);
+                // Android resolves the automation toggle against the complete
+                // utterance, not only the clause after the action verb. Context
+                // may precede the verb ("... дольше 20 минут в теплице, выключи насос").
+                var resolution = analytical.ResolveControl(text, devices, action.Value);
                 var toggleCandidates = resolution.Candidates
                     .Where(x => x.Widget.Type == MarfaWidgetType.TOGGLE)
                     .GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
