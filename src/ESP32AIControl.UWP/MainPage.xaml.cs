@@ -42,6 +42,8 @@ namespace ESP32AIControl.UWP
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
         private bool _marfaProcessing;
+        private bool _marfaSpeaking;
+        private TaskCompletionSource<bool> _marfaSpeechPlaybackCompletion;
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _delayedCommandTickRunning;
         private bool _isSuspended;
@@ -52,8 +54,8 @@ namespace ESP32AIControl.UWP
         {
             InitializeComponent();
             _marfaAudio = MarfaAudio;
-            _marfaAudio.MediaEnded += (sender, args) => _marfaSpeaking = false;
-            _marfaAudio.MediaFailed += (sender, args) => _marfaSpeaking = false;
+            _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
+            _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
             _marfaOutput = new TextBlock();
             Loaded += async (sender, args) =>
             {
@@ -912,6 +914,14 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private void CompleteMarfaSpeechPlayback(bool completed)
+        {
+            _marfaSpeaking = false;
+            var playback = _marfaSpeechPlaybackCompletion;
+            _marfaSpeechPlaybackCompletion = null;
+            if (playback != null) playback.TrySetResult(completed);
+        }
+
         private async Task SpeakMarfaAsync(string text)
         {
             try
@@ -948,8 +958,29 @@ namespace ESP32AIControl.UWP
                 Windows.Media.SpeechSynthesis.SpeechSynthesisStream stream;
                 try { stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml); }
                 catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text ?? ""); }
+
+                // Android's TTS callbacks gate the next recognition step until
+                // playback has actually finished. MediaElement.Play() is fire-and-
+                // forget, so keep this task alive until MediaEnded/MediaFailed.
+                var playback = new TaskCompletionSource<bool>();
+                _marfaSpeechPlaybackCompletion = playback;
                 _marfaAudio.SetSource(stream, stream.ContentType);
                 _marfaAudio.Play();
+                var finished = await Task.WhenAny(playback.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+                if (finished != playback.Task)
+                {
+                    if (Object.ReferenceEquals(_marfaSpeechPlaybackCompletion, playback))
+                    {
+                        _marfaSpeechPlaybackCompletion = null;
+                        _marfaSpeaking = false;
+                        _marfaAudio.Stop();
+                    }
+                    MarfaCoreDiagnostics.Log("MARFA TTS playback timed out.");
+                }
+                else if (!await playback.Task)
+                {
+                    MarfaCoreDiagnostics.Log("MARFA TTS playback failed.");
+                }
             }
             catch (Exception ex)
             {
