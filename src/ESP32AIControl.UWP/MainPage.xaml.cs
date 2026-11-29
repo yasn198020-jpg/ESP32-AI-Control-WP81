@@ -64,6 +64,7 @@ namespace ESP32AIControl.UWP
         // command but persisting its queue removal failed.
         private readonly HashSet<string> _delayedCommandsCompletedButNotRemoved = new HashSet<string>();
         private bool _isSuspended;
+        private int _commandSequenceGeneration;
         private bool _marfaConfirmationIsSmartRule;
         private bool _marfaConfirmationAllowsRefinement;
         private LocalCommandAction? _marfaLastNaturalAction;
@@ -365,7 +366,10 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteScenariosAsync(IList<AutomationScenario> scenarios)
         {
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
             foreach (var scenario in scenarios)
+            {
+                if (IsCommandSequenceCancelled(sequenceGeneration)) break;
             {
                 if (scenario.NotificationEnabled)
                 {
@@ -390,6 +394,7 @@ namespace ESP32AIControl.UWP
                 {
                     foreach (var action in scenario.Actions)
                     {
+                        if (IsCommandSequenceCancelled(sequenceGeneration)) break;
                         string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, action.Value);
                         if (String.IsNullOrWhiteSpace(commandId))
                         {
@@ -1107,6 +1112,7 @@ namespace ESP32AIControl.UWP
             };
 
             _marfaRecognizer = recognizer;
+            System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             for (int attempt = 1; attempt <= 4; attempt++)
@@ -1684,6 +1690,7 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
         {
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
             var parsed = _marfaCommandEngine.Parse(recognizedText, BuildMarfaDeviceSnapshot());
             _marfaLastNaturalAction = parsed.Action;
             _marfaFollowUpPending = parsed.Action == LocalCommandAction.CLARIFY;
@@ -1890,6 +1897,7 @@ namespace ESP32AIControl.UWP
             bool dependencySequenceStopped = false;
             foreach (var action in parsed.ActionItems)
             {
+                if (IsCommandSequenceCancelled(sequenceGeneration)) { dependencySequenceStopped = true; break; }
                 var target = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
                 var targetWidget = target == null ? null : target.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
                 if (target == null || targetWidget == null)
@@ -1964,6 +1972,10 @@ namespace ESP32AIControl.UWP
             return false;
         }
 
+        private bool IsCommandSequenceCancelled(int generation)
+        {
+            return _isSuspended || generation != System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+        }
         private bool IsWidgetCommandCancelled(string deviceId, string widgetId, string commandId)
         {
             var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
@@ -2072,6 +2084,7 @@ namespace ESP32AIControl.UWP
                 output.Text = "Диалог Марфы остановлен.";
                 MarfaCoreDiagnostics.Log("MARFA stop: no delayed command; dialogue context cleared");
             }
+            output.Text = "Ожидание и ещё не начатые отправки отменены на стороне приложения. Уже переданный MQTT-пакет отозвать нельзя.\n" + output.Text;
             return true;
         }
 
@@ -2099,6 +2112,7 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteTrainedVoiceCommandAsync(string recognizedText, TextBlock output)
         {
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
             var matcher = new TrainedCommandMatcher(new TrainedCommandRepositoryAdapter(_trainedCommandStore));
             var matches = matcher.MatchAll(recognizedText);
             if (matches.Count == 0)
@@ -2182,6 +2196,7 @@ namespace ESP32AIControl.UWP
             bool dependencySequenceStopped = false;
             foreach (var action in scenarioPlan.Actions)
             {
+                if (IsCommandSequenceCancelled(sequenceGeneration)) { dependencySequenceStopped = true; break; }
                 var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
                 var targetWidget = targetDevice == null ? null : targetDevice.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
                 if (targetDevice == null || targetWidget == null || !targetDevice.Online)
