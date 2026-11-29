@@ -1023,6 +1023,9 @@ namespace ESP32AIControl.UWP
 
         private async Task StopMarfaContinuousAsync()
         {
+            await _marfaStartSemaphore.WaitAsync();
+            try
+            {
             var recognizer = _marfaRecognizer;
             _marfaRecognizer = null;
             _marfaWakeUntil = DateTimeOffset.MinValue;
@@ -1033,6 +1036,8 @@ namespace ESP32AIControl.UWP
                 try { await recognizer.ContinuousRecognitionSession.StopAsync(); } catch { }
                 recognizer.Dispose();
             }
+            }
+            finally { _marfaStartSemaphore.Release(); }
         }
 
         private async Task HandleMarfaRecognizedTextAsync(string phrase, TextBlock output)
