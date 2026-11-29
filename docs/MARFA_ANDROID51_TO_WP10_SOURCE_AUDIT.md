@@ -1054,3 +1054,12 @@
 - Дополнительно добавлен _marfaSpeechGeneration. OnAppSuspendingAsync() увеличивает поколение; каждый вызов TTS запоминает поколение до ожидания semaphore и после получения gate сравнивает его с текущим. Поэтому TTS, поставленный в ожидание до suspend, не начнёт неожиданно звучать после resume.
 - Коммиты: d240d6b286c3d4ab7faaaef98c675850c2f4e76c (TTS semaphore), f556cfb452976203abd071025b6ef8ad3d78d763 (generation guard).
 - Статические проверки: gate field/wait/release; generation snapshot; increment on suspend; stale queued TTS guard; все call sites используют общий метод. Реальные гонки MediaElement/dispatcher и TTS timing требуют теста на Lumia.
+
+
+## 88. Ручной захват: сериализация конкурирующих кнопок и микрофонных сессий
+
+- Проверены оба call sites RecognizeMarfaOnceAsync() в интерфейсе обучения команд: кнопки записи основной фразы и варианта произношения. Они являются разными UI-контролами и могли быть нажаты почти одновременно; общего gate у метода не было.
+- При параллельном запуске два временных SpeechRecognizer могли одновременно компилировать constraints и конкурировать за микрофон. Общая ссылка _marfaOneShotOperation могла быть перезаписана второй операцией, поэтому suspend отменял бы только последнюю; finally первого вызова мог очистить ссылку второго. Оба вызова также могли независимо пытаться возобновить одну continuous session.
+- Исправлено в WP10: добавлен _marfaOneShotSemaphore вокруг всего RecognizeMarfaOnceAsync(), включая остановку continuous session, временный RecognizeAsync, очистку операции и восстановление continuous session. После получения gate повторно проверяется _isSuspended; каждый ранний return/exception освобождает gate во внешнем finally. Существующая отмена операции при suspend теперь однозначно относится к единственному активному manual capture.
+- Коммит исправления: 4fe07652bd45d02f74627d0d5853434a1613be22.
+- Статические проверки: semaphore field/wait/release; suspend guard после ожидания; единый активный _marfaOneShotOperation; cleanup и continuous resume остаются внутри защищённой области. Проверка реального захвата/освобождения микрофона и cancellation на Lumia не выполнялась.
