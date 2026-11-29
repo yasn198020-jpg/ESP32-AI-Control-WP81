@@ -317,18 +317,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var actionTargets = new HashSet<string>(
                 models.SelectMany(x => x.Item2.Rules).SelectMany(x => x.Actions).Select(x => x.TargetId),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.Ordinal);
             var conditionIds = new HashSet<string>(
                 models.SelectMany(x => x.Item2.Rules).SelectMany(x => x.Condition.Identifiers),
-                StringComparer.OrdinalIgnoreCase);
-            var stateIds = new HashSet<string>(actionTargets, StringComparer.OrdinalIgnoreCase);
+                StringComparer.Ordinal);
+            var stateIds = new HashSet<string>(actionTargets, StringComparer.Ordinal);
             stateIds.IntersectWith(conditionIds);
             var controllableIds = new HashSet<string>(
                 devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
                     .Where(IsControllable).Select(w => w.Id),
-                StringComparer.OrdinalIgnoreCase);
-            var shortlist = new HashSet<string>(candidateIds, StringComparer.OrdinalIgnoreCase);
-            var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                StringComparer.Ordinal);
+            var shortlist = new HashSet<string>(candidateIds, StringComparer.Ordinal);
+            var removed = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var candidate in candidateIds)
             {
@@ -418,7 +418,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
         private static bool Same(string left, string right)
         {
-            return String.Equals(left ?? "", right ?? "", StringComparison.OrdinalIgnoreCase);
+            return String.Equals(left ?? "", right ?? "", StringComparison.Ordinal);
         }
     }
 }
