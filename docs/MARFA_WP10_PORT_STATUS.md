@@ -29,6 +29,16 @@ Language/dialogue tests cover sensor disambiguation, page context, humidity, exp
 
 Scenario tests cover IoTManager export parsing, numeric condition evaluation, identifiers with absent metadata, close/open logical-state resolution, compact assignment syntax, dependencies, AND/OR handling, negation, sensor-only thresholds, duplicate widget IDs, and cross-device safety.
 
+## Сквозная интеграция, дополнительно проверенная по исходникам
+
+- `MainPage` использует `MarfaCommandEngine` и `BuildMarfaDeviceSnapshot()` для разбора естественной команды.
+- Для управляющих действий вызывается `IoTScenarioCommandPlanner.Plan`; заблокированный план завершает обработку без отправки, зависимости отражаются в ответе.
+- Создание SMART_RULE вызывает подтверждение перед сохранением сценария.
+- Обученные команды также проходят сценарный планировщик и предусмотрено подтверждение для многодействий/зависимостей.
+- Continuous speech recognition, wake-word handling (`Марфа`), короткое окно продолжения диалога, TTS, voice confirmation и обработка suspend/resume видны в MainPage.
+
+Это подтверждение по исходникам, а не тест runtime: поведение на Lumia всё ещё нужно испытать.
+
 ## Remaining completion/verification work
 
 1. **Run both offline suites** on the target build. Record the actual totals; do not infer passing from source presence.
