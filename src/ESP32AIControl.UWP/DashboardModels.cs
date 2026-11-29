@@ -887,6 +887,8 @@ namespace ESP32AIControl.UWP
         {
             if (commands == null) throw new ArgumentNullException("commands");
             var additions = commands.Where(x => x != null).Select(Clone).ToList();
+            foreach (var item in additions)
+                if (String.IsNullOrWhiteSpace(item.ExecutionState)) item.ExecutionState = "PENDING";
             if (additions.Count == 0) return true;
             lock (_gate)
             {
