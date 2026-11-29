@@ -746,7 +746,7 @@ namespace ESP32AIControl.UWP
                 Widgets = new ObservableCollection<WidgetModel>(d.Widgets.Select(w => new WidgetModel {
                     Id=w.Id, Title=w.Title, Type=w.Type, DefinitionName=w.DefinitionName, Value=w.Value,
                     Unit=w.Unit, Page=w.Page, Order=w.Order, LastUpdatedUnixMs=w.LastUpdatedUnixMs,
-                    ConfigJson=w.ConfigJson, CommandState=w.CommandState, ExpectedCommandValue=w.ExpectedCommandValue
+                    ConfigJson=w.ConfigJson, CommandState=w.CommandState, CommandId=w.CommandId, ExpectedCommandValue=w.ExpectedCommandValue
                 }))
             }).ToList();
             DevicesChanged(copy);
