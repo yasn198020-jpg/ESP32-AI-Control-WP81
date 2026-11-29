@@ -794,7 +794,12 @@ namespace ESP32AIControl.UWP
             {
                 _marfaOneShotCapture = true;
                 try { await active.ContinuousRecognitionSession.StopAsync(); }
-                catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA one-shot pause failed: " + ex.Message); }
+                catch (Exception ex)
+                {
+                    _marfaOneShotCapture = false;
+                    MarfaCoreDiagnostics.Log("MARFA one-shot pause failed: " + ex.Message);
+                    throw new InvalidOperationException("Не удалось приостановить постоянное прослушивание для разового ввода.", ex);
+                }
             }
 
             try
