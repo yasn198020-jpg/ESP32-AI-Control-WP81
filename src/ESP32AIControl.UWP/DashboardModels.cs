@@ -285,6 +285,27 @@ namespace ESP32AIControl.UWP
                 _pendingCommands[key] = new PendingCommand { Id = commandId, ExpectedStatus = ExpectedStatusValue(widget, value) };
                 PublishSnapshotLocked();
             }
+            // Stop may arrive after ticket registration but before the socket write.
+            // Re-check the generation immediately before starting the PUBLISH.
+            lock (_stateLock)
+            {
+                if (cancellationVersion != _commandCancellationVersion)
+                {
+                    PendingCommand cancelled;
+                    if (_pendingCommands.TryGetValue(key, out cancelled) && cancelled.Id == commandId)
+                    {
+                        _pendingCommands.Remove(key);
+                        DeviceModel cancelledDevice;
+                        if (_devices.TryGetValue(deviceId, out cancelledDevice))
+                        {
+                            var cancelledWidget = cancelledDevice.Widgets.FirstOrDefault(x => x.Id == widgetId);
+                            if (cancelledWidget != null) cancelledWidget.CommandState = "CANCELLED";
+                        }
+                        PublishSnapshotLocked();
+                    }
+                    return null;
+                }
+            }
             var payload = JsonConvert.SerializeObject(new { status = value ?? "" });
             bool sent = await PublishAsync("/" + _settings.Prefix + "/" + deviceId + "/" + widgetId + "/control", payload);
             if (!sent)
