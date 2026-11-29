@@ -320,9 +320,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 }
             }
 
-            if (unresolved.Any(x => x.Candidates == null || x.Candidates.Count == 0))
+            if (resolvedNow.Count == 0 || unresolved.Any(x => x.Candidates == null || x.Candidates.Count == 0))
             {
-                string combined = String.Join(" ", unresolved.Select(x => x.OriginalText).Where(x => !String.IsNullOrWhiteSpace(x))) + " " + text;
+                string combined = String.Join(" ", groups.Select(x => x.OriginalText).Where(x => !String.IsNullOrWhiteSpace(x))) + " " + text;
                 var alreadyResolved = pendingResolvedResults.Concat(resolvedNow).ToList();
                 pending.Clear();
                 pendingResolvedResults.Clear();
