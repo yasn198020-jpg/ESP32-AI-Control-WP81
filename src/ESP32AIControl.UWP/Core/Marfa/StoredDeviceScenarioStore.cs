@@ -13,6 +13,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
     {
         private const string Key = "marfa_device_scenarios_v1";
         private const string FileName = "marfa-device-scenarios.json";
+        private const string BackupFileName = "marfa-device-scenarios.json.bak";
         private readonly object gate = new object();
         private List<StoredDeviceScenario> items;
         private long revision;
@@ -80,53 +81,157 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             lock (gate)
             {
+                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+                string backupPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, BackupFileName);
+                bool primaryExists = File.Exists(path);
+
+                if (primaryExists)
+                {
+                    try
+                    {
+                        items = ParseScenarioList(File.ReadAllText(path, Encoding.UTF8), "primary");
+                        loadFailed = false;
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        MarfaCoreDiagnostics.Log("Scenario store primary file is invalid; trying backup: " + ex.Message);
+                    }
+                }
+
+                if (File.Exists(backupPath))
+                {
+                    try
+                    {
+                        var recovered = ParseScenarioList(File.ReadAllText(backupPath, Encoding.UTF8), "backup");
+                        if (!RestorePrimaryFromBackup(path, backupPath))
+                        {
+                            items = recovered;
+                            loadFailed = true;
+                            MarfaCoreDiagnostics.Log("Scenario store backup parsed but primary restore failed; writes disabled to protect backup.");
+                            return;
+                        }
+                        items = recovered;
+                        loadFailed = false;
+                        MarfaCoreDiagnostics.Log("Scenario store recovered " + items.Count + " definitions from backup.");
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        MarfaCoreDiagnostics.Log("Scenario store backup is invalid: " + ex.Message);
+                    }
+                }
+
                 try
                 {
-                    string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
-                    string json = File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : "";
-                    bool migrated = false;
-                    if (String.IsNullOrWhiteSpace(json))
+                    object raw;
+                    string legacy = ApplicationData.Current.LocalSettings.Values.TryGetValue(Key, out raw)
+                        ? Convert.ToString(raw) : "";
+                    if (!String.IsNullOrWhiteSpace(legacy))
                     {
-                        object raw;
-                        json = ApplicationData.Current.LocalSettings.Values.TryGetValue(Key, out raw) ? Convert.ToString(raw) : "";
-                        migrated = !String.IsNullOrWhiteSpace(json);
-                    }
-                    var loaded = String.IsNullOrWhiteSpace(json)
-                        ? new List<StoredDeviceScenario>()
-                        : (JsonConvert.DeserializeObject<List<StoredDeviceScenario>>(json) ?? new List<StoredDeviceScenario>());
-                    items = loaded;
-                    loadFailed = false;
-                    if (migrated)
-                    {
-                        // Do not remove the legacy copy until the file copy is durable.
-                        if (PersistLocked(items))
-                            ApplicationData.Current.LocalSettings.Values.Remove(Key);
-                        else
-                            MarfaCoreDiagnostics.Log("Scenario store migration deferred: legacy LocalSettings copy retained");
+                        items = ParseScenarioList(legacy, "legacy");
+                        if (!PersistLocked(items))
+                        {
+                            loadFailed = true;
+                            MarfaCoreDiagnostics.Log("Scenario store legacy migration deferred; legacy settings retained and writes disabled.");
+                            return;
+                        }
+                        ApplicationData.Current.LocalSettings.Values.Remove(Key);
+                        loadFailed = false;
+                        MarfaCoreDiagnostics.Log("Scenario store migrated " + items.Count + " definitions from LocalSettings.");
+                        return;
                     }
                 }
                 catch (Exception ex)
                 {
+                    MarfaCoreDiagnostics.Log("Scenario store legacy data is invalid: " + ex.Message);
+                }
+
+                if (primaryExists || File.Exists(backupPath))
+                {
                     items = new List<StoredDeviceScenario>();
                     loadFailed = true;
-                    MarfaCoreDiagnostics.Log("Scenario store load failed; writes disabled to protect existing scenario data: " + ex.Message);
+                    MarfaCoreDiagnostics.Log("Scenario store primary and backup are unreadable; writes disabled to protect scenario definitions.");
+                    return;
                 }
+
+                items = new List<StoredDeviceScenario>();
+                loadFailed = false;
+            }
+        }
+
+        private static List<StoredDeviceScenario> ParseScenarioList(string json, string source)
+        {
+            if (String.IsNullOrWhiteSpace(json))
+                throw new InvalidDataException("Scenario JSON is empty.");
+            var loaded = JsonConvert.DeserializeObject<List<StoredDeviceScenario>>(json);
+            if (loaded == null)
+                throw new InvalidDataException("Scenario JSON root is null.");
+
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in loaded)
+            {
+                if (item == null)
+                    throw new InvalidDataException("Scenario list contains a null item.");
+                if (String.IsNullOrWhiteSpace(item.Id) ||
+                    String.IsNullOrWhiteSpace(item.Title) ||
+                    String.IsNullOrWhiteSpace(item.Source))
+                    throw new InvalidDataException("Scenario list contains an item without id, title or source.");
+                if (!ids.Add(item.Id))
+                    throw new InvalidDataException("Scenario list contains duplicate id: " + item.Id);
+                item.Title = item.Title.Trim();
+                item.SensorIds = (item.SensorIds ?? new List<string>())
+                    .Where(x => !String.IsNullOrWhiteSpace(x))
+                    .Select(x => x.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            return loaded;
+        }
+
+        private static bool RestorePrimaryFromBackup(string path, string backupPath)
+        {
+            string tempPath = path + ".restore.tmp";
+            try
+            {
+                File.Copy(backupPath, tempPath, true);
+                if (File.Exists(path))
+                    File.Replace(tempPath, path, null);
+                else
+                    File.Move(tempPath, path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                MarfaCoreDiagnostics.Log("Scenario store backup restore failed: " + ex.Message);
+                return false;
             }
         }
 
         private bool PersistLocked(IList<StoredDeviceScenario> value)
         {
             string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+            string backupPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, BackupFileName);
             string tempPath = path + ".tmp";
             try
             {
-                // Write a complete replacement first. The live file is not touched
-                // until serialization and the temporary-file write have succeeded.
-                File.WriteAllText(tempPath, JsonConvert.SerializeObject(value), new UTF8Encoding(false));
+                // Validate and serialize before touching either durable copy.
+                string json = JsonConvert.SerializeObject(value);
+                ParseScenarioList(json, "candidate");
+                File.WriteAllText(tempPath, json, new UTF8Encoding(false));
+
                 if (File.Exists(path))
+                {
+                    // Keep the last known-good primary as backup before replacing it.
+                    // If the copy fails, the current primary remains untouched.
+                    File.Copy(path, backupPath, true);
                     File.Replace(tempPath, path, null);
+                }
                 else
+                {
                     File.Move(tempPath, path);
+                }
                 return true;
             }
             catch (Exception ex)
