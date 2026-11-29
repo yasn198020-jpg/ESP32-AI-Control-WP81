@@ -2634,11 +2634,13 @@ namespace ESP32AIControl.UWP
                         bool sent = await _mqtt.SendControlAsync(command.DeviceId, command.WidgetId, command.Value);
                         if (!sent)
                         {
-                            if (!_delayedCommandStore.MarkPending(command.Id))
-                            {
-                                BlockDelayedCommandGroupInSession(command);
-                                StatusText.Text = "MQTT не подтвердил отправку, а состояние очереди не удалось сохранить. Группа заблокирована для проверки.";
-                            }
+                            // PublishAsync can fail while StoreAsync/FlushAsync is in progress;
+                            // false therefore does not prove that the broker received nothing.
+                            // Quarantine the whole group instead of risking a duplicate publish.
+                            BlockDelayedCommandGroupInSession(command);
+                            StatusText.Text = "MQTT не подтвердил публикацию «" + command.WidgetName +
+                                "». Результат неопределён; повторная отправка группы заблокирована для проверки.";
+                            MarfaCoreDiagnostics.Log("MARFA delayed publish result uncertain id=" + command.Id);
                             break;
                         }
                         bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, 10500);
