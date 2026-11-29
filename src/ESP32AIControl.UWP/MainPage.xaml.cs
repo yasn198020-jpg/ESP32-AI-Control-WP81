@@ -666,8 +666,26 @@ namespace ESP32AIControl.UWP
                 var row = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
                 string scenarioId = scenario.Id;
                 var enabled = new CheckBox { Content = scenario.Title, IsChecked = scenario.Enabled, FontSize = 16 };
-                enabled.Checked += (sender, args) => { _marfaScenarioStore.SetEnabled(scenarioId, true); MarfaCoreDiagnostics.Log("MARFA scenario enabled: " + scenarioId); };
-                enabled.Unchecked += (sender, args) => { _marfaScenarioStore.SetEnabled(scenarioId, false); MarfaCoreDiagnostics.Log("MARFA scenario disabled: " + scenarioId); };
+                enabled.Checked += (sender, args) =>
+                {
+                    if (!_marfaScenarioStore.SetEnabled(scenarioId, true))
+                    {
+                        StatusText.Text = "Не удалось сохранить состояние сценария на диск.";
+                        ShowDeviceScenarios();
+                        return;
+                    }
+                    MarfaCoreDiagnostics.Log("MARFA scenario enabled: " + scenarioId);
+                };
+                enabled.Unchecked += (sender, args) =>
+                {
+                    if (!_marfaScenarioStore.SetEnabled(scenarioId, false))
+                    {
+                        StatusText.Text = "Не удалось сохранить состояние сценария на диск.";
+                        ShowDeviceScenarios();
+                        return;
+                    }
+                    MarfaCoreDiagnostics.Log("MARFA scenario disabled: " + scenarioId);
+                };
                 row.Children.Add(enabled);
                 row.Children.Add(new TextBlock {
                     Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 12,
@@ -698,7 +716,11 @@ namespace ESP32AIControl.UWP
                 var remove = new Button { Content = "Удалить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
                 remove.Click += (sender, args) =>
                 {
-                    _marfaScenarioStore.Delete(scenarioId);
+                    if (!_marfaScenarioStore.Delete(scenarioId))
+                    {
+                        StatusText.Text = "Не удалось удалить сценарий из хранилища.";
+                        return;
+                    }
                     ShowDeviceScenarios();
                     StatusText.Text = "Сценарий удалён.";
                 };
