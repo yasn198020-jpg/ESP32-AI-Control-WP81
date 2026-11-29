@@ -28,14 +28,18 @@ namespace ESP32AIControl.UWP
             Window.Current.Activate();
         }
 
-        private void OnSuspending(object sender, Windows.ApplicationModel.SuspendingEventArgs e)
+        private async void OnSuspending(object sender, Windows.ApplicationModel.SuspendingEventArgs e)
         {
             var deferral = e.SuspendingOperation.GetDeferral();
             try
             {
                 var frame = Window.Current.Content as Frame;
                 var page = frame == null ? null : frame.Content as MainPage;
-                if (page != null) page.OnAppSuspending();
+                if (page != null) await page.OnAppSuspendingAsync();
+            }
+            catch (Exception ex)
+            {
+                ESP32AIControl.UWP.Core.Marfa.MarfaCoreDiagnostics.Log("App suspension cleanup failed: " + ex.Message);
             }
             finally
             {
