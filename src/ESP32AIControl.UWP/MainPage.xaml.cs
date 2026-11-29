@@ -1875,15 +1875,15 @@ namespace ESP32AIControl.UWP
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                bool sent = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
-                if (!sent)
+                string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, action.Value);
+                if (String.IsNullOrWhiteSpace(commandId))
                 {
                     output.Text += "\nMQTT не отправил команду для «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, 10500);
+                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500);
                 if (!confirmedByDevice)
                 {
                     output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) + "».";
@@ -1918,7 +1918,7 @@ namespace ESP32AIControl.UWP
                 output.Text += "\nПодтверждено ESP32: " + sentCount + " из " + parsed.ActionItems.Count + " действий.";
         }
 
-        private async Task<bool> WaitForWidgetCommandConfirmationAsync(string deviceId, string widgetId, int timeoutMs)
+        private async Task<bool> WaitForWidgetCommandConfirmationAsync(string deviceId, string widgetId, string commandId, int timeoutMs)
         {
             var deadline = DateTimeOffset.UtcNow.AddMilliseconds(timeoutMs);
             while (DateTimeOffset.UtcNow < deadline)
@@ -1926,6 +1926,9 @@ namespace ESP32AIControl.UWP
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
                 if (widget == null || device == null || !device.Online) return false;
+                // A later dashboard/scenario command can supersede this widget while
+                // the voice route is awaiting telemetry. Never accept its ACK as ours.
+                if (!String.Equals(widget.CommandId, commandId, StringComparison.Ordinal)) return false;
                 string state = widget.CommandState ?? "";
                 if (String.Equals(state, "CONFIRMED", StringComparison.OrdinalIgnoreCase)) return true;
                 if (String.Equals(state, "TIMED_OUT", StringComparison.OrdinalIgnoreCase) ||
