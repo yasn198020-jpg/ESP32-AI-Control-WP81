@@ -38,7 +38,7 @@ namespace ESP32AIControl.UWP
         private readonly StoredScenarioMonitor _marfaScenarioMonitor;
         private readonly MarfaCommandEngine _marfaCommandEngine;
         private SpeechRecognizer _marfaRecognizer;
-        private bool _marfaStartInProgress;
+        private int _marfaStartRequests;
         private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaResultSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaTtsSemaphore = new System.Threading.SemaphoreSlim(1, 1);
@@ -183,7 +183,8 @@ namespace ESP32AIControl.UWP
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
-            _marfaWasListeningBeforeSuspend = _marfaRecognizer != null || _marfaStartInProgress;
+            _marfaWasListeningBeforeSuspend = _marfaRecognizer != null ||
+                System.Threading.Interlocked.CompareExchange(ref _marfaStartRequests, 0, 0) > 0;
             System.Threading.Interlocked.Increment(ref _marfaSpeechGeneration);
             // A manual RecognizeAsync capture owns a separate SpeechRecognizer;
             // cancel it as well as the continuous session before suspension.
@@ -916,6 +917,13 @@ namespace ESP32AIControl.UWP
                     return (result.Text ?? "").Trim();
                 }
             }
+            catch (OperationCanceledException)
+            {
+                // App suspension cancels the UWP one-shot operation. Treat it
+                // as an interrupted capture, not as a user-visible recognition
+                // failure; the lifecycle handler owns the continuous restart.
+                return "";
+            }
             finally
             {
                 _marfaOneShotOperation = null;
@@ -960,7 +968,7 @@ namespace ESP32AIControl.UWP
         private async Task StartMarfaContinuousAsync(TextBlock output)
         {
             if (_isSuspended) return;
-            _marfaStartInProgress = true;
+            System.Threading.Interlocked.Increment(ref _marfaStartRequests);
             await _marfaStartSemaphore.WaitAsync();
             try
             {
@@ -1103,7 +1111,7 @@ namespace ESP32AIControl.UWP
             }
             finally
             {
-                _marfaStartInProgress = false;
+                System.Threading.Interlocked.Decrement(ref _marfaStartRequests);
                 _marfaStartSemaphore.Release();
             }
         }
@@ -1123,6 +1131,24 @@ namespace ESP32AIControl.UWP
                 try { await recognizer.ContinuousRecognitionSession.StopAsync(); } catch { }
                 recognizer.Dispose();
             }
+            }
+            finally { _marfaStartSemaphore.Release(); }
+        }
+
+        private async Task RetireMarfaRecognizerAfterRecoveryFailureAsync(SpeechRecognizer recognizer, string reason)
+        {
+            await _marfaStartSemaphore.WaitAsync();
+            try
+            {
+                if (recognizer != null && Object.ReferenceEquals(_marfaRecognizer, recognizer) && !_isSuspended)
+                {
+                    _marfaRecognizer = null;
+                    _marfaWakeUntil = DateTimeOffset.MinValue;
+                    System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
+                    try { recognizer.Dispose(); } catch { }
+                    if (_marfaOutput != null) _marfaOutput.Text = reason;
+                    MarfaCoreDiagnostics.Log("MARFA recognizer retired after recovery exhaustion: " + reason);
+                }
             }
             finally { _marfaStartSemaphore.Release(); }
         }
