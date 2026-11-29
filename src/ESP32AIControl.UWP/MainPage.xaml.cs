@@ -1579,6 +1579,7 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
+                if (_isSuspended) return;
                 // Keep the durable pending record until every scenario has
                 // been persisted. Deterministic scenario IDs make retries idempotent.
                 if (await SavePendingMarfaSmartRuleAsync(pending, output))
@@ -1607,6 +1608,7 @@ namespace ESP32AIControl.UWP
 
         private async Task<bool> SavePendingMarfaSmartRuleAsync(LocalCommandResult parsed, TextBlock output)
         {
+            if (_isSuspended) return false;
             var smartRules = parsed.SubResults != null && parsed.SubResults.Count > 0
                 ? parsed.SubResults.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList()
                 : new List<LocalCommandResult> { parsed };
@@ -1730,6 +1732,7 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
+                if (_isSuspended) return;
                 // Retain the pending record until durable scenario storage succeeds.
                 // A restart can safely retry because each scenario has a stable ID.
                 if (await SavePendingMarfaSmartRuleAsync(parsed, output))
