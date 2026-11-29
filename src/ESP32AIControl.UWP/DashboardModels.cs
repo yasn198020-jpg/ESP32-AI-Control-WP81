@@ -191,7 +191,13 @@ namespace ESP32AIControl.UWP
                 DeviceModel device;
                 if (!_devices.TryGetValue(deviceId, out device)) return false;
                 var widget = device.Widgets.FirstOrDefault(x => x.Id == widgetId);
-                if (widget == null || widget.CommandState == "PENDING" || _pendingCommands.ContainsKey(key)) return false;
+                if (widget == null) return false;
+                // Match Android AppRuntime.sendWidgetCommandInternal(): only
+                // writable IoTManager controls may receive /control publishes.
+                string widgetType = (widget.Type ?? "").Trim().ToUpperInvariant();
+                if (widgetType != "TOGGLE" && widgetType != "BUTTON" && widgetType != "INPUT")
+                    return false;
+                if (widget.CommandState == "PENDING" || _pendingCommands.ContainsKey(key)) return false;
                 widget.CommandState = "PENDING";
                 widget.ExpectedCommandValue = value ?? "";
                 _pendingCommands[key] = new PendingCommand { Id = commandId, ExpectedStatus = ExpectedStatusValue(widget, value) };
