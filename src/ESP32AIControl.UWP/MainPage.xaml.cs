@@ -400,7 +400,8 @@ namespace ESP32AIControl.UWP
                         {
                             StatusText.Text = "Сценарий «" + scenario.Title + "» остановлен: ESP32 не подтвердила «" + action.WidgetId + "».";
                             break;
-                        }
+                        
+                        if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId)) break;}
                     }
                 }
             }
@@ -1918,7 +1919,8 @@ namespace ESP32AIControl.UWP
                 {
                     output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
-                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId) || hasPrerequisites)
+                    { dependencySequenceStopped = true; break; }
                     continue;
                 }
                 sentCount++;
@@ -1954,12 +1956,21 @@ namespace ESP32AIControl.UWP
                 string state = widget.CommandState ?? "";
                 if (String.Equals(state, "CONFIRMED", StringComparison.OrdinalIgnoreCase)) return true;
                 if (String.Equals(state, "TIMED_OUT", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(state, "SEND_FAILED", StringComparison.OrdinalIgnoreCase)) return false;
+                    String.Equals(state, "SEND_FAILED", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(state, "CANCELLED", StringComparison.OrdinalIgnoreCase)) return false;
+                if (_isSuspended) return false;
                 await Task.Delay(200);
             }
             return false;
         }
 
+        private bool IsWidgetCommandCancelled(string deviceId, string widgetId, string commandId)
+        {
+            var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
+            var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
+            return widget != null && String.Equals(widget.CommandId, commandId, StringComparison.Ordinal) &&
+                String.Equals(widget.CommandState, "CANCELLED", StringComparison.OrdinalIgnoreCase);
+        }
         private static string NormalizeControlValue(string value)
         {
             string text = (value ?? "").Trim().Replace(',', '.').ToLowerInvariant();
@@ -2001,6 +2012,17 @@ namespace ESP32AIControl.UWP
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
+
+            // Stop invalidates pending application tickets and prevents queued
+            // per-widget sends from starting. A PUBLISH already on the wire
+            // cannot be recalled; its outcome must be checked at the device.
+            foreach (var dispatchId in _delayedCommandsInFlight.ToList())
+            {
+                var active = _delayedCommandStore.GetAll().FirstOrDefault(item =>
+                    String.Equals(item.Id, dispatchId, StringComparison.Ordinal));
+                if (active != null) BlockDelayedCommandGroupInSession(active);
+            }
+            _mqtt.CancelPendingCommands();
 
             // Android chooses the newest scheduled item first and attempts one
             // atomic cancellation. If that newest item has already started, it
@@ -2181,7 +2203,8 @@ namespace ESP32AIControl.UWP
                 {
                     output.Text += "\nESP32 не подтвердила действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
-                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId) || hasPrerequisites)
+                    { dependencySequenceStopped = true; break; }
                     continue;
                 }
                 sent++;
@@ -3059,8 +3082,11 @@ namespace ESP32AIControl.UWP
                         }
                         if (!confirmed)
                         {
-                            StatusText.Text = "Отложенная команда не подтверждена ESP32: " + command.WidgetName;
-                            MarfaCoreDiagnostics.Log("MARFA delayed command acknowledgement timeout id=" + command.Id);
+                            BlockDelayedCommandGroupInSession(command);
+                            StatusText.Text = "Отложенная команда не подтверждена ESP32: " + command.WidgetName +
+                                ". Остаток группы заблокирован для проверки.";
+                            MarfaCoreDiagnostics.Log("MARFA delayed command acknowledgement failed; group quarantined id=" + command.Id);
+                            break;
                         }
                     }
                     catch (Exception ex)
