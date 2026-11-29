@@ -1606,16 +1606,16 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private async Task<bool> SavePendingMarfaSmartRuleAsync(LocalCommandResult parsed, TextBlock output)
+        private Task<bool> SavePendingMarfaSmartRuleAsync(LocalCommandResult parsed, TextBlock output)
         {
-            if (_isSuspended) return false;
+            if (_isSuspended) return Task.FromResult(false);
             var smartRules = parsed.SubResults != null && parsed.SubResults.Count > 0
                 ? parsed.SubResults.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList()
                 : new List<LocalCommandResult> { parsed };
             if (smartRules.Count == 0)
             {
                 output.Text += "\nНе найдено ни одного правила для сохранения.";
-                return false;
+                return Task.FromResult(false);
             }
 
             int saved = 0;
@@ -1665,7 +1665,7 @@ namespace ESP32AIControl.UWP
 
             output.Text += " Марфа будет отслеживать условия по данным ESP32.";
             MarfaCoreDiagnostics.Log("MARFA smart-rule commit complete; saved=" + saved);
-            return true;
+            return Task.FromResult(true);
         }
 
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
