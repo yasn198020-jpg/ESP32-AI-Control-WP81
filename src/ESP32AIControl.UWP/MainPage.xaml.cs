@@ -1751,6 +1751,23 @@ namespace ESP32AIControl.UWP
             if (parsed.Action != LocalCommandAction.CONTROL || parsed.ActionItems == null || parsed.ActionItems.Count == 0)
                 return;
 
+            // Match Android MarfaCommandExecutor: a single non-button control
+            // already at the requested value is a no-op, not a fresh MQTT send.
+            // BUTTON widgets are pulse/actions and must always be dispatched.
+            if (parsed.ActionItems.Count == 1 &&
+                (parsed.ScenarioPlan == null || parsed.ScenarioPlan.Prerequisites == null || parsed.ScenarioPlan.Prerequisites.Count == 0))
+            {
+                var onlyAction = parsed.ActionItems[0];
+                var currentDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == onlyAction.DeviceId);
+                var currentWidget = currentDevice == null ? null : currentDevice.Widgets.FirstOrDefault(x => x.Id == onlyAction.WidgetId);
+                if (currentWidget != null && !String.Equals(currentWidget.Type, "BUTTON", StringComparison.OrdinalIgnoreCase) &&
+                    String.Equals(currentWidget.Value, onlyAction.Value, StringComparison.Ordinal))
+                {
+                    output.Text += "\\nУже установлено: " + parsed.Reply.ToLowerInvariant();
+                    return;
+                }
+            }
+
             var actionDescriptions = parsed.ActionItems.Select(action =>
             {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
