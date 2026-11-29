@@ -733,42 +733,41 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 string tail = relative.Groups[1].Value;
                 if (ContainsAny(tail, "полчаса", "полчасика")) return 30L * 60000L;
                 if (ContainsAny(tail, "полтора часа", "полтора час")) return 90L * 60000L;
-                double minutes = 0; bool found = false;
-                foreach (Match m in Regex.Matches(tail, @"(\d+(?:[.,]\d+)?)\s*(час(?:а|ов)?|ч|минут(?:а|ы)?|мин|секунд(?:а|ы)?|сек)"))
+                long minutes = 0; bool found = false;
+                foreach (Match m in Regex.Matches(tail, @"(\d+(?:[.,]\d+)?)\s*(час(?:а|ов)?|ч|минут(?:а|ы)?|мин)"))
                 {
                     double n;
                     if (!Double.TryParse(m.Groups[1].Value.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out n)) continue;
                     string unit = m.Groups[2].Value;
-                    minutes += unit.StartsWith("ч") ? n * 60.0 : unit.StartsWith("сек") || unit == "сек" ? n / 60.0 : n;
+                    minutes += unit.StartsWith("ч", StringComparison.Ordinal) ? (long)(n * 60.0) : (long)n;
                     found = true;
                 }
                 var nums = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) {
                     {"один",1},{"одна",1},{"одно",1},{"два",2},{"две",2},{"три",3},{"четыре",4},{"пять",5},
-                    {"шесть",6},{"семь",7},{"восемь",8},{"девять",9},{"десять",10},{"одиннадцать",11},
-                    {"двенадцать",12},{"пятнадцать",15},{"двадцать",20},{"тридцать",30},{"сорок",40},
-                    {"пятьдесят",50},{"шестьдесят",60}
+                    {"шесть",6},{"семь",7},{"восемь",8},{"девять",9},{"десять",10},{"пятнадцать",15},
+                    {"двадцать",20},{"тридцать",30},{"сорок",40},{"пятьдесят",50},{"шестьдесят",60}
                 };
                 foreach (Match word in Regex.Matches(tail,
-                    @"\b(один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|пятнадцать|двадцать|тридцать|сорок|пятьдесят|шестьдесят)\s+(час(?:а|ов)?|ч|минут(?:а|ы)?|мин)\b"))
+                    @"\b(один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|пятнадцать|двадцать|тридцать|сорок|пятьдесят|шестьдесят)\s+(час(?:а|ов)?|ч|минут(?:а|ы)?|мин)\b"))
                 {
                     int n;
                     if (!nums.TryGetValue(word.Groups[1].Value, out n)) continue;
-                    minutes += word.Groups[2].Value.StartsWith("ч", StringComparison.Ordinal) ? n * 60.0 : n;
+                    minutes += word.Groups[2].Value.StartsWith("ч", StringComparison.Ordinal) ? n * 60L : n;
                     found = true;
                 }
                 var halfHour = Regex.Match(tail, @"(\d+)\s+с\s+половиной\s+час");
                 if (halfHour.Success)
                 {
-                    double wholeHours;
-                    if (Double.TryParse(halfHour.Groups[1].Value, NumberStyles.Integer,
+                    long wholeHours;
+                    if (Int64.TryParse(halfHour.Groups[1].Value, NumberStyles.Integer,
                         CultureInfo.InvariantCulture, out wholeHours))
                     {
-                        minutes += wholeHours * 60.0 + 30.0;
+                        minutes += wholeHours * 60L + 30L;
                         found = true;
                     }
                 }
                 if (!found || minutes <= 0) return 0;
-                return (long)Math.Min(MaxDelayMs, minutes * 60000.0);
+                return Math.Min(MaxDelayMs, minutes * 60000L);
             }
 
             var absolute = Regex.Match(text, @"\b(?:в|к)\s+(\d{1,2})(?::(\d{2}))?(?:\s*(?:час(?:а|ов)?|ч))?\b");
