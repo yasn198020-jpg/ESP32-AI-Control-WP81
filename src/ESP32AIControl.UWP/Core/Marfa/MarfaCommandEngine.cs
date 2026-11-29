@@ -766,8 +766,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         found = true;
                     }
                 }
-                if (!found || minutes <= 0) return 0;
-                return Math.Min(MaxDelayMs, minutes * 60000L);
+                if (found && minutes > 0)
+                    return Math.Min(MaxDelayMs, minutes * 60000L);
+                // Android falls through to absolute clock-time parsing when
+                // the text after "через/спустя" is not a valid duration.
             }
 
             var absolute = Regex.Match(text, @"\b(?:в|к)\s+(\d{1,2})(?::(\d{2}))?(?:\s*(?:час(?:а|ов)?|ч))?\b");
