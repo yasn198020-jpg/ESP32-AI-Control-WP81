@@ -48,7 +48,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var ids = config.OfType<JObject>()
                 .Select(x => Convert.ToString(x["id"] ?? "").Trim())
                 .Where(x => !String.IsNullOrWhiteSpace(x))
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                .Distinct(StringComparer.Ordinal).ToList();
             if (ids.Count == 0)
                 throw new ArgumentException("В config не найдено ни одного ID датчика/виджета.");
 
