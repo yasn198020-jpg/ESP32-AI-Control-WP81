@@ -1050,7 +1050,19 @@ namespace ESP32AIControl.UWP
             try
             {
                 await SpeakMarfaAsync("Скажите да для подтверждения или нет для отмены.");
-                var result = await dialog.ShowAsync();
+                // Android's MANUAL confirmation capture is bounded to 30 seconds.
+                // Keep the UWP dialog from waiting forever when no answer arrives.
+                var dialogTask = dialog.ShowAsync().AsTask();
+                var completed = await Task.WhenAny(dialogTask, Task.Delay(TimeSpan.FromSeconds(30)));
+                if (completed != dialogTask)
+                {
+                    try { dialog.Hide(); } catch { }
+                    try { await dialogTask; } catch { }
+                    if (output != null) output.Text += "\nВремя ожидания подтверждения истекло. Команда не выполнена.";
+                    MarfaCoreDiagnostics.Log("MARFA voice confirmation timed out after 30 seconds.");
+                    return false;
+                }
+                var result = await dialogTask;
                 return result == ContentDialogResult.Primary || _marfaVoiceConfirmation == true;
             }
             finally
