@@ -991,6 +991,49 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        // Called on app resume as well as startup. Preserve rows whose async
+        // dispatch is still alive in this process; quarantine orphaned claims.
+        public int RecoverInterruptedDispatches(IEnumerable<string> activeDispatchIds)
+        {
+            lock (_gate)
+            {
+                if (_loadFailed) return 0;
+                var active = new HashSet<string>(activeDispatchIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+                var uncertainGroups = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var item in _items.Where(x =>
+                    String.Equals(x.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase) &&
+                    !active.Contains(x.Id)))
+                    uncertainGroups.Add(String.IsNullOrWhiteSpace(item.CommandGroupId)
+                        ? "ID:" + item.Id : "GROUP:" + item.CommandGroupId);
+                if (uncertainGroups.Count == 0) return 0;
+
+                var next = _items.Select(Clone).ToList();
+                int changed = 0;
+                foreach (var item in next)
+                {
+                    string key = String.IsNullOrWhiteSpace(item.CommandGroupId)
+                        ? "ID:" + item.Id : "GROUP:" + item.CommandGroupId;
+                    if (uncertainGroups.Contains(key) &&
+                        (String.IsNullOrWhiteSpace(item.ExecutionState) ||
+                         String.Equals(item.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase) ||
+                         String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        item.ExecutionState = "NEEDS_REVIEW";
+                        changed++;
+                    }
+                }
+                if (!SaveLocked(next))
+                {
+                    MarfaCoreDiagnostics.Log("MARFA delayed resume recovery could not persist NEEDS_REVIEW; automatic dispatch remains blocked in this session");
+                    _items = next;
+                    return changed;
+                }
+                _items = next;
+                MarfaCoreDiagnostics.Log("MARFA delayed resume recovery quarantined " + changed + " rows");
+                return changed;
+            }
+        }
+
         private void Load()
         {
             lock (_gate)
