@@ -963,10 +963,16 @@ namespace ESP32AIControl.UWP
             {
                 string confirmation = NormalizeVoicePhrase(phrase);
                 bool? answer = null;
-                if (System.Text.RegularExpressions.Regex.IsMatch(confirmation, @"\b(да|подтверждаю|выполняй|выполни|сохрани|согласен)\b"))
-                    answer = true;
-                else if (System.Text.RegularExpressions.Regex.IsMatch(confirmation, @"\b(нет|отмена|отмени|не надо|не выполняй)\b"))
-                    answer = false;
+                // Rejections must win over positive verb tokens: "не выполняй"
+                // contains "выполняй" and must never be treated as approval.
+                bool rejected = System.Text.RegularExpressions.Regex.IsMatch(
+                    confirmation,
+                    @"\b(нет|отмена|отмени|отменить|не\s+(?:надо|нужно|делай|делать|выполняй|выполнять|сохраняй|сохранять|создавай|создавать))\b");
+                bool accepted = System.Text.RegularExpressions.Regex.IsMatch(
+                    confirmation,
+                    @"\b(да|подтверждаю|выполняй|выполни|сохрани|согласен|согласна)\b");
+                if (rejected) answer = false;
+                else if (accepted) answer = true;
                 if (answer.HasValue)
                 {
                     _marfaVoiceConfirmation = answer.Value;
