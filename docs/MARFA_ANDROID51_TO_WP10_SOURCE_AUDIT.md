@@ -1391,3 +1391,12 @@
 - Добавлен отдельный self-test: команда `покажи датчик TEMP-C` должна выбрать VALUE с ID `  TEMP-C  `.
 - Commits: fix `5fbce9826dafeea66e11606e4e7b6bfd1a0bfa7e`; test `bcd27b20116aeb4f094165db0413019a20d7665a`.
 - Static source review only; tests/build/device not run. Android unchanged.
+
+
+## 120. Logical state widget aliases
+
+- Сверены Android `isLogicalStateWidget()` и WP10 `IsLogicalStateWidget()`. Android дополнительно перечисляет уточняющие формы `состояние двери`, `состояние форточ...`, `состояние окна`, `состояние ворот`; WP10 ограничивался общими маркерами состояния.
+- В WP10 добавлены все четыре Android-формы. Это сохраняет выбор логического Toggle/Input состояния перед физическим реле, когда пользователь называет дверь/форточку/окно/ворота без уточнения «реле» или «выход».
+- Добавлен self-test: при наличии `Состояние двери` и `Реле двери` запрос открытия двери на вкладке Теплица должен предпочесть логический элемент.
+- Commits: fix `4625e4a55049df3e2bad69708ca84ed5f71ea89d`; test `a672c413eec0c30430a7bed866a2117a41c3c23f`.
+- Static source review only; tests/build/device not run. Android unchanged.
