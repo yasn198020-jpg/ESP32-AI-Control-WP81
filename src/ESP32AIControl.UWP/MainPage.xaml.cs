@@ -170,6 +170,24 @@ namespace ESP32AIControl.UWP
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
             _marfaSpeaking = false;
             _delayedCommandTimer.Stop();
+            // The OS may suspend while an MQTT publish/ack is in progress.
+            // Persist a group-level review state before closing the socket so
+            // resume cannot replay a partially dispatched composite command.
+            foreach (var dispatchId in _delayedCommandsInFlight.ToList())
+            {
+                try
+                {
+                    var dispatching = _delayedCommandStore.GetAll().FirstOrDefault(item =>
+                        String.Equals(item.Id, dispatchId, StringComparison.Ordinal));
+                    if (dispatching != null) BlockDelayedCommandGroupInSession(dispatching);
+                }
+                catch (Exception ex)
+                {
+                    _delayedCommandsCompletedButNotRemoved.Add(dispatchId);
+                    MarfaCoreDiagnostics.Log("MARFA suspend: could not quarantine in-flight delayed command " +
+                        dispatchId + ": " + ex.Message);
+                }
+            }
             _udpPruneTimer.Stop();
             _udpDiscovery.Stop();
             _mqtt.Stop();
