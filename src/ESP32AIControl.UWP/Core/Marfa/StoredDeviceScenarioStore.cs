@@ -125,12 +125,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     }
                 }
 
+                bool legacyDataPresent = false;
                 try
                 {
                     object raw;
                     string legacy = ApplicationData.Current.LocalSettings.Values.TryGetValue(Key, out raw)
                         ? Convert.ToString(raw) : "";
-                    if (!String.IsNullOrWhiteSpace(legacy))
+                    legacyDataPresent = !String.IsNullOrWhiteSpace(legacy);
+                    if (legacyDataPresent)
                     {
                         items = ParseScenarioList(legacy, "legacy");
                         if (!PersistLocked(items))
@@ -150,7 +152,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     MarfaCoreDiagnostics.Log("Scenario store legacy data is invalid: " + ex.Message);
                 }
 
-                if (primaryExists || File.Exists(backupPath))
+                if (primaryExists || File.Exists(backupPath) || legacyDataPresent)
                 {
                     items = new List<StoredDeviceScenario>();
                     loadFailed = true;
