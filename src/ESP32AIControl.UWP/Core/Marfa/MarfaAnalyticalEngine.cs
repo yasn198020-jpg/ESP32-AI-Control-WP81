@@ -314,7 +314,21 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static bool EntityMatches(EntityKind kind, MarfaWidgetState w)
         {
             string s = SemanticSearchText((w.Title ?? "") + " " + (w.Page ?? "") + " " + (w.DefinitionName ?? "") + " " + (w.ConfigJson ?? ""));
-            return EntityAliases(kind).Item2.Any(s.Contains);
+            if (EntityAliases(kind).Item2.Any(s.Contains)) return true;
+            switch (kind)
+            {
+                case EntityKind.DOOR: return s.Contains("двер") || s.Contains("вход");
+                case EntityKind.VENT: return s.Contains("форточ") || s.Contains("фрамуг") || s.Contains("вент");
+                case EntityKind.WINDOW: return s.Contains("окн") || s.Contains("форточ");
+                case EntityKind.GATE: return s.Contains("ворот");
+                case EntityKind.PUMP: return s.Contains("насос") || s.Contains("помп");
+                case EntityKind.FAN: return s.Contains("вентил");
+                case EntityKind.HEATER: return s.Contains("обогрев") || s.Contains("отоп") || s.Contains("нагрев");
+                case EntityKind.VALVE: return s.Contains("клапан") || s.Contains("кран");
+                case EntityKind.LIGHT: return s.Contains("свет") || s.Contains("ламп");
+                case EntityKind.IRRIGATION: return s.Contains("полив") || s.Contains("орош");
+                default: return kind == EntityKind.GENERIC;
+            }
         }
         private static EntityKind DetectEntityKind(string s)
         {
