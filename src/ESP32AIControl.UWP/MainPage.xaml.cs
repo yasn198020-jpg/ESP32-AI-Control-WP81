@@ -98,6 +98,15 @@ namespace ESP32AIControl.UWP
                 _dashboardRenderer.ShowLastUpdated = Convert.ToBoolean(showUpdated);
             _diagnostics.Add("App", "Приложение запущено.");
             MarfaCoreDiagnostics.Sink = message => _diagnostics.Add("Marfa", message);
+            try
+            {
+                int reviewRows = _delayedCommandStore.GetAll().Count(item =>
+                    String.Equals(item.ExecutionState, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase));
+                if (reviewRows > 0)
+                    StatusText.Text = "В очереди " + reviewRows +
+                        " частей команды требуют проверки после прерванной отправки. Автоматический повтор заблокирован.";
+            }
+            catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA delayed recovery notice failed: " + ex.Message); }
             _mqtt.ConnectionChanged += connected =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
@@ -203,9 +212,16 @@ namespace ESP32AIControl.UWP
             _isSuspended = false;
             _diagnostics.Add("Lifecycle", "Приложение возобновлено; восстановление сетевых служб.");
             int recoveredDelayedRows = _delayedCommandStore.RecoverInterruptedDispatches(_delayedCommandsInFlight);
-            if (recoveredDelayedRows > 0)
-                StatusText.Text = "После приостановки обнаружена незавершённая отправка. " +
-                    recoveredDelayedRows + " частей команды требуют проверки; автоматический повтор заблокирован.";
+            int reviewRows = 0;
+            try
+            {
+                reviewRows = _delayedCommandStore.GetAll().Count(item =>
+                    String.Equals(item.ExecutionState, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA delayed resume notice failed: " + ex.Message); }
+            if (recoveredDelayedRows > 0 || reviewRows > 0)
+                StatusText.Text = "После восстановления " + (recoveredDelayedRows > 0 ? "обнаружена незавершённая отправка; " : "") +
+                    reviewRows + " частей команды требуют проверки. Автоматический повтор заблокирован.";
             _delayedCommandTimer.Start();
             _udpPruneTimer.Start();
             TryRestoreMqttConnection();
