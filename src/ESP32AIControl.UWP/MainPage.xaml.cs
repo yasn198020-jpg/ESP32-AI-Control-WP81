@@ -223,6 +223,9 @@ namespace ESP32AIControl.UWP
             }
             _udpPruneTimer.Stop();
             _udpDiscovery.Stop();
+            // Invalidate queued command calls even if MQTT is already offline;
+            // Stop() alone only advances the transport epoch on a state change.
+            _mqtt.CancelPendingCommands();
             _mqtt.Stop();
             // The OS suspension deferral must remain open until the speech
             // session has actually stopped and its recognizer has been disposed.
