@@ -3397,7 +3397,7 @@ namespace ESP32AIControl.UWP
                     var mergedIds = preservedIds.Concat(imported.SensorIds)
                         .Where(x => !String.IsNullOrWhiteSpace(x))
                         .Select(x => x.Trim())
-                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                        .Distinct(StringComparer.Ordinal).ToList();
 
                     editingScenario = matching;
                     _editingMarfaScenarioId = matching == null ? null : matching.Id;
