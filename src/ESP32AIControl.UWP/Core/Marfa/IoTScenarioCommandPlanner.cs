@@ -575,7 +575,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     BlockedReason = "Марфа нашла связанный сценарий ручного режима, но не смогла безопасно разрешить все его зависимости. Команда не отправлена."
                 };
 
-            var best = candidateChains.OrderBy(x => x.Actions.Count).First();
+            int cheapestChain = candidateChains.Min(x => x.Actions.Count);
+            var bestChains = candidateChains.Where(x => x.Actions.Count == cheapestChain)
+                .GroupBy(ChainKey, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
+            if (bestChains.Count != 1)
+                return new ScenarioCommandPlan
+                {
+                    Actions = baseActions.ToList(),
+                    BlockedReason = "Для ручного режима найдено несколько равнозначных цепочек зависимостей. Команда не отправлена."
+                };
+            var best = bestChains[0];
             var prerequisiteItems = best.Actions.Where(x => !Same(x.WidgetId, targetWidgetId)).ToList();
             var prerequisites = new List<ScenarioPrerequisite>();
             foreach (var item in prerequisiteItems)
@@ -622,6 +631,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Same(action.TargetId, variable) &&
                 Equivalent(EvaluateText(action.Expression, context), wanted))).ToList();
 
+            var candidates = new List<ChainResult>();
             foreach (var writer in writers)
             {
                 foreach (var requirements in DeriveRaw(writer.Condition.Expression, context))
@@ -647,13 +657,17 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         }
                     }
                     if (valid && dependencies.Count > 0)
-                        return new ChainResult {
+                        candidates.Add(new ChainResult {
                             Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
                             ControllableDependencies = dependencies.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
-                        };
+                        });
                 }
             }
-            return null;
+            if (candidates.Count == 0) return null;
+            int cheapest = candidates.Min(x => x.Actions.Count);
+            var best = candidates.Where(x => x.Actions.Count == cheapest)
+                .GroupBy(ChainKey, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
+            return best.Count == 1 ? best[0] : null;
         }
 
         private static IList<List<Requirement>> DeriveRaw(
@@ -1023,5 +1037,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static string Key(LocalCommandActionItem x) { return x.DeviceId + "/" + x.WidgetId + "/" + x.Value; }
         private static string Key(ScenarioPrerequisite x) { return x.DeviceId + "/" + x.WidgetId + "/" + x.Value; }
         private static string PlanKey(IEnumerable<Requirement> items) { return String.Join("|", items.Select(x => x.WidgetId + "=" + x.Value)); }
+        private static string ChainKey(ChainResult chain)
+        {
+            return String.Join("|", (chain.Actions ?? new List<LocalCommandActionItem>())
+                .Select(Key).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + "#" +
+                String.Join("|", (chain.ControllableDependencies ?? new List<string>())
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        }
     }
 }
