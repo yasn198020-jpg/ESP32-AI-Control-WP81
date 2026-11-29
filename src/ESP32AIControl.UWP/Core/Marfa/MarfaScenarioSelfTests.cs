@@ -95,12 +95,26 @@ if btn32 == 1 | btn33 == 1 then timer3 = 6;";
                 Check(plan.Prerequisites.Count == 1 && plan.Prerequisites[0].WidgetId == "MODE" && plan.Prerequisites[0].Value == "1", "MODE prerequisite missing");
                 Check(plan.Actions.Select(x => x.WidgetId).SequenceEqual(new[] { "MODE", "DOOR" }), "action order is incorrect");
             }, ref passed, ref failed);
-            RunCase(lines, "Chooses one branch of OR dependency", () =>
+            RunCase(lines, "Chooses the only controllable branch of OR dependency", () =>
             {
-                var devices = new List<MarfaDevice> { Device("esp", Widget("A", "Режим A", MarfaWidgetType.TOGGLE, "1"), Widget("B", "Режим B", MarfaWidgetType.TOGGLE, "1"), Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("A", "Температура", MarfaWidgetType.VALUE, "1"),
+                    Widget("B", "Режим B", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
                 var plan = Plan("if A == 0 | B == 0 then TARGET = 1;", devices, "esp", "TARGET", "1");
-                Check(plan.Prerequisites.Count == 1, "expected one prerequisite for OR");
-                Check(new[] { "A", "B" }.Contains(plan.Prerequisites[0].WidgetId), "wrong OR branch");
+                Check(plan.BlockedReason == null, plan.BlockedReason);
+                Check(plan.Prerequisites.Count == 1 && plan.Prerequisites[0].WidgetId == "B" &&
+                    plan.Prerequisites[0].Value == "0", "planner did not select the sole controllable OR branch");
+            }, ref passed, ref failed);
+            RunCase(lines, "Blocks equally plausible OR dependency branches", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("A", "Флаг A", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("B", "Флаг B", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("TARGET", "Привод", MarfaWidgetType.TOGGLE, "0")) };
+                var plan = Plan("if A == 0 | B == 0 then TARGET = 1;", devices, "esp", "TARGET", "1");
+                Check(!String.IsNullOrWhiteSpace(plan.BlockedReason),
+                    "planner guessed between two equally plausible OR branches");
             }, ref passed, ref failed);
             RunCase(lines, "Blocks equally plausible dependencies from separate rules", () =>
             {
