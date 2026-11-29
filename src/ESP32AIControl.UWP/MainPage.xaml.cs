@@ -39,6 +39,7 @@ namespace ESP32AIControl.UWP
         private readonly MarfaCommandEngine _marfaCommandEngine;
         private SpeechRecognizer _marfaRecognizer;
         private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
+        private readonly System.Threading.SemaphoreSlim _marfaResultSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private SpeechSynthesizer _marfaSynthesizer;
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
@@ -959,10 +960,21 @@ namespace ESP32AIControl.UWP
                 if (_marfaSpeaking) return;
                 string phrase = args.Result == null ? "" : args.Result.Text;
                 if (String.IsNullOrWhiteSpace(phrase)) return;
-                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                await _marfaResultSemaphore.WaitAsync();
+                try
                 {
-                    await HandleMarfaRecognizedTextAsync(phrase, output);
-                });
+                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                    {
+                        try { await HandleMarfaRecognizedTextAsync(phrase, output); }
+                        finally { _marfaResultSemaphore.Release(); }
+                    });
+                }
+                catch
+                {
+                    // If dispatch itself fails, release the result gate here.
+                    try { _marfaResultSemaphore.Release(); } catch (SemaphoreFullException) { }
+                    throw;
+                }
             };
             recognizer.ContinuousRecognitionSession.Completed += async (sender, args) =>
             {
