@@ -290,7 +290,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var result = new List<string>(); var entity = DetectEntityKind(text);
             if (entity != EntityKind.GENERIC) result.Add(entity.ToString().ToLowerInvariant());
             if (page != null && SearchableText(widget.Page).Trim() == page) result.Add("вкладка " + widget.Page);
-            if (id != null && String.Equals(widget.Id, id, StringComparison.OrdinalIgnoreCase)) result.Add("ID " + widget.Id);
+            if (id != null && String.Equals((widget.Id ?? "").Trim(), id, StringComparison.OrdinalIgnoreCase)) result.Add("ID " + widget.Id);
             if (desired != null) result.Add("значение " + desired);
             if (!String.IsNullOrWhiteSpace(widget.Title)) result.Add("название " + widget.Title);
             return result;
@@ -299,7 +299,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var result = new List<string>(); if (kind != Kind.VALUE) result.Add(kind.ToString().ToLowerInvariant());
             if (page != null && SearchableText(widget.Page).Trim() == page) result.Add("вкладка " + ClarificationName(widget.Page));
-            if (Tokens(text).Any(t => String.Equals(t, widget.Id, StringComparison.OrdinalIgnoreCase))) result.Add("ID " + widget.Id);
+            if (Tokens(text).Any(t => String.Equals(t, (widget.Id ?? "").Trim(), StringComparison.OrdinalIgnoreCase))) result.Add("ID " + widget.Id);
             if (!String.IsNullOrWhiteSpace(widget.Unit)) result.Add("единица " + widget.Unit);
             return result;
         }
@@ -417,7 +417,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var pages = new HashSet<string>(devices.SelectMany(SafeWidgets)
                 .SelectMany(w => Tokens(SearchableText(w.Page)))
                 .Select(ContextTokenKey).Where(x => x.Length > 0), StringComparer.OrdinalIgnoreCase);
-            return context.Where(token => !IsSelectionToken(token.Key) &&
+            return context.Where(token => !IsSelectionToken(token.Original) &&
                 !pages.Any(page => LexicalMatch(token, page)))
                 .Select(token => token.Original).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -532,8 +532,17 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
         private static bool IsSelectionToken(string token)
         {
-            return Regex.IsMatch(token ?? "", @"^\d+$") ||
-                ContainsAny(token, "перв","втор","трет","четвер","пят","один","два","две","три","четыре","пять","шесть","семь","восемь","девять","десять");
+            string normalized = Normalize(token ?? "").Trim();
+            if (Regex.IsMatch(normalized, @"^\d+$")) return true;
+            return new HashSet<string>(new[] {
+                "ноль", "один", "одна", "одно", "два", "две", "три", "четыре",
+                "пять", "шесть", "семь", "восемь", "девять", "десять",
+                "первый", "первая", "первое", "первую", "первого", "первом",
+                "второй", "вторая", "второе", "вторую", "второго", "втором",
+                "третий", "третья", "третье", "третью", "третьего", "третьем",
+                "четвертый", "четвертая", "четвертую", "четвертого", "четвертом",
+                "пятый", "пятая", "пятое", "пятую", "пятого", "пятом"
+            }, StringComparer.OrdinalIgnoreCase).Contains(normalized);
         }
 
         private static bool LexicalMatch(ContextToken a, string b)
