@@ -51,6 +51,7 @@ namespace ESP32AIControl.UWP
         private bool _marfaSpeaking;
         private bool _marfaSpeechPaused;
         private bool _marfaOneShotCapture;
+        private Windows.Foundation.IAsyncOperation<SpeechRecognitionResult> _marfaOneShotOperation;
         private TaskCompletionSource<bool> _marfaSpeechPlaybackCompletion;
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _delayedCommandTickRunning;
@@ -179,6 +180,9 @@ namespace ESP32AIControl.UWP
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
+            // A manual RecognizeAsync capture owns a separate SpeechRecognizer;
+            // cancel it as well as the continuous session before suspension.
+            try { _marfaOneShotOperation?.Cancel(); } catch { }
             // Cancel both active playback and a TTS operation that is still
             // synthesizing. SpeakMarfaAsync checks _isSuspended again after
             // synthesis, so a late stream cannot start playing after resume.
@@ -882,6 +886,13 @@ namespace ESP32AIControl.UWP
                     // timeout. Bound the system recognizer operation as well,
                     // otherwise a silent microphone can leave the UI stuck.
                     var recognitionOperation = recognizer.RecognizeAsync();
+                    _marfaOneShotOperation = recognitionOperation;
+                    // Close the race where suspension begins just before the
+                    // one-shot operation is published to the lifecycle handler.
+                    if (_isSuspended)
+                    {
+                        try { recognitionOperation.Cancel(); } catch { }
+                    }
                     var recognitionTask = recognitionOperation.AsTask();
                     var completed = await Task.WhenAny(recognitionTask, Task.Delay(TimeSpan.FromSeconds(30)));
                     if (completed != recognitionTask)
@@ -891,13 +902,14 @@ namespace ESP32AIControl.UWP
                         return "";
                     }
                     var result = await recognitionTask;
-                    if (result == null || result.Status != SpeechRecognitionResultStatus.Success)
+                    if (_isSuspended || result == null || result.Status != SpeechRecognitionResultStatus.Success)
                         return "";
                     return (result.Text ?? "").Trim();
                 }
             }
             finally
             {
+                _marfaOneShotOperation = null;
                 if (resumeContinuous && active != null &&
                     Object.ReferenceEquals(_marfaRecognizer, active) && !_isSuspended)
                 {
