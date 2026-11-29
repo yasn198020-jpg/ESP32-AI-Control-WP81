@@ -1153,14 +1153,28 @@ namespace ESP32AIControl.UWP
                     _marfaSpeechPaused = false;
                     if (recognizer != null && Object.ReferenceEquals(_marfaRecognizer, recognizer) && !_isSuspended)
                     {
-                        try
+                        // A transient StartAsync failure here is more serious
+                        // than a normal Completed event: it happens after every
+                        // spoken reply and would otherwise leave wake-word disabled.
+                        for (int attempt = 1; attempt <= 4; attempt++)
                         {
-                            await recognizer.ContinuousRecognitionSession.StartAsync();
-                            MarfaCoreDiagnostics.Log("MARFA recognition resumed after TTS playback.");
-                        }
-                        catch (Exception resumeError)
-                        {
-                            MarfaCoreDiagnostics.Log("MARFA recognition resume failed: " + resumeError.Message);
+                            if (_marfaRecognizer != recognizer || _isSuspended ||
+                                _marfaSpeaking || _marfaOneShotCapture)
+                                break;
+                            if (attempt > 1)
+                                await Task.Delay(TimeSpan.FromMilliseconds(1200 * attempt));
+                            try
+                            {
+                                await recognizer.ContinuousRecognitionSession.StartAsync();
+                                MarfaCoreDiagnostics.Log("MARFA recognition resumed after TTS; attempt=" + attempt);
+                                break;
+                            }
+                            catch (Exception resumeError)
+                            {
+                                MarfaCoreDiagnostics.Log("MARFA recognition resume failed; attempt=" + attempt + ": " + resumeError.Message);
+                                if (attempt == 4 && _marfaRecognizer == recognizer && !_isSuspended && _marfaOutput != null)
+                                    _marfaOutput.Text = "Марфа: не удалось возобновить прослушивание после ответа. Перезапустите Марфу.";
+                            }
                         }
                     }
                 }
