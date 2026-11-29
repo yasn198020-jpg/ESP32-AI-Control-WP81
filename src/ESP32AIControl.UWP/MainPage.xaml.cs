@@ -962,7 +962,8 @@ namespace ESP32AIControl.UWP
             };
             recognizer.ContinuousRecognitionSession.ResultGenerated += async (sender, args) =>
             {
-                if (_marfaSpeaking) return;
+                if (_marfaSpeaking || _isSuspended ||
+                    !Object.ReferenceEquals(_marfaRecognizer, recognizer)) return;
                 string phrase = args.Result == null ? "" : args.Result.Text;
                 if (String.IsNullOrWhiteSpace(phrase)) return;
                 await _marfaResultSemaphore.WaitAsync();
@@ -971,7 +972,14 @@ namespace ESP32AIControl.UWP
                 {
                     await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
                     {
-                        try { await HandleMarfaRecognizedTextAsync(phrase, output); }
+                        try
+                        {
+                            // A callback can be queued before StopAsync and run
+                            // after a replacement recognizer has started. Do not
+                            // let a stale phrase mutate the new dialogue context.
+                            if (!_isSuspended && Object.ReferenceEquals(_marfaRecognizer, recognizer))
+                                await HandleMarfaRecognizedTextAsync(phrase, output);
+                        }
                         finally
                         {
                             if (System.Threading.Interlocked.Exchange(ref resultGateReleased, 1) == 0)
