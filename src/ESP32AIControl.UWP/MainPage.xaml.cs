@@ -642,13 +642,14 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "В сценарии не найдено ни одного правила с действиями.";
                     return;
                 }
-                _marfaScenarioStore.Save(new StoredDeviceScenario {
+                bool saved = _marfaScenarioStore.Save(new StoredDeviceScenario {
                     Id = String.IsNullOrWhiteSpace(editingScenarioId) ? Guid.NewGuid().ToString("N") : editingScenarioId,
                     Title = title.Text.Trim(),
                     Source = source.Text,
                     SensorIds = model.Identifiers.ToList(),
                     Enabled = editingScenarioEnabled
                 });
+                if (!saved) { StatusText.Text = "Не удалось сохранить сценарий на диск. Старые данные сохранены."; return; }
                 MarfaCoreDiagnostics.Log("MARFA DSL scenario saved: " + title.Text.Trim() + ", rules=" + model.Rules.Count);
                 editingScenarioId = null;
                 editingScenarioEnabled = true;
@@ -2152,11 +2153,16 @@ namespace ESP32AIControl.UWP
                         DeviceScenarioModelFormatter.Summary(model);
                     return;
                 }
-                _marfaScenarioStore.Save(new StoredDeviceScenario {
+                bool saved = _marfaScenarioStore.Save(new StoredDeviceScenario {
                     Id = editingScenario == null ? Guid.NewGuid().ToString("N") : editingScenario.Id,
                     Title = title.Text.Trim(), Source = source.Text.Trim(),
                     SensorIds = sensorIds, Enabled = editingScenario == null || editingScenario.Enabled
                 });
+                if (!saved)
+                {
+                    message.Text = "Не удалось сохранить сценарий на диск. Старые данные сохранены.";
+                    return;
+                }
                 _editingMarfaScenarioId = null;
                 message.Text = "Сценарий сохранён. Правил: " + model.Rules.Count +
                     ". ID: " + sensorIds.Count + ". Контроль отклонений включён.";
@@ -2210,7 +2216,11 @@ namespace ESP32AIControl.UWP
                 toggle.Click += (s, e) =>
                 {
                     var current = _marfaScenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag));
-                    if (current != null) _marfaScenarioStore.SetEnabled(current.Id, !current.Enabled);
+                    if (current != null && !_marfaScenarioStore.SetEnabled(current.Id, !current.Enabled))
+                    {
+                        StatusText.Text = "Не удалось сохранить состояние сценария на диск.";
+                        return;
+                    }
                     ShowMarfaDeviceScenarios();
                 };
                 var remove = new Button { Content = "Удалить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
@@ -2219,7 +2229,11 @@ namespace ESP32AIControl.UWP
                     var dialog = new ContentDialog { Title = "Удалить сценарий?", Content = item.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
                     if (await dialog.ShowAsync() == ContentDialogResult.Primary)
                     {
-                        _marfaScenarioStore.Delete(item.Id);
+                        if (!_marfaScenarioStore.Delete(item.Id))
+                        {
+                            StatusText.Text = "Не удалось удалить сценарий из хранилища.";
+                            return;
+                        }
                         ShowMarfaDeviceScenarios();
                     }
                 };
