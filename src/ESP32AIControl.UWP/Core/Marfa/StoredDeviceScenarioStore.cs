@@ -18,6 +18,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private List<StoredDeviceScenario> items;
         private long revision;
         private bool loadFailed;
+        private bool primaryWasInvalid;
         public long Revision { get { lock (gate) return revision; } }
 
         public StoredDeviceScenarioStore() { LoadLocked(); }
@@ -95,6 +96,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     }
                     catch (Exception ex)
                     {
+                        primaryWasInvalid = true;
                         MarfaCoreDiagnostics.Log("Scenario store primary file is invalid; trying backup: " + ex.Message);
                     }
                 }
@@ -113,6 +115,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         }
                         items = recovered;
                         loadFailed = false;
+                        primaryWasInvalid = false;
                         MarfaCoreDiagnostics.Log("Scenario store recovered " + items.Count + " definitions from backup.");
                         return;
                     }
@@ -225,8 +228,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 {
                     // Keep the last known-good primary as backup before replacing it.
                     // If the copy fails, the current primary remains untouched.
-                    File.Copy(path, backupPath, true);
+                    if (!primaryWasInvalid)
+                        File.Copy(path, backupPath, true);
                     File.Replace(tempPath, path, null);
+                    primaryWasInvalid = false;
                 }
                 else
                 {
