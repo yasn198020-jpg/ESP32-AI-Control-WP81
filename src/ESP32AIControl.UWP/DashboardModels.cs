@@ -1334,6 +1334,8 @@ namespace ESP32AIControl.UWP
     public sealed class ScenarioAutomationStore
     {
         private const string SettingKey = "automation_scenarios_v1";
+        private const string DefinitionsFileName = "automation-scenarios.json";
+        private const string DefinitionsBackupFileName = "automation-scenarios.json.bak";
         private const string RuntimeKey = "automation_scenario_edges_v1";
         private const string RuntimeChecksumKey = RuntimeKey + "_checksum";
         private readonly object _gate = new object();
@@ -1345,6 +1347,8 @@ namespace ESP32AIControl.UWP
         // If persisted edge state is incomplete/corrupt, prime current telemetry
         // without firing actions. This prevents a restart from replaying true edges.
         private bool _runtimeStateNeedsBaseline;
+        private bool _definitionsLoadFailed;
+        private bool _definitionsPrimaryInvalid;
 
         public ScenarioAutomationStore() { Load(); }
 
@@ -1358,21 +1362,11 @@ namespace ESP32AIControl.UWP
             if (scenario == null) throw new ArgumentNullException("scenario");
             lock (_gate)
             {
-                // Persist a candidate snapshot before publishing it in memory.
-                // A failed LocalSettings write must not be reported as success.
+                if (_definitionsLoadFailed) return false;
                 var next = _items.Select(Clone).ToList();
                 int index = next.FindIndex(x => x.Id == scenario.Id);
                 if (index < 0) next.Add(Clone(scenario)); else next[index] = Clone(scenario);
-                try
-                {
-                    ApplicationData.Current.LocalSettings.Values[SettingKey] =
-                        JsonConvert.SerializeObject(next);
-                }
-                catch (Exception ex)
-                {
-                    MarfaCoreDiagnostics.Log("Automation scenario save failed; previous scenario list retained: " + ex.Message);
-                    return false;
-                }
+                if (!PersistDefinitionsLocked(next)) return false;
 
                 _items = next;
                 _edges.Remove(scenario.Id);
@@ -1383,29 +1377,43 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        public void Delete(string id)
+        public bool Delete(string id)
         {
             lock (_gate)
             {
-                _items.RemoveAll(x => x.Id == id);
+                if (_definitionsLoadFailed) return false;
+                var next = _items.Select(Clone).ToList();
+                if (next.RemoveAll(x => String.Equals(x.Id, id, StringComparison.Ordinal)) == 0)
+                    return false;
+                if (!PersistDefinitionsLocked(next)) return false;
+
+                _items = next;
                 _edges.Remove(id);
                 _durationStartedAt.Remove(id);
                 _durationFired.Remove(id);
-                PersistLocked();
+                PersistEdgesLocked();
+                return true;
             }
         }
 
-        public void SetEnabled(string id, bool enabled)
+        public bool SetEnabled(string id, bool enabled)
         {
             lock (_gate)
             {
-                var item = _items.FirstOrDefault(x => x.Id == id);
-                if (item == null) return;
+                if (_definitionsLoadFailed) return false;
+                var next = _items.Select(Clone).ToList();
+                var item = next.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                if (item == null) return false;
+                if (item.Enabled == enabled) return true;
                 item.Enabled = enabled;
+                if (!PersistDefinitionsLocked(next)) return false;
+
+                _items = next;
                 _edges.Remove(id);
                 _durationStartedAt.Remove(id);
                 _durationFired.Remove(id);
-                PersistLocked();
+                PersistEdgesLocked();
+                return true;
             }
         }
 
@@ -1587,14 +1595,7 @@ namespace ESP32AIControl.UWP
         {
             lock (_gate)
             {
-                try
-                {
-                    object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingKey, out raw) ? Convert.ToString(raw) : "";
-                    _items = String.IsNullOrWhiteSpace(json) ? new List<AutomationScenario>() :
-                        (JsonConvert.DeserializeObject<List<AutomationScenario>>(json) ?? new List<AutomationScenario>());
-                }
-                catch { _items = new List<AutomationScenario>(); }
+                LoadDefinitionsLocked();
                 var settings = ApplicationData.Current.LocalSettings.Values;
                 string[] runtimeKeys = {
                     RuntimeKey, RuntimeKey + "_duration_started",
@@ -1660,11 +1661,175 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private void PersistLocked()
+        private void LoadDefinitionsLocked()
         {
-            try { ApplicationData.Current.LocalSettings.Values[SettingKey] = JsonConvert.SerializeObject(_items); }
-            catch { }
-            PersistEdgesLocked();
+            string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, DefinitionsFileName);
+            string backupPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, DefinitionsBackupFileName);
+            bool primaryExists = File.Exists(path);
+
+            if (primaryExists)
+            {
+                try
+                {
+                    _items = ParseDefinitions(File.ReadAllText(path, Encoding.UTF8), "primary");
+                    _definitionsLoadFailed = false;
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _definitionsPrimaryInvalid = true;
+                    MarfaCoreDiagnostics.Log("Automation definitions primary is invalid; trying backup: " + ex.Message);
+                }
+            }
+
+            if (File.Exists(backupPath))
+            {
+                try
+                {
+                    var recovered = ParseDefinitions(File.ReadAllText(backupPath, Encoding.UTF8), "backup");
+                    if (!RestoreDefinitionsBackup(path, backupPath))
+                    {
+                        _items = recovered;
+                        _definitionsLoadFailed = true;
+                        MarfaCoreDiagnostics.Log("Automation definitions backup loaded but primary restore failed; writes disabled.");
+                        return;
+                    }
+                    _items = recovered;
+                    _definitionsPrimaryInvalid = false;
+                    _definitionsLoadFailed = false;
+                    MarfaCoreDiagnostics.Log("Automation definitions restored from backup: " + _items.Count);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MarfaCoreDiagnostics.Log("Automation definitions backup is invalid: " + ex.Message);
+                }
+            }
+
+            try
+            {
+                object raw;
+                string legacy = ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingKey, out raw)
+                    ? Convert.ToString(raw) : "";
+                if (!String.IsNullOrWhiteSpace(legacy))
+                {
+                    var migrated = ParseDefinitions(legacy, "legacy");
+                    if (!PersistDefinitionsLocked(migrated))
+                    {
+                        _items = migrated;
+                        _definitionsLoadFailed = true;
+                        MarfaCoreDiagnostics.Log("Automation definitions migration deferred; legacy settings retained and writes disabled.");
+                        return;
+                    }
+                    ApplicationData.Current.LocalSettings.Values.Remove(SettingKey);
+                    _items = migrated;
+                    _definitionsLoadFailed = false;
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("Automation definitions legacy data invalid: " + ex.Message);
+            }
+
+            if (primaryExists || File.Exists(backupPath))
+            {
+                _items = new List<AutomationScenario>();
+                _definitionsLoadFailed = true;
+                MarfaCoreDiagnostics.Log("Automation definitions primary and backup unreadable; writes disabled.");
+                return;
+            }
+            _items = new List<AutomationScenario>();
+            _definitionsLoadFailed = false;
+        }
+
+        private static List<AutomationScenario> ParseDefinitions(string json, string source)
+        {
+            if (String.IsNullOrWhiteSpace(json))
+                throw new InvalidDataException("Automation scenario JSON is empty.");
+            var loaded = JsonConvert.DeserializeObject<List<AutomationScenario>>(json);
+            if (loaded == null)
+                throw new InvalidDataException("Automation scenario JSON root is null.");
+
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in loaded)
+            {
+                if (item == null || String.IsNullOrWhiteSpace(item.Id))
+                    throw new InvalidDataException("Automation scenario has no valid ID.");
+                if (!ids.Add(item.Id))
+                    throw new InvalidDataException("Duplicate automation scenario ID: " + item.Id);
+                if (String.IsNullOrWhiteSpace(item.Title))
+                    item.Title = "Новый сценарий";
+                if (String.IsNullOrWhiteSpace(item.Message))
+                    item.Message = "Условие выполнено: {value}";
+                if (item.Conditions == null || item.Conditions.Count == 0 || item.Conditions.Any(x =>
+                    x == null || String.IsNullOrWhiteSpace(x.WidgetId) ||
+                    Double.IsNaN(x.Threshold) || Double.IsInfinity(x.Threshold)))
+                    throw new InvalidDataException("Automation scenario has invalid conditions: " + item.Id);
+                if (item.Actions == null) item.Actions = new List<AutomationAction>();
+                if (item.Actions.Any(x => x == null || String.IsNullOrWhiteSpace(x.DeviceId) ||
+                    String.IsNullOrWhiteSpace(x.WidgetId) || x.Value == null))
+                    throw new InvalidDataException("Automation scenario has invalid actions: " + item.Id);
+                foreach (var condition in item.Conditions)
+                {
+                    if (condition.Operator != ">" && condition.Operator != ">=" &&
+                        condition.Operator != "<" && condition.Operator != "<=" &&
+                        condition.Operator != "=" && condition.Operator != "ON_FOR_GT")
+                        throw new InvalidDataException("Unknown automation operator: " + condition.Operator);
+                    condition.Connector = String.Equals(condition.Connector, "OR", StringComparison.OrdinalIgnoreCase)
+                        ? "OR" : "AND";
+                }
+                if (!String.Equals(item.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase))
+                    item.ActionType = "NOTIFICATION";
+                else if (item.Actions.Count == 0)
+                    throw new InvalidDataException("MQTT scenario has no actions: " + item.Id);
+            }
+            return loaded;
+        }
+
+        private static bool RestoreDefinitionsBackup(string path, string backupPath)
+        {
+            string tempPath = path + ".restore.tmp";
+            try
+            {
+                File.Copy(backupPath, tempPath, true);
+                if (File.Exists(path)) File.Replace(tempPath, path, null);
+                else File.Move(tempPath, path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                MarfaCoreDiagnostics.Log("Automation definitions backup restore failed: " + ex.Message);
+                return false;
+            }
+        }
+
+        private bool PersistDefinitionsLocked(IList<AutomationScenario> value)
+        {
+            string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, DefinitionsFileName);
+            string backupPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, DefinitionsBackupFileName);
+            string tempPath = path + ".tmp";
+            try
+            {
+                string json = JsonConvert.SerializeObject(value);
+                ParseDefinitions(json, "candidate");
+                File.WriteAllText(tempPath, json, new UTF8Encoding(false));
+                if (File.Exists(path))
+                {
+                    if (!_definitionsPrimaryInvalid) File.Copy(path, backupPath, true);
+                    File.Replace(tempPath, path, null);
+                }
+                else File.Move(tempPath, path);
+                _definitionsPrimaryInvalid = false;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                MarfaCoreDiagnostics.Log("Automation definitions save failed; previous data retained: " + ex.Message);
+                return false;
+            }
         }
 
         private T DeserializeRuntimeState<T>(string json, T fallback, string key) where T : class
