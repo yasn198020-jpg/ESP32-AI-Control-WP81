@@ -37,9 +37,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
             Case(output, "Explicit widget ID trims whitespace like Android", () =>
             {
                 var devices = new List<MarfaDevice> { Device("d1",
-                    Widget("  TEMP-C  ", "Температура", MarfaWidgetType.VALUE, "22", "Огурцы")) };
-                var result = new MarfaAnalyticalEngine().ResolveSensor("покажи датчик TEMP-C", devices);
-                Check(result.Candidate != null && result.Candidate.Widget.Id.Trim() == "TEMP-C", "trimmed sensor ID was not resolved");
+                    Widget("  RELAY-1  ", "Реле", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("включи RELAY-1", devices, "1");
+                Check(result.Candidate != null && result.Candidate.Widget.Id.Trim() == "RELAY-1", "trimmed control ID was not resolved");
             }, ref passed, ref failed);
             Case(output, "Explicit widget ID is authoritative", () =>
             {
