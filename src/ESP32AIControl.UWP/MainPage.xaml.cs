@@ -1028,15 +1028,19 @@ namespace ESP32AIControl.UWP
                 await ExecuteTrainedVoiceCommandAsync(command, output);
                 // Only a genuine parser clarification opens a short follow-up
                 // window. Ordinary completed commands must require the wake word.
-                _marfaWakeUntil = _marfaFollowUpPending
-                    ? DateTimeOffset.UtcNow.AddSeconds(15)
-                    : DateTimeOffset.MinValue;
+                bool openFollowUpWindow = _marfaFollowUpPending;
                 _marfaFollowUpPending = false;
+                _marfaWakeUntil = DateTimeOffset.MinValue;
                 string response = output.Text ?? "";
                 int lastLine = response.LastIndexOf('\n');
                 string spokenReply = (lastLine >= 0 ? response.Substring(lastLine + 1) : response).Trim();
                 if (!String.IsNullOrWhiteSpace(spokenReply))
                     await SpeakMarfaAsync(spokenReply);
+                // Android starts its follow-up capture after TTS completes.
+                // Do not spend the 15-second clarification window speaking.
+                _marfaWakeUntil = openFollowUpWindow && !_isSuspended && _marfaRecognizer != null
+                    ? DateTimeOffset.UtcNow.AddSeconds(15)
+                    : DateTimeOffset.MinValue;
             }
             finally { _marfaProcessing = false; }
         }
