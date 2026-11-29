@@ -199,6 +199,27 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.DelayMs == 9000000L,
                     "two and a half hours was not parsed as 150 minutes");
             }, ref passed, ref failed);
+            Case(output, "Absolute time keeps the HH:mm separator", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                DateTime now = DateTime.Now;
+                DateTime target = new DateTime(now.Year, now.Month, now.Day, 18, 30, 0);
+                if (target <= now) target = target.AddDays(1);
+                long expected = (long)(target - now).TotalMilliseconds;
+                var result = new MarfaCommandEngine().Parse("выключи насос в 18:30", devices);
+                Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs > 0 &&
+                    Math.Abs(result.DelayMs - expected) < 5000,
+                    "HH:mm was parsed as a whole-hour time");
+            }, ref passed, ref failed);
+            Case(output, "Decimal comma is preserved in relative duration", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse("выключи насос через 1,5 часа", devices);
+                Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs == 5400000L,
+                    "decimal comma duration was not parsed as 90 minutes");
+            }, ref passed, ref failed);
             Case(output, "Multi-action speech is split before target resolution", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
