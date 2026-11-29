@@ -18,6 +18,21 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var output = new List<string>();
             int passed = 0, failed = 0;
+            Case(output, "Dialog target title strips delay suffix even without colon marker", () =>
+            {
+                var context = new DialogContext();
+                context.Remember("включи свет", new LocalCommandResult
+                {
+                    Action = LocalCommandAction.CONTROL,
+                    Reply = "свет через пять минут",
+                    ActionItems = new List<LocalCommandActionItem>
+                    {
+                        new LocalCommandActionItem { DeviceId = "d1", WidgetId = "light", Value = "1" }
+                    }
+                });
+                Check(context.Snapshot() != null && context.Snapshot().Title == "свет",
+                    "dialog target title retained the delay suffix");
+            }, ref passed, ref failed);
             Case(output, "Identical sensors request clarification", () =>
             {
                 var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура", SensorDevices());
