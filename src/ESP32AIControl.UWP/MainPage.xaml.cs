@@ -2324,6 +2324,24 @@ namespace ESP32AIControl.UWP
 
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             var phrase = new TextBox { PlaceholderText = "Например: включи свет" };
+            var existingPhrases = _trainedCommandStore.Load()
+                .Select(x => (x.Phrase ?? "").Trim())
+                .Where(x => x.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+            var attachExisting = new CheckBox {
+                Content = "Добавить действие к существующей команде",
+                IsEnabled = existingPhrases.Count > 0,
+                Margin = new Thickness(0, 6, 0, 6)
+            };
+            var existingPhrasePicker = new ComboBox {
+                PlaceholderText = "Выберите сохранённую фразу",
+                Visibility = Visibility.Collapsed,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            foreach (var existingPhrase in existingPhrases)
+                existingPhrasePicker.Items.Add(new ComboBoxItem { Content = existingPhrase, Tag = existingPhrase });
+            if (existingPhrasePicker.Items.Count > 0) existingPhrasePicker.SelectedIndex = 0;
             var variant = new TextBox { PlaceholderText = "Дополнительный вариант фразы (необязательно)" };
             var devicePicker = new ComboBox { PlaceholderText = "Выберите устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
             var widgetPicker = new ComboBox { PlaceholderText = "Выберите элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -2385,6 +2403,20 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = "Фраза команды" });
             root.Children.Add(phrase);
             var speakPhrase = new Button { Content = "🎤 Произнести фразу", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
+            attachExisting.Checked += (s, args) =>
+            {
+                phrase.Visibility = Visibility.Collapsed;
+                speakPhrase.Visibility = Visibility.Collapsed;
+                existingPhrasePicker.Visibility = Visibility.Visible;
+            };
+            attachExisting.Unchecked += (s, args) =>
+            {
+                phrase.Visibility = Visibility.Visible;
+                speakPhrase.Visibility = Visibility.Visible;
+                existingPhrasePicker.Visibility = Visibility.Collapsed;
+            };
+            root.Children.Add(attachExisting);
+            root.Children.Add(existingPhrasePicker);
             speakPhrase.Click += async (sender, args) =>
             {
                 speakPhrase.IsEnabled = false;
@@ -2428,7 +2460,11 @@ namespace ESP32AIControl.UWP
                 var selectedDevice = devicePicker.SelectedItem as ComboBoxItem;
                 var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
                 var selectedValue = valuePicker.SelectedItem as ComboBoxItem;
-                if (String.IsNullOrWhiteSpace(phrase.Text) || selectedDevice == null || selectedWidget == null || selectedValue == null)
+                var selectedExistingPhrase = existingPhrasePicker.SelectedItem as ComboBoxItem;
+                string cleanPhrase = attachExisting.IsChecked == true
+                    ? (selectedExistingPhrase == null ? "" : Convert.ToString(selectedExistingPhrase.Tag))
+                    : (phrase.Text ?? "").Trim();
+                if (String.IsNullOrWhiteSpace(cleanPhrase) || selectedDevice == null || selectedWidget == null || selectedValue == null)
                 {
                     StatusText.Text = "Укажите фразу, устройство и поддерживаемый виджет.";
                     return;
@@ -2445,11 +2481,17 @@ namespace ESP32AIControl.UWP
                     }
                 }
                 var command = new TrainedVoiceCommand {
-                    Phrase = phrase.Text.Trim(), DeviceId = (string)selectedDevice.Tag,
+                    Phrase = cleanPhrase, DeviceId = (string)selectedDevice.Tag,
                     WidgetId = (string)selectedWidget.Tag, Value = actionValue,
                     Variants = String.IsNullOrWhiteSpace(variant.Text) ? new List<string>() : new List<string> { variant.Text.Trim() }
                 };
                 _trainedCommandStore.Add(command);
+                if (!existingPhrases.Contains(cleanPhrase, StringComparer.OrdinalIgnoreCase))
+                {
+                    existingPhrases.Add(cleanPhrase);
+                    existingPhrasePicker.Items.Add(new ComboBoxItem { Content = cleanPhrase, Tag = cleanPhrase });
+                    attachExisting.IsEnabled = true;
+                }
                 phrase.Text = ""; variant.Text = "";
                 RenderTrainedCommands(root);
                 StatusText.Text = "Команда сохранена на этом устройстве.";
