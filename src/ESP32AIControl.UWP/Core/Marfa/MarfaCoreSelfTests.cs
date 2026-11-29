@@ -194,6 +194,78 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(EmojiSemanticText.Normalize("🌡").Contains("температур"), "thermometer emoji did not map to temperature");
             }, ref passed, ref failed);
 
+            Case(output, "Negated control and smart rule never become executable actions", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP-C", "Температура огурцов", MarfaWidgetType.VALUE, "26", "Огурцы", "°C"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var direct = new MarfaCommandEngine().Parse("не открывай форточку", devices);
+                Check(direct.Action == LocalCommandAction.NOT_FOUND &&
+                    (direct.ActionItems == null || direct.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(direct.ConditionWidgetId) &&
+                    direct.Reply.Contains("отрицание"), "negated direct control was not blocked");
+                var rule = new MarfaCommandEngine().Parse(
+                    "если температура в огурцах больше 20, не открывай форточку", devices);
+                Check(rule.Action == LocalCommandAction.NOT_FOUND &&
+                    (rule.ActionItems == null || rule.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(rule.ConditionWidgetId) &&
+                    rule.Reply.Contains("отрицание"), "negated smart rule was not blocked");
+            }, ref passed, ref failed);
+            Case(output, "Negated reply cancels pending control", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("VENT-T", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("открой форточку", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "initial command did not request clarification");
+                var refusal = engine.Parse("не открывай форточку", devices);
+                Check(refusal.Action == LocalCommandAction.NOT_FOUND &&
+                    (refusal.ActionItems == null || refusal.ActionItems.Count == 0),
+                    "negative reply did not cancel pending command");
+                var laterYes = engine.Parse("да", devices);
+                Check(laterYes.Action == LocalCommandAction.NOT_FOUND &&
+                    (laterYes.ActionItems == null || laterYes.ActionItems.Count == 0),
+                    "stale clarification survived the negative reply");
+            }, ref passed, ref failed);
+            Case(output, "Compound command keeps resolved branch while clarifying another", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("vent-living", "Форточка", MarfaWidgetType.TOGGLE, "0", "Гостиная"),
+                    Widget("door-tomato", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("door-cucumber", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var engine = new MarfaCommandEngine();
+                var clarification = engine.Parse("открой форточку на вкладке Гостиная и дверь", devices);
+                Check(clarification.Action == LocalCommandAction.CLARIFY,
+                    "compound command did not retain an unresolved door branch");
+                var result = engine.Parse("помидоры", devices);
+                var ids = (result.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    ids.Contains("vent-living") && ids.Contains("door-tomato") &&
+                    !ids.Contains("door-cucumber"),
+                    "resolved vent branch was lost or wrong door was selected");
+            }, ref passed, ref failed);
+            Case(output, "Partially resolved clarification keeps remaining branch for next answer", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("door-tomato", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("door-cucumber", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-left", "Форточка", MarfaWidgetType.TOGGLE, "0", "Левая"),
+                    Widget("vent-right", "Форточка", MarfaWidgetType.TOGGLE, "0", "Правая")) };
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("открой дверь и форточку", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "compound command did not ask for clarification");
+                var second = engine.Parse("помидоры", devices);
+                Check(second.Action == LocalCommandAction.CLARIFY &&
+                    second.Reply.Contains("Левая") && second.Reply.Contains("Правая"),
+                    "second unresolved branch was not kept for the next answer");
+                var result = engine.Parse("левая", devices);
+                var ids = (result.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    ids.Contains("door-tomato") && ids.Contains("vent-left") &&
+                    !ids.Contains("door-cucumber") && !ids.Contains("vent-right"),
+                    "successive clarification did not combine the two selected branches");
+            }, ref passed, ref failed);
             output.Insert(0, "MARFA LANGUAGE / DIALOGUE SELF-TESTS");
             output.Add("");
             output.Add("ИТОГО: " + passed + " успешно, " + failed + " ошибок.");
