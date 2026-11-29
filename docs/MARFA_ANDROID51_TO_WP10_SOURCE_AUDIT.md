@@ -1161,4 +1161,5 @@
 - Коммиты:
   - 6f6c60574cca41738514d56cca9fe7968233efaf — suspend guard в результате подтверждения и перед выполнением;
   - 99a076564f4b2b9608ea4dac1e84db2d3d3da665 — удержание pending при переходе в suspend до commit.
+- 6a12082952ef2f99a299a93a96e4dffb7860dc3a — helper сохранения возвращает Task.FromResult без async-without-await.
 - Статически проверены return guard, обе ветки сохранения SMART_RULE, natural/trained execution guards и brace balance (MainPage.xaml.cs и DashboardModels.cs). Гонка UI/lifecycle на реальном Windows 10 Mobile не воспроизводилась; сборка и устройство не проверялись.
