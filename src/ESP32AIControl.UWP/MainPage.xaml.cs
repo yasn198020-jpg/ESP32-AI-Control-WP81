@@ -834,6 +834,15 @@ namespace ESP32AIControl.UWP
         private async Task HandleMarfaRecognizedTextAsync(string phrase, TextBlock output)
         {
             if (_isSuspended) return;
+            // Android stops recognition while an accepted command is executing.
+            // UWP Dictation stays continuous, so discard callbacks during execution
+            // (except the explicit yes/no confirmation state) instead of letting a
+            // late "stop" falsely claim to cancel an MQTT command already in flight.
+            if (_marfaProcessing && !_marfaAwaitingVoiceConfirmation)
+            {
+                MarfaCoreDiagnostics.Log("MARFA ignored recognition while command execution is in progress: " + phrase);
+                return;
+            }
             if (TryHandleMarfaStop(phrase, output))
             {
                 if (!_marfaProcessing && !String.IsNullOrWhiteSpace(output.Text))
