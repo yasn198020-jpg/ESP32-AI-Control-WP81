@@ -1075,6 +1075,10 @@ namespace ESP32AIControl.UWP
             try
             {
                 await SpeakMarfaAsync("Скажите да для подтверждения или нет для отмены.");
+                // Suspending can interrupt TTS before the ContentDialog is shown.
+                // Do not open a new modal dialog while the app is being suspended;
+                // SMART_RULE remains persisted and is presented again on resume.
+                if (_isSuspended) return false;
                 // Android's MANUAL confirmation capture is bounded to 30 seconds.
                 // Keep the UWP dialog from waiting forever when no answer arrives.
                 var dialogTask = dialog.ShowAsync().AsTask();
