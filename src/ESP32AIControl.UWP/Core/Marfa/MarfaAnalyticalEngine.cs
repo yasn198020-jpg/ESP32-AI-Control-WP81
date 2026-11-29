@@ -279,7 +279,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (ContainsSemanticToken(widgetPage, key)) score += 5;
                 if (ContainsSemanticToken(deviceName, key)) score += 3;
             }
-            if (Tokens(text).Any(t => String.Equals(t, widget.Id, StringComparison.OrdinalIgnoreCase))) score += 1000;
+            if (Tokens(text).Any(t => String.Equals(t, (widget.Id ?? "").Trim(), StringComparison.OrdinalIgnoreCase))) score += 1000;
             if (page != null && widgetPage != page) return -100000;
             if (page != null) score += 500;
             return score;
