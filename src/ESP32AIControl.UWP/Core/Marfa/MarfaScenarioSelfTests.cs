@@ -67,6 +67,25 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     plan.Prerequisites[0].Value == "0",
                     "planner bound lowercase temp to a different-case widget");
             }, ref passed, ref failed);
+            RunCase(lines, "Matches Android mixed number/text and boolean/text comparisons", () =>
+            {
+                var cases = new[]
+                {
+                    new { Expression = "1 == \\"1.0\\"", Expected = true },
+                    new { Expression = "true == \\"true\\"", Expected = true },
+                    new { Expression = "false == \\"false\\"", Expected = true },
+                    new { Expression = "1 == \\"1\\"", Expected = false }
+                };
+                foreach (var item in cases)
+                {
+                    var parsed = IoTScenarioParser.Parse("if " + item.Expression + " then OUT = 1;");
+                    var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
+                    Check(parsed.Errors.Count == 0 && model.Rules.Count == 1, "failed to parse " + item.Expression);
+                    var actual = IoTScenarioEvaluator.IsTruthy(
+                        IoTScenarioEvaluator.Evaluate(model.Rules[0].Condition.Expression, new IoTScenarioEvaluationContext()));
+                    Check(actual == item.Expected, "wrong mixed-type comparison for " + item.Expression);
+                }
+            }, ref passed, ref failed);
             RunCase(lines, "Evaluates live numeric sensor conditions", () =>
             {
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse("if TEMP > 28 then WINDOW = 1;"));
