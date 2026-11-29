@@ -1063,3 +1063,37 @@
 - Исправлено в WP10: добавлен _marfaOneShotSemaphore вокруг всего RecognizeMarfaOnceAsync(), включая остановку continuous session, временный RecognizeAsync, очистку операции и восстановление continuous session. После получения gate повторно проверяется _isSuspended; каждый ранний return/exception освобождает gate во внешнем finally. Существующая отмена операции при suspend теперь однозначно относится к единственному активному manual capture.
 - Коммит исправления: 4fe07652bd45d02f74627d0d5853434a1613be22.
 - Статические проверки: semaphore field/wait/release; suspend guard после ожидания; единый активный _marfaOneShotOperation; cleanup и continuous resume остаются внутри защищённой области. Проверка реального захвата/освобождения микрофона и cancellation на Lumia не выполнялась.
+
+
+## 89. Запуск SpeechRecognizer: повторные попытки и освобождение при ошибке компиляции
+
+- Сверены Android worker restart/recovery и UWP StartMarfaContinuousAsync(): в UWP первоначальный StartAsync выполнялся один раз, а исключение из CompileConstraintsAsync() проходило мимо локального Dispose, поскольку очистка была привязана только к StartAsync.
+- Исправлено: создание recognizer и CompileConstraintsAsync теперь находятся внутри общего try/catch с гарантированным Dispose и очисткой _marfaRecognizer при любой ошибке; начальный StartAsync повторяется до четырёх раз с задержками 1.2/2.4/3.6 секунды. Перед StartAsync проверяется suspend; если приложение приостановлено во время компиляции или между попытками, запуск отменяется и временный recognizer освобождается.
+- Коммит: 46b1f31556c2d13b369ca14f5a160e70f4ce6a10.
+- Статически подтверждены четыре попытки, общий catch/Dispose, проверка suspend. Реальное поведение SpeechRecognizer после повторного StartAsync на Lumia не проверено.
+
+
+## 90. Сохранение намерения запуска при suspend во время подготовки распознавателя
+
+- Найдено окно гонки: OnAppSuspendingAsync ранее выставлял _marfaWasListeningBeforeSuspend только по наличию уже присвоенного _marfaRecognizer. Если suspend происходил после вызова StartMarfaContinuousAsync(), но пока CompileConstraintsAsync() ещё выполнялся и поле recognizer ещё не присвоено, resume мог не запустить Марфу обратно при выключенном auto-start.
+- Исправлено: добавлен счётчик _marfaStartRequests, который увеличивается до ожидания _marfaStartSemaphore и уменьшается при выходе; suspend запоминает намерение слушать, если есть активный recognizer или ожидающий/выполняющийся запуск. Счётчик interlocked, чтобы несколько ожидающих вызовов не обнуляли друг друга преждевременно.
+- Коммиты: 2e51ff0f4609e76230bd304d53e86118f06df78e (счётчик и сохранение намерения), 46b1f31556c2d13b369ca14f5a160e70f4ce6a10 (интеграция startup guard/retry).
+- Статически проверено: increment/decrement и чтение счётчика при suspend. Точный системный порядок Suspended/Resuming/CompileConstraints требует устройства.
+
+
+## 91. Исчерпание восстановления после TTS и ручного захвата: удаление мёртвого recognizer
+
+- Найдено несоответствие: TTS и ручной RecognizeAsync имели до четырёх попыток StartAsync, но после всех ошибок оставляли _marfaRecognizer ненулевым. Следующий StartMarfaContinuousAsync видел ненулевую ссылку и немедленно выходил, поэтому ручной перезапуск фактически не мог восстановить прослушивание без другого пути очистки.
+- Добавлен RetireMarfaRecognizerAfterRecoveryFailureAsync(): под _marfaStartSemaphore он проверяет identity и suspend, сбрасывает recognizer/wake window/latch, освобождает SpeechRecognizer и показывает явное сообщение о необходимости перезапуска Марфы. Вызывается после исчерпания восстановления TTS и ручного захвата.
+- Дополнительно _marfaSpeechPaused теперь остаётся true на протяжении TTS recovery loop. Это подавляет поздний Completed callback, вызванный намеренным StopAsync, и не позволяет ему параллельно запустить второй StartAsync. Флаг сбрасывается только после успешного восстановления или retire.
+- Коммит: c8d1a2497113ba029c414121076ccf7a7d22e3b1.
+- Статически проверены identity guard, semaphore, очистка ссылки и оба call sites. Фактическое освобождение аудиоресурсов после Dispose и поведение повторного ручного запуска не проверены.
+
+
+## 92. Отмена ручного распознавания при suspend не должна выглядеть как ошибка для пользователя
+
+- Сверены UWP RecognizeMarfaOnceAsync() и Android обработка отмены/остановки сервиса. При отмене UWP RecognizeAsync из-за suspend await мог выбросить OperationCanceledException до проверки _isSuspended; UI показывал бы ошибку распознавания, хотя пользователь ничего не сделал неправильно.
+- Исправлено: OperationCanceledException преобразуется в пустой результат ручного захвата; finally по-прежнему очищает ссылку операции, восстанавливает continuous session только если приложение не suspended и active recognizer всё ещё актуален. Внешний _marfaOneShotSemaphore освобождается даже при отмене.
+- Коммит: 2e51ff0f4609e76230bd304d53e86118f06df78e.
+- Статически проверены catch OperationCanceledException, return пустого результата, cleanup/finally и one-shot gate. Отмена UWP async operation на устройстве не проверена.
+- Изменялась только ветка feature/windows10-mobile-android-ui-port. Android reference compat/android-5.1.1-api22-vosk, WP8.1 и main не изменялись. Сборка, C# compilation, self-tests, ARM build и тест на Lumia не выполнялись.
