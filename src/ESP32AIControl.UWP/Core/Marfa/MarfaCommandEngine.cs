@@ -501,7 +501,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var parts = Regex.Split(text, @"\s+и\s+", RegexOptions.None);
             if (parts.Length < 2) return new List<LocalCommandActionItem>();
-            string second = parts[parts.Length - 1];
+            string second = String.Join(" и ", parts.Skip(1)).Trim();
             if (!ContainsAny(second, "форточ", "окн", "двер", "ворот", "насос", "помп", "вент", "обогрев", "отоп", "нагрев", "клапан", "кран", "свет", "ламп", "полив"))
                 return new List<LocalCommandActionItem>();
             var resolution = analytical.ResolveControl(second, devices, action.Value);
