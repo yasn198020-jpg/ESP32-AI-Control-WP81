@@ -166,6 +166,31 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var split = MarfaMultiCommandSplitter.Split("открой дверь и включи свет", devices);
                 Check(split.Count == 2, "expected two simple commands, got " + split.Count);
             }, ref passed, ref failed);
+            Case(output, "Android 52-case splitter corpus representative parity", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-t", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры")) };
+                var cases = new[]
+                {
+                    new KeyValuePair<string, string[]>("Вруби свет огурцов", new[] { "включить свет огурец" }),
+                    new KeyValuePair<string, string[]>("Для помидоров вруби свет", new[] { "включить свет помидор" }),
+                    new KeyValuePair<string, string[]>("Лампу помидоров включи", new[] { "включить лампа помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь и форточку помидоров", new[] { "открыть дверь помидор", "открыть форточка помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь огурцов и форточку помидоров", new[] { "открыть дверь огурец", "открыть форточка помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь огурцов, включи свет помидоров и останови насос огурцов", new[] { "открыть дверь огурец", "включить свет помидор", "остановить насос огурец" }),
+                    new KeyValuePair<string, string[]>("Включи свет огурцов и включи свет помидоров", new[] { "включить свет огурец", "включить свет помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь огурцов и помидоров", new[] { "открыть дверь огурец", "открыть дверь помидор" }),
+                    new KeyValuePair<string, string[]>("Если температура выше 25 градусов, открой форточку помидоров", new[] { "если температура выше 25 градусов открыть форточка помидор" })
+                };
+                foreach (var item in cases)
+                {
+                    var actual = MarfaMultiCommandSplitter.Split(item.Key, devices);
+                    Check(actual.SequenceEqual(item.Value), "split mismatch for «" + item.Key + "»: " + String.Join(" | ", actual));
+                }
+            }, ref passed, ref failed);
             Case(output, "Learned variant returns all actions for one phrase", () =>
             {
                 var commands = new List<TrainedVoiceCommand> {
