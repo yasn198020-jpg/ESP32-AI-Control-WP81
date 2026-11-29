@@ -817,6 +817,9 @@ namespace ESP32AIControl.UWP
                 _connected = value;
                 if (changed && !value)
                 {
+                    // Invalidate calls queued behind a per-widget publish gate;
+                    // they must not leak into a later reconnected MQTT session.
+                    _commandCancellationVersion++;
                     foreach (var device in _devices.Values) device.Online = false;
 
                     // An in-flight command cannot be safely resumed across a
