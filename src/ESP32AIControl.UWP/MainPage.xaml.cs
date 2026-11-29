@@ -58,6 +58,8 @@ namespace ESP32AIControl.UWP
         private readonly HashSet<string> _delayedCommandsCompletedButNotRemoved = new HashSet<string>();
         private bool _isSuspended;
         private bool _marfaConfirmationIsSmartRule;
+        private bool _marfaConfirmationAllowsRefinement;
+        private string _marfaVoiceConfirmationRefinement;
         private LocalCommandResult _marfaPendingSmartRule;
         private bool _marfaPendingSmartRuleResumeRunning;
         private const string MarfaPendingSmartRuleKey = "marfa_pending_smart_rule_json";
@@ -1017,7 +1019,7 @@ namespace ESP32AIControl.UWP
                     ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
                         @"^\s*нет\b|\b(отмена|отменить)\b|\bне\s+(?:сохраняй|сохранять|создавай|создавать|создай|создать|надо|нужно)\b|" + actionNegation)
                     : System.Text.RegularExpressions.Regex.IsMatch(confirmation,
-                        @"^\s*(?:нет|отмена|отменить|стоп)\b|\b(?:отмен\w*|не\s+надо|не\s+делай|не\s+выполняй)\b|" + actionNegation);
+                        @"^\s*(?:нет|отмена|отменить|стоп)\s*$|\b(?:отмен\w*|не\s+надо|не\s+делай|не\s+выполняй)\b|" + actionNegation);
                 bool accepted = _marfaConfirmationIsSmartRule
                     ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
                         @"^\s*(?:да|сохрани|сохранить|подтверждаю|верно|правильно|согласен|согласна)[.!?\s]*$")
@@ -1030,6 +1032,15 @@ namespace ESP32AIControl.UWP
                     _marfaVoiceConfirmation = answer.Value;
                     if (_marfaOutput != null)
                         _marfaOutput.Text = answer.Value ? "Голосовое подтверждение получено." : "Команда отменена голосом.";
+                    _marfaActiveDialog?.Hide();
+                }
+                else if (!_marfaConfirmationIsSmartRule && _marfaConfirmationAllowsRefinement)
+                {
+                    // Android feeds a non yes/no utterance back into the pending
+                    // command engine. Keep its dialogue context and replace the
+                    // old pending command only after a new CONTROL is parsed.
+                    _marfaVoiceConfirmationRefinement = phrase == null ? "" : phrase.Trim();
+                    MarfaCoreDiagnostics.Log("MARFA confirmation refinement received: " + _marfaVoiceConfirmationRefinement);
                     _marfaActiveDialog?.Hide();
                 }
                 else MarfaCoreDiagnostics.Log("MARFA ignored non-confirmation while awaiting yes/no: " + phrase);
@@ -1105,9 +1116,11 @@ namespace ESP32AIControl.UWP
             finally { _marfaProcessing = false; }
         }
 
-        private async Task<bool> ShowMarfaConfirmationAsync(ContentDialog dialog, TextBlock output, bool isSmartRule = false)
+        private async Task<bool> ShowMarfaConfirmationAsync(ContentDialog dialog, TextBlock output, bool isSmartRule = false, bool allowRefinement = false)
         {
             _marfaConfirmationIsSmartRule = isSmartRule;
+            _marfaConfirmationAllowsRefinement = allowRefinement;
+            _marfaVoiceConfirmationRefinement = null;
             _marfaActiveDialog = dialog;
             _marfaVoiceConfirmation = null;
             _marfaAwaitingVoiceConfirmation = true;
@@ -1138,6 +1151,7 @@ namespace ESP32AIControl.UWP
             {
                 _marfaAwaitingVoiceConfirmation = false;
                 _marfaConfirmationIsSmartRule = false;
+                _marfaConfirmationAllowsRefinement = false;
                 _marfaActiveDialog = null;
                 _marfaVoiceConfirmation = null;
             }
@@ -1498,9 +1512,17 @@ namespace ESP32AIControl.UWP
                 PrimaryButtonText = "Выполнить",
                 CloseButtonText = "Отмена"
             };
-            bool confirmed = await ShowMarfaConfirmationAsync(confirmation, output);
+            bool confirmed = await ShowMarfaConfirmationAsync(confirmation, output, false, true);
             if (!confirmed)
             {
+                string refinement = _marfaVoiceConfirmationRefinement;
+                _marfaVoiceConfirmationRefinement = null;
+                if (!_isSuspended && !String.IsNullOrWhiteSpace(refinement))
+                {
+                    output.Text += "\nПовторно разбираю уточнение: «" + refinement + "».";
+                    await ExecuteNaturalMarfaCommandAsync(refinement, output);
+                    return;
+                }
                 _marfaCommandEngine.ClearDialogContext();
                 output.Text += "\nКоманда отменена.";
                 return;
