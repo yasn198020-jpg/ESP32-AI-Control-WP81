@@ -602,7 +602,16 @@ namespace ESP32AIControl.UWP
                         {
                             PendingCommand pending;
                             string pendingKey = deviceId + "/" + widgetId;
-                            if (_pendingCommands.TryGetValue(pendingKey, out pending) && ValuesMatch(pending.ExpectedStatus, value))
+                            if (retained)
+                            {
+                                // A broker replay is a snapshot, not evidence that
+                                // this app's newly issued command reached the ESP32.
+                                // Keep the value for display, but never use retained
+                                // STATUS to complete an in-flight command.
+                                if (_pendingCommands.ContainsKey(pendingKey))
+                                    WriteLog("MQTT retained STATUS ignored for command acknowledgement: " + pendingKey);
+                            }
+                            else if (_pendingCommands.TryGetValue(pendingKey, out pending) && ValuesMatch(pending.ExpectedStatus, value))
                             {
                                 _pendingCommands.Remove(pendingKey);
                                 widget.CommandState = "CONFIRMED";
@@ -695,6 +704,27 @@ namespace ESP32AIControl.UWP
                 if (changed && !value)
                 {
                     foreach (var device in _devices.Values) device.Online = false;
+
+                    // An in-flight command cannot be safely resumed across a
+                    // broken MQTT session: a later STATUS may be delayed or
+                    // replayed and the protocol carries no command correlation ID.
+                    // Fail pending UI tickets now; reconnect traffic remains
+                    // telemetry only for those commands.
+                    foreach (var entry in _pendingCommands.ToList())
+                    {
+                        int separator = entry.Key.LastIndexOf('/');
+                        if (separator <= 0 || separator >= entry.Key.Length - 1) continue;
+                        string deviceId = entry.Key.Substring(0, separator);
+                        string widgetId = entry.Key.Substring(separator + 1);
+                        DeviceModel device;
+                        if (_devices.TryGetValue(deviceId, out device))
+                        {
+                            var widget = device.Widgets.FirstOrDefault(x =>
+                                String.Equals(x.Id, widgetId, StringComparison.OrdinalIgnoreCase));
+                            if (widget != null) widget.CommandState = "SEND_FAILED";
+                        }
+                    }
+                    _pendingCommands.Clear();
                     PublishSnapshotLocked();
                 }
             }
