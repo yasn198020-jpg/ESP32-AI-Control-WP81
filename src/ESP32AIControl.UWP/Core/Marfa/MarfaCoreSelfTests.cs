@@ -383,6 +383,33 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     (laterYes.ActionItems == null || laterYes.ActionItems.Count == 0),
                     "stale clarification survived the negative reply");
             }, ref passed, ref failed);
+            Case(output, "Pending cancellation phrases survive semantic stemming", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("VENT-T", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                foreach (string refusalText in new[] { "не надо", "не выполняй", "отменяй", "забудь" })
+                {
+                    var engine = new MarfaCommandEngine();
+                    var first = engine.Parse("открой форточку", devices);
+                    Check(first.Action == LocalCommandAction.CLARIFY, "setup did not create pending clarification");
+                    var refusal = engine.Parse(refusalText, devices);
+                    Check(refusal.Action == LocalCommandAction.NOT_FOUND,
+                        "cancellation phrase was not recognized: " + refusalText);
+                    var stale = engine.Parse("вторую", devices);
+                    Check(stale.Action != LocalCommandAction.CONTROL,
+                        "pending command survived cancellation phrase: " + refusalText);
+                }
+            }, ref passed, ref failed);
+            Case(output, "Negated 'не нужно' remains a refusal after normalization", () =>
+            {
+                var devices = DoorDevices();
+                var result = new MarfaCommandEngine().Parse("не нужно открывай дверь", devices);
+                Check(result.Action == LocalCommandAction.NOT_FOUND &&
+                    (result.ActionItems == null || result.ActionItems.Count == 0) &&
+                    result.Reply.Contains("отрицание"),
+                    "negated need phrase was not blocked before control resolution");
+            }, ref passed, ref failed);
             Case(output, "Compound command keeps resolved branch while clarifying another", () =>
             {
                 var devices = new List<MarfaDevice> { Device("home",
