@@ -184,6 +184,10 @@ namespace ESP32AIControl.UWP
             if (!_isSuspended) return;
             _isSuspended = false;
             _diagnostics.Add("Lifecycle", "Приложение возобновлено; восстановление сетевых служб.");
+            int recoveredDelayedRows = _delayedCommandStore.RecoverInterruptedDispatches(_delayedCommandsInFlight);
+            if (recoveredDelayedRows > 0)
+                StatusText.Text = "После приостановки обнаружена незавершённая отправка. " +
+                    recoveredDelayedRows + " частей команды требуют проверки; автоматический повтор заблокирован.";
             _delayedCommandTimer.Start();
             _udpPruneTimer.Start();
             TryRestoreMqttConnection();
