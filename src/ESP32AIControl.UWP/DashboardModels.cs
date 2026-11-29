@@ -1194,17 +1194,33 @@ namespace ESP32AIControl.UWP
             lock (_gate) return _items.Select(Clone).ToList();
         }
 
-        public void Save(AutomationScenario scenario)
+        public bool Save(AutomationScenario scenario)
         {
             if (scenario == null) throw new ArgumentNullException("scenario");
             lock (_gate)
             {
-                int index = _items.FindIndex(x => x.Id == scenario.Id);
-                if (index < 0) _items.Add(Clone(scenario)); else _items[index] = Clone(scenario);
+                // Persist a candidate snapshot before publishing it in memory.
+                // A failed LocalSettings write must not be reported as success.
+                var next = _items.Select(Clone).ToList();
+                int index = next.FindIndex(x => x.Id == scenario.Id);
+                if (index < 0) next.Add(Clone(scenario)); else next[index] = Clone(scenario);
+                try
+                {
+                    ApplicationData.Current.LocalSettings.Values[SettingKey] =
+                        JsonConvert.SerializeObject(next);
+                }
+                catch (Exception ex)
+                {
+                    MarfaCoreDiagnostics.Log("Automation scenario save failed; previous scenario list retained: " + ex.Message);
+                    return false;
+                }
+
+                _items = next;
                 _edges.Remove(scenario.Id);
                 _durationStartedAt.Remove(scenario.Id);
                 _durationFired.Remove(scenario.Id);
-                PersistLocked();
+                PersistEdgesLocked();
+                return true;
             }
         }
 
