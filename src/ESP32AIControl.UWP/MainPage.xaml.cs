@@ -935,6 +935,7 @@ namespace ESP32AIControl.UWP
                     // Therefore this explicit resume must have its own retry loop;
                     // a single transient StartAsync failure would otherwise leave
                     // Marfa permanently silent after manual capture.
+                    bool resumedContinuous = false;
                     for (int attempt = 1; attempt <= 4; attempt++)
                     {
                         if (!Object.ReferenceEquals(_marfaRecognizer, active) ||
@@ -945,6 +946,7 @@ namespace ESP32AIControl.UWP
                         try
                         {
                             await active.ContinuousRecognitionSession.StartAsync();
+                            resumedContinuous = true;
                             MarfaCoreDiagnostics.Log("MARFA continuous recognition resumed after one-shot capture; attempt=" + attempt);
                             break;
                         }
@@ -956,9 +958,12 @@ namespace ESP32AIControl.UWP
                                 _marfaOutput.Text = "Марфа: не удалось возобновить прослушивание после ручного ввода. Перезапустите Марфу.";
                         }
                     }
+                    if (!resumedContinuous && Object.ReferenceEquals(_marfaRecognizer, active) && !_isSuspended)
+                        await RetireMarfaRecognizerAfterRecoveryFailureAsync(active,
+                            "Марфа: не удалось восстановить прослушивание после ручного ввода. Запустите Марфу снова.");
                 }
-                // Keep Completed-handler auto-restart suppressed until the
-                // explicit continuous-session restart has been attempted.
+                // Keep Completed-handler auto-restart suppressed until restart
+                // has either succeeded or the dead recognizer has been retired.
                 _marfaOneShotCapture = false;
             }
             }
@@ -1429,12 +1434,12 @@ namespace ESP32AIControl.UWP
                 _marfaSpeaking = false;
                 if (_marfaSpeechPaused)
                 {
-                    _marfaSpeechPaused = false;
+                    bool resumedAfterTts = false;
                     if (recognizer != null && Object.ReferenceEquals(_marfaRecognizer, recognizer) && !_isSuspended)
                     {
-                        // A transient StartAsync failure here is more serious
-                        // than a normal Completed event: it happens after every
-                        // spoken reply and would otherwise leave wake-word disabled.
+                        // Keep _marfaSpeechPaused true while retrying. Completed
+                        // can arrive late from the intentional StopAsync; it must
+                        // not race this explicit recovery with a second StartAsync.
                         for (int attempt = 1; attempt <= 4; attempt++)
                         {
                             if (_marfaRecognizer != recognizer || _isSuspended ||
@@ -1445,17 +1450,20 @@ namespace ESP32AIControl.UWP
                             try
                             {
                                 await recognizer.ContinuousRecognitionSession.StartAsync();
+                                resumedAfterTts = true;
                                 MarfaCoreDiagnostics.Log("MARFA recognition resumed after TTS; attempt=" + attempt);
                                 break;
                             }
                             catch (Exception resumeError)
                             {
                                 MarfaCoreDiagnostics.Log("MARFA recognition resume failed; attempt=" + attempt + ": " + resumeError.Message);
-                                if (attempt == 4 && _marfaRecognizer == recognizer && !_isSuspended && _marfaOutput != null)
-                                    _marfaOutput.Text = "Марфа: не удалось возобновить прослушивание после ответа. Перезапустите Марфу.";
                             }
                         }
+                        if (!resumedAfterTts && Object.ReferenceEquals(_marfaRecognizer, recognizer) && !_isSuspended)
+                            await RetireMarfaRecognizerAfterRecoveryFailureAsync(recognizer,
+                                "Марфа: не удалось восстановить прослушивание после ответа. Запустите Марфу снова.");
                     }
+                    _marfaSpeechPaused = false;
                 }
             }
             }
