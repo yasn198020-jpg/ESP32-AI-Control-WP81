@@ -309,7 +309,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             if (w.Type != MarfaWidgetType.TOGGLE && w.Type != MarfaWidgetType.INPUT) return false;
             string title = SemanticSearchText((w.Title ?? "") + " " + (w.DefinitionName ?? ""));
-            return (title.Contains("открыт") && title.Contains("закрыт")) || ContainsAny(title, "состояние", "статус", "положение", "режим");
+            return (title.Contains("открыт") && title.Contains("закрыт")) || ContainsAny(title, "состояние", "статус", "положение", "режим", "состояние двери", "состояние форточ", "состояние окна", "состояние ворот");
         }
         private static bool EntityMatches(EntityKind kind, MarfaWidgetState w)
         {
