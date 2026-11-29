@@ -788,6 +788,8 @@ namespace ESP32AIControl.UWP
 
         private async Task<string> RecognizeMarfaOnceAsync()
         {
+            if (_marfaSpeaking)
+                throw new InvalidOperationException("Дождитесь окончания ответа Марфы перед разовым голосовым вводом.");
             var active = _marfaRecognizer;
             bool resumeContinuous = active != null && !_isSuspended;
             if (resumeContinuous)
@@ -819,7 +821,6 @@ namespace ESP32AIControl.UWP
             }
             finally
             {
-                _marfaOneShotCapture = false;
                 if (resumeContinuous && active != null &&
                     Object.ReferenceEquals(_marfaRecognizer, active) && !_isSuspended)
                 {
@@ -833,6 +834,9 @@ namespace ESP32AIControl.UWP
                         MarfaCoreDiagnostics.Log("MARFA continuous recognition resume after one-shot failed: " + ex.Message);
                     }
                 }
+                // Keep Completed-handler auto-restart suppressed until the
+                // explicit continuous-session restart has been attempted.
+                _marfaOneShotCapture = false;
             }
         }
 
