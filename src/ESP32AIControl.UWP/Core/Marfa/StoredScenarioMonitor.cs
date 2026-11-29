@@ -75,7 +75,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     compiled.Add(new CompiledScenario {
                         Stored = stored, Model = model,
                         Ids = (stored.SensorIds ?? new List<string>()).Concat(model.Identifiers)
-                            .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                            .Distinct(StringComparer.Ordinal).ToList()
                     });
                 }
                 compiledIndex = compiled;
@@ -106,11 +106,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     var stored = compiled.Stored;
                     var model = compiled.Model;
                     var ids = compiled.Ids;
-                    var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    var variables = new Dictionary<string, string>(StringComparer.Ordinal);
                     bool inventoryReady = true;
                     foreach (var id in ids)
                     {
-                        var matches = all.Where(x => String.Equals(x.Widget.Id, id, StringComparison.OrdinalIgnoreCase)).ToList();
+                        var matches = all.Where(x => String.Equals(x.Widget.Id, id, StringComparison.Ordinal)).ToList();
                         if (matches.Count != 1 || !matches[0].Device.Online)
                         {
                             inventoryReady = false;
@@ -128,7 +128,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
                         foreach (var action in rule.Actions)
                         {
-                            var targets = all.Where(x => String.Equals(x.Widget.Id, action.TargetId, StringComparison.OrdinalIgnoreCase)).ToList();
+                            var targets = all.Where(x => String.Equals(x.Widget.Id, action.TargetId, StringComparison.Ordinal)).ToList();
                             if (targets.Count != 1 || !targets[0].Device.Online) continue;
                             var expected = ComparableText(IoTScenarioEvaluator.Evaluate(action.Expression, context));
                             if (expected == null) continue;
