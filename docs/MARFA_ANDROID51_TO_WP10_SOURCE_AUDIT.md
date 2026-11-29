@@ -1364,3 +1364,12 @@
 - Добавлен self-test: одиночный Toggle с названием `Вент` и явной вкладкой должен разрешаться для фразы `открой вент на вкладке Теплица`, проверяя fallback и разрешение одиночного кандидата.
 - WP10 commits: `fdb4844d1d1421459ca81ffeb286d5ba91503911` (fix), `6eece549e191f09f2694140e7672a25d0475ea9b` (test).
 - Код проверен статически после изменения; self-tests, сборка и устройство не запускались. Android source неизменён.
+
+
+## 117. Explicit page / explicit widget ID / candidate filtering
+
+- Повторно сопоставлены Android и WP10 `ExplicitPage()` и `ExplicitElementId()`: маркеры вкладки/страницы, извлечение tail, longest-page-first, нормализация, токен exact-ID и longest-ID-first. В проверенных ветках алгоритмического расхождения не выявлено.
+- Проверены фильтры `IsControllable` и `IsLogicalStateWidget`: допустимые типы control и логическое состояние (Toggle/Input, state/status/position/mode labels) совпадают по существенному контракту.
+- Проверен sensor selection filter: VALUE/STATUS, ограниченный automation-toggle, special limit-switch filter, unit bonuses и score ambiguity. По этому участку подтверждённого несовпадения не найдено.
+- Исправление fallback VENT из блока 116 уже записано; остальные проверенные фильтры не менял.
+- Это статическое сравнение исходников; тесты, компиляция, сборка и устройство не запускались.
