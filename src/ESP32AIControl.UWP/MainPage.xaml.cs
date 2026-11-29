@@ -1663,8 +1663,9 @@ namespace ESP32AIControl.UWP
                 bool ok = _scenarioStore.Save(new AutomationScenario
                 {
                     Id = BuildMarfaSmartRuleScenarioId(smartRule),
-                    Title = smartRule.Reply,
-                    Message = "Условие выполнено: {value}",
+                    Title = "Марфа: " + ((smartRule.Reply ?? "").StartsWith("Поняла правило: ", StringComparison.Ordinal)
+                        ? smartRule.Reply.Substring("Поняла правило: ".Length) : smartRule.Reply),
+                    Message = smartRule.Reply,
                     Enabled = true,
                     NotificationEnabled = true,
                     ActionType = "MQTT_CONTROL",
