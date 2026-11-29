@@ -22,8 +22,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }, ref passed, ref failed);
             RunCase(lines, "IoTManager re-import comparison is line-ending stable and keeps case-sensitive IDs", () =>
             {
-                const string source = "scenario=>if TEMP == 1 then OUT = 1;";
-                Check(IoTManagerJsonImporter.SameScenarioSource(source + "\r\n", source + "\n"),
+                const string source = "scenario=>if TEMP == 1 then {\nOUT = 1;\n}";
+                Check(IoTManagerJsonImporter.SameScenarioSource(source.Replace("\n", "\r\n"), source),
                     "CRLF/LF variants were not recognized as the same scenario");
                 Check(!IoTManagerJsonImporter.SameScenarioSource(source, source.Replace("TEMP", "temp")),
                     "case-sensitive DSL identifiers were incorrectly treated as identical");
