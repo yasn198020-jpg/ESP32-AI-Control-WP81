@@ -200,7 +200,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 item.SensorIds = (item.SensorIds ?? new List<string>())
                     .Where(x => !String.IsNullOrWhiteSpace(x))
                     .Select(x => x.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Distinct(StringComparer.Ordinal)
                     .ToList();
             }
             return loaded;
