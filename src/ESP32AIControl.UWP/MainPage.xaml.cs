@@ -48,6 +48,9 @@ namespace ESP32AIControl.UWP
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _delayedCommandTickRunning;
         private readonly HashSet<string> _delayedCommandsInFlight = new HashSet<string>();
+        // Prevent a second send in this app session if the device accepted a
+        // command but persisting its queue removal failed.
+        private readonly HashSet<string> _delayedCommandsCompletedButNotRemoved = new HashSet<string>();
         private bool _isSuspended;
 
         public event EventHandler<DeviceCommandRequestedEventArgs> DeviceCommandRequested;
@@ -1329,9 +1332,16 @@ namespace ESP32AIControl.UWP
             var latest = pendingCommands.OrderByDescending(item => item.ExecuteAtUnixMs).FirstOrDefault();
             if (latest != null)
             {
-                _delayedCommandStore.Remove(latest.Id);
-                output.Text = "Отменила последнюю запланированную команду.";
-                MarfaCoreDiagnostics.Log("MARFA stop: cancelled latest pending delayed command " + latest.Id);
+                if (_delayedCommandStore.Remove(latest.Id))
+                {
+                    output.Text = "Отменила последнюю запланированную команду.";
+                    MarfaCoreDiagnostics.Log("MARFA stop: cancelled latest pending delayed command " + latest.Id);
+                }
+                else
+                {
+                    output.Text = "Не удалось сохранить отмену команды. Очередь не изменена.";
+                    MarfaCoreDiagnostics.Log("MARFA stop: delayed command cancellation persistence failed " + latest.Id);
+                }
             }
             else if (_delayedCommandStore.GetAll().Any(item => _delayedCommandsInFlight.Contains(item.Id)))
             {
@@ -2011,7 +2021,8 @@ namespace ESP32AIControl.UWP
                         StatusText.Text = "Команда уже отправляется устройству и не может быть отменена.";
                         return;
                     }
-                    _delayedCommandStore.Remove(commandId);
+                    if (!_delayedCommandStore.Remove(commandId))
+                        StatusText.Text = "Не удалось сохранить отмену команды. Очередь не изменена.";
                     RefreshPendingCommandList(panel);
                 };
                 cardContent.Children.Add(cancel);
@@ -2032,7 +2043,9 @@ namespace ESP32AIControl.UWP
                 if (scenarioDeviations.Count > 0)
                     await ExecuteScenarioDeviationsAsync(scenarioDeviations);
 
-                foreach (var command in _delayedCommandStore.GetAll().Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).ToList())
+                foreach (var command in _delayedCommandStore.GetAll()
+                    .Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() &&
+                        !_delayedCommandsCompletedButNotRemoved.Contains(x.Id)).ToList())
                 {
                     if (!_mqtt.IsConnected) break;
                     var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
@@ -2081,7 +2094,12 @@ namespace ESP32AIControl.UWP
                         bool sent = await _mqtt.SendControlAsync(command.DeviceId, command.WidgetId, command.Value);
                         if (!sent) break;
                         bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, 10500);
-                        _delayedCommandStore.Remove(command.Id);
+                        if (!_delayedCommandStore.Remove(command.Id))
+                        {
+                            _delayedCommandsCompletedButNotRemoved.Add(command.Id);
+                            StatusText.Text = "Команда уже отправлена, но не удалось удалить её из очереди. Повторная отправка в этом сеансе заблокирована.";
+                            MarfaCoreDiagnostics.Log("MARFA delayed command removal persistence failed after send id=" + command.Id);
+                        }
                         if (!confirmed)
                         {
                             StatusText.Text = "Отложенная команда не подтверждена ESP32: " + command.WidgetName;
