@@ -1016,3 +1016,31 @@
 - Проверено статически: StopAsync предшествует синтезу/Play; catch содержит abort/return; finally сбрасывает _marfaSpeaking; при успешной паузе resume имеет до четырёх попыток; MediaEnded/MediaFailed завершают playback TCS; timeout 30 сек останавливает MediaElement.
 - Оставшийся риск: если MediaElement callback не приходит, timeout остановит аудио и попытка возобновления будет сделана; если StopAsync transient-fails, ответ не прозвучит и пользователь должен повторить запрос. Проверить реальный аудиотракт на Lumia.
 - Сборка, self-tests и device tests не выполнялись.
+
+
+## 84. TTS и suspend: отмена уже начатого воспроизведения и позднего синтеза
+
+- Повторно проверены Android speakThenListen() / speak() / onDestroy() и WP10 SpeakMarfaAsync() / CompleteMarfaSpeechPlayback() / OnAppSuspendingAsync().
+- Найдено расхождение жизненного цикла: WP10 при suspend сбрасывал _marfaSpeaking, но явно не останавливал MediaElement и не завершал текущий TaskCompletionSource. Кроме того, SynthesizeSsmlToStreamAsync() мог завершиться уже после начала suspend и продолжить запуск аудио.
+- Исправлено в WP10 MainPage.xaml.cs: suspend останавливает MarfaAudio, завершает текущий playback completion через CompleteMarfaSpeechPlayback(false) и сбрасывает флаг речи. SpeakMarfaAsync() сразу отказывается от старта при _isSuspended и повторно проверяет suspend после асинхронного синтеза, непосредственно перед созданием playback TCS и Play(). Его finally не возобновляет recognizer при suspend.
+- Коммит исправления: 95986ff679b064573b1069ee09e6eebea2be2936.
+- Статические проверки: остановка MediaElement и завершение playback при suspend; guard в начале TTS; guard после synthesis; существующий запрет resume при suspend. Реальный MediaElement/audio lifecycle на Lumia не проверен.
+
+
+## 85. Устаревшие ResultGenerated callbacks после смены SpeechRecognizer
+
+- Проверены UWP ContinuousRecognitionSession.ResultGenerated, сериализация через _marfaResultSemaphore, StopMarfaContinuousAsync() и повторный StartMarfaContinuousAsync().
+- Найден риск: callback старого recognizer мог быть создан до StopAsync(), задержаться на result semaphore/Dispatcher и попасть в HandleMarfaRecognizedTextAsync() уже после запуска новой сессии. После resume _isSuspended снова false, поэтому одна проверка suspend не отличала старый callback от актуального.
+- Исправлено в WP10: callback проверяет _isSuspended и identity _marfaRecognizer до ожидания semaphore; внутри UI-dispatcher повторно проверяет, что текущий recognizer — тот же объект, который породил результат. Даже если остановка/замена произойдёт между первой проверкой и dispatch, устаревшая фраза не изменит wake/follow-up/dialog context. Gate освобождается штатным finally.
+- Коммит исправления: 864dc56c4691241b31d593ef784d24356eadd187.
+- Статические проверки: pre-gate identity check; повторный identity check на UI dispatcher; release semaphore в finally. Порядок событий и callback delivery требуют проверки на реальном UWP устройстве.
+
+
+## 86. Ручной RecognizeAsync: отмена отдельного микрофонного захвата при suspend
+
+- Сверены Android manual command capture (ограниченный 30-секундный режим, остановка/возврат к постоянному прослушиванию) и WP10 RecognizeMarfaOnceAsync() / OnAppSuspendingAsync().
+- Найден отдельный lifecycle риск: ручной режим создаёт собственный временный SpeechRecognizer, не являющийся _marfaRecognizer. При suspend останавливалась только continuous session; одноразовая операция RecognizeAsync() не имела ссылки, по которой lifecycle мог бы её отменить. Она могла продолжать держать микрофон или вернуть уже неактуальную команду после resume.
+- Исправлено в WP10: сохранена ссылка _marfaOneShotOperation типа IAsyncOperation<SpeechRecognitionResult>; suspend вызывает Cancel(). После создания операции есть дополнительная проверка _isSuspended, закрывающая гонку, когда suspend начинается непосредственно перед публикацией ссылки. Результат manual capture отбрасывается, если приложение уже suspended; поле очищается в finally. Существующая проверка identity continuous recognizer и retry после ручного захвата сохранены.
+- Коммит исправления: 76f630e787d0b324330ea7b2de591cec377e8d82.
+- Статические проверки: поле операции; cancel при suspend; cancel при гонке создания; отбрасывание результата после suspend; очистка состояния в finally. Отмена UWP RecognizeAsync() и фактическое освобождение микрофона после suspend требуют проверки на Lumia.
+- Изменялась только целевая ветка feature/windows10-mobile-android-ui-port; Android reference compat/android-5.1.1-api22-vosk, WP8.1 и main не менялись. Сборка, C# compilation, self-tests, ARM build и тест на Lumia не выполнялись.
