@@ -371,7 +371,6 @@ namespace ESP32AIControl.UWP
             foreach (var scenario in scenarios)
             {
                 if (IsCommandSequenceCancelled(sequenceGeneration)) break;
-            {
                 if (scenario.NotificationEnabled)
                 {
                     var first = scenario.Conditions.FirstOrDefault();
