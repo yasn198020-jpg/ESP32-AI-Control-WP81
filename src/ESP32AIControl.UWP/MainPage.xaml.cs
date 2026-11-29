@@ -1499,18 +1499,20 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
-        private void PersistPendingMarfaSmartRule(LocalCommandResult rule)
+        private bool PersistPendingMarfaSmartRule(LocalCommandResult rule)
         {
-            if (rule == null || rule.Action != LocalCommandAction.SMART_RULE) return;
+            if (rule == null || rule.Action != LocalCommandAction.SMART_RULE) return false;
             try
             {
                 ApplicationData.Current.LocalSettings.Values[MarfaPendingSmartRuleKey] =
                     Newtonsoft.Json.JsonConvert.SerializeObject(rule);
                 MarfaCoreDiagnostics.Log("MARFA pending smart rule persisted for restart recovery.");
+                return true;
             }
             catch (Exception ex)
             {
                 MarfaCoreDiagnostics.Log("MARFA pending smart rule persistence failed: " + ex.Message);
+                return false;
             }
         }
 
@@ -1659,8 +1661,16 @@ namespace ESP32AIControl.UWP
 
             if (parsed.Action == LocalCommandAction.SMART_RULE)
             {
+                // Never offer confirmation for a rule that cannot survive app
+                // suspension/restart. Otherwise an accepted rule could be lost.
+                if (!PersistPendingMarfaSmartRule(parsed))
+                {
+                    _marfaPendingSmartRule = null;
+                    output.Text += "\nНе удалось сохранить ожидающее правило. Подтверждение не открыто, сценарий не создан.";
+                    MarfaCoreDiagnostics.Log("MARFA refused SMART_RULE confirmation because persistence failed.");
+                    return;
+                }
                 _marfaPendingSmartRule = parsed;
-                PersistPendingMarfaSmartRule(parsed);
                 var confirmRule = new ContentDialog
                 {
                     Title = "Сохранить сценарий Марфы?",
