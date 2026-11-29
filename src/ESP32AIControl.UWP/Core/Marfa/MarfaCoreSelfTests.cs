@@ -41,6 +41,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var result = new MarfaAnalyticalEngine().ResolveSensor("покажи датчик TEMP-C", devices);
                 Check(result.Candidate != null && result.Candidate.Widget.Id.Trim() == "TEMP-C", "trimmed sensor ID was not resolved");
             }, ref passed, ref failed);
+            Case(output, "Door state widget aliases are recognized as logical controls", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("DOOR-STATE", "Состояние двери", MarfaWidgetType.TOGGLE, "0", "Теплица"),
+                    Widget("DOOR-RELAY", "Реле двери", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("открой дверь на вкладке Теплица", devices, "1");
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "DOOR-STATE", "logical door state control was not preferred");
+            }, ref passed, ref failed);
             Case(output, "Explicit widget ID trims whitespace like Android", () =>
             {
                 var devices = new List<MarfaDevice> { Device("d1",
