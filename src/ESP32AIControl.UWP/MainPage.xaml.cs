@@ -54,6 +54,9 @@ namespace ESP32AIControl.UWP
         // command but persisting its queue removal failed.
         private readonly HashSet<string> _delayedCommandsCompletedButNotRemoved = new HashSet<string>();
         private bool _isSuspended;
+        private LocalCommandResult _marfaPendingSmartRule;
+        private bool _marfaPendingSmartRuleResumeRunning;
+        private const string MarfaPendingSmartRuleKey = "marfa_pending_smart_rule_json";
 
         public event EventHandler<DeviceCommandRequestedEventArgs> DeviceCommandRequested;
 
@@ -64,12 +67,18 @@ namespace ESP32AIControl.UWP
             _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
             _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
             _marfaOutput = new TextBlock();
+            _marfaPendingSmartRule = RestorePendingMarfaSmartRule();
             Loaded += async (sender, args) =>
             {
-                if (IsMarfaAutoStartEnabled() && _marfaRecognizer == null)
+                if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                 {
-                    try { await StartMarfaContinuousAsync(_marfaOutput); }
-                    catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA auto-start failed: " + ex.Message); }
+                    try
+                    {
+                        await StartMarfaContinuousAsync(_marfaOutput);
+                        if (_marfaPendingSmartRule != null)
+                            await ResumePendingMarfaSmartRuleAsync(_marfaOutput);
+                    }
+                    catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA auto-start/recovery failed: " + ex.Message); }
                 }
             };
             _marfaScenarioMonitor = new StoredScenarioMonitor(_marfaScenarioStore);
@@ -172,14 +181,19 @@ namespace ESP32AIControl.UWP
             _delayedCommandTimer.Start();
             _udpPruneTimer.Start();
             TryRestoreMqttConnection();
-            if ((_marfaWasListeningBeforeSuspend || IsMarfaAutoStartEnabled()) && _marfaOutput != null)
+            if ((_marfaWasListeningBeforeSuspend || IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaOutput != null)
             {
                 _marfaWasListeningBeforeSuspend = false;
                 var restartMarfa = StartMarfaContinuousAsync(_marfaOutput);
-                restartMarfa.ContinueWith(task =>
+                restartMarfa.ContinueWith(async task =>
                 {
                     if (task.IsFaulted)
                         MarfaCoreDiagnostics.Log("MARFA resume failed: " + task.Exception.GetBaseException().Message);
+                    else if (_marfaPendingSmartRule != null)
+                    {
+                        await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
+                            async () => await ResumePendingMarfaSmartRuleAsync(_marfaOutput));
+                    }
                 });
             }
 
@@ -1226,6 +1240,127 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
+        private void PersistPendingMarfaSmartRule(LocalCommandResult rule)
+        {
+            if (rule == null || rule.Action != LocalCommandAction.SMART_RULE) return;
+            try
+            {
+                ApplicationData.Current.LocalSettings.Values[MarfaPendingSmartRuleKey] =
+                    Newtonsoft.Json.JsonConvert.SerializeObject(rule);
+                MarfaCoreDiagnostics.Log("MARFA pending smart rule persisted for restart recovery.");
+            }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("MARFA pending smart rule persistence failed: " + ex.Message);
+            }
+        }
+
+        private LocalCommandResult RestorePendingMarfaSmartRule()
+        {
+            try
+            {
+                object raw;
+                if (!ApplicationData.Current.LocalSettings.Values.TryGetValue(MarfaPendingSmartRuleKey, out raw))
+                    return null;
+                var json = raw as string;
+                if (String.IsNullOrWhiteSpace(json)) return null;
+                var rule = Newtonsoft.Json.JsonConvert.DeserializeObject<LocalCommandResult>(json);
+                if (rule == null || rule.Action != LocalCommandAction.SMART_RULE ||
+                    String.IsNullOrWhiteSpace(rule.ConditionWidgetId) ||
+                    String.IsNullOrWhiteSpace(rule.ActionWidgetId))
+                {
+                    ClearPendingMarfaSmartRule();
+                    MarfaCoreDiagnostics.Log("MARFA discarded invalid persisted pending smart rule.");
+                    return null;
+                }
+                MarfaCoreDiagnostics.Log("MARFA restored pending smart rule after app restart.");
+                return rule;
+            }
+            catch (Exception ex)
+            {
+                ClearPendingMarfaSmartRule();
+                MarfaCoreDiagnostics.Log("MARFA pending smart rule restore failed: " + ex.Message);
+                return null;
+            }
+        }
+
+        private void ClearPendingMarfaSmartRule()
+        {
+            _marfaPendingSmartRule = null;
+            try { ApplicationData.Current.LocalSettings.Values.Remove(MarfaPendingSmartRuleKey); }
+            catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA pending smart rule cleanup failed: " + ex.Message); }
+        }
+
+        private async Task ResumePendingMarfaSmartRuleAsync(TextBlock output)
+        {
+            if (_marfaPendingSmartRule == null || _marfaPendingSmartRuleResumeRunning ||
+                _isSuspended || _marfaRecognizer == null) return;
+            _marfaPendingSmartRuleResumeRunning = true;
+            try
+            {
+                var pending = _marfaPendingSmartRule;
+                output.Text += "\nВосстановлено ожидающее правило: " + pending.Reply;
+                var dialog = new ContentDialog
+                {
+                    Title = "Продолжить сохранение сценария Марфы?",
+                    Content = pending.Reply,
+                    PrimaryButtonText = "Сохранить",
+                    CloseButtonText = "Отмена"
+                };
+                if (!await ShowMarfaConfirmationAsync(dialog, output))
+                {
+                    if (_isSuspended) return;
+                    ClearPendingMarfaSmartRule();
+                    output.Text += "\nСоздание сценария отменено.";
+                    return;
+                }
+                await SavePendingMarfaSmartRuleAsync(pending, output);
+                ClearPendingMarfaSmartRule();
+            }
+            finally { _marfaPendingSmartRuleResumeRunning = false; }
+        }
+
+        private async Task SavePendingMarfaSmartRuleAsync(LocalCommandResult parsed, TextBlock output)
+        {
+            var smartRules = parsed.SubResults != null && parsed.SubResults.Count > 0
+                ? parsed.SubResults.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList()
+                : new List<LocalCommandResult> { parsed };
+            int saved = 0;
+            foreach (var smartRule in smartRules)
+            {
+                bool ok = _scenarioStore.Save(new AutomationScenario
+                {
+                    Title = smartRule.Reply,
+                    Message = "Условие выполнено: {value}",
+                    Enabled = true,
+                    NotificationEnabled = true,
+                    ActionType = "MQTT_CONTROL",
+                    Conditions = new List<AutomationCondition>
+                    {
+                        new AutomationCondition
+                        {
+                            WidgetId = smartRule.ConditionWidgetId,
+                            Operator = smartRule.ConditionOperator,
+                            Threshold = smartRule.ConditionThreshold,
+                            Connector = "AND"
+                        }
+                    },
+                    Actions = new List<AutomationAction>
+                    {
+                        new AutomationAction
+                        {
+                            DeviceId = smartRule.ActionDeviceId,
+                            WidgetId = smartRule.ActionWidgetId,
+                            Value = smartRule.ActionValue
+                        }
+                    }
+                });
+                if (ok) saved++;
+            }
+            output.Text += "\nСценариев сохранено: " + saved + " из " + smartRules.Count +
+                ". Марфа будет отслеживать условия по данным ESP32.";
+        }
+
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
         {
             var parsed = _marfaCommandEngine.Parse(recognizedText, BuildMarfaDeviceSnapshot());
@@ -1256,6 +1391,8 @@ namespace ESP32AIControl.UWP
 
             if (parsed.Action == LocalCommandAction.SMART_RULE)
             {
+                _marfaPendingSmartRule = parsed;
+                PersistPendingMarfaSmartRule(parsed);
                 var confirmRule = new ContentDialog
                 {
                     Title = "Сохранить сценарий Марфы?",
@@ -1265,43 +1402,15 @@ namespace ESP32AIControl.UWP
                 };
                 if (!await ShowMarfaConfirmationAsync(confirmRule, output))
                 {
+                    // Suspension closes the transient dialog, but Android keeps
+                    // the pending rule so the user can answer after service restart.
+                    if (_isSuspended) return;
+                    ClearPendingMarfaSmartRule();
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
-                var smartRules = parsed.SubResults != null && parsed.SubResults.Count > 0
-                    ? parsed.SubResults.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList()
-                    : new List<LocalCommandResult> { parsed };
-                foreach (var smartRule in smartRules)
-                {
-                    _scenarioStore.Save(new AutomationScenario
-                    {
-                        Title = smartRule.Reply,
-                        Message = "Условие выполнено: {value}",
-                        Enabled = true,
-                        NotificationEnabled = true,
-                        ActionType = "MQTT_CONTROL",
-                        Conditions = new List<AutomationCondition>
-                        {
-                            new AutomationCondition
-                            {
-                                WidgetId = smartRule.ConditionWidgetId,
-                                Operator = smartRule.ConditionOperator,
-                                Threshold = smartRule.ConditionThreshold,
-                                Connector = "AND"
-                            }
-                        },
-                        Actions = new List<AutomationAction>
-                        {
-                            new AutomationAction
-                            {
-                                DeviceId = smartRule.ActionDeviceId,
-                                WidgetId = smartRule.ActionWidgetId,
-                                Value = smartRule.ActionValue
-                            }
-                        }
-                    });
-                }
-                output.Text += "\nСценариев сохранено: " + smartRules.Count + ". Марфа будет отслеживать условия по данным ESP32.";
+                await SavePendingMarfaSmartRuleAsync(parsed, output);
+                ClearPendingMarfaSmartRule();
                 return;
             }
 
@@ -1505,6 +1614,7 @@ namespace ESP32AIControl.UWP
 
             _marfaWakeUntil = DateTimeOffset.MinValue;
             _marfaFollowUpPending = false;
+            ClearPendingMarfaSmartRule();
             _marfaCommandEngine.ClearDialogContext();
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
