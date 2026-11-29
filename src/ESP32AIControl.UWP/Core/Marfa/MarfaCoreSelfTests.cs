@@ -688,6 +688,15 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     String.IsNullOrWhiteSpace(result.ConditionWidgetId),
                     "sensor clarification leaked control/scenario payload");
             }, ref passed, ref failed);
+            Case(output, "Unknown context word is not mistaken for ordinal selection", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("LIGHT", "Свет", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("включи свет пятница", devices, "1");
+                Check(result.Candidate == null && !String.IsNullOrWhiteSpace(result.Clarification) &&
+                    result.Clarification.Contains("пятница"),
+                    "unmatched context 'пятница' was discarded as an ordinal selection token");
+            }, ref passed, ref failed);
             Case(output, "Stop clears remembered target and pending dialogue", () =>
             {
                 var devices = DoorDevices();
