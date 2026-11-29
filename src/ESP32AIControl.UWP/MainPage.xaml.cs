@@ -44,6 +44,7 @@ namespace ESP32AIControl.UWP
         private bool _marfaProcessing;
         private bool _marfaFollowUpPending;
         private bool _marfaSpeaking;
+        private bool _marfaSpeechPaused;
         private TaskCompletionSource<bool> _marfaSpeechPlaybackCompletion;
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _delayedCommandTickRunning;
@@ -793,7 +794,7 @@ namespace ESP32AIControl.UWP
                 {
                     // UWP ends continuous dictation after its silence timeout.
                     // Restart only if the user still has Marfa enabled.
-                    if (_marfaRecognizer != recognizer || _isSuspended) return;
+                    if (_marfaRecognizer != recognizer || _isSuspended || _marfaSpeaking || _marfaSpeechPaused) return;
                     try
                     {
                         await recognizer.ContinuousRecognitionSession.StartAsync();
@@ -827,6 +828,7 @@ namespace ESP32AIControl.UWP
             var recognizer = _marfaRecognizer;
             _marfaRecognizer = null;
             _marfaWakeUntil = DateTimeOffset.MinValue;
+            _marfaSpeechPaused = false;
             if (recognizer != null)
             {
                 try { await recognizer.ContinuousRecognitionSession.StopAsync(); } catch { }
@@ -953,8 +955,29 @@ namespace ESP32AIControl.UWP
 
         private async Task SpeakMarfaAsync(string text)
         {
+            var recognizer = _marfaRecognizer;
+            bool pauseRecognition = recognizer != null && !_isSuspended;
             try
             {
+                if (pauseRecognition)
+                {
+                    // Android pauses decoding while TTS speaks. UWP cannot keep
+                    // a decoder draining discarded frames, so stop the system
+                    // session and restart it after playback to avoid hearing
+                    // Marfa's own voice as a user command.
+                    _marfaSpeaking = true;
+                    try
+                    {
+                        await recognizer.ContinuousRecognitionSession.StopAsync();
+                        _marfaSpeechPaused = true;
+                        MarfaCoreDiagnostics.Log("MARFA recognition paused for TTS playback.");
+                    }
+                    catch (Exception pauseError)
+                    {
+                        MarfaCoreDiagnostics.Log("MARFA recognition pause failed: " + pauseError.Message);
+                    }
+                }
+
                 object saved;
                 if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_rate", out saved))
                 {
@@ -988,9 +1011,6 @@ namespace ESP32AIControl.UWP
                 try { stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml); }
                 catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text ?? ""); }
 
-                // Android's TTS callbacks gate the next recognition step until
-                // playback has actually finished. MediaElement.Play() is fire-and-
-                // forget, so keep this task alive until MediaEnded/MediaFailed.
                 var playback = new TaskCompletionSource<bool>();
                 _marfaSpeechPlaybackCompletion = playback;
                 _marfaAudio.SetSource(stream, stream.ContentType);
@@ -1013,8 +1033,27 @@ namespace ESP32AIControl.UWP
             }
             catch (Exception ex)
             {
-                _marfaSpeaking = false;
                 MarfaCoreDiagnostics.Log("MARFA TTS error: " + ex.Message);
+            }
+            finally
+            {
+                _marfaSpeaking = false;
+                if (_marfaSpeechPaused)
+                {
+                    _marfaSpeechPaused = false;
+                    if (recognizer != null && Object.ReferenceEquals(_marfaRecognizer, recognizer) && !_isSuspended)
+                    {
+                        try
+                        {
+                            await recognizer.ContinuousRecognitionSession.StartAsync();
+                            MarfaCoreDiagnostics.Log("MARFA recognition resumed after TTS playback.");
+                        }
+                        catch (Exception resumeError)
+                        {
+                            MarfaCoreDiagnostics.Log("MARFA recognition resume failed: " + resumeError.Message);
+                        }
+                    }
+                }
             }
         }
 
