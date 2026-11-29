@@ -1006,3 +1006,13 @@
 - Подтверждено, что после принятия результата окно и latch очищаются, а после TTS окно не открывается при suspend или отсутствии recognizer. В ветке `else if` latch может быть проверен через Interlocked; последующий общий сброс гарантирует, что разрешение не переносится на следующую фразу.
 - В этом блоке ошибки, требующие безопасного изменения кода, не обнаружены; исходники не менялись. Статические проверки ниже; UWP SpeechDetected timing и реальная граница 10 секунд требуют проверки на Lumia. Сборка/self-tests/device test не выполнялись.
 - Static checks: speechDetectedLatch=PASS; deadlineCheck=PASS; latchFallback=PASS; latchResetAfterAcceptance=PASS; wakeInflections=PASS; ttsStartsWindow=PASS; suspendGuard=PASS.
+
+
+## 83. TTS / microphone interlock audit
+
+- Сверен Android speakThenListen(): сначала stopSpeechRecognition(), затем TTS; возврат к распознаванию привязан к onDone/onError и fallback-проверке tts.isSpeaking. UWP SpeakMarfaAsync() аналогично останавливает ContinuousRecognitionSession, ждёт MediaEnded/MediaFailed (с 30-секундным timeout), затем возобновляет сессию с retry.
+- Найден дефект: если StopAsync() для распознавателя выбрасывал исключение, WP10 только логировал ошибку, но продолжал TTS. Микрофон мог оставаться активным и распознать собственный ответ.
+- Исправлено: при ошибке StopAsync() воспроизведение TTS немедленно отменяется (return из try; finally сбрасывает _marfaSpeaking). Так исключается воспроизведение поверх заведомо неостановленного распознавателя. Коммит: 21220c5152daed9efb1f087a32c17373be00068c.
+- Проверено статически: StopAsync предшествует синтезу/Play; catch содержит abort/return; finally сбрасывает _marfaSpeaking; при успешной паузе resume имеет до четырёх попыток; MediaEnded/MediaFailed завершают playback TCS; timeout 30 сек останавливает MediaElement.
+- Оставшийся риск: если MediaElement callback не приходит, timeout остановит аудио и попытка возобновления будет сделана; если StopAsync transient-fails, ответ не прозвучит и пользователь должен повторить запрос. Проверить реальный аудиотракт на Lumia.
+- Сборка, self-tests и device tests не выполнялись.
