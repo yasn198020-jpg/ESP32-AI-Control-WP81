@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ESP32AIControl.UWP.Core.Marfa
+{
+    /// <summary>Offline smoke tests for Marfa language resolution, dialogue and learned phrases.</summary>
+    public static class MarfaCoreSelfTests
+    {
+        private sealed class Repository : ITrainedCommandRepository
+        {
+            private readonly IList<TrainedVoiceCommand> items;
+            public Repository(IList<TrainedVoiceCommand> commands) { items = commands; }
+            public IList<TrainedVoiceCommand> Load() { return items; }
+        }
+
+        public static string Run()
+        {
+            var output = new List<string>();
+            int passed = 0, failed = 0;
+            Case(output, "Identical sensors request clarification", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура", SensorDevices());
+                Check(result.Candidate == null && result.Clarification != null &&
+                    result.Clarification.Contains("Помидоры") && result.Clarification.Contains("Огурцы"), "sensor ambiguity not reported");
+            }, ref passed, ref failed);
+            Case(output, "Explicit page resolves identical sensors", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура на вкладке Огурцы", SensorDevices());
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "wrong sensor selected");
+            }, ref passed, ref failed);
+            Case(output, "Humidity resolves by semantic type", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая влажность", SensorDevices());
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "h1", "humidity sensor not selected");
+            }, ref passed, ref failed);
+            Case(output, "Explicit widget ID is authoritative", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("покажи датчик t2", SensorDevices());
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "explicit ID ignored");
+            }, ref passed, ref failed);
+            Case(output, "Russian inflection and emoji page context resolve the right sensor", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("g",
+                    Widget("t1", "Температура", MarfaWidgetType.VALUE, "25", "Теплица 🍅", "°C"),
+                    Widget("t2", "Температура", MarfaWidgetType.VALUE, "26", "Теплица 🥒", "°C")) };
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура огурцами", devices);
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "t2", "emoji page context was not matched");
+            }, ref passed, ref failed);
+            Case(output, "Unknown object context never falls back to an arbitrary sensor", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("какая температура баклажанов", SensorDevices());
+                Check(result.Candidate == null && result.Clarification != null &&
+                    result.Clarification.Contains("баклажанов"), "unknown context did not request clarification");
+            }, ref passed, ref failed);
+            Case(output, "Control context matches object name and generic widget title together", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("AUTO", "Автомат управления", MarfaWidgetType.TOGGLE, "1", "Огурцы")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("выключи автомат управления огурцами", devices, "0");
+                Check(result.Candidate != null && result.Candidate.Widget.Id == "AUTO",
+                    "generic control was not resolved using the object context");
+            }, ref passed, ref failed);
+            Case(output, "Spoken door does not select generic close buttons", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("close1", "закрыть", MarfaWidgetType.BUTTON, "0", "Теплица 1"),
+                    Widget("door1", "дверь", MarfaWidgetType.TOGGLE, "1", "Теплица 1"),
+                    Widget("close2", "закрыть", MarfaWidgetType.BUTTON, "0", "Теплица 2"),
+                    Widget("door2", "дверь", MarfaWidgetType.TOGGLE, "1", "Теплица 2")) };
+                var result = new MarfaAnalyticalEngine().ResolveControl("закрой дверь", devices, "0");
+                Check(result.Candidate == null, "ambiguous door request selected a generic close button or one door");
+                Check(result.Candidates.All(x => (x.Widget.Title ?? "").IndexOf("дверь", StringComparison.OrdinalIgnoreCase) >= 0),
+                    "candidate list contains a generic close button");
+                Check(result.Clarification != null && result.Clarification.IndexOf("дверь", StringComparison.OrdinalIgnoreCase) >= 0,
+                    "door clarification was not produced");
+            }, ref passed, ref failed);
+            Case(output, "Explicit limit-switch request never falls back to temperature", () =>
+            {
+                var result = new MarfaAnalyticalEngine().ResolveSensor("покажи концевик", SensorDevices());
+                Check(result.Candidate == null && result.Clarification != null &&
+                    result.Clarification.Contains("концевик"), "limit-switch fallback was not blocked");
+            }, ref passed, ref failed);
+            Case(output, "Value question is read locally", () =>
+            {
+                var result = new MarfaCommandEngine().Parse("скажи температуру огурцов", SensorDevices());
+                Check(result.Action == LocalCommandAction.READ_VALUE && result.WidgetId == "t2" &&
+                    result.Reply.Contains("26"), "value question did not resolve");
+            }, ref passed, ref failed);
+            Case(output, "Parses spoken Russian absolute clock time", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("door1", "Дверь", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse("открой дверь в двадцать один час", devices);
+                Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs > 0 &&
+                    result.DelayMs <= 24L * 60L * 60L * 1000L, "spoken absolute time was not converted to a delay");
+            }, ref passed, ref failed);
+            Case(output, "Ambiguous door clarification keeps the action", () =>
+            {
+                var devices = DoorDevices();
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("открой дверь", devices);
+                var second = engine.Parse("вторую", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "first turn did not ask for clarification");
+                Check(second.Action == LocalCommandAction.CONTROL && second.WidgetId == "door2" && second.Value == "1",
+                    "ordinal follow-up did not resolve door2");
+            }, ref passed, ref failed);
+            Case(output, "Explicit page resolves duplicate door controls", () =>
+            {
+                var result = new MarfaCommandEngine().Parse("открой дверь на вкладке Теплица 2", DoorDevices());
+                Check(result.Action == LocalCommandAction.CONTROL && result.WidgetId == "door2", "page context did not resolve door2");
+            }, ref passed, ref failed);
+            Case(output, "Smart rule resolves sensor and action using trailing page context", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если температура выше 25 градусов на вкладке Огурцы, открой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP" && result.ActionWidgetId == "VENT" &&
+                    result.ConditionOperator == ">", "threshold smart rule did not resolve its sensor and target");
+            }, ref passed, ref failed);
+            Case(output, "Temperature smart rule resumes after sensor clarification", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP-T", "Температура помидоров", MarfaWidgetType.VALUE, "29", "Помидоры", "°C"),
+                    Widget("TEMP-C", "Температура огурцов", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT-T", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var engine = new MarfaCommandEngine();
+                var clarification = engine.Parse("если температура больше 25 градусов, открой форточку", devices);
+                Check(clarification.Action == LocalCommandAction.CLARIFY,
+                    "ambiguous sensor/action pair did not request clarification");
+                var result = engine.Parse("помидоры", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP-T" && result.ActionWidgetId == "VENT-T" &&
+                    result.ConditionOperator == ">",
+                    "page clarification did not resume the original threshold rule");
+            }, ref passed, ref failed);
+            Case(output, "Smart rule accepts falling-temperature grammar", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "19", "Теплица", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если температура опустилась ниже 18 градусов, закрой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE && result.ConditionOperator == "<" &&
+                    result.ConditionThreshold == 18, "falling-temperature threshold was not parsed");
+            }, ref passed, ref failed);
+            Case(output, "Duration smart rule resolves the target from its action clause", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если автомат включен дольше 20 минут, выключи насос", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "PUMP" && result.ConditionOperator == "ON_FOR_GT" &&
+                    result.ConditionThreshold == 20, "duration automation rule was not created");
+            }, ref passed, ref failed);
+            Case(output, "Multi-action speech is split before target resolution", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Теплица"),
+                    Widget("LIGHT", "Свет", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var split = MarfaMultiCommandSplitter.Split("открой дверь и включи свет", devices);
+                Check(split.Count == 2, "expected two simple commands, got " + split.Count);
+            }, ref passed, ref failed);
+            Case(output, "Android 52-case splitter corpus representative parity", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-t", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры")) };
+                var cases = new[]
+                {
+                    new KeyValuePair<string, string[]>("Вруби свет огурцов", new[] { "включить свет огурец" }),
+                    new KeyValuePair<string, string[]>("Для помидоров вруби свет", new[] { "включить свет помидор" }),
+                    new KeyValuePair<string, string[]>("Лампу помидоров включи", new[] { "включить лампа помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь и форточку помидоров", new[] { "открыть дверь помидор", "открыть форточка помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь огурцов и форточку помидоров", new[] { "открыть дверь огурец", "открыть форточка помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь огурцов, включи свет помидоров и останови насос огурцов", new[] { "открыть дверь огурец", "включить свет помидор", "остановить насос огурец" }),
+                    new KeyValuePair<string, string[]>("Включи свет огурцов и включи свет помидоров", new[] { "включить свет огурец", "включить свет помидор" }),
+                    new KeyValuePair<string, string[]>("Открой дверь огурцов и помидоров", new[] { "открыть дверь огурец", "открыть дверь помидор" }),
+                    new KeyValuePair<string, string[]>("Если температура выше 25 градусов, открой форточку помидоров", new[] { "если температура выше 25 градусов открыть форточка помидор" })
+                };
+                foreach (var item in cases)
+                {
+                    var actual = MarfaMultiCommandSplitter.Split(item.Key, devices);
+                    Check(actual.SequenceEqual(item.Value), "split mismatch for «" + item.Key + "»: " + String.Join(" | ", actual));
+                }
+            }, ref passed, ref failed);
+            Case(output, "Learned variant returns all actions for one phrase", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT1", Value = "1", Variants = new List<string> { "зажги свет" } },
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT2", Value = "1", Variants = new List<string> { "зажги свет" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("зажги свет");
+                Check(matches.Count == 2, "learned phrase did not return both actions");
+            }, ref passed, ref failed);
+            Case(output, "Learned exact phrase collision is rejected", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT", Value = "1", Variants = new List<string> { "сделай" } },
+                    new TrainedVoiceCommand { Phrase = "открой дверь", DeviceId = "esp", WidgetId = "DOOR", Value = "1", Variants = new List<string> { "сделай" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("сделай");
+                Check(matches.Count == 0, "ambiguous exact variant selected multiple unrelated actions");
+            }, ref passed, ref failed);
+            Case(output, "Learned contained phrase chooses most specific variant", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT", Value = "1", Variants = new List<string> { "включи свет" } },
+                    new TrainedVoiceCommand { Phrase = "включи свет в комнате", DeviceId = "esp", WidgetId = "ROOM_LIGHT", Value = "1", Variants = new List<string> { "включи свет в комнате" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("пожалуйста включи свет в комнате сейчас");
+                Check(matches.Count == 1 && matches[0].WidgetId == "ROOM_LIGHT", "less-specific learned variant won");
+            }, ref passed, ref failed);
+            Case(output, "Learned partial phrase tie is rejected", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "температура теплицы", DeviceId = "esp", WidgetId = "TEMP", Value = TrainedCommandConstants.ReadValue, Variants = new List<string> { "какая температура в теплице" } },
+                    new TrainedVoiceCommand { Phrase = "влажность теплицы", DeviceId = "esp", WidgetId = "HUM", Value = TrainedCommandConstants.ReadValue, Variants = new List<string> { "какая влажность в теплице" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("какая температура влажность");
+                Check(matches.Count == 0, "ambiguous partial learned phrase selected a command");
+            }, ref passed, ref failed);
+            Case(output, "Clarification ordinal uses presented candidate order", () =>
+            {
+                var candidates = new List<MarfaClarificationCandidate> {
+                    new MarfaClarificationCandidate { WidgetId = "door1", Title = "Дверь", Page = "Теплица 1" },
+                    new MarfaClarificationCandidate { WidgetId = "door2", Title = "Дверь", Page = "Теплица 2" }
+                };
+                var selected = MarfaClarificationResolver.Resolve("вторую", candidates);
+                Check(selected != null && selected.Count == 1 && selected[0] == 1, "ordinal did not select second candidate");
+            }, ref passed, ref failed);
+            Case(output, "Humidity speech uses percent declension", () =>
+            {
+                Check(MarfaSpeechTextFormatter.FormatTemperatureForSpeech("61", "%", "Влажность") == "61 процентов",
+                    "humidity formatting differs");
+            }, ref passed, ref failed);
+            Case(output, "Emoji semantics are retained for speech", () =>
+            {
+                Check(EmojiSemanticText.Normalize("🌡").Contains("температур"), "thermometer emoji did not map to temperature");
+            }, ref passed, ref failed);
+
+            Case(output, "Negated control and smart rule never become executable actions", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP-C", "Температура огурцов", MarfaWidgetType.VALUE, "26", "Огурцы", "°C"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var direct = new MarfaCommandEngine().Parse("не открывай форточку", devices);
+                Check(direct.Action == LocalCommandAction.NOT_FOUND &&
+                    (direct.ActionItems == null || direct.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(direct.ConditionWidgetId) &&
+                    direct.Reply.Contains("отрицание"), "negated direct control was not blocked");
+                var rule = new MarfaCommandEngine().Parse(
+                    "если температура в огурцах больше 20, не открывай форточку", devices);
+                Check(rule.Action == LocalCommandAction.NOT_FOUND &&
+                    (rule.ActionItems == null || rule.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(rule.ConditionWidgetId) &&
+                    rule.Reply.Contains("отрицание"), "negated smart rule was not blocked");
+            }, ref passed, ref failed);
+            Case(output, "Negated reply cancels pending control", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("VENT-T", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("открой форточку", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "initial command did not request clarification");
+                var refusal = engine.Parse("не открывай форточку", devices);
+                Check(refusal.Action == LocalCommandAction.NOT_FOUND &&
+                    (refusal.ActionItems == null || refusal.ActionItems.Count == 0),
+                    "negative reply did not cancel pending command");
+                var laterYes = engine.Parse("да", devices);
+                Check(laterYes.Action == LocalCommandAction.NOT_FOUND &&
+                    (laterYes.ActionItems == null || laterYes.ActionItems.Count == 0),
+                    "stale clarification survived the negative reply");
+            }, ref passed, ref failed);
+            Case(output, "Compound command keeps resolved branch while clarifying another", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("vent-living", "Форточка", MarfaWidgetType.TOGGLE, "0", "Гостиная"),
+                    Widget("door-tomato", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("door-cucumber", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var engine = new MarfaCommandEngine();
+                var clarification = engine.Parse("открой форточку на вкладке Гостиная и дверь", devices);
+                Check(clarification.Action == LocalCommandAction.CLARIFY,
+                    "compound command did not retain an unresolved door branch");
+                var result = engine.Parse("помидоры", devices);
+                var ids = (result.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    ids.Contains("vent-living") && ids.Contains("door-tomato") &&
+                    !ids.Contains("door-cucumber"),
+                    "resolved vent branch was lost or wrong door was selected");
+            }, ref passed, ref failed);
+            Case(output, "Partially resolved clarification keeps remaining branch for next answer", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("door-tomato", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("door-cucumber", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-left", "Форточка", MarfaWidgetType.TOGGLE, "0", "Левая"),
+                    Widget("vent-right", "Форточка", MarfaWidgetType.TOGGLE, "0", "Правая")) };
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("открой дверь и форточку", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "compound command did not ask for clarification");
+                var second = engine.Parse("помидоры", devices);
+                Check(second.Action == LocalCommandAction.CLARIFY &&
+                    second.Reply.Contains("Левая") && second.Reply.Contains("Правая"),
+                    "second unresolved branch was not kept for the next answer");
+                var result = engine.Parse("левая", devices);
+                var ids = (result.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    ids.Contains("door-tomato") && ids.Contains("vent-left") &&
+                    !ids.Contains("door-cucumber") && !ids.Contains("vent-right"),
+                    "successive clarification did not combine the two selected branches");
+            }, ref passed, ref failed);
+            Case(output, "Stop clears remembered target and pending dialogue", () =>
+            {
+                var devices = DoorDevices();
+                var engine = new MarfaCommandEngine();
+                var opened = engine.Parse("открой дверь на вкладке Теплица 1", devices);
+                Check(opened.Action == LocalCommandAction.CONTROL, "setup command did not resolve");
+                Check(engine.DialogSnapshot() != null, "setup did not create a remembered target");
+                var stopped = engine.Parse("стоп", devices);
+                Check(stopped.Action == LocalCommandAction.STOP, "stop command was not recognized");
+                Check(engine.DialogSnapshot() == null, "stop repopulated the cleared remembered target");
+                var followUp = engine.Parse("закрой её", devices);
+                Check(followUp.Action != LocalCommandAction.CONTROL,
+                    "pronoun follow-up reused a target after stop");
+            }, ref passed, ref failed);
+            output.Insert(0, "MARFA LANGUAGE / DIALOGUE SELF-TESTS");
+            output.Add("");
+            output.Add("ИТОГО: " + passed + " успешно, " + failed + " ошибок.");
+            output.Add("MQTT: не использовался.");
+            return String.Join("\n", output);
+        }
+
+        private static IList<MarfaDevice> SensorDevices()
+        {
+            return new List<MarfaDevice> { Device("g1",
+                Widget("t1", "Температура", MarfaWidgetType.VALUE, "25", "Помидоры", "°C"),
+                Widget("t2", "Температура", MarfaWidgetType.VALUE, "26", "Огурцы", "°C"),
+                Widget("h1", "Влажность", MarfaWidgetType.VALUE, "61", "Помидоры", "%")) };
+        }
+
+        private static IList<MarfaDevice> DoorDevices()
+        {
+            return new List<MarfaDevice> { Device("d1",
+                Widget("door1", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "0", "Теплица 1"),
+                Widget("door2", "Закрыта / открыта дверь", MarfaWidgetType.TOGGLE, "0", "Теплица 2")) };
+        }
+
+        private static MarfaDevice Device(string id, params MarfaWidgetState[] widgets)
+        {
+            return new MarfaDevice { Id = id, Name = id, Online = true, Widgets = widgets.ToList() };
+        }
+
+        private static MarfaWidgetState Widget(string id, string title, MarfaWidgetType type, string value,
+            string page = "", string unit = "")
+        {
+            return new MarfaWidgetState { Id = id, Title = title, Type = type, Value = value, Page = page, Unit = unit };
+        }
+
+        private static void Case(IList<string> output, string name, Action test, ref int passed, ref int failed)
+        {
+            try { test(); passed++; output.Add("✓ " + name); }
+            catch (Exception ex) { failed++; output.Add("✗ " + name + " — " + ex.Message); }
+        }
+
+        private static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(String.IsNullOrWhiteSpace(message) ? "assertion failed" : message);
+        }
+    }
+}
