@@ -3189,14 +3189,30 @@ namespace ESP32AIControl.UWP
                 body.Children.Add(new TextBlock { Text = scenario.Enabled ? "Включён" : "Выключен" });
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal };
                 var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", Tag = scenario.Id };
-                toggle.Click += (s, e) => { _scenarioStore.SetEnabled(Convert.ToString(((Button)s).Tag), !scenario.Enabled); ShowScenarios(); };
+                toggle.Click += (s, e) =>
+                {
+                    if (!_scenarioStore.SetEnabled(Convert.ToString(((Button)s).Tag), !scenario.Enabled))
+                    {
+                        StatusText.Text = "Не удалось сохранить состояние сценария. Предыдущие данные сохранены.";
+                        return;
+                    }
+                    ShowScenarios();
+                };
                 var edit = new Button { Content = "Изменить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
                 edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag)));
                 var remove = new Button { Content = "Удалить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
                 remove.Click += async (s, e) =>
                 {
                     var dialog = new ContentDialog { Title = "Удалить сценарий?", Content = scenario.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
-                    if (await dialog.ShowAsync() == ContentDialogResult.Primary) { _scenarioStore.Delete(Convert.ToString(((Button)s).Tag)); ShowScenarios(); }
+                    if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                    {
+                        if (!_scenarioStore.Delete(Convert.ToString(((Button)s).Tag)))
+                        {
+                            StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены.";
+                            return;
+                        }
+                        ShowScenarios();
+                    }
                 };
                 buttons.Children.Add(toggle); buttons.Children.Add(edit); buttons.Children.Add(remove);
                 body.Children.Add(buttons); root.Children.Add(card);
