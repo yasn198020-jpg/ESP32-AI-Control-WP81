@@ -1373,3 +1373,12 @@
 - Проверен sensor selection filter: VALUE/STATUS, ограниченный automation-toggle, special limit-switch filter, unit bonuses и score ambiguity. По этому участку подтверждённого несовпадения не найдено.
 - Исправление fallback VENT из блока 116 уже записано; остальные проверенные фильтры не менял.
 - Это статическое сравнение исходников; тесты, компиляция, сборка и устройство не запускались.
+
+
+## 118. Explicit widget ID trim parity
+
+- В Android `explicitElementId()` trims IDs before token matching. WP10 ранее проверял исходный ID без trim, поэтому идентификатор с внешними пробелами мог не совпасть после обнаружения его нормализованной формы.
+- WP10 теперь trim IDs при сборке списка ID и при фильтрации точного кандидата/ControlScore. Сохраняется case-insensitive ID token lookup, как в Android; сами identifier comparisons downstream остаются точными там, где это ранее портировано.
+- Добавлен self-test: `включи RELAY-1` выбирает Toggle с ID `  RELAY-1  `.
+- Commits: `61596ffbde7bd8aa682d616d26f339cc3fb89c75`, `2c442ff71850f043d1e305a0bfc7c62e4bd18c0a` (fixes); `e8c465b41889ae81c9516211575fdd027ac830a1`, `53843d62bc511b66f443eb2b8808d380ccd96ba2` (tests; initial sensor-oriented test replaced by control-specific case).
+- Static code review only; tests/build/device not run. Android unchanged.
