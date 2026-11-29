@@ -227,6 +227,15 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("какая температура");
                 Check(matches.Count == 0, "ambiguous partial learned phrase selected a command");
             }, ref passed, ref failed);
+            Case(output, "Learned contained phrase specificity tie is rejected", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет домик", DeviceId = "esp", WidgetId = "LIGHT_A", Value = "1", Variants = new List<string> { "включи свет домик" } },
+                    new TrainedVoiceCommand { Phrase = "включи свет сарай", DeviceId = "esp", WidgetId = "LIGHT_B", Value = "1", Variants = new List<string> { "включи свет сарай" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("включи свет домик сарай");
+                Check(matches.Count == 0, "equal-specificity contained phrases were not rejected");
+            }, ref passed, ref failed);
             Case(output, "Clarification ordinal uses presented candidate order", () =>
             {
                 var candidates = new List<MarfaClarificationCandidate> {
