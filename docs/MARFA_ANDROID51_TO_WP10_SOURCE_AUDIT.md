@@ -539,3 +539,15 @@
 - Проверка только по исходникам; брокер, retained-сообщения и реальное поведение ESP32 не тестировались.
 
 Статус: **маршрутизация inbound/discovery и 60-секундная offline recovery сверены; в этой области конкретная функциональная потеря не подтверждена.**
+
+
+### 36. Перепроверка эталона именно app-kitkat: голосовые настройки и активный Vosk
+
+- Источник Android для этого этапа: ветка `compat/android-5.1.1-api22-vosk`, модуль `app-kitkat`, `LegacyMainActivity.kt`, `LegacyVoskSpeechEngine.kt`, `BACKGROUND_PROCESS_ARCHITECTURE.md`. Предыдущие общие сверки Android-main/marfa-core не считаются заменой проверки KitKat-варианта; здесь эталон уточнён.
+- В KitKat экран настроек содержит выбор TTS engine, rate/pitch, presets, preview, PocketSphinx threshold и tuning-диалог. Однако LegacyVoskSpeechEngine фактически использует Vosk для offline wake/command/manual capture; PocketSphinx-параметры UI являются legacy-настройками и не подтверждены как действующие параметры активного Vosk engine. Не переносить их в WP10 как функциональные настройки Vosk без подтверждения активного использования.
+- Android KitKat engine: постоянный AudioRecord 16kHz mono PCM; выбранный audio source с fallback VOICE_RECOGNITION/MIC, отдельный worker, переключение режимов WAKE_WORD/COMMAND/MANUAL, watchdog capture, встроенная/устанавливаемая offline Vosk model. WP10 использует Windows SpeechRecognizer continuous dictation и системную SpeechSynthesizer; это другая архитектура распознавания.
+- Вывод этой сверки: **полный offline Vosk engine, выбор AudioRecord source и его watchdog не портированы на WP10**. Это подтверждённое архитектурное отличие, а не исправленная ошибка. WP10 сейчас зависит от доступного системного распознавания речи и не предоставляет эквивалентного offline Vosk режима. Перенос/реализация Vosk ARM для WP10 требует отдельной инженерной работы и проверки доступности native/runtime компонентов; не утверждать parity.
+- KitKat также позволяет выбирать TTS engine; WP10 использует Windows SpeechSynthesizer/доступные системные голоса, поэтому выбор Android engine не имеет прямого аналога.
+- Проверка исходников; сборка WP10 ARM и speech-device test не выполнялись.
+
+Статус: **эталон аудита переключён/уточнён на app-kitkat; выявлено и зафиксировано существенное различие: KitKat Vosk offline capture/watchdog/audio-source против WP10 системного диктования.**
