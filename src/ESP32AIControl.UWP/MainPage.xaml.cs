@@ -2411,8 +2411,8 @@ namespace ESP32AIControl.UWP
 
             root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
             var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
-            var rate = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechRate)) };
-            var pitch = new Slider { Minimum = 0.75, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.25, _marfaSpeechPitch)) };
+            var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
+            var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
             Action<string, string, double, double> addPreset = (id, label, rateValue, pitchValue) =>
             {
                 var button = new Button { Content = label, Tag = id, Margin = new Thickness(0, 0, 6, 0) };
