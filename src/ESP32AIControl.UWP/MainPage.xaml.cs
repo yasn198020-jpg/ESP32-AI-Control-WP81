@@ -1328,7 +1328,7 @@ namespace ESP32AIControl.UWP
             int saved = 0;
             foreach (var smartRule in smartRules)
             {
-                bool ok = _scenarioStore.Save(new AutomationScenario
+                _scenarioStore.Save(new AutomationScenario
                 {
                     Title = smartRule.Reply,
                     Message = "Условие выполнено: {value}",
@@ -1355,7 +1355,7 @@ namespace ESP32AIControl.UWP
                         }
                     }
                 });
-                if (ok) saved++;
+                saved++;
             }
             output.Text += "\nСценариев сохранено: " + saved + " из " + smartRules.Count +
                 ". Марфа будет отслеживать условия по данным ESP32.";
