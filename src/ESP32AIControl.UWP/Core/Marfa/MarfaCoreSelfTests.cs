@@ -324,6 +324,77 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     Check(actual.SequenceEqual(item.Value), "split mismatch for «" + item.Key + "»: " + String.Join(" | ", actual));
                 }
             }, ref passed, ref failed);
+            Case(output, "Android parity: two explicit contexts resolve as two controls", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-t", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры")) };
+                var result = new MarfaCommandEngine().Parse("Открой дверь огурцов и помидоров", devices);
+                var ids = result.ActionItems.Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL && ids.Count == 2 &&
+                    ids.Contains("door-c") && ids.Contains("door-t") &&
+                    result.SubResults.Count == 2,
+                    "two explicit contexts were not returned as two ordinary controls");
+            }, ref passed, ref failed);
+            Case(output, "Android parity: two objects share one trailing context", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-t", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры")) };
+                var result = new MarfaCommandEngine().Parse("Открой дверь и форточку огурцов", devices);
+                var ids = result.ActionItems.Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    ids.Contains("door-c") && ids.Contains("vent-c") && ids.Count == 2,
+                    "trailing context was not shared by both objects");
+            }, ref passed, ref failed);
+            Case(output, "Android parity: separate object contexts stay separate", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-t", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры")) };
+                var result = new MarfaCommandEngine().Parse("Открой дверь огурцов и форточку помидоров", devices);
+                var ids = result.ActionItems.Select(x => x.WidgetId).ToList();
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    ids.Contains("door-c") && ids.Contains("vent-t") && ids.Count == 2,
+                    "separate contexts leaked between objects");
+            }, ref passed, ref failed);
+            Case(output, "Android parity: different verbs preserve each action value", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "Открой дверь и форточку огурцов, закрой дверь помидоров", devices);
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    result.ActionItems.Count == 3 &&
+                    result.ActionItems.Any(x => x.WidgetId == "door-c" && x.Value == "1") &&
+                    result.ActionItems.Any(x => x.WidgetId == "vent-c" && x.Value == "1") &&
+                    result.ActionItems.Any(x => x.WidgetId == "door-t" && x.Value == "0"),
+                    "different verbs or their values were lost while aggregating branches");
+            }, ref passed, ref failed);
+            Case(output, "Android parity: a new multi-command cannot inherit an old pending branch", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("door-c", "Дверь", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("door-t", "Дверь", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("vent-c", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы"),
+                    Widget("vent-t", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры")) };
+                var engine = new MarfaCommandEngine();
+                Check(engine.Parse("Открой дверь", devices).Action == LocalCommandAction.CLARIFY,
+                    "setup did not create an old pending clarification");
+                var first = engine.Parse("Закрой дверь огурцов и помидор", devices);
+                var ids = first.SubResults.Select(x => x.WidgetId).ToList();
+                Check(first.Action == LocalCommandAction.CONTROL &&
+                    ids.SequenceEqual(new[] { "door-c", "door-t" }),
+                    "new multi-command was captured by the previous pending branch");
+            }, ref passed, ref failed);
             Case(output, "Learned variant returns all actions for one phrase", () =>
             {
                 var commands = new List<TrainedVoiceCommand> {
