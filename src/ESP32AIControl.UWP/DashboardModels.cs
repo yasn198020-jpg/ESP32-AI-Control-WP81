@@ -1377,6 +1377,37 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        // Match Android ScenarioEngine.primeFromStoredValues() after a newly
+        // created Marfa rule: the current sensor snapshot is a baseline, not a
+        // fresh FALSE->TRUE edge that should execute the rule immediately.
+        public void PrimeScenarioFromDevices(string scenarioId, IEnumerable<DeviceModel> devices)
+        {
+            if (String.IsNullOrWhiteSpace(scenarioId)) return;
+            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var device in devices ?? Enumerable.Empty<DeviceModel>())
+            {
+                foreach (var widget in device.Widgets ?? new ObservableCollection<WidgetModel>())
+                {
+                    if (widget == null || String.IsNullOrWhiteSpace(widget.Id)) continue;
+                    double number;
+                    if (Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any,
+                        CultureInfo.InvariantCulture, out number))
+                        values[widget.Id] = number;
+                }
+            }
+
+            lock (_gate)
+            {
+                var scenario = _items.FirstOrDefault(x =>
+                    String.Equals(x.Id, scenarioId, StringComparison.Ordinal));
+                if (scenario == null) return;
+                _edges[scenarioId] = EvaluateConditions(scenario.Conditions, values) == true;
+                _durationStartedAt.Remove(scenarioId);
+                _durationFired.Remove(scenarioId);
+                if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
+            }
+        }
+
         public bool Delete(string id)
         {
             lock (_gate)
