@@ -1167,7 +1167,7 @@ namespace ESP32AIControl.UWP
             if (parsed.DelayMs > 0)
             {
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                int queued = 0;
+                var delayedItems = new List<DelayedDeviceCommand>();
                 foreach (var action in parsed.ActionItems)
                 {
                     var target = _dashboardSnapshot.Devices.First(x => x.Id == action.DeviceId);
@@ -1175,7 +1175,7 @@ namespace ESP32AIControl.UWP
                     bool isPrerequisite = parsed.ScenarioPlan != null &&
                         parsed.ScenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
                             x.WidgetId == action.WidgetId && x.Value == action.Value);
-                    _delayedCommandStore.Add(new DelayedDeviceCommand
+                    delayedItems.Add(new DelayedDeviceCommand
                     {
                         Id = Guid.NewGuid().ToString("N"),
                         DeviceId = action.DeviceId,
@@ -1190,11 +1190,12 @@ namespace ESP32AIControl.UWP
                             ? JsonConvert.SerializeObject(parsed.ScenarioPlan.Prerequisites)
                             : null
                     });
-                    queued++;
                 }
-                if (queued > 0)
-                    output.Text += "\nВ очередь поставлено: " + queued + " из " + parsed.ActionItems.Count +
+                if (_delayedCommandStore.AddRange(delayedItems))
+                    output.Text += "\nВ очередь поставлено: " + delayedItems.Count + " из " + parsed.ActionItems.Count +
                         ". Выполнение: " + DateTimeOffset.FromUnixTimeMilliseconds(now + parsed.DelayMs).ToLocalTime().ToString("g") + ".";
+                else
+                    output.Text += "\nНе удалось сохранить отложенную команду. Очередь не изменена.";
                 return;
             }
 
@@ -1952,12 +1953,17 @@ namespace ESP32AIControl.UWP
                 var device = devices.First(x => x.Id == deviceId);
                 var widget = device.Widgets.First(x => x.Id == widgetId);
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                _delayedCommandStore.Add(new DelayedDeviceCommand {
+                bool saved = _delayedCommandStore.Add(new DelayedDeviceCommand {
                     Id = Guid.NewGuid().ToString("N"), DeviceId = deviceId,
                     DeviceName = device.Name, WidgetId = widgetId, WidgetName = widget.Title,
                     Value = valueBox.Text.Trim(), CreatedAtUnixMs = now,
                     ExecuteAtUnixMs = now + (long)minutes * 60L * 1000L
                 });
+                if (!saved)
+                {
+                    info.Text = "Не удалось сохранить команду. Проверьте доступность локального хранилища; очередь не изменена.";
+                    return;
+                }
                 valueBox.Text = "";
                 info.Text = "Команда сохранена. Она будет отправлена в назначенное время, когда приложение активно и MQTT подключён.";
                 RefreshPendingCommandList(listPanel);
