@@ -1508,3 +1508,40 @@
 - Порядок приоритетов совпадает: OR → AND → equality → comparison → addition/subtraction → multiplication/division; функции нормализуются к нижнему регистру; идентификаторы переменных и их lookup остаются точными, как в Android. Форматирование чисел уже отдельно выровнено в блоках 112–113.
 - C# парсер компактнее и использует императивную реализацию, но в проверенных ветках не выявлено подтверждённого семантического расхождения. Отличие Android ThreeTen LocalDateTime от WP10 DateTime.Now — платформенный источник локального времени.
 - Код не менялся. Сверка исходников; self-tests, компиляция, ARM build, MQTT и Lumia не запускались.
+
+
+## 134. DialogContext: заголовок последней цели с задержкой
+
+- Сверены Android `DialogContext.remember()` и WP10 `DialogContext.Remember()`: обновление последнего intent/target, ветки CONTROL/READ_VALUE/SMART_RULE/CLARIFY, накопление последних ходов, pending text, snapshot и очистка.
+- Найдено расхождение в извлечении `LastTargetTitle`: Android сначала выбирает текст после `: `, а если разделителя нет — использует всю строку; затем в обоих случаях отрезает суффикс ` через `. WP10 раньше выполнял это второе действие только при наличии `: `, поэтому в ответе без двоеточия задержка попадала в название цели.
+- Исправлено в WP10: промежуточный `targetText` выбирается с Android fallback, после чего суффикс задержки удаляется безусловно. Добавлен self-test для ответа `свет через пять минут` без маркера `: `.
+- Commit реализации: `e41c0491f8864cfc24d2e2b3914b0d9e671b7e95`; тест: `3a7d4a15ee567c7833a48ea26a7089c3edcb872c`. Остальные ветки DialogContext в сравнении совпали; различия null-safety и ограничение maxTurns в C# — защитные платформенные детали.
+
+## 135. IoTManagerJsonImporter: импорт JSON + scenario=>
+
+- Сверены Android `IoTManagerJsonImporter.parse()` и WP10 `IoTManagerJsonImporter.Parse()`: поиск маркера, разделение JSON/DSL, разбор корневого объекта и массива config, извлечение непустых ID, distinct с учётом регистра, title из имени файла и ConfigCount.
+- Семантика валидного экспорта совпадает. WP10 дополнительно снимает BOM перед JSON, поддерживает null filename/raw и предоставляет нормализацию CRLF/LF и сравнение исходников сценария; эти добавления не меняют извлечение данных Android-формата.
+- Регрессионные проверки импортера уже присутствуют в `MarfaScenarioSelfTests`: BOM, дубли ID, различие регистра, title/count и нормализация line endings. Новый код не требовался.
+
+## 136. Хранилище StoredDeviceScenario
+
+- Сопоставлены Android `DeviceScenarioStore` и WP10 `StoredDeviceScenarioStore`: поля JSON, ID/title/source/sensorIds/enabled, revision, save/update, enable/disable, delete, чтение и поведение при повреждённых данных.
+- WP10 использует адаптер LocalFolder JSON вместо Android SharedPreferences; добавлены временный файл, backup, восстановление backup и миграция старого LocalSettings key. Это платформенная замена хранения, а не изменение модели сценария.
+- Android при ошибке чтения возвращает пустой список и последующая запись может заменить повреждённое содержимое. WP10 помечает загрузку неуспешной и запрещает записи, пока данные не восстановлены: намеренная защита пользовательских сценариев.
+- Дополнительное отклонение: WP10 отклоняет пустое название и дубликат source, Android Store сам по себе сохраняет такие записи. Это ограничение/защита UWP-редактора; существующие записи читаются без потери полей. Код не менялся в этом блоке.
+
+## 137. Монитор отклонений сценария: boolean wire value
+
+- Сверены Android `DeviceScenarioManager.onDevicesUpdated()` / `IoTValue.asComparableText()` и WP10 `StoredScenarioMonitor.OnDevicesUpdated()` / `ComparableText()`: вычисление условий и action expression, формирование expected/actual, ключ отклонения, grace period 4 секунды, повтор уведомления через 10 минут, очистка исчезнувших отклонений.
+- Найдено расхождение: Android преобразует BooleanValue в `1`/`0`, то есть в представление ESP32 widget value; WP10 преобразовывал его в `true`/`false`. Поэтому фактическое значение `1` могло ошибочно отмечаться как отклонение от ожидаемого boolean true.
+- Исправлено: WP10 теперь использует `1`/`0`. Добавлены self-tests для обоих значений. WP10 дополнительно требует уникальный и online inventory для всех ссылок сценария перед оценкой; Android проверяет найденные sensorIds без online gate. Это более консервативное поведение UWP при недоступных устройствах, отмечено как адаптационное отличие.
+- Commits: fix `60f7c55ef4217dbfabc5932e1b9c29aa2bd4a5cd`; regression test `bfaa9e96d53c49b1df6b6e2799dba5296542be05`.
+
+## 138. Сценарная фильтрация кандидатов и раздельное планирование
+
+- Сверены Android `DeviceScenarioManager.refineControlCandidateIds()` и WP10 `StoredScenarioAdvisor.RefineControlCandidatesBeforeClarification()` / `FindEquality()`: роли action target, condition/state node, внешний controller, удаление actuator-кандидата по условию правила и fallback к исходному shortlist, если безопасно сузить его нельзя.
+- Найдено расхождение регистра ID: Android строит множества и сравнивает ID точно (case-sensitive), WP10 использовал `OrdinalIgnoreCase` для actionTargets/conditionIds/stateIds/controllableIds/shortlist/removed и `Same()`. Это могло объединить разные IoTManager ID вроде `TEMP` и `temp`.
+- Исправлено в WP10: все множества и сравнение `Same()` в StoredScenarioAdvisor теперь используют ordinal case-sensitive семантику. Добавлен self-test, подтверждающий, что `TEMP` и `temp` различаются.
+- Отдельно сопоставлен multi-target wrapper: Android строит отдельный planner plan для каждого выбранного actionItem и объединяет actions/prerequisites; WP10 `IoTScenarioCommandPlanner.Plan()` планирует каждый baseAction отдельно и объединяет результат. Порядок и сохранение выбранных целей совпадают.
+- Commits: fix `268df47cdd2390ee151da79a154c106da96218f1`, test-access `c9e1e27013a30f70a2bc8ac986c6fc43f3bc7c69`, regression test `f35243b1f907d92066eccff0e1dd935a851c3ba1`.
+- Статус блоков 134–138: source-level comparison и статические проверки; self-tests не запускались, компиляция/ARM build/MQTT/Lumia не выполнялись. Android reference не изменялся.
