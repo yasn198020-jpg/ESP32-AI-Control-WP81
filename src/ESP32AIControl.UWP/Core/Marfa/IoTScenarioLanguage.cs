@@ -31,7 +31,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         public IList<IoTStatement> Statements { get; set; }
         public IList<string> Errors { get; set; }
         public ISet<string> ReferencedIdentifiers { get; set; }
-        public IoTScenarioParseResult() { Statements=new List<IoTStatement>(); Errors=new List<string>(); ReferencedIdentifiers=new HashSet<string>(StringComparer.OrdinalIgnoreCase); }
+        public IoTScenarioParseResult() { Statements=new List<IoTStatement>(); Errors=new List<string>(); ReferencedIdentifiers=new HashSet<string>(StringComparer.Ordinal); }
     }
     public sealed class DeviceScenarioCondition { public IoTExpr Expression {get;set;} public string Rendered {get;set;} public ISet<string> Identifiers {get;set;} }
     public sealed class DeviceScenarioAction { public string TargetId {get;set;} public string Operator {get;set;} public IoTExpr Expression {get;set;} public string Rendered {get;set;} }
@@ -39,7 +39,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
     public sealed class DeviceScenarioModel
     {
         public IList<DeviceScenarioRule> Rules {get;set;} = new List<DeviceScenarioRule>();
-        public ISet<string> Identifiers {get;set;} = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public ISet<string> Identifiers {get;set;} = new HashSet<string>(StringComparer.Ordinal);
         public IList<string> ParserErrors {get;set;} = new List<string>();
         public IList<IoTStatement> Statements {get;set;} = new List<IoTStatement>();
         public bool Valid { get { return ParserErrors.Count==0 && Rules.Count>0; } }
@@ -129,9 +129,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
     {
         public static DeviceScenarioModel Analyze(IoTScenarioParseResult parsed)
         {
-            var model=new DeviceScenarioModel{Identifiers=new HashSet<string>(parsed.ReferencedIdentifiers,StringComparer.OrdinalIgnoreCase),ParserErrors=parsed.Errors,Statements=parsed.Statements};
+            var model=new DeviceScenarioModel{Identifiers=new HashSet<string>(parsed.ReferencedIdentifiers,StringComparer.Ordinal),ParserErrors=parsed.Errors,Statements=parsed.Statements};
             Action<IoTExpr,IList<IoTStatement.Assignment>> emit=(condition,assignments)=>{
-                if(assignments.Count==0)return;var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);CollectExpr(condition,ids);
+                if(assignments.Count==0)return;var ids=new HashSet<string>(StringComparer.Ordinal);CollectExpr(condition,ids);
                 var rule=new DeviceScenarioRule{Index=model.Rules.Count,Condition=new DeviceScenarioCondition{Expression=condition,Rendered=Render(condition),Identifiers=ids},Actions=new List<DeviceScenarioAction>()};
                 foreach(var a in assignments)rule.Actions.Add(new DeviceScenarioAction{TargetId=a.Target,Operator=a.Operator,Expression=a.Expression,Rendered=a.Target+" "+a.Operator+" "+Render(a.Expression)});
                 model.Rules.Add(rule);
@@ -196,7 +196,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
     {
         public IDictionary<string,string> Variables {get;set;}
         public IDictionary<string,Func<IList<IoTValue>,IoTValue>> Functions {get;set;}
-        public IoTScenarioEvaluationContext(){Variables=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);Functions=new Dictionary<string,Func<IList<IoTValue>,IoTValue>>(StringComparer.OrdinalIgnoreCase);}
+        public IoTScenarioEvaluationContext(){Variables=new Dictionary<string,string>(StringComparer.Ordinal);Functions=new Dictionary<string,Func<IList<IoTValue>,IoTValue>>(StringComparer.Ordinal);}
     }
     public static class IoTScenarioEvaluator
     {
