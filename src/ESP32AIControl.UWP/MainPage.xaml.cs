@@ -1229,8 +1229,9 @@ namespace ESP32AIControl.UWP
                 bool accepted = _marfaConfirmationIsSmartRule
                     ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
                         @"^\s*(?:да|сохрани|сохранить|подтверждаю|верно|правильно|согласен|согласна)[.!?\s]*$")
-                    : System.Text.RegularExpressions.Regex.IsMatch(confirmation,
-                        @"^\s*(?:да|давай|выполняй|выполни|подтверждаю|верно|точно|сделай|согласен|согласна)[.!?\s]*$");
+                    : (System.Text.RegularExpressions.Regex.IsMatch(confirmation,
+                        @"^\s*(?:да|давай|выполняй|выполни|подтверждаю|верно|точно|сделай|согласен|согласна)[.!?\s]*$") ||
+                        confirmation.Contains("давай"));
                 if (rejected) answer = false;
                 else if (accepted) answer = true;
                 if (answer.HasValue)
