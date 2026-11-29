@@ -41,6 +41,9 @@ namespace ESP32AIControl.UWP
         private SpeechSynthesizer _marfaSynthesizer;
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
+        // Latch speech that began before the 10/15-second follow-up deadline,
+        // even if the recognizer returns its final phrase after that deadline.
+        private int _marfaWakeCaptureStarted;
         private bool _marfaProcessing;
         private bool _marfaFollowUpPending;
         private bool _marfaSpeaking;
@@ -896,6 +899,16 @@ namespace ESP32AIControl.UWP
             }
 
             recognizer.ContinuousRecognitionSession.AutoStopSilenceTimeout = TimeSpan.FromMinutes(1);
+            recognizer.StateChanged += (sender, args) =>
+            {
+                // Android cancels its command timeout in onBeginningOfSpeech.
+                // UWP delivers the final dictation result only after processing,
+                // so remember that speech started while the follow-up window
+                // was still open.
+                if (args.State == SpeechRecognizerState.SpeechDetected &&
+                    DateTimeOffset.UtcNow <= _marfaWakeUntil)
+                    System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 1);
+            };
             recognizer.ContinuousRecognitionSession.ResultGenerated += async (sender, args) =>
             {
                 if (_marfaSpeaking) return;
@@ -946,6 +959,7 @@ namespace ESP32AIControl.UWP
 
             _marfaRecognizer = recognizer;
             _marfaWakeUntil = DateTimeOffset.MinValue;
+            System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             try
             {
                 await recognizer.ContinuousRecognitionSession.StartAsync();
@@ -965,6 +979,7 @@ namespace ESP32AIControl.UWP
             var recognizer = _marfaRecognizer;
             _marfaRecognizer = null;
             _marfaWakeUntil = DateTimeOffset.MinValue;
+            System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             _marfaSpeechPaused = false;
             if (recognizer != null)
             {
@@ -1038,6 +1053,7 @@ namespace ESP32AIControl.UWP
                     // "Слушаю" utterance has finished. Start the UWP follow-up
                     // window at the same point, not before TTS playback.
                     _marfaWakeUntil = DateTimeOffset.MinValue;
+                    System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
                     output.Text = "Распознано: «" + phrase + "». Марфа слушает команду.";
                     await SpeakMarfaAsync("Слушаю");
                     if (!_isSuspended && _marfaRecognizer != null)
@@ -1045,8 +1061,11 @@ namespace ESP32AIControl.UWP
                     return;
                 }
             }
-            else if (DateTimeOffset.UtcNow <= _marfaWakeUntil)
+            else if (DateTimeOffset.UtcNow <= _marfaWakeUntil ||
+                System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0) == 1)
             {
+                // Accept a phrase whose speech began inside the follow-up
+                // window even when final recognition completed after its deadline.
                 command = normalized;
             }
             else
@@ -1075,6 +1094,7 @@ namespace ESP32AIControl.UWP
                     await SpeakMarfaAsync(spokenReply);
                 // Android starts its follow-up capture after TTS completes.
                 // Do not spend the 15-second clarification window speaking.
+                System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
                 _marfaWakeUntil = openFollowUpWindow && !_isSuspended && _marfaRecognizer != null
                     ? DateTimeOffset.UtcNow.AddSeconds(15)
                     : DateTimeOffset.MinValue;
@@ -1646,6 +1666,7 @@ namespace ESP32AIControl.UWP
                 return false;
 
             _marfaWakeUntil = DateTimeOffset.MinValue;
+            System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             _marfaFollowUpPending = false;
             ClearPendingMarfaSmartRule();
             _marfaCommandEngine.ClearDialogContext();
