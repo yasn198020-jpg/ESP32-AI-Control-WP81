@@ -1475,8 +1475,14 @@ namespace ESP32AIControl.UWP
 
             if (parsed.Action == LocalCommandAction.CONTROL && parsed.ActionItems != null && parsed.ActionItems.Count > 0)
             {
+                // Keep the user's original targets separately from the expanded
+                // prerequisite plan. A delayed command must be replanned at dispatch.
+                var requestedActions = parsed.ActionItems.Select(action => new LocalCommandActionItem
+                {
+                    DeviceId = action.DeviceId, WidgetId = action.WidgetId, Value = action.Value
+                }).ToList();
                 var scenarioPlan = IoTScenarioCommandPlanner.Plan(
-                    parsed.ActionItems,
+                    requestedActions,
                     BuildMarfaDeviceSnapshot(),
                     _marfaScenarioStore.GetAll());
                 parsed.ScenarioPlan = scenarioPlan;
@@ -1605,7 +1611,11 @@ namespace ESP32AIControl.UWP
                         ScenarioPrerequisitesJson = !isPrerequisite && parsed.ScenarioPlan != null &&
                             parsed.ScenarioPlan.Prerequisites != null && parsed.ScenarioPlan.Prerequisites.Count > 0
                             ? JsonConvert.SerializeObject(parsed.ScenarioPlan.Prerequisites)
-                            : null
+                            : null,
+                        ScenarioRequestedActionsJson = JsonConvert.SerializeObject(
+                            parsed.ScenarioPlan == null ? parsed.ActionItems : requestedActions),
+                        ScenarioPlannedActionsJson = JsonConvert.SerializeObject(
+                            parsed.ScenarioPlan == null ? parsed.ActionItems : parsed.ScenarioPlan.Actions)
                     });
                 }
                 if (_delayedCommandStore.AddRange(delayedItems))
@@ -2567,6 +2577,129 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private static bool SameDelayedAction(LocalCommandActionItem left, LocalCommandActionItem right)
+        {
+            return left != null && right != null &&
+                String.Equals(left.DeviceId ?? "", right.DeviceId ?? "", StringComparison.OrdinalIgnoreCase) &&
+                String.Equals(left.WidgetId ?? "", right.WidgetId ?? "", StringComparison.OrdinalIgnoreCase) &&
+                ValuesEquivalent(left.Value, right.Value);
+        }
+
+        private bool IsDelayedActionSatisfied(LocalCommandActionItem action, IList<MarfaDevice> devices)
+        {
+            if (action == null) return false;
+            var matches = (devices ?? new List<MarfaDevice>())
+                .Where(device => String.Equals(device.Id, action.DeviceId, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(device => (device.Widgets ?? new List<MarfaWidgetState>())
+                    .Where(widget => String.Equals(widget.Id, action.WidgetId, StringComparison.OrdinalIgnoreCase))
+                    .Select(widget => new { Device = device, Widget = widget }))
+                .ToList();
+            return matches.Count == 1 && matches[0].Device.Online &&
+                ValuesEquivalent(matches[0].Widget.Value, action.Value);
+        }
+
+        private bool ValidateDelayedScenarioPlan(
+            DelayedDeviceCommand command,
+            out bool waitingForPriorAction,
+            out string reason)
+        {
+            waitingForPriorAction = false;
+            reason = "";
+            if (command == null) { reason = "строка очереди отсутствует"; return false; }
+
+            // Legacy rows without a plan manifest can still run when they have no
+            // scenario dependency snapshot. Old dependency-bearing rows cannot be
+            // safely re-planned because their original requested target is unknown.
+            if (String.IsNullOrWhiteSpace(command.ScenarioRequestedActionsJson) ||
+                String.IsNullOrWhiteSpace(command.ScenarioPlannedActionsJson))
+            {
+                if (!String.IsNullOrWhiteSpace(command.ScenarioPrerequisitesJson))
+                {
+                    reason = "у старой команды отсутствует исходный план сценария";
+                    return false;
+                }
+                return true;
+            }
+
+            IList<LocalCommandActionItem> requested;
+            IList<LocalCommandActionItem> originalPlan;
+            try
+            {
+                requested = JsonConvert.DeserializeObject<List<LocalCommandActionItem>>(
+                    command.ScenarioRequestedActionsJson);
+                originalPlan = JsonConvert.DeserializeObject<List<LocalCommandActionItem>>(
+                    command.ScenarioPlannedActionsJson);
+            }
+            catch (Exception ex)
+            {
+                reason = "не удалось прочитать сохранённый план: " + ex.Message;
+                return false;
+            }
+            if (requested == null || requested.Count == 0 || originalPlan == null || originalPlan.Count == 0)
+            {
+                reason = "сохранённый план пуст или повреждён";
+                return false;
+            }
+
+            var liveDevices = BuildMarfaDeviceSnapshot();
+            var replanned = IoTScenarioCommandPlanner.Plan(requested, liveDevices, _marfaScenarioStore.GetAll());
+            if (!String.IsNullOrWhiteSpace(replanned.BlockedReason))
+            {
+                reason = "текущая конфигурация сценариев блокирует команду: " + replanned.BlockedReason;
+                return false;
+            }
+            var required = (replanned.Actions ?? new List<LocalCommandActionItem>()).ToList();
+            var original = originalPlan.ToList();
+            var groupRows = _delayedCommandStore.GetAll().Where(item =>
+                String.IsNullOrWhiteSpace(command.CommandGroupId)
+                    ? String.Equals(item.Id, command.Id, StringComparison.Ordinal)
+                    : String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
+            var queued = groupRows.Select(item => new LocalCommandActionItem
+            {
+                DeviceId = item.DeviceId, WidgetId = item.WidgetId, Value = item.Value
+            }).ToList();
+
+            // A changed scenario may introduce a prerequisite that was never
+            // approved/scheduled by the user. Never synthesize and send it.
+            foreach (var action in required)
+            {
+                if (!original.Any(old => SameDelayedAction(old, action)))
+                {
+                    reason = "новый план требует дополнительное действие " +
+                        action.DeviceId + "/" + action.WidgetId + "=" + action.Value;
+                    return false;
+                }
+            }
+
+            // Conversely, an obsolete queued action must not be sent just because
+            // it was present in the old snapshot.
+            foreach (var action in queued)
+            {
+                if (!required.Any(now => SameDelayedAction(now, action)))
+                {
+                    reason = "сохранённая часть очереди больше не входит в актуальный план: " +
+                        action.DeviceId + "/" + action.WidgetId + "=" + action.Value;
+                    return false;
+                }
+            }
+
+            foreach (var action in required)
+            {
+                if (queued.Any(item => SameDelayedAction(item, action))) continue;
+                if (IsDelayedActionSatisfied(action, liveDevices)) continue;
+
+                // This may be a prerequisite dispatched in the previous timer
+                // tick whose MQTT ack arrived before telemetry changed. Give live
+                // state the same bounded confirmation window; never send the
+                // dependent action while this state remains unknown.
+                waitingForPriorAction = true;
+                reason = "ожидается подтверждение ранее отправленной части " +
+                    action.DeviceId + "/" + action.WidgetId + "=" + action.Value;
+                return false;
+            }
+            return true;
+        }
+
         private async void DelayedCommandTimer_Tick(object sender, object e)
         {
             if (_delayedCommandTickRunning) return;
@@ -2600,6 +2733,24 @@ namespace ESP32AIControl.UWP
                     if (targetDevice == null || !targetDevice.Online) continue;
                     var targetWidget = targetDevice.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
                     if (targetWidget == null) continue;
+
+                    // Android rebuilds the delayed execution plan from current devices and
+                    // scenario definitions. Do the same before each remaining group action.
+                    // Already-dispatched prerequisites are accepted only when live telemetry
+                    // confirms them; missing/new/obsolete queue rows are never guessed.
+                    bool waitingForPriorAction;
+                    string replanReason;
+                    if (!ValidateDelayedScenarioPlan(command, out waitingForPriorAction, out replanReason))
+                    {
+                        long overdueMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - command.ExecuteAtUnixMs;
+                        if (waitingForPriorAction && overdueMs <= 30000) continue;
+                        BlockDelayedCommandGroupInSession(command);
+                        StatusText.Text = "Отложенная команда остановлена: " + replanReason +
+                            ". Группа заблокирована для проверки, автоматическая отправка оставшихся частей запрещена.";
+                        MarfaCoreDiagnostics.Log("MARFA delayed scenario replan blocked group=" +
+                            (command.CommandGroupId ?? command.Id) + " reason=" + replanReason);
+                        break;
+                    }
 
                     // A delayed logical action must not run merely because its timer expired.
                     // Wait until live ESP32 telemetry confirms every scenario prerequisite.
