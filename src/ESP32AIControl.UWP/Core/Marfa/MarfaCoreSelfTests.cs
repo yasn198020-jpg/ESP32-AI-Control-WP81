@@ -510,6 +510,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
             Case(output, "Emoji semantics are retained for speech", () =>
             {
                 Check(EmojiSemanticText.Normalize("🌡").Contains("температур"), "thermometer emoji did not map to temperature");
+                Check(EmojiSemanticText.Normalize("❤️").Contains("сердце"), "unlisted heart emoji lost its Unicode meaning");
+                Check(EmojiSemanticText.Normalize("🐶").Contains("собака"), "unlisted dog emoji lost its Unicode meaning");
+                Check(EmojiSemanticText.ForSpeech("❤️ 🐶").Contains("сердце") &&
+                    EmojiSemanticText.ForSpeech("❤️ 🐶").Contains("собака"),
+                    "speech fallback did not translate known Unicode emoji");
+                Check(EmojiSemanticText.Normalize("🫠") == "эмодзи",
+                    "unknown/new Unicode emoji must retain the generic fallback");
             }, ref passed, ref failed);
 
             Case(output, "Negated control and smart rule never become executable actions", () =>
