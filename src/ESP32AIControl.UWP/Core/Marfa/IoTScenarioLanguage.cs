@@ -228,21 +228,48 @@ namespace ESP32AIControl.UWP.Core.Marfa
         }
         private static string NumberText(double value)
         {
-            string text = value.ToString("R", CultureInfo.InvariantCulture);
-            if (Double.IsNaN(value) || Double.IsInfinity(value)) return text;
-            int exponentIndex = text.IndexOf('E');
-            if (exponentIndex < 0) exponentIndex = text.IndexOf('e');
-            if (exponentIndex < 0) return text.IndexOf('.') >= 0 ? text : text + ".0";
+            if (Double.IsNaN(value) || Double.IsInfinity(value)) return value.ToString(CultureInfo.InvariantCulture);
+            bool negative = value < 0 || (value == 0 && BitConverter.DoubleToInt64Bits(value) < 0);
+            double absolute = Math.Abs(value);
+            if (absolute == 0) return negative ? "-0.0" : "0.0";
 
-            string mantissa = text.Substring(0, exponentIndex);
-            if (mantissa.IndexOf('.') < 0) mantissa += ".0";
-            string exponentText = text.Substring(exponentIndex + 1);
-            int exponent;
-            if (Int32.TryParse(exponentText, NumberStyles.Integer, CultureInfo.InvariantCulture, out exponent))
-                exponentText = exponent.ToString(CultureInfo.InvariantCulture);
-            else
-                exponentText = exponentText.TrimStart('+');
-            return mantissa + "E" + exponentText;
+            string raw = absolute.ToString("R", CultureInfo.InvariantCulture);
+            int exponentPart = 0;
+            int exponentIndex = raw.IndexOf('E');
+            if (exponentIndex < 0) exponentIndex = raw.IndexOf('e');
+            if (exponentIndex >= 0)
+            {
+                Int32.TryParse(raw.Substring(exponentIndex + 1), NumberStyles.Integer,
+                    CultureInfo.InvariantCulture, out exponentPart);
+                raw = raw.Substring(0, exponentIndex);
+            }
+
+            int decimalIndex = raw.IndexOf('.');
+            if (decimalIndex < 0) decimalIndex = raw.Length;
+            string digits = raw.Replace(".", "");
+            int leadingZeros = 0;
+            while (leadingZeros < digits.Length && digits[leadingZeros] == '0') leadingZeros++;
+            digits = digits.Substring(leadingZeros);
+            int decimalPosition = decimalIndex - leadingZeros + exponentPart;
+            string sign = negative ? "-" : "";
+
+            // Kotlin/JVM Double.toString uses scientific notation at >= 1e7
+            // and below 1e-3. Keep the shortest round-trip digits from .NET "R".
+            if (absolute >= 1.0e7 || absolute < 1.0e-3)
+            {
+                string significant = digits.TrimEnd('0');
+                if (significant.Length == 0) significant = "0";
+                string mantissa = significant.Substring(0, 1) + "." +
+                    (significant.Length > 1 ? significant.Substring(1) : "0");
+                int exponent = decimalPosition - 1;
+                return sign + mantissa + "E" + exponent.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (decimalPosition <= 0)
+                return sign + "0." + new string('0', -decimalPosition) + digits;
+            if (decimalPosition >= digits.Length)
+                return sign + digits + new string('0', decimalPosition - digits.Length) + ".0";
+            return sign + digits.Insert(decimalPosition, ".");
         }
         private static IoTValue Builtin(string name){DateTime n=DateTime.Now;switch((name??"").ToLowerInvariant()){case "gethours":return new IoTValue.Number(n.Hour);case "getminutes":return new IoTValue.Number(n.Minute);case "getseconds":return new IoTValue.Number(n.Second);case "getmonth":return new IoTValue.Number(n.Month);case "getday":return new IoTValue.Number(n.Day);case "gethhmm":return new IoTValue.Number(n.Hour*100+n.Minute);case "gethhmmss":return new IoTValue.Number(n.Hour*10000+n.Minute*100+n.Second);default:return new IoTValue.Unknown();}}
     }
