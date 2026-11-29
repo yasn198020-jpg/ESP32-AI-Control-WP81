@@ -1372,7 +1372,7 @@ namespace ESP32AIControl.UWP
                 _edges.Remove(scenario.Id);
                 _durationStartedAt.Remove(scenario.Id);
                 _durationFired.Remove(scenario.Id);
-                PersistEdgesLocked();
+                if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
                 return true;
             }
         }
@@ -1391,7 +1391,7 @@ namespace ESP32AIControl.UWP
                 _edges.Remove(id);
                 _durationStartedAt.Remove(id);
                 _durationFired.Remove(id);
-                PersistEdgesLocked();
+                if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
                 return true;
             }
         }
@@ -1412,7 +1412,7 @@ namespace ESP32AIControl.UWP
                 _edges.Remove(id);
                 _durationStartedAt.Remove(id);
                 _durationFired.Remove(id);
-                PersistEdgesLocked();
+                if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
                 return true;
             }
         }
