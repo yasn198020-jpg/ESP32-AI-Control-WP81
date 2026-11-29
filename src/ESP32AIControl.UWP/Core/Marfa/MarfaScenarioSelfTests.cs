@@ -213,9 +213,10 @@ if vbtn78 == 1 then { btn43 = 1; }
             return new MarfaDevice { Id = id, Name = id, Online = true, Widgets = widgets.ToList() };
         }
 
-        private static MarfaWidgetState Widget(string id, string title, MarfaWidgetType type, string value)
+        private static MarfaWidgetState Widget(string id, string title, MarfaWidgetType type, string value,
+            string page = "", string unit = "")
         {
-            return new MarfaWidgetState { Id = id, Title = title, Type = type, Value = value };
+            return new MarfaWidgetState { Id = id, Title = title, Type = type, Value = value, Page = page, Unit = unit };
         }
 
         private static void Check(bool condition, string message)
