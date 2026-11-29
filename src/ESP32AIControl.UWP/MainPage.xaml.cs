@@ -2463,27 +2463,69 @@ namespace ESP32AIControl.UWP
                 var card = new Border { Margin = new Thickness(0, 6, 0, 10), Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromArgb(255, 42, 44, 54)), Child = cardContent };
                 long remaining = Math.Max(0, command.ExecuteAtUnixMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 string when = DateTimeOffset.FromUnixTimeMilliseconds(command.ExecuteAtUnixMs).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
-                string countdown = remaining <= 0 ? "Ожидает отправки" : "Осталось: " + TimeSpan.FromMilliseconds(remaining).ToString(@"d\.hh\:mm\:ss");
+                string executionState = command.ExecutionState ?? "";
+                string executionLabel = String.Equals(executionState, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase)
+                    ? "Требует проверки: приложение прервалось во время отправки. Автоматический повтор заблокирован."
+                    : String.Equals(executionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase)
+                        ? "Отправка начата; ожидается подтверждение."
+                        : remaining <= 0 ? "Ожидает отправки"
+                        : "Осталось: " + TimeSpan.FromMilliseconds(remaining).ToString(@"d\.hh\:mm\:ss");
                 cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value, FontSize = 17, TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = "Выполнение: " + when });
-                cardContent.Children.Add(new TextBlock { Text = countdown, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 205)) });
-                var cancel = new Button { Content = "Отменить", Tag = command.Id, HorizontalAlignment = HorizontalAlignment.Left };
-                cancel.IsEnabled = !_delayedCommandsInFlight.Contains(command.Id);
-                cancel.Content = cancel.IsEnabled ? "Отменить" : "Уже выполняется";
+                cardContent.Children.Add(new TextBlock { Text = executionLabel, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 205)), TextWrapping = TextWrapping.Wrap });
+                var commandGroup = String.IsNullOrWhiteSpace(command.CommandGroupId)
+                    ? new List<DelayedDeviceCommand> { command }
+                    : commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
+                bool groupInFlight = commandGroup.Any(item => _delayedCommandsInFlight.Contains(item.Id));
+                var cancel = new Button {
+                    Content = commandGroup.Count > 1 ? "Отменить оставшиеся части (" + commandGroup.Count + ")" : "Отменить",
+                    Tag = command.Id, HorizontalAlignment = HorizontalAlignment.Left,
+                    IsEnabled = !groupInFlight
+                };
+                if (groupInFlight) cancel.Content = "Группа уже выполняется";
                 cancel.Click += (s, e) =>
                 {
                     string commandId = Convert.ToString(((Button)s).Tag);
-                    if (_delayedCommandsInFlight.Contains(commandId))
+                    IList<DelayedDeviceCommand> current;
+                    try { current = _delayedCommandStore.GetAll(); }
+                    catch (Exception ex) { StatusText.Text = "Не удалось прочитать очередь: " + ex.Message; return; }
+                    var selected = current.FirstOrDefault(item => String.Equals(item.Id, commandId, StringComparison.Ordinal));
+                    if (selected == null) { RefreshPendingCommandList(panel); return; }
+                    var currentGroup = String.IsNullOrWhiteSpace(selected.CommandGroupId)
+                        ? new List<DelayedDeviceCommand> { selected }
+                        : current.Where(item => String.Equals(item.CommandGroupId, selected.CommandGroupId, StringComparison.Ordinal)).ToList();
+                    if (currentGroup.Any(item => _delayedCommandsInFlight.Contains(item.Id)))
                     {
-                        StatusText.Text = "Команда уже отправляется устройству и не может быть отменена.";
+                        StatusText.Text = "Часть этой группы уже отправляется устройству; отменить группу нельзя.";
                         return;
                     }
-                    if (!_delayedCommandStore.Remove(commandId))
-                        StatusText.Text = "Не удалось сохранить отмену команды. Очередь не изменена.";
+                    bool removed = _delayedCommandStore.RemoveGroup(selected.CommandGroupId, selected.Id);
+                    if (!removed) StatusText.Text = "Не удалось сохранить отмену группы. Очередь не изменена.";
+                    else StatusText.Text = currentGroup.Count > 1
+                        ? "Оставшиеся части составной команды отменены: " + currentGroup.Count + "."
+                        : "Отложенная команда отменена.";
                     RefreshPendingCommandList(panel);
                 };
                 cardContent.Children.Add(cancel);
                 panel.Children.Add(card);
+            }
+        }
+
+        private void BlockDelayedCommandGroupInSession(DelayedDeviceCommand command)
+        {
+            if (command == null) return;
+            _delayedCommandStore.MarkGroupNeedsReview(command.CommandGroupId, command.Id);
+            try
+            {
+                var group = _delayedCommandStore.GetAll().Where(item =>
+                    String.IsNullOrWhiteSpace(command.CommandGroupId)
+                        ? String.Equals(item.Id, command.Id, StringComparison.Ordinal)
+                        : String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal));
+                foreach (var item in group) _delayedCommandsCompletedButNotRemoved.Add(item.Id);
+            }
+            catch
+            {
+                _delayedCommandsCompletedButNotRemoved.Add(command.Id);
             }
         }
 
@@ -2502,13 +2544,19 @@ namespace ESP32AIControl.UWP
 
                 foreach (var command in _delayedCommandStore.GetAll()
                     .Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() &&
+                        (String.IsNullOrWhiteSpace(x.ExecutionState) ||
+                         String.Equals(x.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase)) &&
                         !_delayedCommandsCompletedButNotRemoved.Contains(x.Id)).ToList())
                 {
                     // The loop works from a snapshot and may resume after an await.
-                    // Re-check persistence so a voice stop that removed the remaining
-                    // members of a composite group cannot send a stale snapshot row.
-                    if (!_delayedCommandStore.GetAll().Any(x => String.Equals(
-                        x.Id, command.Id, StringComparison.Ordinal))) continue;
+                    // Re-check persistence and execution state so cancellation or
+                    // recovery quarantine cannot leave a stale snapshot executable.
+                    var currentCommand = _delayedCommandStore.GetAll().FirstOrDefault(x =>
+                        String.Equals(x.Id, command.Id, StringComparison.Ordinal));
+                    if (currentCommand == null ||
+                        (!String.IsNullOrWhiteSpace(currentCommand.ExecutionState) &&
+                         !String.Equals(currentCommand.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase)))
+                        continue;
                     if (!_mqtt.IsConnected) break;
                     var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
                     if (targetDevice == null || !targetDevice.Online) continue;
@@ -2550,16 +2598,32 @@ namespace ESP32AIControl.UWP
                         }
                     }
 
+                    // Claim durably before MQTT. A crash after publish but before
+                    // queue removal must never replay this action automatically.
+                    if (!_delayedCommandStore.TryMarkDispatching(command.Id))
+                    {
+                        StatusText.Text = "Не удалось зафиксировать начало отправки. Команда не отправлена.";
+                        MarfaCoreDiagnostics.Log("MARFA delayed dispatch claim failed id=" + command.Id);
+                        break;
+                    }
                     _delayedCommandsInFlight.Add(command.Id);
                     try
                     {
                         bool sent = await _mqtt.SendControlAsync(command.DeviceId, command.WidgetId, command.Value);
-                        if (!sent) break;
+                        if (!sent)
+                        {
+                            if (!_delayedCommandStore.MarkPending(command.Id))
+                            {
+                                BlockDelayedCommandGroupInSession(command);
+                                StatusText.Text = "MQTT не подтвердил отправку, а состояние очереди не удалось сохранить. Группа заблокирована для проверки.";
+                            }
+                            break;
+                        }
                         bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, 10500);
                         if (!_delayedCommandStore.Remove(command.Id))
                         {
-                            _delayedCommandsCompletedButNotRemoved.Add(command.Id);
-                            StatusText.Text = "Команда уже отправлена, но не удалось удалить её из очереди. Повторная отправка в этом сеансе заблокирована.";
+                            BlockDelayedCommandGroupInSession(command);
+                            StatusText.Text = "Команда могла быть отправлена, но результат не удалось сохранить. Повторная отправка группы заблокирована для проверки.";
                             MarfaCoreDiagnostics.Log("MARFA delayed command removal persistence failed after send id=" + command.Id);
                         }
                         if (!confirmed)
@@ -2567,6 +2631,14 @@ namespace ESP32AIControl.UWP
                             StatusText.Text = "Отложенная команда не подтверждена ESP32: " + command.WidgetName;
                             MarfaCoreDiagnostics.Log("MARFA delayed command acknowledgement timeout id=" + command.Id);
                         }
+                    }
+                    catch (Exception ex)
+                    {
+                        BlockDelayedCommandGroupInSession(command);
+                        StatusText.Text = "Неопределённый результат отправки «" + command.WidgetName +
+                            "». Повторная отправка группы заблокирована: " + ex.Message;
+                        MarfaCoreDiagnostics.Log("MARFA delayed command outcome uncertain id=" + command.Id + " error=" + ex.Message);
+                        break;
                     }
                     finally
                     {
