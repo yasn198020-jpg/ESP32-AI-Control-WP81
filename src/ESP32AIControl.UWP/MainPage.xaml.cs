@@ -2328,24 +2328,56 @@ namespace ESP32AIControl.UWP
             var devicePicker = new ComboBox { PlaceholderText = "Выберите устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
             var widgetPicker = new ComboBox { PlaceholderText = "Выберите элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
             var valuePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            valuePicker.Items.Add(new ComboBoxItem { Content = "Включить / открыть", Tag = "1" });
-            valuePicker.Items.Add(new ComboBoxItem { Content = "Выключить / закрыть", Tag = "0" });
-            valuePicker.Items.Add(new ComboBoxItem { Content = "Произнести текущее значение", Tag = "__READ_VALUE__" });
-            valuePicker.SelectedIndex = 0;
+            var inputValue = new TextBox { PlaceholderText = "Значение для поля ввода", Visibility = Visibility.Collapsed };
 
             var devices = _dashboardSnapshot.Devices.ToList();
             foreach (var device in devices)
                 devicePicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name, Tag = device.Id });
+            Action refreshTrainingOptions = () =>
+            {
+                valuePicker.Items.Clear();
+                inputValue.Visibility = Visibility.Collapsed;
+                var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
+                var selectedDevice = devicePicker.SelectedItem as ComboBoxItem;
+                var device = selectedDevice == null ? null : devices.FirstOrDefault(x => x.Id == (string)selectedDevice.Tag);
+                var widget = device == null || selectedWidget == null ? null :
+                    device.Widgets.FirstOrDefault(x => x.Id == (string)selectedWidget.Tag);
+                string type = widget == null ? "" : (widget.Type ?? "").Trim();
+                if (String.Equals(type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(type, "STATUS", StringComparison.OrdinalIgnoreCase))
+                {
+                    valuePicker.Items.Add(new ComboBoxItem { Content = "Произнести текущее значение", Tag = "__READ_VALUE__" });
+                }
+                else if (String.Equals(type, "INPUT", StringComparison.OrdinalIgnoreCase))
+                {
+                    valuePicker.Items.Add(new ComboBoxItem { Content = "Отправить значение в поле", Tag = "__INPUT_VALUE__" });
+                    inputValue.Visibility = Visibility.Visible;
+                }
+                else if (String.Equals(type, "TOGGLE", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(type, "BUTTON", StringComparison.OrdinalIgnoreCase))
+                {
+                    valuePicker.Items.Add(new ComboBoxItem { Content = "Включить / открыть", Tag = "1" });
+                    valuePicker.Items.Add(new ComboBoxItem { Content = "Выключить / закрыть", Tag = "0" });
+                }
+                if (valuePicker.Items.Count > 0) valuePicker.SelectedIndex = 0;
+            };
             Action refreshWidgets = () =>
             {
                 widgetPicker.Items.Clear();
                 var selected = devicePicker.SelectedItem as ComboBoxItem;
                 var device = selected == null ? null : devices.FirstOrDefault(x => x.Id == (string)selected.Tag);
-                if (device == null) return;
-                foreach (var widget in device.Widgets)
-                    widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title, Tag = widget.Id });
+                if (device != null)
+                    foreach (var widget in device.Widgets.Where(x =>
+                        String.Equals(x.Type, "TOGGLE", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(x.Type, "BUTTON", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(x.Type, "INPUT", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(x.Type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(x.Type, "STATUS", StringComparison.OrdinalIgnoreCase)))
+                        widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title, Tag = widget.Id });
                 if (widgetPicker.Items.Count > 0) widgetPicker.SelectedIndex = 0;
+                refreshTrainingOptions();
             };
+            widgetPicker.SelectionChanged += (s, a) => refreshTrainingOptions();
             devicePicker.SelectionChanged += (s, a) => refreshWidgets();
             if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
 
@@ -2372,6 +2404,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(widgetPicker);
             root.Children.Add(new TextBlock { Text = "Действие" });
             root.Children.Add(valuePicker);
+            root.Children.Add(inputValue);
             root.Children.Add(new TextBlock { Text = "Вариант произношения" });
             root.Children.Add(variant);
             var speakVariant = new Button { Content = "🎤 Произнести вариант", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
@@ -2397,12 +2430,23 @@ namespace ESP32AIControl.UWP
                 var selectedValue = valuePicker.SelectedItem as ComboBoxItem;
                 if (String.IsNullOrWhiteSpace(phrase.Text) || selectedDevice == null || selectedWidget == null || selectedValue == null)
                 {
-                    StatusText.Text = "Укажите фразу, устройство и виджет.";
+                    StatusText.Text = "Укажите фразу, устройство и поддерживаемый виджет.";
                     return;
+                }
+                string actionValue = (string)selectedValue.Tag;
+                if (actionValue == "__INPUT_VALUE__")
+                {
+                    actionValue = (inputValue.Text ?? "").Trim();
+                    if (String.IsNullOrWhiteSpace(actionValue))
+                    {
+                        inputValue.Header = "Введите значение для отправки";
+                        StatusText.Text = "Для виджета INPUT необходимо указать отправляемое значение.";
+                        return;
+                    }
                 }
                 var command = new TrainedVoiceCommand {
                     Phrase = phrase.Text.Trim(), DeviceId = (string)selectedDevice.Tag,
-                    WidgetId = (string)selectedWidget.Tag, Value = (string)selectedValue.Tag,
+                    WidgetId = (string)selectedWidget.Tag, Value = actionValue,
                     Variants = String.IsNullOrWhiteSpace(variant.Text) ? new List<string>() : new List<string> { variant.Text.Trim() }
                 };
                 _trainedCommandStore.Add(command);
