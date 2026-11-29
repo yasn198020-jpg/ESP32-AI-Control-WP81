@@ -997,3 +997,12 @@
 - В WP10 добавлен _marfaResultSemaphore: сериализует распознанные utterances, gate удерживается до завершения HandleMarfaRecognizedTextAsync, освобождается в callback finally. Дополнительный Interlocked latch защищает от двойного release при сбое dispatcher. Android и другие ветки не изменялись.
 - Статически проверены field, await WaitAsync, try/finally release, interlocked one-time release guard. Это предотвращает параллельное выполнение обработчиков результатов, но не гарантирует порядок, в котором UWP API фактически выдаёт события; тест на устройстве обязателен.
 - Изменён MainPage.xaml.cs; commits: 940986dc95c266a55c8972224ad57232048140bf (gate), cd50db6478b6e83d520457b060d7ace8671c39b3 (one-time release guard). Сборка, self-tests и device tests не запускались.
+
+
+## 82. Wake-word and 10/15-second capture window audit
+
+- Повторно сверены UWP StateChanged/SpeechDetected, ResultGenerated и HandleMarfaRecognizedTextAsync с Android voice flow, где wake word запускает командный захват после реплики «Слушаю», а таймер отменяется при начале речи.
+- WP10 принимает wake-word формы марфа/марфу/марфе/марфой/марфы/марф; при наличии команды после wake word отправляет хвост сразу. При отдельном wake word очищает старый latch, произносит «Слушаю» и запускает 10-секундное окно только после TTS. Follow-up окно также использует тот же SpeechDetected latch для речи, начавшейся до дедлайна и завершившейся после него.
+- Подтверждено, что после принятия результата окно и latch очищаются, а после TTS окно не открывается при suspend или отсутствии recognizer. В ветке `else if` latch может быть проверен через Interlocked; последующий общий сброс гарантирует, что разрешение не переносится на следующую фразу.
+- В этом блоке ошибки, требующие безопасного изменения кода, не обнаружены; исходники не менялись. Статические проверки ниже; UWP SpeechDetected timing и реальная граница 10 секунд требуют проверки на Lumia. Сборка/self-tests/device test не выполнялись.
+- Static checks: speechDetectedLatch=PASS; deadlineCheck=PASS; latchFallback=PASS; latchResetAfterAcceptance=PASS; wakeInflections=PASS; ttsStartsWindow=PASS; suspendGuard=PASS.
