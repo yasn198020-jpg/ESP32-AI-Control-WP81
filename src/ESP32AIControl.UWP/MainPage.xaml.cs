@@ -1320,7 +1320,10 @@ namespace ESP32AIControl.UWP
                     return false;
                 }
                 var result = await dialogTask;
-                return result == ContentDialogResult.Primary || _marfaVoiceConfirmation == true;
+                // Suspension invalidates every pending confirmation, even if a
+                // Primary result races with the lifecycle callback.
+                return !_isSuspended &&
+                    (result == ContentDialogResult.Primary || _marfaVoiceConfirmation == true);
             }
             finally
             {
@@ -1786,6 +1789,12 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
+            if (_isSuspended)
+            {
+                output.Text += "\nПриложение приостановлено. Команда не отправлена.";
+                return;
+            }
+
             var missingTarget = parsed.ActionItems.FirstOrDefault(action =>
             {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
@@ -2121,6 +2130,11 @@ namespace ESP32AIControl.UWP
                 if (!await ShowMarfaConfirmationAsync(confirm, output))
                 {
                     output.Text += "\nОбученная команда отменена.";
+                    return;
+                }
+                if (_isSuspended)
+                {
+                    output.Text += "\nПриложение приостановлено. Обученная команда не отправлена.";
                     return;
                 }
             }
