@@ -25,30 +25,51 @@ namespace ESP32AIControl.UWP.Core.Marfa
             foreach (var command in commands)
                 if ((command.Variants ?? new List<string>()).Any(v => Normalize(v) == normalized) || Normalize(command.Phrase) == normalized)
                     if (Normalize(command.Phrase).Length > 0) exactKeys.Add(Normalize(command.Phrase));
-            if (exactKeys.Count > 0) return commands.Where(c => exactKeys.Contains(Normalize(c.Phrase))).ToList();
+            // A phrase may map to several actions, but only when all actions
+            // belong to the same saved phrase. Different exact phrases are ambiguous.
+            if (exactKeys.Count == 1)
+                return commands.Where(c => exactKeys.Contains(Normalize(c.Phrase))).ToList();
+            if (exactKeys.Count > 1)
+                return new List<TrainedVoiceCommand>();
 
-            var containedKeys = new HashSet<string>();
-            foreach (var group in commands.GroupBy(c => Normalize(c.Phrase)))
-                if (group.SelectMany(c => c.Variants ?? new List<string>())
-                    .Any(variant => {
-                        string value = Normalize(variant);
-                        return value.Length > 0 && ContainsPhrase(normalized, value);
-                    }))
-                    containedKeys.Add(group.Key);
-            if (containedKeys.Count > 0)
-                return commands.Where(c => containedKeys.Contains(Normalize(c.Phrase))).ToList();
+            // Prefer the longest contained variant, just like Android. If two
+            // different phrases have equal specificity, do not guess.
+            var containedScores = commands.GroupBy(c => Normalize(c.Phrase))
+                .Select(group => new {
+                    Key = group.Key,
+                    Specificity = group.SelectMany(c => c.Variants ?? new List<string>())
+                        .Select(Normalize).Where(v => v.Length > 0 && ContainsPhrase(normalized, v))
+                        .Select(v => v.Length).DefaultIfEmpty(0).Max()
+                })
+                .Where(x => x.Specificity > 0).ToList();
+            if (containedScores.Count > 0)
+            {
+                int bestSpecificity = containedScores.Max(x => x.Specificity);
+                var bestGroups = new HashSet<string>(containedScores
+                    .Where(x => x.Specificity == bestSpecificity).Select(x => x.Key));
+                if (bestGroups.Count != 1) return new List<TrainedVoiceCommand>();
+                return commands.Where(c => bestGroups.Contains(Normalize(c.Phrase))).ToList();
+            }
 
-            var partial = commands.GroupBy(c => Normalize(c.Phrase))
+            // Short speech can match all meaningful words of a longer variant.
+            // Keep the Android 0.04 ambiguity margin rather than taking the first
+            // group returned by LINQ ordering.
+            var partialScores = commands.GroupBy(c => Normalize(c.Phrase))
                 .Select(group => new {
                     Key = group.Key,
                     Score = group.SelectMany(c => c.Variants ?? new List<string>())
                         .Select(Normalize).Where(v => v.Length > 0 && PhraseWordsContainedInText(normalized, v))
                         .Select(v => SimilarityAgainstText(normalized, v)).DefaultIfEmpty(0.0).Max()
                 })
-                .Where(x => x.Score > 0)
-                .OrderByDescending(x => x.Score).FirstOrDefault();
-            if (partial != null)
-                return commands.Where(c => Normalize(c.Phrase) == partial.Key).ToList();
+                .Where(x => x.Score > 0).ToList();
+            if (partialScores.Count > 0)
+            {
+                double bestPartialScore = partialScores.Max(x => x.Score);
+                var bestPartialGroups = new HashSet<string>(partialScores
+                    .Where(x => x.Score >= bestPartialScore - 0.04).Select(x => x.Key));
+                if (bestPartialGroups.Count != 1) return new List<TrainedVoiceCommand>();
+                return commands.Where(c => bestPartialGroups.Contains(Normalize(c.Phrase))).ToList();
+            }
 
             var candidates = new Dictionary<string, double>();
             foreach (var group in commands.GroupBy(c => Normalize(c.Phrase)))
