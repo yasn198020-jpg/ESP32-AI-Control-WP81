@@ -38,6 +38,7 @@ namespace ESP32AIControl.UWP
         private readonly StoredScenarioMonitor _marfaScenarioMonitor;
         private readonly MarfaCommandEngine _marfaCommandEngine;
         private SpeechRecognizer _marfaRecognizer;
+        private bool _marfaStartInProgress;
         private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaResultSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaTtsSemaphore = new System.Threading.SemaphoreSlim(1, 1);
@@ -182,7 +183,7 @@ namespace ESP32AIControl.UWP
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
-            _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
+            _marfaWasListeningBeforeSuspend = _marfaRecognizer != null || _marfaStartInProgress;
             System.Threading.Interlocked.Increment(ref _marfaSpeechGeneration);
             // A manual RecognizeAsync capture owns a separate SpeechRecognizer;
             // cancel it as well as the continuous session before suspension.
@@ -958,18 +959,21 @@ namespace ESP32AIControl.UWP
 
         private async Task StartMarfaContinuousAsync(TextBlock output)
         {
+            if (_isSuspended) return;
+            _marfaStartInProgress = true;
             await _marfaStartSemaphore.WaitAsync();
             try
             {
-                if (_marfaRecognizer != null) return;
+                if (_isSuspended || _marfaRecognizer != null) return;
             var recognizer = new SpeechRecognizer(new Windows.Globalization.Language("ru-RU"));
+            try
+            {
             recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(SpeechRecognitionScenario.Dictation, "marfa_dictation"));
             var compile = await recognizer.CompileConstraintsAsync();
             if (compile.Status != SpeechRecognitionResultStatus.Success)
-            {
-                recognizer.Dispose();
                 throw new InvalidOperationException("Не удалось подготовить русский речевой пакет: " + compile.Status);
-            }
+            if (_isSuspended)
+                throw new OperationCanceledException("Марфа: запуск распознавания отменён приостановкой приложения.");
 
             recognizer.ContinuousRecognitionSession.AutoStopSilenceTimeout = TimeSpan.FromMinutes(1);
             recognizer.StateChanged += (sender, args) =>
@@ -1071,20 +1075,37 @@ namespace ESP32AIControl.UWP
             _marfaRecognizer = recognizer;
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
-            try
+            for (int attempt = 1; attempt <= 4; attempt++)
             {
-                await recognizer.ContinuousRecognitionSession.StartAsync();
-                output.Text = "Марфа слушает. Скажите «Марфа».";
-                MarfaCoreDiagnostics.Log("MARFA continuous speech recognition started (ru-RU).");
+                if (_isSuspended)
+                    throw new OperationCanceledException("Марфа: запуск распознавания отменён приостановкой приложения.");
+                try
+                {
+                    await recognizer.ContinuousRecognitionSession.StartAsync();
+                    output.Text = "Марфа слушает. Скажите «Марфа».";
+                    MarfaCoreDiagnostics.Log("MARFA continuous speech recognition started (ru-RU); attempt=" + attempt);
+                    return;
+                }
+                catch (Exception startError)
+                {
+                    MarfaCoreDiagnostics.Log("MARFA initial speech start failed; attempt=" + attempt + ": " + startError.Message);
+                    if (attempt == 4) throw;
+                    await Task.Delay(TimeSpan.FromMilliseconds(1200 * attempt));
+                }
+            }
             }
             catch
             {
-                _marfaRecognizer = null;
-                recognizer.Dispose();
+                if (Object.ReferenceEquals(_marfaRecognizer, recognizer)) _marfaRecognizer = null;
+                try { recognizer.Dispose(); } catch { }
                 throw;
             }
             }
-            finally { _marfaStartSemaphore.Release(); }
+            finally
+            {
+                _marfaStartInProgress = false;
+                _marfaStartSemaphore.Release();
+            }
         }
 
         private async Task StopMarfaContinuousAsync()
