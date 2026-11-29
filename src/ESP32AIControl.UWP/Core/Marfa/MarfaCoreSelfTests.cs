@@ -158,6 +158,38 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.ConditionWidgetId == "PUMP" && result.ConditionOperator == "ON_FOR_GT" &&
                     result.ConditionThreshold == 20, "duration automation rule was not created");
             }, ref passed, ref failed);
+            Case(output, "Duration smart rule accepts the Android 'свыше' form and active state", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если автомат активна свыше 20 минут, выключи насос", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "PUMP" && result.ConditionThreshold == 20,
+                    "normalized duration comparator or active-state word was lost");
+            }, ref passed, ref failed);
+            Case(output, "Temperature rule accepts normalized 'превысит' form", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если температура превысит 25 градусов, открой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP" && result.ActionWidgetId == "VENT" &&
+                    result.ConditionOperator == ">", "normalized upper-threshold verb was not accepted");
+            }, ref passed, ref failed);
+            Case(output, "Temperature rule accepts 'при условии' and normalized 'достигнет'", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "при условии температура достигнет 25 градусов, открой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP" && result.ActionWidgetId == "VENT" &&
+                    result.ConditionOperator == ">", "conditional prefix or normalized threshold verb was lost");
+            }, ref passed, ref failed);
             Case(output, "Smart rule dispatch accepts the Android temperature abbreviation", () =>
             {
                 var devices = new List<MarfaDevice> { Device("greenhouse",
