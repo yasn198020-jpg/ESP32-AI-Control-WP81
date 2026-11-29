@@ -1327,8 +1327,18 @@ namespace ESP32AIControl.UWP
 
             // Match Android's cancel-latest-scheduled behavior. Do not delete
             // every queued command: only the newest pending action is cancelled.
-            var pendingCommands = _delayedCommandStore.GetAll()
-                .Where(item => !_delayedCommandsInFlight.Contains(item.Id)).ToList();
+            IList<DelayedDeviceCommand> pendingCommands;
+            try
+            {
+                pendingCommands = _delayedCommandStore.GetAll()
+                    .Where(item => !_delayedCommandsInFlight.Contains(item.Id)).ToList();
+            }
+            catch (Exception ex)
+            {
+                output.Text = "Не удалось прочитать очередь отложенных команд; отмена не выполнена.";
+                MarfaCoreDiagnostics.Log("MARFA stop: delayed command queue read failed: " + ex.Message);
+                return true;
+            }
             var latest = pendingCommands.OrderByDescending(item => item.ExecuteAtUnixMs).FirstOrDefault();
             if (latest != null)
             {
@@ -1994,7 +2004,16 @@ namespace ESP32AIControl.UWP
         private void RefreshPendingCommandList(Panel panel)
         {
             panel.Children.Clear();
-            var commands = _delayedCommandStore.GetAll();
+            IList<DelayedDeviceCommand> commands;
+            try { commands = _delayedCommandStore.GetAll(); }
+            catch (Exception ex)
+            {
+                panel.Children.Add(new TextBlock {
+                    Text = "Не удалось прочитать сохранённую очередь. Запись и отмена заблокированы во избежание потери команд. " + ex.Message,
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8)
+                });
+                return;
+            }
             if (commands.Count == 0)
             {
                 panel.Children.Add(new TextBlock { Text = "Отложенных команд пока нет.", Margin = new Thickness(0, 8, 0, 8) });
