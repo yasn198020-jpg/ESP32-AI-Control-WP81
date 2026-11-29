@@ -847,9 +847,12 @@ namespace ESP32AIControl.UWP
         public string CommandGroupId { get; set; }
         // PENDING, DISPATCHING, or NEEDS_REVIEW. Empty is treated as legacy PENDING.
         public string ExecutionState { get; set; }
-        // Serialized prerequisite snapshot for a delayed logical command.
-        // The target command is held until live telemetry confirms every prerequisite.
+        // Serialized prerequisite snapshot for compatibility and quick telemetry gating.
         public string ScenarioPrerequisitesJson { get; set; }
+        // Original user targets and the approved expanded plan. The scheduler uses
+        // these manifests to re-plan against current device/scenario state after restart.
+        public string ScenarioRequestedActionsJson { get; set; }
+        public string ScenarioPlannedActionsJson { get; set; }
     }
 
     public sealed class DelayedCommandStore
@@ -1128,7 +1131,9 @@ namespace ESP32AIControl.UWP
                 WidgetId = item.WidgetId, WidgetName = item.WidgetName, Value = item.Value,
                 ExecuteAtUnixMs = item.ExecuteAtUnixMs, CreatedAtUnixMs = item.CreatedAtUnixMs,
                 CommandGroupId = item.CommandGroupId, ExecutionState = item.ExecutionState,
-                ScenarioPrerequisitesJson = item.ScenarioPrerequisitesJson
+                ScenarioPrerequisitesJson = item.ScenarioPrerequisitesJson,
+                ScenarioRequestedActionsJson = item.ScenarioRequestedActionsJson,
+                ScenarioPlannedActionsJson = item.ScenarioPlannedActionsJson
             };
         }
     }
