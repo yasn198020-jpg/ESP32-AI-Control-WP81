@@ -158,6 +158,47 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.ConditionWidgetId == "PUMP" && result.ConditionOperator == "ON_FOR_GT" &&
                     result.ConditionThreshold == 20, "duration automation rule was not created");
             }, ref passed, ref failed);
+            Case(output, "Smart rule dispatch accepts the Android temperature abbreviation", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если темп выше 25 градусов, открой форточку", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP" && result.ActionWidgetId == "VENT",
+                    "abbreviated temperature rule fell through to ordinary control");
+            }, ref passed, ref failed);
+            Case(output, "Smart rule dispatch accepts compact hour units", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если автомат включен дольше 20ч, выключи насос", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "PUMP" && result.ConditionThreshold == 120,
+                    "compact hour duration was not routed to smart-rule parser");
+            }, ref passed, ref failed);
+            Case(output, "Relative duration combines multiple spoken units", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "выключи насос через один час двадцать минут", devices);
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    result.DelayMs == 4800000L,
+                    "compound spoken duration was not accumulated to 80 minutes");
+            }, ref passed, ref failed);
+            Case(output, "Relative duration understands half-hour suffix", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "выключи насос через 2 с половиной часа", devices);
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    result.DelayMs == 9000000L,
+                    "two and a half hours was not parsed as 150 minutes");
+            }, ref passed, ref failed);
             Case(output, "Multi-action speech is split before target resolution", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
