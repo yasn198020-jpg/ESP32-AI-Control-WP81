@@ -18,6 +18,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
     /// <summary>Imports the combined IoTManager export: JSON config followed by scenario=> DSL.</summary>
     public static class IoTManagerJsonImporter
     {
+        public static string NormalizeScenarioSource(string source)
+        {
+            return (source ?? "").TrimStart('\uFEFF').Replace("\r\n", "\n").Replace("\r", "\n").Trim();
+        }
+
+        public static bool SameScenarioSource(string left, string right)
+        {
+            return String.Equals(NormalizeScenarioSource(left), NormalizeScenarioSource(right), StringComparison.Ordinal);
+        }
+
         public static IoTManagerJsonImportResult Parse(string fileName, string raw)
         {
             raw = raw ?? "";
