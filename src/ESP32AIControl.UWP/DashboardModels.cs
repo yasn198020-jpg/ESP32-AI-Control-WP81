@@ -196,14 +196,14 @@ namespace ESP32AIControl.UWP
             lock (_stateLock)
             {
                 DeviceModel device;
-                if (!_devices.TryGetValue(deviceId, out device)) return false;
+                if (!_devices.TryGetValue(deviceId, out device)) return null;
                 var widget = device.Widgets.FirstOrDefault(x => x.Id == widgetId);
-                if (widget == null) return false;
+                if (widget == null) return null;
                 // Match Android AppRuntime.sendWidgetCommandInternal(): only
                 // writable IoTManager controls may receive /control publishes.
                 string widgetType = (widget.Type ?? "").Trim().ToUpperInvariant();
                 if (widgetType != "TOGGLE" && widgetType != "BUTTON" && widgetType != "INPUT")
-                    return false;
+                    return null;
                 // Android treats IoTManager widget IDs as globally unique and
                 // supersedes any older pending command for that widget ID.
                 var superseded = _pendingCommands.Keys
@@ -245,7 +245,7 @@ namespace ESP32AIControl.UWP
                         PublishSnapshotLocked();
                     }
                 }
-                return false;
+                return null;
             }
             Task.Run(async () =>
             {
