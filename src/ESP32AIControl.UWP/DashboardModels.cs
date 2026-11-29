@@ -841,6 +841,9 @@ namespace ESP32AIControl.UWP
         public string Value { get; set; }
         public long ExecuteAtUnixMs { get; set; }
         public long CreatedAtUnixMs { get; set; }
+        // All device actions from one spoken multi-action command share this ID.
+        // Older queue entries have an empty ID and remain individually cancellable.
+        public string CommandGroupId { get; set; }
         // Serialized prerequisite snapshot for a delayed logical command.
         // The target command is held until live telemetry confirms every prerequisite.
         public string ScenarioPrerequisitesJson { get; set; }
@@ -906,6 +909,25 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        // Remove every still-pending member of one spoken command in a single
+        // persisted update. Legacy rows without a group ID fall back to one ID.
+        public bool RemoveGroup(string commandGroupId, string fallbackId)
+        {
+            lock (_gate)
+            {
+                if (_loadFailed) return false;
+                var next = _items.Where(x =>
+                    String.IsNullOrWhiteSpace(commandGroupId)
+                        ? !String.Equals(x.Id, fallbackId, StringComparison.Ordinal)
+                        : !String.Equals(x.CommandGroupId, commandGroupId, StringComparison.Ordinal))
+                    .Select(Clone).ToList();
+                if (next.Count == _items.Count) return false;
+                if (!SaveLocked(next)) return false;
+                _items = next;
+                return true;
+            }
+        }
+
         private void Load()
         {
             lock (_gate)
@@ -956,6 +978,7 @@ namespace ESP32AIControl.UWP
                 Id = item.Id, DeviceId = item.DeviceId, DeviceName = item.DeviceName,
                 WidgetId = item.WidgetId, WidgetName = item.WidgetName, Value = item.Value,
                 ExecuteAtUnixMs = item.ExecuteAtUnixMs, CreatedAtUnixMs = item.CreatedAtUnixMs,
+                CommandGroupId = item.CommandGroupId,
                 ScenarioPrerequisitesJson = item.ScenarioPrerequisitesJson
             };
         }
