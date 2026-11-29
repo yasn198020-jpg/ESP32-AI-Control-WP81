@@ -266,6 +266,20 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     !ids.Contains("door-cucumber") && !ids.Contains("vent-right"),
                     "successive clarification did not combine the two selected branches");
             }, ref passed, ref failed);
+            Case(output, "Stop clears remembered target and pending dialogue", () =>
+            {
+                var devices = DoorDevices();
+                var engine = new MarfaCommandEngine();
+                var opened = engine.Parse("открой дверь на вкладке Теплица 1", devices);
+                Check(opened.Action == LocalCommandAction.CONTROL, "setup command did not resolve");
+                Check(engine.DialogSnapshot() != null, "setup did not create a remembered target");
+                var stopped = engine.Parse("стоп", devices);
+                Check(stopped.Action == LocalCommandAction.STOP, "stop command was not recognized");
+                Check(engine.DialogSnapshot() == null, "stop repopulated the cleared remembered target");
+                var followUp = engine.Parse("закрой её", devices);
+                Check(followUp.Action != LocalCommandAction.CONTROL,
+                    "pronoun follow-up reused a target after stop");
+            }, ref passed, ref failed);
             output.Insert(0, "MARFA LANGUAGE / DIALOGUE SELF-TESTS");
             output.Add("");
             output.Add("ИТОГО: " + passed + " успешно, " + failed + " ошибок.");
