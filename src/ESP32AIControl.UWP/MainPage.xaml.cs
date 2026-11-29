@@ -1267,7 +1267,10 @@ namespace ESP32AIControl.UWP
                     }
                     catch (Exception pauseError)
                     {
-                        MarfaCoreDiagnostics.Log("MARFA recognition pause failed: " + pauseError.Message);
+                        MarfaCoreDiagnostics.Log("MARFA recognition pause failed; TTS playback aborted to prevent self-recognition: " + pauseError.Message);
+                        // Never play through the microphone when we cannot prove
+                        // that the recognizer session has stopped.
+                        return;
                     }
                 }
 
