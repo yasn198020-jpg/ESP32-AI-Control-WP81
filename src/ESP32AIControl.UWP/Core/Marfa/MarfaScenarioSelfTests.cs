@@ -171,6 +171,23 @@ if vbtn78 == 1 then { btn43 = 1; }
                 Check(plan.Prerequisites.Count == 1 && plan.Prerequisites[0].WidgetId == "vbtn90" &&
                     plan.Prerequisites[0].Value == "1", "manual mode prerequisite missing");
             }, ref passed, ref failed);
+            RunCase(lines, "Blocks ambiguous writers for an internal scenario variable", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("door",
+                    Widget("vbtn90", "Ручной режим", MarfaWidgetType.TOGGLE, "0"),
+                    Widget("OTHER", "Дополнительный флаг", MarfaWidgetType.TOGGLE, "0"),
+                    Widget("vbtn78", "закрыта открыта дверь", MarfaWidgetType.TOGGLE, "0"),
+                    Widget("btn43", "открыть дверь", MarfaWidgetType.BUTTON, "0"),
+                    Widget("btn42", "закрыть дверь", MarfaWidgetType.BUTTON, "0"),
+                    Widget("value37", "Служебная переменная", MarfaWidgetType.VALUE, "0")) };
+                var source = @"if vbtn90 == 0 then { if vbtn78 == 0 then { btn42 = 1; } }
+if vbtn90 == 1 then { value37 := 1; }
+if OTHER == 1 then { value37 := 1; }
+if value37 == 1 then { if vbtn78 == 1 then { btn43 = 1; } }";
+                var plan = Plan(source, devices, "door", "vbtn78", "1");
+                Check(!String.IsNullOrWhiteSpace(plan.BlockedReason),
+                    "planner selected the first of two equally plausible writers");
+            }, ref passed, ref failed);
             RunCase(lines, "Reverse-resolves physical actuator to logical state", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
