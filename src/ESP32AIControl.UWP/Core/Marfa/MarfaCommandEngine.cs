@@ -328,10 +328,20 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 pendingResolvedResults.Clear();
                 dialog.ClearPending();
                 var resumed = Parse(combined, devices);
+                // Android snapshots results produced while reparsing the original
+                // utterance; retain them when the reparsed command still needs
+                // another clarification, and include them in the final aggregate.
+                var newlyResolved = pendingResolvedResults.ToList();
                 if (resumed.Action == LocalCommandAction.CONTROL && pending.Count == 0)
-                    return CombinePendingResults(alreadyResolved.Concat(new[] { resumed }).ToList());
+                    return CombinePendingResults(alreadyResolved.Concat(newlyResolved).Concat(new[] { resumed }).ToList());
                 if (resumed.Action == LocalCommandAction.CLARIFY)
+                {
+                    pendingResolvedResults.Clear();
                     pendingResolvedResults.AddRange(alreadyResolved);
+                    pendingResolvedResults.AddRange(newlyResolved);
+                }
+                else
+                    pendingResolvedResults.Clear();
                 return resumed;
             }
 
