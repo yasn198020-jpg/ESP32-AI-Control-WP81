@@ -368,9 +368,9 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
         }
 
-        private async Task ExecuteScenariosAsync(IList<AutomationScenario> scenarios)
+        private async Task ExecuteScenariosAsync(IList<AutomationScenario> scenarios, int? inheritedGeneration = null)
         {
-            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+            int sequenceGeneration = inheritedGeneration ?? System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
             foreach (var scenario in scenarios)
             {
                 if (IsCommandSequenceCancelled(sequenceGeneration)) break;
@@ -3006,7 +3006,7 @@ namespace ESP32AIControl.UWP
             {
                 var scheduledScenarios = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
                 if (scheduledScenarios.Count > 0)
-                    await ExecuteScenariosAsync(scheduledScenarios);
+                    await ExecuteScenariosAsync(scheduledScenarios, sequenceGeneration);
                 var scenarioDeviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
                 if (scenarioDeviations.Count > 0)
                     await ExecuteScenarioDeviationsAsync(scenarioDeviations);
