@@ -1706,12 +1706,14 @@ namespace ESP32AIControl.UWP
                 }
             }
 
+            bool legacyDataPresent = false;
             try
             {
                 object raw;
                 string legacy = ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingKey, out raw)
                     ? Convert.ToString(raw) : "";
-                if (!String.IsNullOrWhiteSpace(legacy))
+                legacyDataPresent = !String.IsNullOrWhiteSpace(legacy);
+                if (legacyDataPresent)
                 {
                     var migrated = ParseDefinitions(legacy, "legacy");
                     if (!PersistDefinitionsLocked(migrated))
@@ -1732,7 +1734,7 @@ namespace ESP32AIControl.UWP
                 MarfaCoreDiagnostics.Log("Automation definitions legacy data invalid: " + ex.Message);
             }
 
-            if (primaryExists || File.Exists(backupPath))
+            if (primaryExists || File.Exists(backupPath) || legacyDataPresent)
             {
                 _items = new List<AutomationScenario>();
                 _definitionsLoadFailed = true;
