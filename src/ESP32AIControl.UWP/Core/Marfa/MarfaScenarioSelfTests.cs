@@ -34,6 +34,39 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(imported.SensorIds.Count == 2 && imported.SensorIds.Contains("TEMP") && imported.SensorIds.Contains("temp"),
                     "case-distinct widget IDs were collapsed or duplicate IDs were retained");
             }, ref passed, ref failed);
+            RunCase(lines, "Keeps case-sensitive DSL identifiers distinct in model and evaluator", () =>
+            {
+                var parsed = IoTScenarioParser.Parse("if TEMP == 1 then UPPER = 1; if temp == 1 then lower = 1;");
+                var model = IoTScenarioSemanticAnalyzer.Analyze(parsed);
+                Check(parsed.Errors.Count == 0 && model.Rules.Count == 2, "case-distinct DSL did not parse");
+                Check(model.Identifiers.Contains("TEMP") && model.Identifiers.Contains("temp") && model.Identifiers.Count == 4,
+                    "model collapsed identifiers that differ by case");
+                Check(model.Rules[0].Condition.Identifiers.Contains("TEMP") &&
+                    !model.Rules[0].Condition.Identifiers.Contains("temp") &&
+                    model.Rules[1].Condition.Identifiers.Contains("temp") &&
+                    !model.Rules[1].Condition.Identifiers.Contains("TEMP"),
+                    "condition identifier sets are not case-sensitive");
+                var context = new IoTScenarioEvaluationContext
+                {
+                    Variables = new Dictionary<string, string> { { "TEMP", "1" }, { "temp", "0" } }
+                };
+                Check(IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(model.Rules[0].Condition.Expression, context)),
+                    "uppercase variable did not resolve exactly");
+                Check(!IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(model.Rules[1].Condition.Expression, context)),
+                    "lowercase variable incorrectly resolved to uppercase widget value");
+            }, ref passed, ref failed);
+            RunCase(lines, "Planner resolves case-distinct widget IDs exactly", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("TEMP", "Верхний датчик", MarfaWidgetType.TOGGLE, "0"),
+                    Widget("temp", "Нижний датчик", MarfaWidgetType.TOGGLE, "1"),
+                    Widget("OUT", "Результат", MarfaWidgetType.TOGGLE, "0")) };
+                var plan = Plan("if temp == 0 then OUT = 1;", devices, "esp", "OUT", "1");
+                Check(plan.BlockedReason == null, plan.BlockedReason);
+                Check(plan.Prerequisites.Count == 1 && plan.Prerequisites[0].WidgetId == "temp" &&
+                    plan.Prerequisites[0].Value == "0",
+                    "planner bound lowercase temp to a different-case widget");
+            }, ref passed, ref failed);
             RunCase(lines, "Evaluates live numeric sensor conditions", () =>
             {
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse("if TEMP > 28 then WINDOW = 1;"));
