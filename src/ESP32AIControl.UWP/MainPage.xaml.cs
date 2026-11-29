@@ -972,8 +972,14 @@ namespace ESP32AIControl.UWP
 
         private async Task StartMarfaContinuousAsync(TextBlock output)
         {
-            if (_isSuspended) return;
+            // Publish the start request before checking suspension so the
+            // lifecycle callback cannot miss a start in the check/increment gap.
             System.Threading.Interlocked.Increment(ref _marfaStartRequests);
+            if (_isSuspended)
+            {
+                System.Threading.Interlocked.Decrement(ref _marfaStartRequests);
+                return;
+            }
             await _marfaStartSemaphore.WaitAsync();
             try
             {
