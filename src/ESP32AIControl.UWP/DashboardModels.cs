@@ -1341,6 +1341,9 @@ namespace ESP32AIControl.UWP
         private Dictionary<string, long> _durationStartedAt;
         private HashSet<string> _durationFired;
         private Dictionary<string, long> _widgetOnSinceAt;
+        // If persisted edge state is incomplete/corrupt, prime current telemetry
+        // without firing actions. This prevents a restart from replaying true edges.
+        private bool _runtimeStateNeedsBaseline;
 
         public ScenarioAutomationStore() { Load(); }
 
@@ -1438,6 +1441,13 @@ namespace ESP32AIControl.UWP
             bool stateChanged = false;
             lock (_gate)
             {
+                if (_runtimeStateNeedsBaseline)
+                {
+                    PrimeRuntimeStateLocked(rawValues, values, now);
+                    if (PersistEdgesLocked()) _runtimeStateNeedsBaseline = false;
+                    MarfaCoreDiagnostics.Log("Automation runtime state was incomplete; current telemetry primed without firing scenarios.");
+                    return triggered;
+                }
                 foreach (var pair in rawValues)
                 {
                     if (IsOnValue(pair.Value))
@@ -1509,6 +1519,35 @@ namespace ESP32AIControl.UWP
             return triggered;
         }
 
+        private void PrimeRuntimeStateLocked(IDictionary<string, string> rawValues, IDictionary<string, double> values, long now)
+        {
+            _edges.Clear();
+            _durationStartedAt.Clear();
+            _durationFired.Clear();
+            _widgetOnSinceAt.Clear();
+            foreach (var pair in rawValues)
+                if (IsOnValue(pair.Value)) _widgetOnSinceAt[pair.Key] = now;
+
+            foreach (var scenario in _items.Where(x => x.Enabled))
+            {
+                if (scenario.Conditions != null && scenario.Conditions.Count == 1 &&
+                    String.Equals(scenario.Conditions[0].Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase))
+                {
+                    string raw;
+                    if (rawValues.TryGetValue(scenario.Conditions[0].WidgetId, out raw) && IsOnValue(raw))
+                    {
+                        // The previous fired marker is unavailable. Suppress this
+                        // already-ON condition until telemetry first returns OFF.
+                        _durationStartedAt[scenario.Id] = now;
+                        _durationFired.Add(scenario.Id);
+                    }
+                    continue;
+                }
+                bool? current = EvaluateConditions(scenario.Conditions, values);
+                if (current.HasValue) _edges[scenario.Id] = current.Value;
+            }
+        }
+
         private static bool? EvaluateConditions(IList<AutomationCondition> conditions, IDictionary<string, double> values)
         {
             if (conditions == null || conditions.Count == 0) return false;
@@ -1551,38 +1590,54 @@ namespace ESP32AIControl.UWP
                         (JsonConvert.DeserializeObject<List<AutomationScenario>>(json) ?? new List<AutomationScenario>());
                 }
                 catch { _items = new List<AutomationScenario>(); }
+                var settings = ApplicationData.Current.LocalSettings.Values;
+                string[] runtimeKeys = {
+                    RuntimeKey, RuntimeKey + "_duration_started",
+                    RuntimeKey + "_duration_fired", RuntimeKey + "_widget_on_since"
+                };
+                int presentRuntimeKeys = runtimeKeys.Count(key => settings.ContainsKey(key));
+                if (presentRuntimeKeys > 0 && presentRuntimeKeys < runtimeKeys.Length)
+                    _runtimeStateNeedsBaseline = true;
                 try
                 {
                     object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey, out raw) ? Convert.ToString(raw) : "";
+                    bool exists = settings.TryGetValue(RuntimeKey, out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _edges = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, bool>() :
                         (JsonConvert.DeserializeObject<Dictionary<string, bool>>(json) ?? new Dictionary<string, bool>());
                 }
-                catch { _edges = new Dictionary<string, bool>(); }
+                catch { _edges = new Dictionary<string, bool>(); _runtimeStateNeedsBaseline = true; }
                 try
                 {
                     object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey + "_duration_started", out raw) ? Convert.ToString(raw) : "";
+                    bool exists = settings.TryGetValue(RuntimeKey + "_duration_started", out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _durationStartedAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>() :
                         (JsonConvert.DeserializeObject<Dictionary<string, long>>(json) ?? new Dictionary<string, long>());
                 }
-                catch { _durationStartedAt = new Dictionary<string, long>(); }
+                catch { _durationStartedAt = new Dictionary<string, long>(); _runtimeStateNeedsBaseline = true; }
                 try
                 {
                     object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey + "_duration_fired", out raw) ? Convert.ToString(raw) : "";
+                    bool exists = settings.TryGetValue(RuntimeKey + "_duration_fired", out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _durationFired = String.IsNullOrWhiteSpace(json) ? new HashSet<string>() :
                         (JsonConvert.DeserializeObject<HashSet<string>>(json) ?? new HashSet<string>());
                 }
-                catch { _durationFired = new HashSet<string>(); }
+                catch { _durationFired = new HashSet<string>(); _runtimeStateNeedsBaseline = true; }
                 try
                 {
                     object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(RuntimeKey + "_widget_on_since", out raw) ? Convert.ToString(raw) : "";
+                    bool exists = settings.TryGetValue(RuntimeKey + "_widget_on_since", out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _widgetOnSinceAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>() :
                         (JsonConvert.DeserializeObject<Dictionary<string, long>>(json) ?? new Dictionary<string, long>());
                 }
-                catch { _widgetOnSinceAt = new Dictionary<string, long>(); }
+                catch { _widgetOnSinceAt = new Dictionary<string, long>(); _runtimeStateNeedsBaseline = true; }
             }
         }
 
@@ -1593,7 +1648,7 @@ namespace ESP32AIControl.UWP
             PersistEdgesLocked();
         }
 
-        private void PersistEdgesLocked()
+        private bool PersistEdgesLocked()
         {
             try
             {
@@ -1601,8 +1656,13 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_started"] = JsonConvert.SerializeObject(_durationStartedAt);
                 ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_fired"] = JsonConvert.SerializeObject(_durationFired);
                 ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_widget_on_since"] = JsonConvert.SerializeObject(_widgetOnSinceAt);
+                return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("Automation runtime state persistence failed: " + ex.Message);
+                return false;
+            }
         }
 
         private static bool IsOnValue(string value)
