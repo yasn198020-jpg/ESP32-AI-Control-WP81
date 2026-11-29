@@ -563,6 +563,32 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.WidgetId == "SETPOINT" && result.Value == "22",
                     "numeric setter verb was stemmed before action detection");
             }, ref passed, ref failed);
+            Case(output, "Mixed sensor question and actuator command fail closed", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Дом")) };
+                var result = new MarfaCommandEngine().Parse("открой дверь и какая температура огурцов", devices);
+                Check(result.Action == LocalCommandAction.NOT_FOUND &&
+                    (result.ActionItems == null || result.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(result.ConditionWidgetId) &&
+                    result.Reply.Contains("смешаны"),
+                    "mixed sensor/control phrase was silently reduced to one intent");
+            }, ref passed, ref failed);
+            Case(output, "Multiple actuator verbs with a condition fail closed", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("TEMP", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Дом"),
+                    Widget("LIGHT", "Свет", MarfaWidgetType.TOGGLE, "0", "Дом")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "открой дверь и включи свет если температура выше 25 градусов", devices);
+                Check(result.Action == LocalCommandAction.NOT_FOUND &&
+                    (result.ActionItems == null || result.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(result.ConditionWidgetId) &&
+                    result.Reply.Contains("смешаны"),
+                    "conditional tail was discarded and actuator actions became executable");
+            }, ref passed, ref failed);
             Case(output, "Compound command keeps resolved branch while clarifying another", () =>
             {
                 var devices = new List<MarfaDevice> { Device("home",
