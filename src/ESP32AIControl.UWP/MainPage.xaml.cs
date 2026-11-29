@@ -45,6 +45,7 @@ namespace ESP32AIControl.UWP
         private bool _marfaFollowUpPending;
         private bool _marfaSpeaking;
         private bool _marfaSpeechPaused;
+        private bool _marfaOneShotCapture;
         private TaskCompletionSource<bool> _marfaSpeechPlaybackCompletion;
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _delayedCommandTickRunning;
@@ -575,6 +576,26 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(listen);
             root.Children.Add(autoStart);
+            var manualCommand = new Button { Content = "🎤 Сказать команду", MinHeight = 44, Margin = new Thickness(0, 6, 0, 4) };
+            manualCommand.Click += async (sender, args) =>
+            {
+                manualCommand.IsEnabled = false;
+                try
+                {
+                    recognized.Text = "Слушаю разовую голосовую команду…";
+                    var spoken = await RecognizeMarfaOnceAsync();
+                    if (String.IsNullOrWhiteSpace(spoken))
+                        recognized.Text = "Команда не распознана.";
+                    else
+                    {
+                        recognized.Text = "Распознано: «" + spoken + "»";
+                        await HandleMarfaRecognizedTextAsync("Марфа " + spoken, recognized);
+                    }
+                }
+                catch (Exception ex) { recognized.Text = "Ошибка разового распознавания: " + ex.Message; }
+                finally { manualCommand.IsEnabled = true; }
+            };
+            root.Children.Add(manualCommand);
             root.Children.Add(recognized);
             root.Children.Add(_marfaAudio);
             var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 42, Margin = new Thickness(0, 8, 0, 4) };
@@ -765,6 +786,51 @@ namespace ESP32AIControl.UWP
                 value is bool && (bool)value;
         }
 
+        private async Task<string> RecognizeMarfaOnceAsync()
+        {
+            var active = _marfaRecognizer;
+            bool resumeContinuous = active != null && !_isSuspended;
+            if (resumeContinuous)
+            {
+                _marfaOneShotCapture = true;
+                try { await active.ContinuousRecognitionSession.StopAsync(); }
+                catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA one-shot pause failed: " + ex.Message); }
+            }
+
+            try
+            {
+                using (var recognizer = new SpeechRecognizer(new Windows.Globalization.Language("ru-RU")))
+                {
+                    recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(
+                        SpeechRecognitionScenario.Dictation, "marfa_manual_dictation"));
+                    var compile = await recognizer.CompileConstraintsAsync();
+                    if (compile.Status != SpeechRecognitionResultStatus.Success)
+                        throw new InvalidOperationException("Не удалось подготовить русский речевой пакет: " + compile.Status);
+                    var result = await recognizer.RecognizeAsync();
+                    if (result == null || result.Status != SpeechRecognitionResultStatus.Success)
+                        return "";
+                    return (result.Text ?? "").Trim();
+                }
+            }
+            finally
+            {
+                _marfaOneShotCapture = false;
+                if (resumeContinuous && active != null &&
+                    Object.ReferenceEquals(_marfaRecognizer, active) && !_isSuspended)
+                {
+                    try
+                    {
+                        await active.ContinuousRecognitionSession.StartAsync();
+                        MarfaCoreDiagnostics.Log("MARFA continuous recognition resumed after one-shot capture.");
+                    }
+                    catch (Exception ex)
+                    {
+                        MarfaCoreDiagnostics.Log("MARFA continuous recognition resume after one-shot failed: " + ex.Message);
+                    }
+                }
+            }
+        }
+
         private async Task StartMarfaContinuousAsync(TextBlock output)
         {
             var recognizer = new SpeechRecognizer(new Windows.Globalization.Language("ru-RU"));
@@ -794,7 +860,7 @@ namespace ESP32AIControl.UWP
                 {
                     // UWP ends continuous dictation after its silence timeout.
                     // Restart only if the user still has Marfa enabled.
-                    if (_marfaRecognizer != recognizer || _isSuspended || _marfaSpeaking || _marfaSpeechPaused) return;
+                    if (_marfaRecognizer != recognizer || _isSuspended || _marfaSpeaking || _marfaSpeechPaused || _marfaOneShotCapture) return;
                     try
                     {
                         await recognizer.ContinuousRecognitionSession.StartAsync();
@@ -1583,6 +1649,20 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = "Создать обученную команду", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock { Text = "Фраза команды" });
             root.Children.Add(phrase);
+            var speakPhrase = new Button { Content = "🎤 Произнести фразу", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
+            speakPhrase.Click += async (sender, args) =>
+            {
+                speakPhrase.IsEnabled = false;
+                try
+                {
+                    var spoken = await RecognizeMarfaOnceAsync();
+                    if (!String.IsNullOrWhiteSpace(spoken)) phrase.Text = spoken;
+                    else StatusText.Text = "Фраза не распознана.";
+                }
+                catch (Exception ex) { StatusText.Text = "Ошибка распознавания фразы: " + ex.Message; }
+                finally { speakPhrase.IsEnabled = true; }
+            };
+            root.Children.Add(speakPhrase);
             root.Children.Add(new TextBlock { Text = "Устройство" });
             root.Children.Add(devicePicker);
             root.Children.Add(new TextBlock { Text = "Виджет" });
@@ -1591,6 +1671,20 @@ namespace ESP32AIControl.UWP
             root.Children.Add(valuePicker);
             root.Children.Add(new TextBlock { Text = "Вариант произношения" });
             root.Children.Add(variant);
+            var speakVariant = new Button { Content = "🎤 Произнести вариант", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
+            speakVariant.Click += async (sender, args) =>
+            {
+                speakVariant.IsEnabled = false;
+                try
+                {
+                    var spoken = await RecognizeMarfaOnceAsync();
+                    if (!String.IsNullOrWhiteSpace(spoken)) variant.Text = spoken;
+                    else StatusText.Text = "Вариант не распознан.";
+                }
+                catch (Exception ex) { StatusText.Text = "Ошибка распознавания варианта: " + ex.Message; }
+                finally { speakVariant.IsEnabled = true; }
+            };
+            root.Children.Add(speakVariant);
 
             var add = new Button { Content = "Сохранить команду", HorizontalAlignment = HorizontalAlignment.Stretch };
             add.Click += (s, a) =>
