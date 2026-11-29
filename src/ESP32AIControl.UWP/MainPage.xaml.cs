@@ -1279,6 +1279,7 @@ namespace ESP32AIControl.UWP
                 return false;
 
             _marfaWakeUntil = DateTimeOffset.MinValue;
+            _marfaFollowUpPending = false;
             _marfaCommandEngine.ClearDialogContext();
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
