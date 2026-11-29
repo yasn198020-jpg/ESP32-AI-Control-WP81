@@ -123,7 +123,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             if (expression == null) return "?";
             var number = expression as IoTExpr.NumberLiteral;
-            if (number != null) return number.Value.ToString("0.################", CultureInfo.InvariantCulture);
+            if (number != null) return IoTScenarioEvaluator.NumberLiteralText(number.Value);
             var text = expression as IoTExpr.StringLiteral;
             if (text != null) return "\"" + text.Value + "\"";
             var variable = expression as IoTExpr.Variable;
@@ -157,7 +157,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static string LiteralText(IoTExpr expression)
         {
             var number = expression as IoTExpr.NumberLiteral;
-            if (number != null) return number.Value.ToString("0.################", CultureInfo.InvariantCulture);
+            if (number != null) return IoTScenarioEvaluator.NumberLiteralText(number.Value);
             var text = expression as IoTExpr.StringLiteral;
             return text == null ? null : text.Value;
         }
