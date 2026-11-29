@@ -989,3 +989,11 @@
 - Сверено с Android recovery принципом: при окончательном сбое захват не должен оставаться в состоянии, которое блокирует повторную инициализацию. Android не редактировался.
 - Статическая проверка подтверждает наличие очистки reference, latch reset, dispose, identity guard, semaphore finally и новой UI-строки. Runtime/build/device checks не выполнены.
 - Коммит исправления: 040546ac40c8ee5d0d2daf97d7eebab3d8b7aef7.
+
+
+## 81. Speech callback serialization / overlapping results
+
+- Сравнен continuous ResultGenerated маршрут UWP с Android service command dispatch. UWP ResultGenerated callbacks могут попадать на dispatcher при обработке предыдущего async command; проверка _marfaProcessing сама по себе не закрывает раннее окно до установки флага и confirmation/follow-up state, поэтому несколько results могут конкурировать и нарушать порядок диалога.
+- В WP10 добавлен _marfaResultSemaphore: сериализует распознанные utterances, gate удерживается до завершения HandleMarfaRecognizedTextAsync, освобождается в callback finally. Дополнительный Interlocked latch защищает от двойного release при сбое dispatcher. Android и другие ветки не изменялись.
+- Статически проверены field, await WaitAsync, try/finally release, interlocked one-time release guard. Это предотвращает параллельное выполнение обработчиков результатов, но не гарантирует порядок, в котором UWP API фактически выдаёт события; тест на устройстве обязателен.
+- Изменён MainPage.xaml.cs; commits: 940986dc95c266a55c8972224ad57232048140bf (gate), cd50db6478b6e83d520457b060d7ace8671c39b3 (one-time release guard). Сборка, self-tests и device tests не запускались.
