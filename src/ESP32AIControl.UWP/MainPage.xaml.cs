@@ -1914,15 +1914,7 @@ namespace ESP32AIControl.UWP
                         x.WidgetId == action.WidgetId && x.Value == action.Value);
                 if (isPrerequisite)
                 {
-                    bool confirmed = await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000);
-                    if (!confirmed)
-                    {
-                        output.Text += "\nПодтверждение MQTT получено, но телеметрия не подтвердила подготовку «" + (targetWidget.Title ?? action.WidgetId) +
-                            "». Зависимые действия остановлены, чтобы не выполнить их в неправильном режиме.";
-                        failedCount++;
-                        dependencySequenceStopped = true;
-                        break;
-                    }
+                    // Ticket-bound STATUS ACK is already the authoritative prerequisite confirmation.
                 }
             }
             if (dependencySequenceStopped)
@@ -1950,19 +1942,6 @@ namespace ESP32AIControl.UWP
                 if (String.Equals(state, "CONFIRMED", StringComparison.OrdinalIgnoreCase)) return true;
                 if (String.Equals(state, "TIMED_OUT", StringComparison.OrdinalIgnoreCase) ||
                     String.Equals(state, "SEND_FAILED", StringComparison.OrdinalIgnoreCase)) return false;
-                await Task.Delay(200);
-            }
-            return false;
-        }
-
-        private async Task<bool> WaitForWidgetValueAsync(string deviceId, string widgetId, string expected, int timeoutMs)
-        {
-            var deadline = DateTimeOffset.UtcNow.AddMilliseconds(timeoutMs);
-            while (DateTimeOffset.UtcNow < deadline)
-            {
-                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
-                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
-                if (device != null && device.Online && widget != null && ValuesEquivalent(widget.Value, expected)) return true;
                 await Task.Delay(200);
             }
             return false;
@@ -2177,15 +2156,15 @@ namespace ESP32AIControl.UWP
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                bool ok = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
-                if (!ok)
+                string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, action.Value);
+                if (String.IsNullOrWhiteSpace(commandId))
                 {
                     output.Text += "\nНе удалось отправить действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, 10500))
+                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500))
                 {
                     output.Text += "\nESP32 не подтвердила действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
@@ -2193,15 +2172,9 @@ namespace ESP32AIControl.UWP
                     continue;
                 }
                 sent++;
-                bool prerequisite = hasPrerequisites && scenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
-                    x.WidgetId == action.WidgetId && x.Value == action.Value);
-                if (prerequisite && !await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000))
-                {
-                    output.Text += "\nТелеметрия не подтвердила подготовительную зависимость. Зависимые действия остановлены.";
-                    failedCount++;
-                    dependencySequenceStopped = true;
-                    break;
-                }
+                // The ticket-bound STATUS ACK already validates the ESP32-transformed
+                // value (round/multiply/plus/map). Comparing raw action.Value here
+                // would reject a valid prerequisite when the widget transforms input.
             }
             output.Text += dependencySequenceStopped
                 ? "\nПодготовительная последовательность остановлена. Подтверждено " + sent + " из " + scenarioPlan.Actions.Count + " действий."
@@ -3052,8 +3025,8 @@ namespace ESP32AIControl.UWP
                     _delayedCommandsInFlight.Add(command.Id);
                     try
                     {
-                        bool sent = await _mqtt.SendControlAsync(command.DeviceId, command.WidgetId, command.Value);
-                        if (!sent)
+                        string commandId = await _mqtt.SendControlWithIdAsync(command.DeviceId, command.WidgetId, command.Value);
+                        if (String.IsNullOrWhiteSpace(commandId))
                         {
                             // PublishAsync can fail while StoreAsync/FlushAsync is in progress;
                             // false therefore does not prove that the broker received nothing.
@@ -3064,7 +3037,7 @@ namespace ESP32AIControl.UWP
                             MarfaCoreDiagnostics.Log("MARFA delayed publish result uncertain id=" + command.Id);
                             break;
                         }
-                        bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, 10500);
+                        bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, commandId, 10500);
                         if (!_delayedCommandStore.Remove(command.Id))
                         {
                             BlockDelayedCommandGroupInSession(command);
