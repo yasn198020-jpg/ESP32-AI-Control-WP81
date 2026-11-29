@@ -41,6 +41,7 @@ namespace ESP32AIControl.UWP
         private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaResultSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaTtsSemaphore = new System.Threading.SemaphoreSlim(1, 1);
+        private readonly System.Threading.SemaphoreSlim _marfaOneShotSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private SpeechSynthesizer _marfaSynthesizer;
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
@@ -860,6 +861,10 @@ namespace ESP32AIControl.UWP
 
         private async Task<string> RecognizeMarfaOnceAsync()
         {
+            await _marfaOneShotSemaphore.WaitAsync();
+            try
+            {
+            if (_isSuspended) return "";
             if (_marfaSpeaking)
                 throw new InvalidOperationException("Дождитесь окончания ответа Марфы перед разовым голосовым вводом.");
             var active = _marfaRecognizer;
@@ -947,6 +952,8 @@ namespace ESP32AIControl.UWP
                 // explicit continuous-session restart has been attempted.
                 _marfaOneShotCapture = false;
             }
+            }
+            finally { _marfaOneShotSemaphore.Release(); }
         }
 
         private async Task StartMarfaContinuousAsync(TextBlock output)
