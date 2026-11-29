@@ -1328,3 +1328,12 @@
 - Добавлен regression self-test для `1 == "1.0"` (true), `true == "true"` (true), `false == "false"` (true) и `1 == "1"` (false).
 - Коммиты WP10: e459f400c4de71c52c87869b1d9f1d713def592d — исправление mixed-type coercion; f50c0266d5c64a89369fcd9c5008e85ec71d2320 — тесты; 39dbbac899ccfdaf652ce655ef91a933b5634d27 — исправление C# escaping в тестовых строках.
 - Статические проверки после повторного fetch: 9/9 условий выполнены; lexical brace scan `IoTScenarioLanguage.cs` и `MarfaScenarioSelfTests.cs` сбалансирован. Тесты не запускались; C# compilation, ARM build и Lumia не проверялись. Android reference не изменялся.
+
+## 113. Форматирование чисел в DSL и совпадение Kotlin Double.toString
+
+- Дополнительно к evaluator coercion из блока 112 проверено Android `IoTExpr.render()` против WP10 `IoTScenarioParser.Render()` и `DeviceScenarioModelFormatter`. Kotlin выводит `Double.toString().removeSuffix(".0")`; WP10 ранее использовал фиксированный формат `0.################`, который не воспроизводил scientific notation для значений >= 1e7 и < 1e-3.
+- `IoTScenarioEvaluator.NumberText()` теперь строит round-trip строку и форматирует числа по порогам Kotlin/JVM: обычная десятичная запись от 1e-3 включительно до 1e7 не включительно, scientific notation за пределами этого диапазона; сохраняет `.0` для Number-as-text, lowercase Boolean-as-text, знак отрицательного нуля и специальные NaN/Infinity.
+- Добавлен `NumberLiteralText()`, который удаляет только конечный `.0`, как Kotlin `removeSuffix(".0")`. `IoTScenarioSemanticAnalyzer.Render()` и обе числовые ветви `DeviceScenarioModelFormatter` используют общий helper.
+- Self-tests покрывают `1.0 → "1"`, `10000000.0 → "1.0E7"`, `0.0001 → "1.0E-4"`, а mixed-type evaluator дополнен проверками `10000000 == "1.0E7"` и `0.0001 == "1.0E-4"`.
+- Коммиты WP10: 58217b60b95e6202f55eca58e0082a1c50ae7366 — Kotlin-compatible NumberText thresholds; b178a35c66384901e90f2185177683b9820d62c5 — shared NumberLiteralText in language model; f20702e28000190dc4e6d2be1bd807cebb4417f1 — shared formatter in diagnostics; 8b019daf40d7f63ca90b7915a1c2a04eda157bba — восстановление структуры self-tests и добавление проверок rendering/exponent coercion.
+- Статические проверки после повторного fetch: 11/11 условий выполнены; lexical brace scan `IoTScenarioLanguage.cs`, `DeviceScenarioModelFormatter.cs` и `MarfaScenarioSelfTests.cs` сбалансирован. Тесты не запускались; C# compilation, ARM build и Lumia не проверялись. Android reference не изменялся.
