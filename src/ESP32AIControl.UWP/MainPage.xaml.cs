@@ -2482,6 +2482,11 @@ namespace ESP32AIControl.UWP
                     .Where(x => x.ExecuteAtUnixMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() &&
                         !_delayedCommandsCompletedButNotRemoved.Contains(x.Id)).ToList())
                 {
+                    // The loop works from a snapshot and may resume after an await.
+                    // Re-check persistence so a voice stop that removed the remaining
+                    // members of a composite group cannot send a stale snapshot row.
+                    if (!_delayedCommandStore.GetAll().Any(x => String.Equals(
+                        x.Id, command.Id, StringComparison.Ordinal))) continue;
                     if (!_mqtt.IsConnected) break;
                     var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
                     if (targetDevice == null || !targetDevice.Online) continue;
