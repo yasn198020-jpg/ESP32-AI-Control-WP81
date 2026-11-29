@@ -1747,7 +1747,7 @@ namespace ESP32AIControl.UWP
                 else if (_delayedCommandStore.RemoveGroup(latest.CommandGroupId, latest.Id))
                 {
                     output.Text = commandGroup.Count > 1
-                        ? "Отменила составную запланированную команду целиком (" + commandGroup.Count + " частей)."
+                        ? "Отменила оставшиеся части составной запланированной команды (" + commandGroup.Count + ")."
                         : "Отменила последнюю запланированную команду.";
                     MarfaCoreDiagnostics.Log("MARFA stop: cancelled latest delayed command group=" +
                         (latest.CommandGroupId ?? latest.Id) + " items=" + commandGroup.Count);
