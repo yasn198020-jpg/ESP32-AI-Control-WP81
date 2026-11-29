@@ -1470,3 +1470,41 @@
 - Сопоставлены допустимые типы при порядковом выборе (TOGGLE/BUTTON/INPUT), сортировка по Order и Title, варианты «первую/вторую/третью» и fallback к последнему target. В проверенных ветках алгоритмического расхождения не выявлено.
 - Различие представления отсутствия времени (Android nullable TimeSpec, WP10 числовой 0) не меняет валидные интервалы: `DelayUntil()` всегда возвращает положительную задержку, а ветка нераспознанного времени остаётся нулевой. Граничный случай некорректного цифрового времени закрыт блоком 127.
 - Код в этом блоке не менялся. Статус: source-level comparison; self-tests, компиляция, ARM build, MQTT и Lumia не запускались. Android reference не изменялся.
+
+
+
+## 129. EmojiSemanticText: Unicode-name fallback
+
+- Сверены Android `EmojiSemanticText.normalize()`, `forSpeech()`, `normalizeUncached()`, `translateUnicodeName()` и WP10 `Normalize()`, `ForSpeech()`, `ReplaceKnown()`.
+- Найдено функциональное расхождение: Android для неизвестного/неперечисленного символа пытается получить Unicode name через `Character.getName()`, затем переводит английские компоненты имени на русский (лицо, жесты, животные, стрелки, инструменты, погода и др.). WP10 вместо этого подставляет общий текст «эмодзи»; таблица `UnicodeNames` в C# ограничена коротким списком и не используется в fallback. Поэтому поиск по emoji-only/смешанным названиям и TTS теряют семантику неизвестных символов.
+- Основные явные замены Replacements сопоставлены: наборы совпадают практически полностью; WP10 имеет дополнительную конкретизацию `🪴` → «растения горшок» вместо Android «растения». Существенная потеря находится именно в fallback Unicode-name translation, а не в основном словаре IoTManager.
+- Исправление не внесено в этом блоке: целевой UWP/.NET API, доступный проекту, не предоставляет эквивалентного Android `Character.getName(codePoint)`; подмена на произвольное имя была бы недостоверной. Требуется отдельный проверенный Unicode-name mapping/таблица codepoint→русское значение с сохранением generic fallback для неизвестных символов.
+- Источники: Android `EmojiSemanticText.kt` SHA `e47dfe47d354c2da9b9246a337ca8ae7012a5849`; WP10 `EmojiSemanticText.cs` SHA `d7b027397a03bc8dd889591c6e02b379b584262a`. Android не изменялся.
+
+## 130. Общие контракты MarfaCore
+
+- Сверены Android `LocalCommandAction`, `LocalCommandActionItem`, `LocalCommandResult`, `MarfaScenarioAdvisor`, `TrainedCommandRepository` и WP10 соответствующие C# типы.
+- Состав результата совпадает: действие, основной device/widget/value, reply, delay, SMART_RULE condition/action поля, список ActionItems, confirmation flag, ScenarioPlan и SubResults. Значения по умолчанию для value/actionValue, condition operator, delay и пустых списков сохранены.
+- WP10 дополнительно содержит транспортные/модельные типы `MarfaDevice`, `MarfaWidgetState`, `MarfaWidgetType`, `WidgetCommandState`, `TrainedVoiceCommand`; это адаптация платформы, а не потеря Android core-контракта. Kotlin-интерфейсы адаптированы к C# IList и интерфейсам.
+- Расхождений в проверенных полях/значениях по умолчанию не найдено. Код не менялся.
+
+## 131. Диагностический мост ядра
+
+- Сверены Android `MarfaCoreDiagnostics.log()` и WP10 `MarfaCoreDiagnostics.Log()`: необязательный callback Sink, безопасный вызов, перехват исключения от диагностического обработчика.
+- Обе реализации гарантируют, что ошибка логирования не прерывает обработку команды/планирование. WP10 дополнительно нормализует null message в пустую строку; это безопасное отличие адаптера.
+- Расхождений, влияющих на поведение ядра, нет. Код не менялся.
+
+## 132. Модель сохранённого сценария
+
+- Сверена Android data class `StoredDeviceScenario` и WP10 `StoredDeviceScenario`: ID, Title, Source, SensorIds, Enabled и значения по умолчанию.
+- Обе модели создают UUID при создании экземпляра, оставляют список датчиков пустым и включают сценарий по умолчанию. .NET Guid и Java UUID используют совместимое стандартное текстовое представление с дефисами; сериализация выполняется платформенными хранилищами отдельно.
+- Разница Kotlin immutable val/List против C# settable properties/IList относится к сериализации и UI-адаптеру. В WP10 объект допускает изменение после создания, но это не меняет формат сохранённых полей.
+- Потери полей или отличия default-состояния не обнаружены. Код не менялся.
+
+## 133. Язык IoT-сценариев: lexer/parser/evaluator
+
+- Сверены Android `IoTScenarioLexer`, `IoTScenarioParser`, `IoTScenarioSemanticAnalyzer`, `IoTScenarioEvaluator` и WP10 соответствующие реализации в `IoTScenarioLanguage.cs`.
+- Сопоставлены токены и приоритеты операторов, комментарии `#`, строковые литералы и escape-последовательности, десятичные числа, идентификаторы, вызовы функций, IF/THEN/ELSE, блоки, присваивания `=`/`:=`, синхронизация после ошибок, сбор referenced identifiers, построение правил из вложенных условий, unary/binary вычисления, сравнение, truthiness и встроенные функции времени.
+- Порядок приоритетов совпадает: OR → AND → equality → comparison → addition/subtraction → multiplication/division; функции нормализуются к нижнему регистру; идентификаторы переменных и их lookup остаются точными, как в Android. Форматирование чисел уже отдельно выровнено в блоках 112–113.
+- C# парсер компактнее и использует императивную реализацию, но в проверенных ветках не выявлено подтверждённого семантического расхождения. Отличие Android ThreeTen LocalDateTime от WP10 DateTime.Now — платформенный источник локального времени.
+- Код не менялся. Сверка исходников; self-tests, компиляция, ARM build, MQTT и Lumia не запускались.
