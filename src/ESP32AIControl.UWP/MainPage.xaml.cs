@@ -42,6 +42,7 @@ namespace ESP32AIControl.UWP
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
         private bool _marfaProcessing;
+        private bool _marfaFollowUpPending;
         private bool _marfaSpeaking;
         private TaskCompletionSource<bool> _marfaSpeechPlaybackCompletion;
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -888,14 +889,18 @@ namespace ESP32AIControl.UWP
 
             _marfaWakeUntil = DateTimeOffset.MinValue;
             if (String.IsNullOrWhiteSpace(command)) return;
+            _marfaFollowUpPending = false;
             _marfaProcessing = true;
             try
             {
                 output.Text = "Распознано: «" + phrase + "»";
                 await ExecuteTrainedVoiceCommandAsync(command, output);
-                // Keep a short follow-up window so Marfa can resolve a clarification
-                // without requiring the wake word a second time.
-                _marfaWakeUntil = DateTimeOffset.UtcNow.AddSeconds(15);
+                // Only a genuine parser clarification opens a short follow-up
+                // window. Ordinary completed commands must require the wake word.
+                _marfaWakeUntil = _marfaFollowUpPending
+                    ? DateTimeOffset.UtcNow.AddSeconds(15)
+                    : DateTimeOffset.MinValue;
+                _marfaFollowUpPending = false;
                 string response = output.Text ?? "";
                 int lastLine = response.LastIndexOf('\n');
                 string spokenReply = (lastLine >= 0 ? response.Substring(lastLine + 1) : response).Trim();
@@ -1026,6 +1031,7 @@ namespace ESP32AIControl.UWP
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
         {
             var parsed = _marfaCommandEngine.Parse(recognizedText, BuildMarfaDeviceSnapshot());
+            _marfaFollowUpPending = parsed.Action == LocalCommandAction.CLARIFY;
             output.Text += "\n" + parsed.Reply;
 
             if (parsed.Action == LocalCommandAction.CONTROL && parsed.ActionItems != null && parsed.ActionItems.Count > 0)
