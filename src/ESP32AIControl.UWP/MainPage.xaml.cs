@@ -1579,40 +1579,46 @@ namespace ESP32AIControl.UWP
             }
 
             int sentCount = 0;
-            bool executionFailed = false;
+            int failedCount = 0;
+            bool hasPrerequisites = parsed.ScenarioPlan != null &&
+                parsed.ScenarioPlan.Prerequisites != null && parsed.ScenarioPlan.Prerequisites.Count > 0;
+            bool dependencySequenceStopped = false;
             foreach (var action in parsed.ActionItems)
             {
                 var target = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
                 var targetWidget = target == null ? null : target.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
                 if (target == null || targetWidget == null)
                 {
-                    output.Text += "\nУстройство или элемент исчезли из текущего состояния. Остальные команды остановлены.";
-                    executionFailed = true;
-                    break;
+                    output.Text += "\nУстройство или элемент исчезли из текущего состояния.";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 if (!target.Online)
                 {
-                    output.Text += "\nУстройство «" + target.Name + "» сейчас не в сети. Команды остановлены.";
-                    executionFailed = true;
-                    break;
+                    output.Text += "\nУстройство «" + target.Name + "» сейчас не в сети.";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 bool sent = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!sent)
                 {
-                    output.Text += "\nMQTT не отправил команду. Проверьте соединение.";
-                    executionFailed = true;
-                    break;
+                    output.Text += "\nMQTT не отправил команду для «" + (targetWidget.Title ?? action.WidgetId) + "».";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, 10500);
                 if (!confirmedByDevice)
                 {
-                    output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) +
-                        "». Остальные действия остановлены.";
-                    executionFailed = true;
-                    break;
+                    output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) + "».";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 sentCount++;
-                bool isPrerequisite = parsed.ScenarioPlan != null &&
+                bool isPrerequisite = hasPrerequisites &&
                     parsed.ScenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
                         x.WidgetId == action.WidgetId && x.Value == action.Value);
                 if (isPrerequisite)
@@ -1621,14 +1627,21 @@ namespace ESP32AIControl.UWP
                     if (!confirmed)
                     {
                         output.Text += "\nПодтверждение MQTT получено, но телеметрия не подтвердила подготовку «" + (targetWidget.Title ?? action.WidgetId) +
-                            "». Основная команда остановлена, чтобы не выполнить её в неправильном режиме.";
-                        executionFailed = true;
+                            "». Зависимые действия остановлены, чтобы не выполнить их в неправильном режиме.";
+                        failedCount++;
+                        dependencySequenceStopped = true;
                         break;
                     }
                 }
             }
-            if (sentCount > 0 && !executionFailed)
-                output.Text += "\nОтправлено команд: " + sentCount + " из " + parsed.ActionItems.Count + ". Ожидаю подтверждения ESP32.";
+            if (dependencySequenceStopped)
+                output.Text += "\nПодготовительная последовательность остановлена. Подтверждено " +
+                    sentCount + " из " + parsed.ActionItems.Count + " действий.";
+            else if (failedCount > 0)
+                output.Text += "\nПодтверждено " + sentCount + " из " + parsed.ActionItems.Count +
+                    " независимых действий; не подтверждено: " + failedCount + ". Остальные действия проверены отдельно.";
+            else
+                output.Text += "\nПодтверждено ESP32: " + sentCount + " из " + parsed.ActionItems.Count + " действий.";
         }
 
         private async Task<bool> WaitForWidgetCommandConfirmationAsync(string deviceId, string widgetId, int timeoutMs)
@@ -1851,41 +1864,50 @@ namespace ESP32AIControl.UWP
             }
 
             int sent = 0;
-            bool failed = false;
+            int failedCount = 0;
+            bool hasPrerequisites = scenarioPlan.Prerequisites != null && scenarioPlan.Prerequisites.Count > 0;
+            bool dependencySequenceStopped = false;
             foreach (var action in scenarioPlan.Actions)
             {
                 var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
-                if (targetDevice == null || !targetDevice.Online)
+                var targetWidget = targetDevice == null ? null : targetDevice.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
+                if (targetDevice == null || targetWidget == null || !targetDevice.Online)
                 {
-                    output.Text += "\nУстройство " + action.DeviceId + " не в сети. Обученная команда остановлена.";
-                    failed = true;
-                    break;
+                    output.Text += "\nУстройство или элемент «" + action.WidgetId + "» недоступен.";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 bool ok = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
                 if (!ok)
                 {
-                    output.Text += "\nНе удалось отправить команду. Остальные действия остановлены.";
-                    failed = true;
-                    break;
+                    output.Text += "\nНе удалось отправить действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, 10500))
                 {
-                    output.Text += "\nESP32 не подтвердила действие «" + action.WidgetId + "». Остальные действия остановлены.";
-                    failed = true;
-                    break;
+                    output.Text += "\nESP32 не подтвердила действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
+                    failedCount++;
+                    if (hasPrerequisites) { dependencySequenceStopped = true; break; }
+                    continue;
                 }
                 sent++;
-                bool prerequisite = scenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
+                bool prerequisite = hasPrerequisites && scenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
                     x.WidgetId == action.WidgetId && x.Value == action.Value);
                 if (prerequisite && !await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000))
                 {
-                    output.Text += "\nПодтверждение MQTT получено, но телеметрия не подтвердила подготовительную зависимость. Основное действие остановлено.";
-                    failed = true;
+                    output.Text += "\nТелеметрия не подтвердила подготовительную зависимость. Зависимые действия остановлены.";
+                    failedCount++;
+                    dependencySequenceStopped = true;
                     break;
                 }
             }
-            output.Text += "\nОтправлено обученных действий: " + sent + " из " + scenarioPlan.Actions.Count +
-                (failed ? ". Выполнение остановлено." : ".");
+            output.Text += dependencySequenceStopped
+                ? "\nПодготовительная последовательность остановлена. Подтверждено " + sent + " из " + scenarioPlan.Actions.Count + " действий."
+                : "\nПодтверждено обученных действий: " + sent + " из " + scenarioPlan.Actions.Count +
+                    (failedCount > 0 ? "; не подтверждено: " + failedCount + "." : ".");
         }
 
         private readonly TrainedVoiceCommandStore _trainedCommandStore = new TrainedVoiceCommandStore();
