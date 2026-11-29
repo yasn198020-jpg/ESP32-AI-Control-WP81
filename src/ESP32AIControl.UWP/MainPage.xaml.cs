@@ -40,6 +40,7 @@ namespace ESP32AIControl.UWP
         private SpeechRecognizer _marfaRecognizer;
         private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly System.Threading.SemaphoreSlim _marfaResultSemaphore = new System.Threading.SemaphoreSlim(1, 1);
+        private readonly System.Threading.SemaphoreSlim _marfaTtsSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private SpeechSynthesizer _marfaSynthesizer;
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
@@ -1274,6 +1275,10 @@ namespace ESP32AIControl.UWP
         private async Task SpeakMarfaAsync(string text)
         {
             if (_isSuspended) return;
+            await _marfaTtsSemaphore.WaitAsync();
+            try
+            {
+            if (_isSuspended) return;
             var recognizer = _marfaRecognizer;
             bool pauseRecognition = recognizer != null && !_isSuspended;
             try
@@ -1395,6 +1400,8 @@ namespace ESP32AIControl.UWP
                     }
                 }
             }
+            }
+            finally { _marfaTtsSemaphore.Release(); }
         }
 
         private IList<MarfaDevice> BuildMarfaDeviceSnapshot()
