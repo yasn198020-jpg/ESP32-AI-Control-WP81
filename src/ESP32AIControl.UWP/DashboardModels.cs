@@ -197,7 +197,26 @@ namespace ESP32AIControl.UWP
                 string widgetType = (widget.Type ?? "").Trim().ToUpperInvariant();
                 if (widgetType != "TOGGLE" && widgetType != "BUTTON" && widgetType != "INPUT")
                     return false;
-                if (widget.CommandState == "PENDING" || _pendingCommands.ContainsKey(key)) return false;
+                // Android treats IoTManager widget IDs as globally unique and
+                // supersedes any older pending command for that widget ID.
+                var superseded = _pendingCommands.Keys
+                    .Where(existingKey => existingKey.EndsWith("/" + widgetId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                foreach (var existingKey in superseded)
+                {
+                    _pendingCommands.Remove(existingKey);
+                    var split = existingKey.Split('/');
+                    if (split.Length >= 2)
+                    {
+                        string oldDeviceId = String.Join("/", split.Take(split.Length - 1));
+                        DeviceModel oldDevice;
+                        if (_devices.TryGetValue(oldDeviceId, out oldDevice))
+                        {
+                            var oldWidget = oldDevice.Widgets.FirstOrDefault(x => x.Id == widgetId);
+                            if (oldWidget != null) oldWidget.CommandState = "SEND_FAILED";
+                        }
+                    }
+                }
                 widget.CommandState = "PENDING";
                 widget.ExpectedCommandValue = value ?? "";
                 _pendingCommands[key] = new PendingCommand { Id = commandId, ExpectedStatus = ExpectedStatusValue(widget, value) };
