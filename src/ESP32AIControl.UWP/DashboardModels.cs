@@ -844,6 +844,8 @@ namespace ESP32AIControl.UWP
         // All device actions from one spoken multi-action command share this ID.
         // Older queue entries have an empty ID and remain individually cancellable.
         public string CommandGroupId { get; set; }
+        // PENDING, DISPATCHING, or NEEDS_REVIEW. Empty is treated as legacy PENDING.
+        public string ExecutionState { get; set; }
         // Serialized prerequisite snapshot for a delayed logical command.
         // The target command is held until live telemetry confirms every prerequisite.
         public string ScenarioPrerequisitesJson { get; set; }
@@ -928,6 +930,67 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        // Persist the dispatch claim before publishing MQTT. If the process dies
+        // after this point, startup treats the whole command group as uncertain.
+        public bool TryMarkDispatching(string id)
+        {
+            lock (_gate)
+            {
+                if (_loadFailed) return false;
+                var current = _items.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                if (current == null) return false;
+                if (!String.IsNullOrWhiteSpace(current.ExecutionState) &&
+                    !String.Equals(current.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase))
+                    return false;
+                var next = _items.Select(Clone).ToList();
+                var item = next.First(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                item.ExecutionState = "DISPATCHING";
+                if (!SaveLocked(next)) return false;
+                _items = next;
+                return true;
+            }
+        }
+
+        // SendControlAsync=false means no MQTT publish was accepted; permit a later retry.
+        public bool MarkPending(string id)
+        {
+            lock (_gate)
+            {
+                if (_loadFailed) return false;
+                var next = _items.Select(Clone).ToList();
+                var item = next.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                if (item == null) return false;
+                item.ExecutionState = "PENDING";
+                if (!SaveLocked(next)) return false;
+                _items = next;
+                return true;
+            }
+        }
+
+        // A member's delivery outcome is uncertain. Block every still-pending
+        // member of its composite command so later actions cannot overtake it.
+        public bool MarkGroupNeedsReview(string commandGroupId, string fallbackId)
+        {
+            lock (_gate)
+            {
+                if (_loadFailed) return false;
+                var next = _items.Select(Clone).ToList();
+                var affected = next.Where(x =>
+                    String.IsNullOrWhiteSpace(commandGroupId)
+                        ? String.Equals(x.Id, fallbackId, StringComparison.Ordinal)
+                        : String.Equals(x.CommandGroupId, commandGroupId, StringComparison.Ordinal)).ToList();
+                if (affected.Count == 0) return false;
+                foreach (var item in affected)
+                    if (String.IsNullOrWhiteSpace(item.ExecutionState) ||
+                        String.Equals(item.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase))
+                        item.ExecutionState = "NEEDS_REVIEW";
+                if (!SaveLocked(next)) return false;
+                _items = next;
+                return true;
+            }
+        }
+
         private void Load()
         {
             lock (_gate)
@@ -940,6 +1003,31 @@ namespace ESP32AIControl.UWP
                     _items = String.IsNullOrWhiteSpace(json)
                         ? new List<DelayedDeviceCommand>()
                         : (JsonConvert.DeserializeObject<List<DelayedDeviceCommand>>(json) ?? new List<DelayedDeviceCommand>());
+
+                    // A persisted DISPATCHING row means the app may have stopped
+                    // between MQTT publish and queue removal. Never replay it blindly.
+                    var uncertainGroups = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var item in _items.Where(x =>
+                        String.Equals(x.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase)))
+                        uncertainGroups.Add(String.IsNullOrWhiteSpace(item.CommandGroupId)
+                            ? "ID:" + item.Id : "GROUP:" + item.CommandGroupId);
+                    if (uncertainGroups.Count > 0)
+                    {
+                        foreach (var item in _items)
+                        {
+                            string key = String.IsNullOrWhiteSpace(item.CommandGroupId)
+                                ? "ID:" + item.Id : "GROUP:" + item.CommandGroupId;
+                            if (uncertainGroups.Contains(key) &&
+                                (String.IsNullOrWhiteSpace(item.ExecutionState) ||
+                                 String.Equals(item.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase) ||
+                                 String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase)))
+                                item.ExecutionState = "NEEDS_REVIEW";
+                        }
+                        if (!SaveLocked(_items))
+                            MarfaCoreDiagnostics.Log("MARFA delayed recovery state could not be persisted; uncertain rows remain blocked in memory");
+                        else
+                            MarfaCoreDiagnostics.Log("MARFA delayed recovery: interrupted command groups marked NEEDS_REVIEW");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -978,7 +1066,7 @@ namespace ESP32AIControl.UWP
                 Id = item.Id, DeviceId = item.DeviceId, DeviceName = item.DeviceName,
                 WidgetId = item.WidgetId, WidgetName = item.WidgetName, Value = item.Value,
                 ExecuteAtUnixMs = item.ExecuteAtUnixMs, CreatedAtUnixMs = item.CreatedAtUnixMs,
-                CommandGroupId = item.CommandGroupId,
+                CommandGroupId = item.CommandGroupId, ExecutionState = item.ExecutionState,
                 ScenarioPrerequisitesJson = item.ScenarioPrerequisitesJson
             };
         }
