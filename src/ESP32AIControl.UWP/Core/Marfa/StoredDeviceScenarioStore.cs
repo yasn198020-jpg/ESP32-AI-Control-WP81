@@ -31,9 +31,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (String.IsNullOrWhiteSpace(scenario.Title)) throw new ArgumentException("Название сценария не задано.");
             lock (gate)
             {
-                int index = items.FindIndex(x => x.Id == scenario.Id);
-                if (index < 0) items.Add(Clone(scenario)); else items[index] = Clone(scenario);
-                PersistLocked();
+                var next = items.Select(Clone).ToList();
+                int index = next.FindIndex(x => x.Id == scenario.Id);
+                if (index < 0) next.Add(Clone(scenario)); else next[index] = Clone(scenario);
+                if (!PersistLocked(next))
+                    throw new IOException("Не удалось сохранить сценарий на диск. Предыдущие данные оставлены без изменений.");
+                items = next;
                 revision++;
             }
         }
@@ -45,8 +48,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var item = items.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
                 if (item == null) return false;
                 if (item.Enabled == enabled) return true;
-                item.Enabled = enabled;
-                PersistLocked();
+                var next = items.Select(Clone).ToList();
+                var updated = next.First(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                updated.Enabled = enabled;
+                if (!PersistLocked(next)) return false;
+                items = next;
                 revision++;
                 return true;
             }
@@ -56,9 +62,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             lock (gate)
             {
-                int count = items.RemoveAll(x => String.Equals(x.Id, id, StringComparison.Ordinal));
-                if (count > 0) { PersistLocked(); revision++; }
-                return count > 0;
+                var next = items.Select(Clone).ToList();
+                int count = next.RemoveAll(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+                if (count == 0) return false;
+                if (!PersistLocked(next)) return false;
+                items = next;
+                revision++;
+                return true;
             }
         }
 
@@ -82,8 +92,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         : (JsonConvert.DeserializeObject<List<StoredDeviceScenario>>(json) ?? new List<StoredDeviceScenario>());
                     if (migrated)
                     {
-                        PersistLocked();
-                        ApplicationData.Current.LocalSettings.Values.Remove(Key);
+                        // Do not remove the legacy copy until the file copy is durable.
+                        if (PersistLocked(items))
+                            ApplicationData.Current.LocalSettings.Values.Remove(Key);
+                        else
+                            MarfaCoreDiagnostics.Log("Scenario store migration deferred: legacy LocalSettings copy retained");
                     }
                 }
                 catch (Exception ex)
@@ -94,14 +107,27 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
         }
 
-        private void PersistLocked()
+        private bool PersistLocked(IList<StoredDeviceScenario> value)
         {
+            string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+            string tempPath = path + ".tmp";
             try
             {
-                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
-                File.WriteAllText(path, JsonConvert.SerializeObject(items), Encoding.UTF8);
+                // Write a complete replacement first. The live file is not touched
+                // until serialization and the temporary-file write have succeeded.
+                File.WriteAllText(tempPath, JsonConvert.SerializeObject(value), new UTF8Encoding(false));
+                if (File.Exists(path))
+                    File.Replace(tempPath, path, null);
+                else
+                    File.Move(tempPath, path);
+                return true;
             }
-            catch (Exception ex) { MarfaCoreDiagnostics.Log("Scenario store save failed: " + ex.Message); }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                MarfaCoreDiagnostics.Log("Scenario store save failed; previous data retained: " + ex.Message);
+                return false;
+            }
         }
 
         private static StoredDeviceScenario Clone(StoredDeviceScenario x)
