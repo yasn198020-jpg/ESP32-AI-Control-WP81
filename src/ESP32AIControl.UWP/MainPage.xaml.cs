@@ -38,6 +38,7 @@ namespace ESP32AIControl.UWP
         private readonly StoredScenarioMonitor _marfaScenarioMonitor;
         private readonly MarfaCommandEngine _marfaCommandEngine;
         private SpeechRecognizer _marfaRecognizer;
+        private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private SpeechSynthesizer _marfaSynthesizer;
         private MediaElement _marfaAudio;
         private DateTimeOffset _marfaWakeUntil = DateTimeOffset.MinValue;
@@ -929,6 +930,10 @@ namespace ESP32AIControl.UWP
 
         private async Task StartMarfaContinuousAsync(TextBlock output)
         {
+            await _marfaStartSemaphore.WaitAsync();
+            try
+            {
+                if (_marfaRecognizer != null) return;
             var recognizer = new SpeechRecognizer(new Windows.Globalization.Language("ru-RU"));
             recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(SpeechRecognitionScenario.Dictation, "marfa_dictation"));
             var compile = await recognizer.CompileConstraintsAsync();
@@ -1012,6 +1017,8 @@ namespace ESP32AIControl.UWP
                 recognizer.Dispose();
                 throw;
             }
+            }
+            finally { _marfaStartSemaphore.Release(); }
         }
 
         private async Task StopMarfaContinuousAsync()
