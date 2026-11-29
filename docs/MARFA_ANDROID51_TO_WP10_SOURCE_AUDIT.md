@@ -516,3 +516,14 @@
 - Ограничение: отмена прежнего ожидания не отзывает уже опубликованное MQTT сообщение; firmware может принять обе команды. Это соответствует отмене tracker ожидания, не отмене доставки.
 
 Статус: **tracker pending теперь соответствует Android принципу глобальной уникальности widgetId и supersede; брокер и firmware не тестировались.**
+
+
+### 34. MQTT CONFIG parsing: label fallback and malformed order
+
+- Сравнены Android `MqttManager` config parser и WP10 `MqttDeviceService.ProcessMessage()`: оба берут widget ID из последнего сегмента JSON `topic`, title из descr/label/name, page/order, widget type.
+- WP10 раньше выбирал descr/label/name по наличию JSON token, а не по непустому trimmed тексту. Пустое или whitespace-only `descr` блокировало fallback к `label`/name, тогда как Android trim+blank fallback. Также невалидный `order` мог бросить exception при cast и пропустить весь CONFIG; Android optInt имеет fallback 0.
+- Исправлено: trimmed fallback descr→label→name→widget ID; name/page trimmed; order безопасно парсится и при invalid/absent остаётся 0. Типы оставлены по прежнему mapping.
+- Коммит: `19f52f6faced2a608d47d19ecf6d2aefa4a771a9`.
+- Это статическое сравнение. CONFIG от реального IoTManager и UI rendering на ARM не проверены.
+
+Статус: **расхождение обработки пустых label и order закрыто.**
