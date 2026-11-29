@@ -527,3 +527,15 @@
 - Это статическое сравнение. CONFIG от реального IoTManager и UI rendering на ARM не проверены.
 
 Статус: **расхождение обработки пустых label и order закрыто.**
+
+
+### 35. MQTT inbound routing, discovery и offline recovery: повторная сверка
+
+- Сверены Android `MqttManager.kt` и WP10 `MqttDeviceService.ProcessMessage()`: общий HELLO, 60-секундное окно discovery, обработка CONFIG, STATUS/EVENT, STATE offline и подтверждение команд.
+- HELLO discovery в WP10: известные устройства временно помечаются offline, входящий трафик устройства обновляет отметку времени/online, после 60 секунд устройство без свежего трафика остаётся offline. Android использует pending discovery IDs и удаляет ID при получении трафика; окно также 60 секунд. По просмотренному коду функциональная цель совпадает.
+- Offline STATE: обе реализации не принимают stale offline Last-Will сразу; отложенная проверка через 60 секунд, при свежем трафике состояние не переводится в offline. WP10 сверяет last-message timestamp, Android использует pendingOfflineDevices и общую recovery-задачу/HELLO. Механизмы различаются, явной потери функциональности в этой проверке не обнаружено.
+- STATUS остаётся ACK-источником в обеих реализациях; EVENT может обновить значение, но не подтвердить команду. CONFIG fallback и безопасный order в WP10 уже исправлены в секции 34.
+- Небольшое отличие: Android topic root matching case-sensitive (`startsWith`), WP10 case-insensitive. Это расширяет допустимые входящие MQTT topics на WP10; не подтверждено как дефект, исправление не делалось.
+- Проверка только по исходникам; брокер, retained-сообщения и реальное поведение ESP32 не тестировались.
+
+Статус: **маршрутизация inbound/discovery и 60-секундная offline recovery сверены; в этой области конкретная функциональная потеря не подтверждена.**
