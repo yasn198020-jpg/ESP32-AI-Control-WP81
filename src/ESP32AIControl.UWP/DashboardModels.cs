@@ -1335,6 +1335,7 @@ namespace ESP32AIControl.UWP
     {
         private const string SettingKey = "automation_scenarios_v1";
         private const string RuntimeKey = "automation_scenario_edges_v1";
+        private const string RuntimeChecksumKey = RuntimeKey + "_checksum";
         private readonly object _gate = new object();
         private List<AutomationScenario> _items;
         private Dictionary<string, bool> _edges;
@@ -1600,8 +1601,22 @@ namespace ESP32AIControl.UWP
                     RuntimeKey + "_duration_fired", RuntimeKey + "_widget_on_since"
                 };
                 int presentRuntimeKeys = runtimeKeys.Count(key => settings.ContainsKey(key));
-                if (presentRuntimeKeys > 0 && presentRuntimeKeys < runtimeKeys.Length)
-                    _runtimeStateNeedsBaseline = true;
+                object checksumRaw;
+                string storedChecksum = settings.TryGetValue(RuntimeChecksumKey, out checksumRaw)
+                    ? Convert.ToString(checksumRaw) : "";
+                bool anyRuntimeState = presentRuntimeKeys > 0 || settings.ContainsKey(RuntimeChecksumKey);
+                if (anyRuntimeState)
+                {
+                    string[] storedValues = runtimeKeys.Select(key =>
+                    {
+                        object value;
+                        return settings.TryGetValue(key, out value) ? Convert.ToString(value) ?? "" : "";
+                    }).ToArray();
+                    string actualChecksum = ComputeRuntimeChecksum(storedValues);
+                    if (presentRuntimeKeys != runtimeKeys.Length ||
+                        !String.Equals(storedChecksum, actualChecksum, StringComparison.OrdinalIgnoreCase))
+                        _runtimeStateNeedsBaseline = true;
+                }
                 try
                 {
                     object raw;
@@ -1666,16 +1681,36 @@ namespace ESP32AIControl.UWP
         {
             try
             {
-                ApplicationData.Current.LocalSettings.Values[RuntimeKey] = JsonConvert.SerializeObject(_edges);
-                ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_started"] = JsonConvert.SerializeObject(_durationStartedAt);
-                ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_duration_fired"] = JsonConvert.SerializeObject(_durationFired);
-                ApplicationData.Current.LocalSettings.Values[RuntimeKey + "_widget_on_since"] = JsonConvert.SerializeObject(_widgetOnSinceAt);
+                string[] values = {
+                    JsonConvert.SerializeObject(_edges),
+                    JsonConvert.SerializeObject(_durationStartedAt),
+                    JsonConvert.SerializeObject(_durationFired),
+                    JsonConvert.SerializeObject(_widgetOnSinceAt)
+                };
+                var settings = ApplicationData.Current.LocalSettings.Values;
+                settings[RuntimeKey] = values[0];
+                settings[RuntimeKey + "_duration_started"] = values[1];
+                settings[RuntimeKey + "_duration_fired"] = values[2];
+                settings[RuntimeKey + "_widget_on_since"] = values[3];
+                // Commit marker is written last. A process death between any of
+                // the four LocalSettings writes is detected on the next launch.
+                settings[RuntimeChecksumKey] = ComputeRuntimeChecksum(values);
                 return true;
             }
             catch (Exception ex)
             {
                 MarfaCoreDiagnostics.Log("Automation runtime state persistence failed: " + ex.Message);
                 return false;
+            }
+        }
+
+        private static string ComputeRuntimeChecksum(IEnumerable<string> values)
+        {
+            string payload = String.Join("\n", values ?? Enumerable.Empty<string>());
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(payload));
+                return BitConverter.ToString(hash).Replace("-", "");
             }
         }
 
