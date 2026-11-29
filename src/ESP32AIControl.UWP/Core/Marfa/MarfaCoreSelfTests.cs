@@ -200,6 +200,33 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("зажги свет");
                 Check(matches.Count == 2, "learned phrase did not return both actions");
             }, ref passed, ref failed);
+            Case(output, "Learned exact phrase collision is rejected", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT", Value = "1", Variants = new List<string> { "сделай" } },
+                    new TrainedVoiceCommand { Phrase = "открой дверь", DeviceId = "esp", WidgetId = "DOOR", Value = "1", Variants = new List<string> { "сделай" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("сделай");
+                Check(matches.Count == 0, "ambiguous exact variant selected unrelated actions");
+            }, ref passed, ref failed);
+            Case(output, "Learned contained phrase chooses most specific variant", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "включи свет", DeviceId = "esp", WidgetId = "LIGHT", Value = "1", Variants = new List<string> { "включи свет" } },
+                    new TrainedVoiceCommand { Phrase = "включи свет в комнате", DeviceId = "esp", WidgetId = "ROOM_LIGHT", Value = "1", Variants = new List<string> { "включи свет в комнате" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("пожалуйста включи свет в комнате сейчас");
+                Check(matches.Count == 1 && matches[0].WidgetId == "ROOM_LIGHT", "less-specific learned variant won");
+            }, ref passed, ref failed);
+            Case(output, "Learned partial phrase tie is rejected", () =>
+            {
+                var commands = new List<TrainedVoiceCommand> {
+                    new TrainedVoiceCommand { Phrase = "температура домик", DeviceId = "esp", WidgetId = "TEMP", Value = TrainedCommandConstants.ReadValue, Variants = new List<string> { "какая температура домик" } },
+                    new TrainedVoiceCommand { Phrase = "температура сарай", DeviceId = "esp", WidgetId = "HUM", Value = TrainedCommandConstants.ReadValue, Variants = new List<string> { "какая температура сарай" } }
+                };
+                var matches = new TrainedCommandMatcher(new Repository(commands)).MatchAll("какая температура");
+                Check(matches.Count == 0, "ambiguous partial learned phrase selected a command");
+            }, ref passed, ref failed);
             Case(output, "Clarification ordinal uses presented candidate order", () =>
             {
                 var candidates = new List<MarfaClarificationCandidate> {
