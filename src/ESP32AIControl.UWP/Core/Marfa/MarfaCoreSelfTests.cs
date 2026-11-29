@@ -437,6 +437,17 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(followUp.Action != LocalCommandAction.CONTROL,
                     "pronoun follow-up reused a target after stop");
             }, ref passed, ref failed);
+            Case(output, "Normalized stop and cancel words cannot become actuator commands", () =>
+            {
+                var devices = DoorDevices();
+                var engine = new MarfaCommandEngine();
+                var stop = engine.Parse("стоп", devices);
+                var cancel = engine.Parse("отмена", devices);
+                Check(stop.Action == LocalCommandAction.STOP && cancel.Action == LocalCommandAction.STOP &&
+                    (stop.ActionItems == null || stop.ActionItems.Count == 0) &&
+                    (cancel.ActionItems == null || cancel.ActionItems.Count == 0),
+                    "normalized stop/cancel phrase was not intercepted before control parsing");
+            }, ref passed, ref failed);
             output.Insert(0, "MARFA LANGUAGE / DIALOGUE SELF-TESTS");
             output.Add("");
             output.Add("ИТОГО: " + passed + " успешно, " + failed + " ошибок.");
