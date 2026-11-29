@@ -851,14 +851,31 @@ namespace ESP32AIControl.UWP
                 if (resumeContinuous && active != null &&
                     Object.ReferenceEquals(_marfaRecognizer, active) && !_isSuspended)
                 {
-                    try
+                    // StopAsync may raise Completed while _marfaOneShotCapture is
+                    // true, so that handler deliberately skips its normal restart.
+                    // Therefore this explicit resume must have its own retry loop;
+                    // a single transient StartAsync failure would otherwise leave
+                    // Marfa permanently silent after manual capture.
+                    for (int attempt = 1; attempt <= 4; attempt++)
                     {
-                        await active.ContinuousRecognitionSession.StartAsync();
-                        MarfaCoreDiagnostics.Log("MARFA continuous recognition resumed after one-shot capture.");
-                    }
-                    catch (Exception ex)
-                    {
-                        MarfaCoreDiagnostics.Log("MARFA continuous recognition resume after one-shot failed: " + ex.Message);
+                        if (!Object.ReferenceEquals(_marfaRecognizer, active) ||
+                            _isSuspended || !_marfaOneShotCapture)
+                            break;
+                        if (attempt > 1)
+                            await Task.Delay(TimeSpan.FromMilliseconds(1200 * attempt));
+                        try
+                        {
+                            await active.ContinuousRecognitionSession.StartAsync();
+                            MarfaCoreDiagnostics.Log("MARFA continuous recognition resumed after one-shot capture; attempt=" + attempt);
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            MarfaCoreDiagnostics.Log("MARFA continuous recognition resume after one-shot failed; attempt=" + attempt + ": " + ex.Message);
+                            if (attempt == 4 && Object.ReferenceEquals(_marfaRecognizer, active) &&
+                                !_isSuspended && _marfaOutput != null)
+                                _marfaOutput.Text = "Марфа: не удалось возобновить прослушивание после ручного ввода. Перезапустите Марфу.";
+                        }
                     }
                 }
                 // Keep Completed-handler auto-restart suppressed until the
