@@ -572,9 +572,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
 
             var upperMatch = Regex.Match(text,
-                @"(?:(?:стала|стал|стали|поднялась|поднялся|поднялось|станет)\s+)?(?:выше|больше|превысит|достигнет)\s*(-?\d+(?:[.,]\d+)?)");
+                @"(?:(?:стала|стал|стали|поднялась|поднялся|поднялось|станет|стать)\s+)?(?:выше|больше|превысит|превысить|достигнет|достичь)\s*(-?\d+(?:[.,]\d+)?)");
             var lowerMatch = Regex.Match(text,
-                @"(?:(?:стала|стал|стали|опустилась|опустился|опустилось|станет)\s+)?(?:ниже|меньше|опустится)\s*(-?\d+(?:[.,]\d+)?)");
+                @"(?:(?:стала|стал|стали|опустилась|опустился|опустилось|станет|стать)\s+)?(?:ниже|меньше|опустится|опуститься)\s*(-?\d+(?:[.,]\d+)?)");
             var thresholdMatch = upperMatch.Success ? upperMatch : lowerMatch;
             if (!thresholdMatch.Success)
             {
@@ -698,11 +698,11 @@ namespace ESP32AIControl.UWP.Core.Marfa
         }
         private static bool LooksLikeSmartRule(string text)
         {
-            bool conditional = ContainsAny(text, "если ", "когда ", "при температур", "как только", "при условии");
+            bool conditional = ContainsAny(text, "если ", "когда ", "при температур", "как только", "при условии", "при условие");
             bool temperature = ContainsAny(text, "температур", "темп", "градус", "жарко", "холодно");
             bool duration = ContainsAny(text, "автомат", "управлен") &&
                 Regex.IsMatch(text, @"(?:дольше|больше|свыше|более)\s+\d+(?:[.,]\d+)?\s*(?:минут(?:а|ы)?|мин|час(?:а|ов)?|ч)") &&
-                ContainsAny(text, "включен", "включена", "включено", "включены", "работает", "активен", "активна");
+                ContainsAny(text, "включен", "включена", "включено", "включены", "работает", "активен", "активна", "активн");
             return conditional && (temperature || duration);
         }
         private static bool IsStop(string text) { return text == "стоп" || text == "остановись" || text == "отмена" || text == "отменить"; }
