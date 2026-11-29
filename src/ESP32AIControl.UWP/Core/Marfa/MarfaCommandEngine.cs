@@ -788,6 +788,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     (absolute.Groups[2].Value.Length == 0 || Int32.TryParse(absolute.Groups[2].Value, out minute)) &&
                     hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59)
                     return DelayUntil(hour, minute);
+                // Android stops time parsing when the first numeric clock
+                // expression is invalid; do not reinterpret a later word-time.
+                return 0;
             }
 
             var wordTime = Regex.Match(text,
