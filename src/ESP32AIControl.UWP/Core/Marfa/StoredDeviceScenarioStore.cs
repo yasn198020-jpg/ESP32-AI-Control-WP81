@@ -416,7 +416,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return text.ToLowerInvariant();
         }
 
-        private static bool Same(string left, string right)
+        internal static bool Same(string left, string right)
         {
             return String.Equals(left ?? "", right ?? "", StringComparison.Ordinal);
         }
