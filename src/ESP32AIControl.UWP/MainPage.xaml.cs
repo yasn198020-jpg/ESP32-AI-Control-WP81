@@ -1213,6 +1213,14 @@ namespace ESP32AIControl.UWP
                     executionFailed = true;
                     break;
                 }
+                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, 10500);
+                if (!confirmedByDevice)
+                {
+                    output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) +
+                        "». Остальные действия остановлены.";
+                    executionFailed = true;
+                    break;
+                }
                 sentCount++;
                 bool isPrerequisite = parsed.ScenarioPlan != null &&
                     parsed.ScenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
@@ -1222,7 +1230,7 @@ namespace ESP32AIControl.UWP
                     bool confirmed = await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000);
                     if (!confirmed)
                     {
-                        output.Text += "\nНе дождалась подтверждения подготовки «" + (targetWidget.Title ?? action.WidgetId) +
+                        output.Text += "\nПодтверждение MQTT получено, но телеметрия не подтвердила подготовку «" + (targetWidget.Title ?? action.WidgetId) +
                             "». Основная команда остановлена, чтобы не выполнить её в неправильном режиме.";
                         executionFailed = true;
                         break;
@@ -1231,6 +1239,23 @@ namespace ESP32AIControl.UWP
             }
             if (sentCount > 0 && !executionFailed)
                 output.Text += "\nОтправлено команд: " + sentCount + " из " + parsed.ActionItems.Count + ". Ожидаю подтверждения ESP32.";
+        }
+
+        private async Task<bool> WaitForWidgetCommandConfirmationAsync(string deviceId, string widgetId, int timeoutMs)
+        {
+            var deadline = DateTimeOffset.UtcNow.AddMilliseconds(timeoutMs);
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
+                if (widget == null || device == null || !device.Online) return false;
+                string state = widget.CommandState ?? "";
+                if (String.Equals(state, "CONFIRMED", StringComparison.OrdinalIgnoreCase)) return true;
+                if (String.Equals(state, "TIMED_OUT", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(state, "SEND_FAILED", StringComparison.OrdinalIgnoreCase)) return false;
+                await Task.Delay(200);
+            }
+            return false;
         }
 
         private async Task<bool> WaitForWidgetValueAsync(string deviceId, string widgetId, string expected, int timeoutMs)
@@ -1419,12 +1444,18 @@ namespace ESP32AIControl.UWP
                     failed = true;
                     break;
                 }
+                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, 10500))
+                {
+                    output.Text += "\nESP32 не подтвердила действие «" + action.WidgetId + "». Остальные действия остановлены.";
+                    failed = true;
+                    break;
+                }
                 sent++;
                 bool prerequisite = scenarioPlan.Prerequisites.Any(x => x.DeviceId == action.DeviceId &&
                     x.WidgetId == action.WidgetId && x.Value == action.Value);
                 if (prerequisite && !await WaitForWidgetValueAsync(action.DeviceId, action.WidgetId, action.Value, 5000))
                 {
-                    output.Text += "\nESP32 не подтвердила подготовительную зависимость. Основное действие остановлено.";
+                    output.Text += "\nПодтверждение MQTT получено, но телеметрия не подтвердила подготовительную зависимость. Основное действие остановлено.";
                     failed = true;
                     break;
                 }
@@ -2016,8 +2047,14 @@ namespace ESP32AIControl.UWP
                     }
 
                     bool sent = await _mqtt.SendControlAsync(command.DeviceId, command.WidgetId, command.Value);
-                    if (sent) _delayedCommandStore.Remove(command.Id);
-                    else break;
+                    if (!sent) break;
+                    bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, 10500);
+                    _delayedCommandStore.Remove(command.Id);
+                    if (!confirmed)
+                    {
+                        StatusText.Text = "Отложенная команда не подтверждена ESP32: " + command.WidgetName;
+                        MarfaCoreDiagnostics.Log("MARFA delayed command acknowledgement timeout id=" + command.Id);
+                    }
                 }
                 if (PageTitle.Text == "Отложенные")
                 {
