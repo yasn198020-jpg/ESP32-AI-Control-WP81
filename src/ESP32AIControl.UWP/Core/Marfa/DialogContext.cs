@@ -59,7 +59,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         LastTarget = result.ActionItems[0];
                         var reply = result.Reply ?? "";
                         var marker = reply.IndexOf(": ");
-                        LastTargetTitle = marker >= 0 ? reply.Substring(marker + 2).Split(new[] { " через " }, System.StringSplitOptions.None)[0].Trim() : reply.Trim();
+                        var targetText = marker >= 0 ? reply.Substring(marker + 2) : reply;
+                        LastTargetTitle = targetText.Split(new[] { " через " }, System.StringSplitOptions.None)[0].Trim();
                         LastActionValue = LastTarget.Value ?? "";
                     }
                     break;
