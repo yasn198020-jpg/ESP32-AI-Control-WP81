@@ -25,7 +25,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             lock (gate) return items.Select(Clone).ToList();
         }
 
-        public void Save(StoredDeviceScenario scenario)
+        public bool Save(StoredDeviceScenario scenario)
         {
             if (scenario == null) throw new ArgumentNullException("scenario");
             if (String.IsNullOrWhiteSpace(scenario.Title)) throw new ArgumentException("Название сценария не задано.");
@@ -34,10 +34,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var next = items.Select(Clone).ToList();
                 int index = next.FindIndex(x => x.Id == scenario.Id);
                 if (index < 0) next.Add(Clone(scenario)); else next[index] = Clone(scenario);
-                if (!PersistLocked(next))
-                    throw new IOException("Не удалось сохранить сценарий на диск. Предыдущие данные оставлены без изменений.");
+                if (!PersistLocked(next)) return false;
                 items = next;
                 revision++;
+                return true;
             }
         }
 
