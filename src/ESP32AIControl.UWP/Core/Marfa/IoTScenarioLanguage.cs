@@ -175,7 +175,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static void CollectExpr(IoTExpr e,ISet<string> ids){var v=e as IoTExpr.Variable;if(v!=null){ids.Add(v.Name);return;}var u=e as IoTExpr.Unary;if(u!=null){CollectExpr(u.Expression,ids);return;}var b=e as IoTExpr.Binary;if(b!=null){CollectExpr(b.Left,ids);CollectExpr(b.Right,ids);return;}var c=e as IoTExpr.Call;if(c!=null)foreach(var x in c.Args)CollectExpr(x,ids);}
         public static string Render(IoTExpr e)
         {
-            var n=e as IoTExpr.NumberLiteral;if(n!=null)return n.Value.ToString("0.################",CultureInfo.InvariantCulture);
+            var n=e as IoTExpr.NumberLiteral;if(n!=null)return IoTScenarioEvaluator.NumberLiteralText(n.Value);
             var s=e as IoTExpr.StringLiteral;if(s!=null)return "\""+(s.Value??"").Replace("\"","\\\"")+"\"";
             var v=e as IoTExpr.Variable;if(v!=null)return v.Name;
             var u=e as IoTExpr.Unary;if(u!=null)return u.Operator+Render(u.Expression);
@@ -226,7 +226,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (b != null) return b.Value ? "true" : "false";
             return null;
         }
-        private static string NumberText(double value)
+        internal static string NumberText(double value)
         {
             if (Double.IsNaN(value) || Double.IsInfinity(value)) return value.ToString(CultureInfo.InvariantCulture);
             bool negative = value < 0 || (value == 0 && BitConverter.DoubleToInt64Bits(value) < 0);
@@ -270,6 +270,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (decimalPosition >= digits.Length)
                 return sign + digits + new string('0', decimalPosition - digits.Length) + ".0";
             return sign + digits.Insert(decimalPosition, ".");
+        }
+        internal static string NumberLiteralText(double value)
+        {
+            string text = NumberText(value);
+            return text.EndsWith(".0", StringComparison.Ordinal)
+                ? text.Substring(0, text.Length - 2) : text;
         }
         private static IoTValue Builtin(string name){DateTime n=DateTime.Now;switch((name??"").ToLowerInvariant()){case "gethours":return new IoTValue.Number(n.Hour);case "getminutes":return new IoTValue.Number(n.Minute);case "getseconds":return new IoTValue.Number(n.Second);case "getmonth":return new IoTValue.Number(n.Month);case "getday":return new IoTValue.Number(n.Day);case "gethhmm":return new IoTValue.Number(n.Hour*100+n.Minute);case "gethhmmss":return new IoTValue.Number(n.Hour*10000+n.Minute*100+n.Second);default:return new IoTValue.Unknown();}}
     }
