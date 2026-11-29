@@ -1346,3 +1346,12 @@
 - Изменён файл `src/ESP32AIControl.UWP/Core/Marfa/MarfaCommandEngine.cs`. Commit: `08fc51d58ac43a8f4e3f5b83793fa4b7184eab34`.
 - Проверка замен по исходному файлу подтверждает, что три остаточных case-insensitive места заменены; числовые словари и текстовые сравнения не затронуты. Самостоятельная сборка или запуск тестов не выполнялись.
 - Android reference, WP8.1 и main не изменялись.
+
+
+## 115. Остаточная сверка MarfaAnalyticalEngine: scoring и контекст
+
+- Сверены Android `MarfaAnalyticalEngine.kt` (ветка `compat/android-5.1.1-api22-vosk`) и WP10 `MarfaAnalyticalEngine.cs`: `ResolveControl`, `ResolveSensor`, `ControlScore`, `SensorScore`, `matchingContextPages`, `unknownContextWords`, `contextTokens`, `contextTokenKey`, `entityMatches`, `isLogicalStateWidget`, `ExplicitPage`/ID resolution.
+- В проверенных алгоритмических ветках scoring (веса совпадений, type/unit bonuses, ID bonus, явная вкладка, пороги ambiguity), токенизация контекста (action/grammar words, числа/ordinal, известные IDs, entity aliases), lexical matching/stemming и выбор logical-state vs physical widget расхождения, требующего исправления, не обнаружено. В WP10 есть дополнительные локальные fail-closed проверки и текстовые варианты; они не заменяют алгоритм выбора Android.
+- Ветка определения entity дополнительно сверена: fallback Android и WP10 alias matching не выявляют в данном проходе подтверждённого несовпадения, влияющего на выбор кандидата.
+- В этом блоке код не изменён: не найдено доказанного дефекта, который можно безопасно исправить без тестового набора устройств/виджетов. Следующий проход — отдельная проверка формирования кандидатов, ID/page fallback и граничных случаев ambiguity с тестами.
+- Статус: source-level comparison; тесты, компиляция, сборка ARM и тест на Lumia не запускались. Android reference не изменялся.
