@@ -1019,7 +1019,7 @@ namespace ESP32AIControl.UWP
                     ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
                         @"^\s*нет\b|\b(отмена|отменить)\b|\bне\s+(?:сохраняй|сохранять|создавай|создавать|создай|создать|надо|нужно)\b|" + actionNegation)
                     : System.Text.RegularExpressions.Regex.IsMatch(confirmation,
-                        @"^\s*(?:нет|отмена|отменить|стоп)\s*$|\b(?:отмен\w*|не\s+надо|не\s+делай|не\s+выполняй)\b|" + actionNegation);
+                        @"^\s*(?:нет|отмена|отменить|стоп)\s*$|\b(?:отмен\w*|не\s+надо|не\s+давай|не\s+делай|не\s+выполняй)\b|" + actionNegation);
                 bool accepted = _marfaConfirmationIsSmartRule
                     ? System.Text.RegularExpressions.Regex.IsMatch(confirmation,
                         @"^\s*(?:да|сохрани|сохранить|подтверждаю|верно|правильно|согласен|согласна)[.!?\s]*$")
