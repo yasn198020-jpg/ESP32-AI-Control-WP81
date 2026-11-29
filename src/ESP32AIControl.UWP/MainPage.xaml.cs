@@ -1819,26 +1819,29 @@ namespace ESP32AIControl.UWP
                 PrimaryButtonText = "Выполнить",
                 CloseButtonText = "Отмена"
             };
-            bool confirmed = await ShowMarfaConfirmationAsync(confirmation, output, false, true);
-            if (!confirmed)
+            if (parsed.NeedsConfirmation)
             {
-                string refinement = _marfaVoiceConfirmationRefinement;
-                _marfaVoiceConfirmationRefinement = null;
-                if (!_isSuspended && !String.IsNullOrWhiteSpace(refinement))
+                bool confirmed = await ShowMarfaConfirmationAsync(confirmation, output, false, true);
+                if (!confirmed)
                 {
-                    output.Text += "\nПовторно разбираю уточнение: «" + refinement + "».";
-                    await ExecuteNaturalMarfaCommandAsync(refinement, output);
-                    // A non-command refinement must not leave the command that
-                    // was just declined as the remembered target for a later
-                    // pronoun ("закрой её"). CLARIFY/CONTROL/READ_VALUE retain
-                    // their newly produced context.
-                    if (_marfaLastNaturalAction == LocalCommandAction.NOT_FOUND)
-                        _marfaCommandEngine.ClearDialogContext();
+                    string refinement = _marfaVoiceConfirmationRefinement;
+                    _marfaVoiceConfirmationRefinement = null;
+                    if (!_isSuspended && !String.IsNullOrWhiteSpace(refinement))
+                    {
+                        output.Text += "\nПовторно разбираю уточнение: «" + refinement + "».";
+                        await ExecuteNaturalMarfaCommandAsync(refinement, output);
+                        // A non-command refinement must not leave the command that
+                        // was just declined as the remembered target for a later
+                        // pronoun ("закрой её"). CLARIFY/CONTROL/READ_VALUE retain
+                        // their newly produced context.
+                        if (_marfaLastNaturalAction == LocalCommandAction.NOT_FOUND)
+                            _marfaCommandEngine.ClearDialogContext();
+                        return;
+                    }
+                    _marfaCommandEngine.ClearDialogContext();
+                    output.Text += "\nКоманда отменена.";
                     return;
                 }
-                _marfaCommandEngine.ClearDialogContext();
-                output.Text += "\nКоманда отменена.";
-                return;
             }
 
             if (_isSuspended)
