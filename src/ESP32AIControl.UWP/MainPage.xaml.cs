@@ -1801,7 +1801,7 @@ namespace ESP32AIControl.UWP
                 if (currentWidget != null && !String.Equals(currentWidget.Type, "BUTTON", StringComparison.OrdinalIgnoreCase) &&
                     String.Equals(currentWidget.Value, onlyAction.Value, StringComparison.Ordinal))
                 {
-                    output.Text += "\\nУже установлено: " + parsed.Reply.ToLowerInvariant();
+                    output.Text += "\nУже установлено: " + parsed.Reply.ToLowerInvariant();
                     return;
                 }
             }
