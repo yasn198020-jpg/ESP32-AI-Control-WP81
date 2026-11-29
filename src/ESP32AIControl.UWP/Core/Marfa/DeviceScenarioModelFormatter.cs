@@ -49,7 +49,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         public static string ActionOverview(DeviceScenarioModel model, IDictionary<string, string> labels)
         {
             if (model == null || model.Rules == null || model.Rules.Count == 0) return "";
-            labels = labels ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            labels = labels ?? new Dictionary<string, string>(StringComparer.Ordinal);
             var lines = new List<string>();
             foreach (var rule in model.Rules)
             {
