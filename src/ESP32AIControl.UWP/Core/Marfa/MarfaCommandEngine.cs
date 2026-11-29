@@ -82,7 +82,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (IsStop(text))
             {
                 ClearDialogContext();
-                return Remember(Result(LocalCommandAction.STOP, "Стоп. Текущая команда отменена."), text);
+                return Result(LocalCommandAction.STOP, "Стоп. Текущая команда отменена.");
             }
             if (HasNegatedAction(text))
             {
