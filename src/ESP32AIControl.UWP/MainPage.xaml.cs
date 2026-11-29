@@ -3970,7 +3970,9 @@ namespace ESP32AIControl.UWP
             {
                 await _historyStore.ClearAsync();
                 foreach (var item in _delayedCommandStore.GetAll()) _delayedCommandStore.Remove(item.Id);
-                foreach (var item in _scenarioStore.GetAll()) _scenarioStore.Delete(item.Id);
+                foreach (var item in _scenarioStore.GetAll())
+                    if (!_scenarioStore.Delete(item.Id))
+                        throw new IOException("Не удалось удалить автоматический сценарий: " + item.Title);
                 foreach (var item in _marfaScenarioStore.GetAll()) _marfaScenarioStore.Delete(item.Id);
                 _udpDiscovery.Clear();
                 _diagnostics.Add("Settings", "Пользователь очистил историю, очередь отложенных команд, сценарии и список UDP-устройств.");
