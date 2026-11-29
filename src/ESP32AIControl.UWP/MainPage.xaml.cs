@@ -2502,13 +2502,16 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(add);
             root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8), Background = new SolidColorBrush(Color.FromArgb(255, 70, 70, 78)) });
+            // Preserve every editor control; only the generated command cards are refreshed.
+            root.Tag = root.Children.Count;
             RenderTrainedCommands(root);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         }
 
         private void RenderTrainedCommands(StackPanel root)
         {
-            while (root.Children.Count > 13) root.Children.RemoveAt(root.Children.Count - 1);
+            int fixedChildCount = root.Tag is int ? (int)root.Tag : root.Children.Count;
+            while (root.Children.Count > fixedChildCount) root.Children.RemoveAt(root.Children.Count - 1);
             var commands = _trainedCommandStore.Load();
             root.Children.Add(new TextBlock { Text = "Сохранённые команды: " + commands.Count, FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
             if (commands.Count == 0)
