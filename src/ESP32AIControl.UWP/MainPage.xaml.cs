@@ -1075,6 +1075,9 @@ namespace ESP32AIControl.UWP
             }
 
             _marfaWakeUntil = DateTimeOffset.MinValue;
+            // Consume any speech-start latch for this utterance so it cannot
+            // accidentally authorize the next unrelated utterance.
+            System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             if (String.IsNullOrWhiteSpace(command)) return;
             _marfaFollowUpPending = false;
             _marfaProcessing = true;
