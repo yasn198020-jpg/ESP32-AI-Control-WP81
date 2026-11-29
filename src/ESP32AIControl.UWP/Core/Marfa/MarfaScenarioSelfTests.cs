@@ -71,10 +71,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
             {
                 var cases = new[]
                 {
-                    new { Expression = "1 == \\"1.0\\"", Expected = true },
-                    new { Expression = "true == \\"true\\"", Expected = true },
-                    new { Expression = "false == \\"false\\"", Expected = true },
-                    new { Expression = "1 == \\"1\\"", Expected = false }
+                    new { Expression = "1 == \"1.0\"", Expected = true },
+                    new { Expression = "true == \"true\"", Expected = true },
+                    new { Expression = "false == \"false\"", Expected = true },
+                    new { Expression = "1 == \"1\"", Expected = false }
                 };
                 foreach (var item in cases)
                 {
