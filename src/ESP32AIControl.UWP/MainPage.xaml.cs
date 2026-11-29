@@ -813,7 +813,19 @@ namespace ESP32AIControl.UWP
                     var compile = await recognizer.CompileConstraintsAsync();
                     if (compile.Status != SpeechRecognitionResultStatus.Success)
                         throw new InvalidOperationException("Не удалось подготовить русский речевой пакет: " + compile.Status);
-                    var result = await recognizer.RecognizeAsync();
+                    // app-kitkat MANUAL mode has a hard 30-second capture
+                    // timeout. Bound the system recognizer operation as well,
+                    // otherwise a silent microphone can leave the UI stuck.
+                    var recognitionOperation = recognizer.RecognizeAsync();
+                    var recognitionTask = recognitionOperation.AsTask();
+                    var completed = await Task.WhenAny(recognitionTask, Task.Delay(TimeSpan.FromSeconds(30)));
+                    if (completed != recognitionTask)
+                    {
+                        try { recognitionOperation.Cancel(); } catch { }
+                        MarfaCoreDiagnostics.Log("MARFA one-shot speech capture timed out after 30 seconds.");
+                        return "";
+                    }
+                    var result = await recognitionTask;
                     if (result == null || result.Status != SpeechRecognitionResultStatus.Success)
                         return "";
                     return (result.Text ?? "").Trim();
