@@ -1609,7 +1609,7 @@ namespace ESP32AIControl.UWP
                     string json = exists ? Convert.ToString(raw) : "";
                     if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _edges = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, bool>() :
-                        (JsonConvert.DeserializeObject<Dictionary<string, bool>>(json) ?? new Dictionary<string, bool>());
+                        DeserializeRuntimeState(json, new Dictionary<string, bool>(), RuntimeKey);
                 }
                 catch { _edges = new Dictionary<string, bool>(); _runtimeStateNeedsBaseline = true; }
                 try
@@ -1619,7 +1619,7 @@ namespace ESP32AIControl.UWP
                     string json = exists ? Convert.ToString(raw) : "";
                     if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _durationStartedAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>() :
-                        (JsonConvert.DeserializeObject<Dictionary<string, long>>(json) ?? new Dictionary<string, long>());
+                        DeserializeRuntimeState(json, new Dictionary<string, long>(), RuntimeKey + "_duration_started");
                 }
                 catch { _durationStartedAt = new Dictionary<string, long>(); _runtimeStateNeedsBaseline = true; }
                 try
@@ -1629,7 +1629,7 @@ namespace ESP32AIControl.UWP
                     string json = exists ? Convert.ToString(raw) : "";
                     if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _durationFired = String.IsNullOrWhiteSpace(json) ? new HashSet<string>() :
-                        (JsonConvert.DeserializeObject<HashSet<string>>(json) ?? new HashSet<string>());
+                        DeserializeRuntimeState(json, new HashSet<string>(), RuntimeKey + "_duration_fired");
                 }
                 catch { _durationFired = new HashSet<string>(); _runtimeStateNeedsBaseline = true; }
                 try
@@ -1639,7 +1639,7 @@ namespace ESP32AIControl.UWP
                     string json = exists ? Convert.ToString(raw) : "";
                     if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
                     _widgetOnSinceAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>() :
-                        (JsonConvert.DeserializeObject<Dictionary<string, long>>(json) ?? new Dictionary<string, long>());
+                        DeserializeRuntimeState(json, new Dictionary<string, long>(), RuntimeKey + "_widget_on_since");
                 }
                 catch { _widgetOnSinceAt = new Dictionary<string, long>(); _runtimeStateNeedsBaseline = true; }
             }
@@ -1650,6 +1650,16 @@ namespace ESP32AIControl.UWP
             try { ApplicationData.Current.LocalSettings.Values[SettingKey] = JsonConvert.SerializeObject(_items); }
             catch { }
             PersistEdgesLocked();
+        }
+
+        private T DeserializeRuntimeState<T>(string json, T fallback, string key) where T : class
+        {
+            if (String.IsNullOrWhiteSpace(json)) return fallback;
+            var parsed = JsonConvert.DeserializeObject<T>(json);
+            if (parsed != null) return parsed;
+            _runtimeStateNeedsBaseline = true;
+            MarfaCoreDiagnostics.Log("Automation runtime state is null for " + key + "; baseline required.");
+            return fallback;
         }
 
         private bool PersistEdgesLocked()
