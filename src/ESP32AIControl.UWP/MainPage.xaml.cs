@@ -3401,8 +3401,8 @@ namespace ESP32AIControl.UWP
 
                     editingScenario = matching;
                     _editingMarfaScenarioId = matching == null ? null : matching.Id;
-                    title.Text = matching == null ? imported.Title :
-                        (String.IsNullOrWhiteSpace(title.Text) ? matching.Title : title.Text);
+                    title.Text = String.IsNullOrWhiteSpace(title.Text) ?
+                        (matching == null ? imported.Title : matching.Title) : title.Text;
                     source.Text = imported.Source;
                     ids.Text = String.Join("\n", mergedIds);
                     var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(imported.Source));
@@ -3425,7 +3425,7 @@ namespace ESP32AIControl.UWP
             {
                 var sensorIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
                     StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim())
-                    .Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    .Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList();
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(source.Text ?? ""));
                 if (String.IsNullOrWhiteSpace(title.Text) || sensorIds.Count == 0 || !model.Valid)
                 {
