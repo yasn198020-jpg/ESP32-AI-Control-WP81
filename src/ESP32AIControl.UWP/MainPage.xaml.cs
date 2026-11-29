@@ -2164,9 +2164,26 @@ namespace ESP32AIControl.UWP
             }
             if (reads)
             {
+                bool answered = false;
                 foreach (var item in resolved)
-                    output.Text += "\n" + item.Item3.Title + ": " +
-                        MarfaSpeechTextFormatter.FormatTemperatureForSpeech(item.Item3.Value, item.Item3.Unit, item.Item3.Title);
+                {
+                    var widget = item.Item3;
+                    string widgetType = (widget.Type ?? "").Trim();
+                    if (!String.Equals(widgetType, "VALUE", StringComparison.OrdinalIgnoreCase) &&
+                        !String.Equals(widgetType, "STATUS", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string title = widget.Title ?? item.Item1.WidgetId;
+                    string rawValue = (widget.Value ?? "").Trim();
+                    string spokenValue = String.IsNullOrWhiteSpace(rawValue) || rawValue == "—"
+                        ? title + ": значение пока неизвестно"
+                        : title + ": " + MarfaSpeechTextFormatter.FormatTemperatureForSpeech(
+                            rawValue, widget.Unit, title);
+                    output.Text += "\n" + spokenValue;
+                    answered = true;
+                }
+                if (!answered)
+                    output.Text += "\nСохранённая команда найдена, но значение датчика пока не получено";
                 return;
             }
 
