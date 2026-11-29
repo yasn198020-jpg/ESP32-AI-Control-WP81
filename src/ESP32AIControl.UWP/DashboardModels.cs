@@ -961,7 +961,8 @@ namespace ESP32AIControl.UWP
                 if (_loadFailed) return false;
                 var next = _items.Select(Clone).ToList();
                 var item = next.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
-                if (item == null) return false;
+                if (item == null || !String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase))
+                    return false;
                 item.ExecutionState = "PENDING";
                 if (!SaveLocked(next)) return false;
                 _items = next;
