@@ -629,6 +629,35 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     !ids.Contains("door-cucumber") && !ids.Contains("vent-right"),
                     "successive clarification did not combine the two selected branches");
             }, ref passed, ref failed);
+            Case(output, "Sensor clarification does not execute actuator text as a selected sensor", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("TEMP-T", "Температура", MarfaWidgetType.VALUE, "29", "Помидоры", "°C"),
+                    Widget("TEMP-C", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы"),
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Дом")) };
+                var engine = new MarfaCommandEngine();
+                var first = engine.Parse("какая температура", devices);
+                Check(first.Action == LocalCommandAction.CLARIFY, "sensor ambiguity did not enter clarification");
+                var second = engine.Parse("открой дверь", devices);
+                Check(second.Action != LocalCommandAction.CONTROL &&
+                    (second.ActionItems == null || second.ActionItems.Count == 0),
+                    "actuator utterance was interpreted as a selected sensor or executed while sensor clarification was pending");
+            }, ref passed, ref failed);
+            Case(output, "Sensor clarification selection returns read-only result without control items", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("TEMP-T", "Температура", MarfaWidgetType.VALUE, "29", "Помидоры", "°C"),
+                    Widget("TEMP-C", "Температура", MarfaWidgetType.VALUE, "24", "Огурцы", "°C")) };
+                var engine = new MarfaCommandEngine();
+                Check(engine.Parse("какая температура", devices).Action == LocalCommandAction.CLARIFY,
+                    "setup did not ask sensor clarification");
+                var result = engine.Parse("огурцы", devices);
+                Check(result.Action == LocalCommandAction.READ_VALUE &&
+                    result.WidgetId == "TEMP-C" &&
+                    (result.ActionItems == null || result.ActionItems.Count == 0) &&
+                    String.IsNullOrWhiteSpace(result.ConditionWidgetId),
+                    "sensor clarification leaked control/scenario payload");
+            }, ref passed, ref failed);
             Case(output, "Stop clears remembered target and pending dialogue", () =>
             {
                 var devices = DoorDevices();
