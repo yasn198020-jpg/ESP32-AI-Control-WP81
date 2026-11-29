@@ -996,8 +996,21 @@ namespace ESP32AIControl.UWP
                     }
                     if (_marfaRecognizer == recognizer && !_isSuspended)
                     {
-                        output.Text = "Марфа: не удалось восстановить прослушивание. Нажмите «Остановить Марфу» и запустите её снова.";
-                        MarfaCoreDiagnostics.Log("MARFA continuous recognition recovery exhausted after four attempts.");
+                        // Clear a dead session so StartMarfaContinuousAsync permits manual recovery.
+                        await _marfaStartSemaphore.WaitAsync();
+                        try
+                        {
+                            if (Object.ReferenceEquals(_marfaRecognizer, recognizer) && !_isSuspended)
+                            {
+                                _marfaRecognizer = null;
+                                _marfaWakeUntil = DateTimeOffset.MinValue;
+                                System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
+                                recognizer.Dispose();
+                                output.Text = "Марфа: прослушивание потеряно. Можно запустить Марфу снова.";
+                                MarfaCoreDiagnostics.Log("MARFA continuous recognition recovery exhausted after four attempts; recognizer disposed and restart enabled.");
+                            }
+                        }
+                        finally { _marfaStartSemaphore.Release(); }
                     }
                 });
             };
