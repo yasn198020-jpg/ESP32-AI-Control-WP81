@@ -136,6 +136,7 @@ namespace ESP32AIControl.UWP
         // Serialize command publication per globally unique widget ID.
         private readonly Dictionary<string, SemaphoreSlim> _commandPublishGates =
             new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
+        private long _commandCancellationVersion;
         private ushort _packetId;
         private readonly Dictionary<string, long> _lastDeviceMessageAt =
             new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -185,6 +186,31 @@ namespace ESP32AIControl.UWP
             SetConnected(false);
         }
 
+        public void CancelPendingCommands()
+        {
+            lock (_stateLock)
+            {
+                _commandCancellationVersion++;
+                foreach (var entry in _pendingCommands.ToList())
+                {
+                    int separator = entry.Key.LastIndexOf('/');
+                    if (separator <= 0) continue;
+                    string deviceId = entry.Key.Substring(0, separator);
+                    string widgetId = entry.Key.Substring(separator + 1);
+                    DeviceModel device;
+                    if (_devices.TryGetValue(deviceId, out device))
+                    {
+                        var widget = device.Widgets.FirstOrDefault(x =>
+                            String.Equals(x.Id, widgetId, StringComparison.OrdinalIgnoreCase));
+                        if (widget != null && String.Equals(widget.CommandId, entry.Value.Id, StringComparison.Ordinal))
+                            widget.CommandState = "CANCELLED";
+                    }
+                }
+                _pendingCommands.Clear();
+                PublishSnapshotLocked();
+            }
+        }
+
         public async Task<bool> SendControlAsync(string deviceId, string widgetId, string value)
         {
             return await SendControlWithIdAsync(deviceId, widgetId, value) != null;
@@ -194,8 +220,10 @@ namespace ESP32AIControl.UWP
         {
             if (String.IsNullOrWhiteSpace(widgetId)) return null;
             SemaphoreSlim publishGate;
+            long cancellationVersion;
             lock (_stateLock)
             {
+                cancellationVersion = _commandCancellationVersion;
                 if (!_commandPublishGates.TryGetValue(widgetId, out publishGate))
                 {
                     publishGate = new SemaphoreSlim(1, 1);
@@ -205,7 +233,7 @@ namespace ESP32AIControl.UWP
             await publishGate.WaitAsync();
             try
             {
-                return await SendControlWithIdCoreAsync(deviceId, widgetId, value);
+                return await SendControlWithIdCoreAsync(deviceId, widgetId, value, cancellationVersion);
             }
             finally
             {
@@ -213,7 +241,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private async Task<string> SendControlWithIdCoreAsync(string deviceId, string widgetId, string value)
+        private async Task<string> SendControlWithIdCoreAsync(string deviceId, string widgetId, string value, long cancellationVersion)
         {
             if (!IsConnected || String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId))
                 return null;
@@ -221,6 +249,7 @@ namespace ESP32AIControl.UWP
             string commandId = Guid.NewGuid().ToString("N");
             lock (_stateLock)
             {
+                if (cancellationVersion != _commandCancellationVersion) return null;
                 DeviceModel device;
                 if (!_devices.TryGetValue(deviceId, out device)) return null;
                 var widget = device.Widgets.FirstOrDefault(x => x.Id == widgetId);
