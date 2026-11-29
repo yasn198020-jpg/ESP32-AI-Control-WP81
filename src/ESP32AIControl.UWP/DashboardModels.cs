@@ -804,6 +804,8 @@ namespace ESP32AIControl.UWP
         private readonly object _gate = new object();
         private const string SettingKey = "delayed_device_commands";
         private List<DelayedDeviceCommand> _items;
+        private bool _loadFailed;
+        private string _loadError;
 
         public DelayedCommandStore()
         {
@@ -813,16 +815,33 @@ namespace ESP32AIControl.UWP
         public IList<DelayedDeviceCommand> GetAll()
         {
             lock (_gate)
+            {
+                EnsureLoadedLocked();
                 return _items.OrderBy(x => x.ExecuteAtUnixMs).Select(Clone).ToList();
+            }
         }
 
-        public void Add(DelayedDeviceCommand command)
+        public bool Add(DelayedDeviceCommand command)
         {
             if (command == null) throw new ArgumentNullException("command");
+            return AddRange(new[] { command });
+        }
+
+        // A multi-action voice command is persisted as one transaction so a
+        // storage failure cannot leave only part of its actions in the queue.
+        public bool AddRange(IEnumerable<DelayedDeviceCommand> commands)
+        {
+            if (commands == null) throw new ArgumentNullException("commands");
+            var additions = commands.Where(x => x != null).Select(Clone).ToList();
+            if (additions.Count == 0) return true;
             lock (_gate)
             {
-                _items.Add(Clone(command));
-                SaveLocked();
+                if (_loadFailed) return false;
+                var next = _items.Select(Clone).ToList();
+                next.AddRange(additions);
+                if (!SaveLocked(next)) return false;
+                _items = next;
+                return true;
             }
         }
 
@@ -830,9 +849,13 @@ namespace ESP32AIControl.UWP
         {
             lock (_gate)
             {
-                int removed = _items.RemoveAll(x => String.Equals(x.Id, id, StringComparison.Ordinal));
-                if (removed > 0) SaveLocked();
-                return removed > 0;
+                if (_loadFailed) return false;
+                var next = _items.Where(x => !String.Equals(x.Id, id, StringComparison.Ordinal))
+                    .Select(Clone).ToList();
+                if (next.Count == _items.Count) return false;
+                if (!SaveLocked(next)) return false;
+                _items = next;
+                return true;
             }
         }
 
@@ -849,17 +872,35 @@ namespace ESP32AIControl.UWP
                         ? new List<DelayedDeviceCommand>()
                         : (JsonConvert.DeserializeObject<List<DelayedDeviceCommand>>(json) ?? new List<DelayedDeviceCommand>());
                 }
-                catch { _items = new List<DelayedDeviceCommand>(); }
+                catch (Exception ex)
+                {
+                    _items = new List<DelayedDeviceCommand>();
+                    _loadFailed = true;
+                    _loadError = ex.Message;
+                    MarfaCoreDiagnostics.Log("MARFA delayed command store load failed; writes disabled: " + ex.Message);
+                }
             }
         }
 
-        private void SaveLocked()
+        private void EnsureLoadedLocked()
+        {
+            if (_loadFailed)
+                throw new InvalidOperationException("Очередь отложенных команд не прочитана. Запись заблокирована, чтобы не потерять сохранённые команды. " + _loadError);
+        }
+
+        private bool SaveLocked(IList<DelayedDeviceCommand> items)
         {
             try
             {
-                ApplicationData.Current.LocalSettings.Values[SettingKey] = JsonConvert.SerializeObject(_items);
+                string json = JsonConvert.SerializeObject(items);
+                ApplicationData.Current.LocalSettings.Values[SettingKey] = json;
+                return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("MARFA delayed command store save failed: " + ex.Message);
+                return false;
+            }
         }
 
         private static DelayedDeviceCommand Clone(DelayedDeviceCommand item)
@@ -872,7 +913,6 @@ namespace ESP32AIControl.UWP
             };
         }
     }
-
 
     public sealed class AutomationCondition
     {
