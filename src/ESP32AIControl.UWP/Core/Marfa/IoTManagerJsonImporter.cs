@@ -35,7 +35,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (!marker.Success)
                 throw new ArgumentException("В JSON-файле не найден блок scenario=>.");
 
-            string jsonText = raw.Substring(0, marker.Index).Trim();
+            string jsonText = raw.Substring(0, marker.Index).Trim().TrimStart('\uFEFF');
             string scenario = raw.Substring(marker.Index).Trim();
             JObject root;
             try { root = JObject.Parse(jsonText); }
