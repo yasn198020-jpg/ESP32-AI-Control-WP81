@@ -1434,7 +1434,11 @@ namespace ESP32AIControl.UWP
                 if (_marfaAudio == null) return;
                 string rate = Math.Round(_marfaSpeechRate * 100).ToString(CultureInfo.InvariantCulture) + "%";
                 string pitch = Math.Round(_marfaSpeechPitch * 100).ToString(CultureInfo.InvariantCulture) + "%";
-                string escaped = System.Security.SecurityElement.Escape(text ?? "");
+                // Android MarfaVoiceService converts known emoji into Russian words
+                // before TTS. Apply the same speech-only transformation on UWP;
+                // keep the original text untouched in the UI and command store.
+                string speechText = EmojiSemanticText.ForSpeech(text ?? "");
+                string escaped = System.Security.SecurityElement.Escape(speechText);
                 string language = voice == null ? "ru-RU" : voice.Language;
                 string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" +
                     System.Security.SecurityElement.Escape(language) + "'><prosody rate='" + rate +
@@ -1442,7 +1446,7 @@ namespace ESP32AIControl.UWP
                 _marfaSpeaking = true;
                 Windows.Media.SpeechSynthesis.SpeechSynthesisStream stream;
                 try { stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml); }
-                catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text ?? ""); }
+                catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(speechText); }
 
                 // Synthesis is asynchronous and may finish after the OS has
                 // suspended the app. Never start audio or create a new playback
