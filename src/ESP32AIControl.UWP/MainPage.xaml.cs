@@ -3313,7 +3313,13 @@ namespace ESP32AIControl.UWP
                 scenario.Enabled = enabled.IsChecked == true; scenario.NotificationEnabled = notifications.IsChecked == true;
                 scenario.Conditions = conditions.Select(x => new AutomationCondition { WidgetId = x.WidgetId, Operator = x.Operator, Threshold = x.Threshold, Connector = x.Connector }).ToList();
                 scenario.Actions = actions.Select(x => new AutomationAction { DeviceId = x.DeviceId, WidgetId = x.WidgetId, Value = x.Value }).ToList();
-                _scenarioStore.Save(scenario); ShowScenarios(); StatusText.Text = "Сценарий сохранён.";
+                if (!_scenarioStore.Save(scenario))
+                {
+                    StatusText.Text = "Не удалось сохранить сценарий. Предыдущие данные сохранены.";
+                    return;
+                }
+                ShowScenarios();
+                StatusText.Text = "Сценарий сохранён.";
             };
             var cancel = new Button { Content = "Назад", Margin = new Thickness(0, 6, 0, 0) };
             cancel.Click += (s, e) => ShowScenarios();
