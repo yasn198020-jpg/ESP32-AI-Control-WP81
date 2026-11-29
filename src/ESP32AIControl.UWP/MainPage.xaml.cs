@@ -1269,11 +1269,12 @@ namespace ESP32AIControl.UWP
         {
             string normalized = NormalizeVoicePhrase(phrase);
             string[] words = normalized.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            var meaningful = words.Where(word =>
-                word != "марф" && word != "марфа" && word != "марфу" &&
-                word != "марфе" && word != "марфой" && word != "марфы" &&
-                word != "пожалуйста" && word != "прошу").ToArray();
-            string command = String.Join(" ", meaningful);
+            int wakeIndex = Array.FindIndex(words, word =>
+                word == "марфа" || word == "марфу" || word == "марфе" ||
+                word == "марфой" || word == "марфы" || word == "марф");
+            IEnumerable<string> commandWords = wakeIndex >= 0 ? words.Skip(wakeIndex + 1) : words;
+            string command = String.Join(" ", commandWords.Where(word =>
+                word != "пожалуйста" && word != "прошу"));
             if (command != "стоп" && command != "остановись" &&
                 command != "отмена" && command != "отменить")
                 return false;
