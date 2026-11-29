@@ -87,6 +87,15 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Action == LocalCommandAction.READ_VALUE && result.WidgetId == "t2" &&
                     result.Reply.Contains("26"), "value question did not resolve");
             }, ref passed, ref failed);
+            Case(output, "Sensor question is dispatched before actuator verb detection", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "0", "Дом")) };
+                var result = new MarfaCommandEngine().Parse("покажи как включить насос", devices);
+                Check(result.Action == LocalCommandAction.CLARIFY &&
+                    result.Action != LocalCommandAction.CONTROL,
+                    "question phrase was misinterpreted as an actuator command");
+            }, ref passed, ref failed);
             Case(output, "Parses spoken Russian absolute clock time", () =>
             {
                 var devices = new List<MarfaDevice> { Device("d1",
