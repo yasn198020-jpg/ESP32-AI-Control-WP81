@@ -561,3 +561,15 @@
 - При дальнейшей сверке `LegacyVoskSpeechEngine.kt` служит источником поведения/контракта, а не указанием портировать сам engine.
 
 Статус: **зафиксировано: переносим поведение Marfa, а не Vosk; на WP10 остаёмся на имеющихся speech services.**
+
+
+### 39. Поведенческая сверка Vosk lifecycle с WP10 speech service
+
+- По app-kitkat `LegacyVoskSpeechEngine`: decoder переключает WAKE_WORD/COMMAND/MANUAL без перезапуска AudioRecord; wake candidate требует partial confirmation и ждёт endpoint, затем использует final result либо валидный partial fallback; command/manual имеют sample-count timeout; no-command и unavailable callbacks; watchdog проверяет recorder, worker и свежесть audio reads; при сбое wake mode предусмотрена попытка перезапуска; stop/release очищают capture/model.
+- WP10 `MainPage.xaml.cs` использует существующий Windows SpeechRecognizer continuous dictation, ru-RU, Completed handler с повторным запуском session после системного завершения; wake token/10-second follow-up state и обработка команд/подтверждений реализованы в MainPage. TTS идёт через SpeechSynthesizer + MediaElement.
+- Системное распознавание Windows выдаёт готовые utterance results, поэтому Android partial-candidate confirmation/endpoint fallback и аудио watchdog напрямую не применимы; не добавляем native engine.
+- При чтении WP lifecycle подтверждён участок restart после Completed (если recognizer тот же и app не suspended) и guard callbacks во время обработки/озвучивания. Отдельный capture watchdog Android, audio-source selection, decoder partial-result handling и 10/30-секундный аудиосэмпловый таймер в WP не эквивалентны; это платформенное различие, а не повод добавлять Vosk.
+- **Наблюдение для дальнейшего аудита/потенциальной доработки:** текущий WP recognizer не останавливается явно на время TTS, а блокирует callbacks через `_marfaSpeaking`. Это не гарантирует, что системный capture полностью игнорирует/не распознаёт собственную речь Marfa; требуется дальнейшая сверка поведения и, если возможно штатными APIs, аккуратная пауза/возобновление без ухудшения continuous listen. В этой партии код не изменён.
+- Сверено по исходникам, без build или speech hardware test.
+
+Статус: **функциональный lifecycle сопоставлен; конкретное изменение пока не сделано, продолжить проверку TTS/listening interlock и callback races.**
