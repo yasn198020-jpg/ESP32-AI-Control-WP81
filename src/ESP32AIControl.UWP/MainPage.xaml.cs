@@ -186,6 +186,7 @@ namespace ESP32AIControl.UWP
         {
             if (_isSuspended) return;
             _isSuspended = true;
+            System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
@@ -1031,6 +1032,14 @@ namespace ESP32AIControl.UWP
                     !Object.ReferenceEquals(_marfaRecognizer, recognizer)) return;
                 string phrase = args.Result == null ? "" : args.Result.Text;
                 if (String.IsNullOrWhiteSpace(phrase)) return;
+                // Stop must interrupt an ACK wait even while the previous result
+                // owns the serialized dialogue gate. Process its dialogue effects
+                // later, but invalidate pending command tickets immediately.
+                if (IsMarfaStopPhrase(phrase))
+                {
+                    System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
+                    _mqtt.CancelPendingCommands();
+                }
                 await _marfaResultSemaphore.WaitAsync();
                 int resultGateReleased = 0;
                 try
@@ -2002,6 +2011,16 @@ namespace ESP32AIControl.UWP
             return String.Equals(x, y, StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool IsMarfaStopPhrase(string phrase)
+        {
+            string normalized = NormalizeVoicePhrase(phrase);
+            string[] words = normalized.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            int wakeIndex = Array.FindIndex(words, word => word == "марфа" || word == "марфу" ||
+                word == "марфе" || word == "марфой" || word == "марфы" || word == "марф");
+            string command = String.Join(" ", (wakeIndex >= 0 ? words.Skip(wakeIndex + 1) : words)
+                .Where(word => word != "пожалуйста" && word != "прошу"));
+            return command == "стоп" || command == "остановись" || command == "отмена" || command == "отменить";
+        }
         private bool TryHandleMarfaStop(string phrase, TextBlock output)
         {
             string normalized = NormalizeVoicePhrase(phrase);
@@ -2979,6 +2998,7 @@ namespace ESP32AIControl.UWP
         private async void DelayedCommandTimer_Tick(object sender, object e)
         {
             if (_delayedCommandTickRunning) return;
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
             _delayedCommandTickRunning = true;
             try
             {
@@ -2995,6 +3015,7 @@ namespace ESP32AIControl.UWP
                          String.Equals(x.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase)) &&
                         !_delayedCommandsCompletedButNotRemoved.Contains(x.Id)).ToList())
                 {
+                    if (IsCommandSequenceCancelled(sequenceGeneration)) break;
                     // The loop works from a snapshot and may resume after an await.
                     // Re-check persistence and execution state so cancellation or
                     // recovery quarantine cannot leave a stale snapshot executable.
@@ -3089,18 +3110,19 @@ namespace ESP32AIControl.UWP
                             break;
                         }
                         bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, commandId, 10500);
-                        if (!_delayedCommandStore.Remove(command.Id))
-                        {
-                            BlockDelayedCommandGroupInSession(command);
-                            StatusText.Text = "Команда могла быть отправлена, но результат не удалось сохранить. Повторная отправка группы заблокирована для проверки.";
-                            MarfaCoreDiagnostics.Log("MARFA delayed command removal persistence failed after send id=" + command.Id);
-                        }
                         if (!confirmed)
                         {
                             BlockDelayedCommandGroupInSession(command);
                             StatusText.Text = "Отложенная команда не подтверждена ESP32: " + command.WidgetName +
                                 ". Остаток группы заблокирован для проверки.";
                             MarfaCoreDiagnostics.Log("MARFA delayed command acknowledgement failed; group quarantined id=" + command.Id);
+                            break;
+                        }
+                        if (!_delayedCommandStore.Remove(command.Id))
+                        {
+                            BlockDelayedCommandGroupInSession(command);
+                            StatusText.Text = "Команда могла быть отправлена, но результат не удалось сохранить. Повторная отправка группы заблокирована для проверки.";
+                            MarfaCoreDiagnostics.Log("MARFA delayed command removal persistence failed after send id=" + command.Id);
                             break;
                         }
                     }
