@@ -882,14 +882,32 @@ namespace ESP32AIControl.UWP
                     // UWP ends continuous dictation after its silence timeout.
                     // Restart only if the user still has Marfa enabled.
                     if (_marfaRecognizer != recognizer || _isSuspended || _marfaSpeaking || _marfaSpeechPaused || _marfaOneShotCapture) return;
-                    try
+                    // Android's audio worker recreates the capture session from
+                    // its finally block while capture is still desired. UWP's
+                    // Completed event is the equivalent recovery boundary; retry
+                    // transient StartAsync failures instead of silently losing wake-word.
+                    for (int attempt = 1; attempt <= 4; attempt++)
                     {
-                        await recognizer.ContinuousRecognitionSession.StartAsync();
-                        MarfaCoreDiagnostics.Log("MARFA continuous speech session restarted after silence.");
+                        if (_marfaRecognizer != recognizer || _isSuspended ||
+                            _marfaSpeaking || _marfaSpeechPaused || _marfaOneShotCapture)
+                            return;
+                        if (attempt > 1)
+                            await Task.Delay(TimeSpan.FromMilliseconds(1200 * attempt));
+                        try
+                        {
+                            await recognizer.ContinuousRecognitionSession.StartAsync();
+                            MarfaCoreDiagnostics.Log("MARFA continuous speech session restarted; attempt=" + attempt);
+                            return;
+                        }
+                        catch (Exception ex)
+                        {
+                            MarfaCoreDiagnostics.Log("MARFA speech restart failed; attempt=" + attempt + ": " + ex.Message);
+                        }
                     }
-                    catch (Exception ex)
+                    if (_marfaRecognizer == recognizer && !_isSuspended)
                     {
-                        MarfaCoreDiagnostics.Log("MARFA speech restart failed: " + ex.Message);
+                        output.Text = "Марфа: не удалось восстановить прослушивание. Нажмите «Остановить Марфу» и запустите её снова.";
+                        MarfaCoreDiagnostics.Log("MARFA continuous recognition recovery exhausted after four attempts.");
                     }
                 });
             };
