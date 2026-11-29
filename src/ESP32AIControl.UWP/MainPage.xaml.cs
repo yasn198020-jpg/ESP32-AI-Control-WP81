@@ -136,7 +136,7 @@ namespace ESP32AIControl.UWP
             SizeChanged += MainPage_SizeChanged;
         }
 
-        public void OnAppSuspending()
+        public async Task OnAppSuspendingAsync()
         {
             if (_isSuspended) return;
             _isSuspended = true;
@@ -145,12 +145,14 @@ namespace ESP32AIControl.UWP
             _marfaActiveDialog?.Hide();
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
             _marfaSpeaking = false;
-            var stopMarfa = StopMarfaContinuousAsync();
             _delayedCommandTimer.Stop();
             _udpPruneTimer.Stop();
             _udpDiscovery.Stop();
             _mqtt.Stop();
-            _diagnostics.Add("Lifecycle", "Приложение приостановлено; сетевые службы остановлены.");
+            // The OS suspension deferral must remain open until the speech
+            // session has actually stopped and its recognizer has been disposed.
+            await StopMarfaContinuousAsync();
+            _diagnostics.Add("Lifecycle", "Приложение приостановлено; распознаватель и сетевые службы остановлены.");
         }
 
         public void OnAppResuming()
