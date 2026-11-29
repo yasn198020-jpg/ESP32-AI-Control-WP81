@@ -158,6 +158,26 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.ConditionWidgetId == "PUMP" && result.ConditionOperator == "ON_FOR_GT" &&
                     result.ConditionThreshold == 20, "duration automation rule was not created");
             }, ref passed, ref failed);
+            Case(output, "Duration smart rule retains context before its action verb", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP-G", "Насос", MarfaWidgetType.TOGGLE, "1", "Гараж"),
+                    Widget("PUMP-T", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "если автомат включен дольше 20 минут в теплице, выключи насос", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "PUMP-T" && result.ActionWidgetId == "PUMP-T",
+                    "leading page context was dropped before duration-target resolution");
+            }, ref passed, ref failed);
+            Case(output, "Relative decimal duration truncates each component like Android", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("esp",
+                    Widget("PUMP", "Насос", MarfaWidgetType.TOGGLE, "1", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse(
+                    "выключи насос через 0,5 минуты 1 минута", devices);
+                Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs == 60000L,
+                    "decimal minute components were not truncated individually like Android");
+            }, ref passed, ref failed);
             Case(output, "Duration smart rule accepts the Android 'свыше' form and active state", () =>
             {
                 var devices = new List<MarfaDevice> { Device("esp",
