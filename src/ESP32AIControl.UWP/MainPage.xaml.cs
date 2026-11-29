@@ -50,6 +50,7 @@ namespace ESP32AIControl.UWP
         private bool _marfaProcessing;
         private bool _marfaFollowUpPending;
         private bool _marfaSpeaking;
+        private int _marfaSpeechGeneration;
         private bool _marfaSpeechPaused;
         private bool _marfaOneShotCapture;
         private Windows.Foundation.IAsyncOperation<SpeechRecognitionResult> _marfaOneShotOperation;
@@ -181,6 +182,7 @@ namespace ESP32AIControl.UWP
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
+            System.Threading.Interlocked.Increment(ref _marfaSpeechGeneration);
             // A manual RecognizeAsync capture owns a separate SpeechRecognizer;
             // cancel it as well as the continuous session before suspension.
             try { _marfaOneShotOperation?.Cancel(); } catch { }
@@ -1275,10 +1277,12 @@ namespace ESP32AIControl.UWP
         private async Task SpeakMarfaAsync(string text)
         {
             if (_isSuspended) return;
+            int requestedGeneration = System.Threading.Interlocked.CompareExchange(ref _marfaSpeechGeneration, 0, 0);
             await _marfaTtsSemaphore.WaitAsync();
             try
             {
-            if (_isSuspended) return;
+            if (_isSuspended || requestedGeneration !=
+                System.Threading.Interlocked.CompareExchange(ref _marfaSpeechGeneration, 0, 0)) return;
             var recognizer = _marfaRecognizer;
             bool pauseRecognition = recognizer != null && !_isSuspended;
             try
