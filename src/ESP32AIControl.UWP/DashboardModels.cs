@@ -125,23 +125,23 @@ namespace ESP32AIControl.UWP
         private CancellationTokenSource _lifetime;
         private MqttConnectionSettings _settings;
         private readonly Dictionary<string, DeviceModel> _devices =
-            new Dictionary<string, DeviceModel>(StringComparer.OrdinalIgnoreCase);
+            new Dictionary<string, DeviceModel>(StringComparer.Ordinal);
         private sealed class PendingCommand
         {
             public string Id;
             public string ExpectedStatus;
         }
         private readonly Dictionary<string, PendingCommand> _pendingCommands =
-            new Dictionary<string, PendingCommand>(StringComparer.OrdinalIgnoreCase);
+            new Dictionary<string, PendingCommand>(StringComparer.Ordinal);
         // Serialize command publication per globally unique widget ID.
         private readonly Dictionary<string, SemaphoreSlim> _commandPublishGates =
-            new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
+            new Dictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
         private long _commandCancellationVersion;
         private ushort _packetId;
         private readonly Dictionary<string, long> _lastDeviceMessageAt =
-            new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, Tuple<string, long, string>> _lastStatusEvents =
-            new Dictionary<string, Tuple<string, long, string>>(StringComparer.OrdinalIgnoreCase);
+            new Dictionary<string, Tuple<string, long, string>>(StringComparer.Ordinal);
         private Task _runTask = Task.CompletedTask;
         private bool _connected;
         private bool _disposed;
@@ -201,7 +201,7 @@ namespace ESP32AIControl.UWP
                     if (_devices.TryGetValue(deviceId, out device))
                     {
                         var widget = device.Widgets.FirstOrDefault(x =>
-                            String.Equals(x.Id, widgetId, StringComparison.OrdinalIgnoreCase));
+                            String.Equals(x.Id, widgetId, StringComparison.Ordinal));
                         if (widget != null && String.Equals(widget.CommandId, entry.Value.Id, StringComparison.Ordinal))
                             widget.CommandState = "CANCELLED";
                     }
@@ -262,7 +262,7 @@ namespace ESP32AIControl.UWP
                 // Android treats IoTManager widget IDs as globally unique and
                 // supersedes any older pending command for that widget ID.
                 var superseded = _pendingCommands.Keys
-                    .Where(existingKey => existingKey.EndsWith("/" + widgetId, StringComparison.OrdinalIgnoreCase))
+                    .Where(existingKey => existingKey.EndsWith("/" + widgetId, StringComparison.Ordinal))
                     .ToList();
                 foreach (var existingKey in superseded)
                 {
@@ -693,7 +693,7 @@ namespace ESP32AIControl.UWP
                                 // device. Preserve that contract if firmware reports
                                 // the STATUS under a different device topic.
                                 var candidate = _pendingCommands.FirstOrDefault(entry =>
-                                    entry.Key.EndsWith("/" + widgetId, StringComparison.OrdinalIgnoreCase));
+                                    entry.Key.EndsWith("/" + widgetId, StringComparison.Ordinal));
                                 matchedPendingKey = candidate.Key;
                                 pending = candidate.Value;
                             }
@@ -720,7 +720,7 @@ namespace ESP32AIControl.UWP
                                 if (_devices.TryGetValue(commandDeviceId, out commandDevice))
                                 {
                                     var commandWidget = commandDevice.Widgets.FirstOrDefault(x =>
-                                        String.Equals(x.Id, widgetId, StringComparison.OrdinalIgnoreCase));
+                                        String.Equals(x.Id, widgetId, StringComparison.Ordinal));
                                     if (commandWidget != null)
                                     {
                                         commandWidget.CommandState = "CONFIRMED";
@@ -845,7 +845,7 @@ namespace ESP32AIControl.UWP
                         if (_devices.TryGetValue(deviceId, out device))
                         {
                             var widget = device.Widgets.FirstOrDefault(x =>
-                                String.Equals(x.Id, widgetId, StringComparison.OrdinalIgnoreCase));
+                                String.Equals(x.Id, widgetId, StringComparison.Ordinal));
                             if (widget != null) widget.CommandState = "SEND_FAILED";
                         }
                     }
