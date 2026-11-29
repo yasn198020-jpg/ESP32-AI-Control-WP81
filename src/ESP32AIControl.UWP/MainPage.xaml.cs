@@ -2608,15 +2608,20 @@ namespace ESP32AIControl.UWP
             reason = "";
             if (command == null) { reason = "строка очереди отсутствует"; return false; }
 
-            // Legacy rows without a plan manifest can still run when they have no
-            // scenario dependency snapshot. Old dependency-bearing rows cannot be
-            // safely re-planned because their original requested target is unknown.
+            var groupRows = _delayedCommandStore.GetAll().Where(item =>
+                String.IsNullOrWhiteSpace(command.CommandGroupId)
+                    ? String.Equals(item.Id, command.Id, StringComparison.Ordinal)
+                    : String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
+
+            // Legacy rows without a plan manifest can still run only when no row
+            // in their group carries scenario prerequisites. The prerequisite row
+            // itself may have no snapshot while its target row does.
             if (String.IsNullOrWhiteSpace(command.ScenarioRequestedActionsJson) ||
                 String.IsNullOrWhiteSpace(command.ScenarioPlannedActionsJson))
             {
-                if (!String.IsNullOrWhiteSpace(command.ScenarioPrerequisitesJson))
+                if (groupRows.Any(item => !String.IsNullOrWhiteSpace(item.ScenarioPrerequisitesJson)))
                 {
-                    reason = "у старой команды отсутствует исходный план сценария";
+                    reason = "у старой команды с зависимостями отсутствует исходный план сценария";
                     return false;
                 }
                 return true;
@@ -2651,10 +2656,6 @@ namespace ESP32AIControl.UWP
             }
             var required = (replanned.Actions ?? new List<LocalCommandActionItem>()).ToList();
             var original = originalPlan.ToList();
-            var groupRows = _delayedCommandStore.GetAll().Where(item =>
-                String.IsNullOrWhiteSpace(command.CommandGroupId)
-                    ? String.Equals(item.Id, command.Id, StringComparison.Ordinal)
-                    : String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
             var queued = groupRows.Select(item => new LocalCommandActionItem
             {
                 DeviceId = item.DeviceId, WidgetId = item.WidgetId, Value = item.Value
