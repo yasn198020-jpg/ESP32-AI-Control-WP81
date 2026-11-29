@@ -187,14 +187,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return notify;
         }
 
-        private static string ComparableText(IoTValue value)
+        internal static string ComparableText(IoTValue value)
         {
             var number = value as IoTValue.Number;
             if (number != null) return number.Value.ToString("0.################", CultureInfo.InvariantCulture);
             var text = value as IoTValue.Text;
             if (text != null) return text.Value;
             var boolean = value as IoTValue.BooleanValue;
-            if (boolean != null) return boolean.Value ? "true" : "false";
+            // Android DeviceScenarioManager.asComparableText() maps boolean
+            // values to the ESP32 widget wire representation.
+            if (boolean != null) return boolean.Value ? "1" : "0";
             return null;
         }
 
