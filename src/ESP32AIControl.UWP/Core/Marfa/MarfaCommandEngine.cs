@@ -93,6 +93,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (String.IsNullOrWhiteSpace(text))
                 return Result(LocalCommandAction.NOT_FOUND, "Я не услышала команду");
 
+            if (MarfaMultiCommandSplitter.HasUnsupportedMixedIntent(text))
+            {
+                ClearDialogContext();
+                return Result(LocalCommandAction.NOT_FOUND,
+                    "В одной фразе смешаны управление и вопрос о датчике либо несколько действий с условием. " +
+                    "Ничего не отправлено. Разделите запрос на отдельные команды или сформулируйте одно правило.");
+            }
+
             IList<string> pieces = MarfaMultiCommandSplitter.Split(text, devices);
             if (pieces.Count > 1)
             {
