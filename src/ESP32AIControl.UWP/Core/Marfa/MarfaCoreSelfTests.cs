@@ -410,6 +410,34 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.Reply.Contains("отрицание"),
                     "negated need phrase was not blocked before control resolution");
             }, ref passed, ref failed);
+            Case(output, "Raw negated infinitive is checked before semantic stemming", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Дом")) };
+                var result = new MarfaCommandEngine().Parse("не открывать дверь", devices);
+                Check(result.Action == LocalCommandAction.NOT_FOUND &&
+                    (result.ActionItems == null || result.ActionItems.Count == 0) &&
+                    result.Reply.Contains("отрицание"),
+                    "negated infinitive was lost during semantic normalization");
+            }, ref passed, ref failed);
+            Case(output, "Android actuator synonyms survive WP normalization", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Дом")) };
+                var result = new MarfaCommandEngine().Parse("распахни дверь", devices);
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    result.WidgetId == "DOOR" && result.Value == "1",
+                    "Android-supported opening synonym was stemmed before action detection");
+            }, ref passed, ref failed);
+            Case(output, "Numeric setter verbs survive WP normalization", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("SETPOINT", "Уставка температуры", MarfaWidgetType.INPUT, "20", "Дом", "°C")) };
+                var result = new MarfaCommandEngine().Parse("установи 22 уставку температуры", devices);
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    result.WidgetId == "SETPOINT" && result.Value == "22",
+                    "numeric setter verb was stemmed before action detection");
+            }, ref passed, ref failed);
             Case(output, "Compound command keeps resolved branch while clarifying another", () =>
             {
                 var devices = new List<MarfaDevice> { Device("home",
