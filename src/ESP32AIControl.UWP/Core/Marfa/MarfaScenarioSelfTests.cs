@@ -21,6 +21,12 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(StoredScenarioMonitor.ComparableText(new IoTValue.BooleanValue(false)) == "0",
                     "false did not map to the ESP32 off value");
             }, ref passed, ref failed);
+            RunCase(lines, "Scenario candidate IDs remain case-sensitive like Android", () =>
+            {
+                Check(StoredScenarioAdvisor.Same("TEMP", "TEMP"), "identical scenario IDs did not match");
+                Check(!StoredScenarioAdvisor.Same("TEMP", "temp"),
+                    "scenario candidate matching collapsed case-distinct IDs");
+            }, ref passed, ref failed);
             RunCase(lines, "Parser accepts IoTManager scenario=> export", () =>
             {
                 var parsed = IoTScenarioParser.Parse("scenario=>if MODE == 1 then DOOR = 1;");
