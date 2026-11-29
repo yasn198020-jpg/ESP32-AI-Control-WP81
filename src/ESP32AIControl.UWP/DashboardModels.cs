@@ -238,27 +238,42 @@ namespace ESP32AIControl.UWP
             return true;
         }
 
+        private static double ConfigDouble(IDictionary<string, object> config, string key, double fallback)
+        {
+            object raw;
+            double parsed;
+            if (!config.TryGetValue(key, out raw)) return fallback;
+            string text = Convert.ToString(raw, CultureInfo.InvariantCulture);
+            if (Double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out parsed) &&
+                !Double.IsNaN(parsed) && !Double.IsInfinity(parsed)) return parsed;
+            return fallback;
+        }
+
         private static string ExpectedStatusValue(WidgetModel widget, string requested)
         {
-            decimal value;
-            if (!Decimal.TryParse((requested ?? "").Trim().Replace(',', '.'), NumberStyles.Any,
+            float value;
+            if (!Single.TryParse((requested ?? "").Trim().Replace(',', '.'), NumberStyles.Any,
                 CultureInfo.InvariantCulture, out value)) return requested ?? "";
             var config = widget.ReadConfig();
-            object raw;
-            int digits = config.TryGetValue("round", out raw) ? Convert.ToInt32(raw, CultureInfo.InvariantCulture) : -1;
-            Func<decimal, decimal> round = input => digits >= 0 && digits <= 6
-                ? Convert.ToDecimal(Math.Round((double)input, digits, MidpointRounding.AwayFromZero)) : input;
+            int digits = (int)ConfigDouble(config, "round", -1);
+
+            Func<float, float> round = input =>
+            {
+                if (digits < 0 || digits > 6) return input;
+                double scaled = (double)input * Math.Pow(10.0, digits);
+                double rounded = scaled >= 0.0 ? Math.Floor(scaled + 0.5) : Math.Ceiling(scaled - 0.5);
+                return (float)(rounded / Math.Pow(10.0, digits));
+            };
             value = round(value);
-            decimal multiply = config.TryGetValue("multiply", out raw) ? Convert.ToDecimal(raw, CultureInfo.InvariantCulture) : 1m;
-            value = value * multiply;
-            decimal plus = config.TryGetValue("plus", out raw) ? Convert.ToDecimal(raw, CultureInfo.InvariantCulture) : 0m;
-            value += plus;
-            string map = config.TryGetValue("map", out raw) ? Convert.ToString(raw, CultureInfo.InvariantCulture) : "";
+            value *= (float)ConfigDouble(config, "multiply", 1.0);
+            value += (float)ConfigDouble(config, "plus", 0.0);
+            object mapRaw;
+            string map = config.TryGetValue("map", out mapRaw) ? Convert.ToString(mapRaw, CultureInfo.InvariantCulture) : "";
             var mapValues = (map ?? "").Split(',').Select(x => { long n; return Int64.TryParse(x.Trim(), out n) ? (long?)n : null; }).Where(x => x.HasValue).Select(x => x.Value).ToArray();
             if (mapValues.Length == 4 && mapValues[0] != mapValues[1])
             {
                 long x = (long)value;
-                value = (x - mapValues[0]) * (mapValues[3] - mapValues[2]) / (mapValues[1] - mapValues[0]) + mapValues[2];
+                value = (float)((x - mapValues[0]) * (mapValues[3] - mapValues[2]) / (mapValues[1] - mapValues[0]) + mapValues[2]);
             }
             return round(value).ToString(CultureInfo.InvariantCulture);
         }
