@@ -936,13 +936,13 @@ namespace ESP32AIControl.UWP
                 {
                     double parsedRate;
                     if (Double.TryParse(Convert.ToString(saved, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out parsedRate))
-                        _marfaSpeechRate = Math.Max(0.75, Math.Min(1.25, parsedRate));
+                        _marfaSpeechRate = Math.Max(0.75, Math.Min(1.15, parsedRate));
                 }
                 if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_pitch", out saved))
                 {
                     double parsedPitch;
                     if (Double.TryParse(Convert.ToString(saved, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out parsedPitch))
-                        _marfaSpeechPitch = Math.Max(0.75, Math.Min(1.25, parsedPitch));
+                        _marfaSpeechPitch = Math.Max(0.85, Math.Min(1.25, parsedPitch));
                 }
                 if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_id", out saved))
                     _marfaVoiceId = Convert.ToString(saved) ?? "";
