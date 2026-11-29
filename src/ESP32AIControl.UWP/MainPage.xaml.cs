@@ -1472,15 +1472,16 @@ namespace ESP32AIControl.UWP
             var parsed = _marfaCommandEngine.Parse(recognizedText, BuildMarfaDeviceSnapshot());
             _marfaFollowUpPending = parsed.Action == LocalCommandAction.CLARIFY;
             output.Text += "\n" + parsed.Reply;
-
-            if (parsed.Action == LocalCommandAction.CONTROL && parsed.ActionItems != null && parsed.ActionItems.Count > 0)
-            {
-                // Keep the user's original targets separately from the expanded
-                // prerequisite plan. A delayed command must be replanned at dispatch.
-                var requestedActions = parsed.ActionItems.Select(action => new LocalCommandActionItem
+            // Keep the user's original targets outside the CONTROL block because
+            // delayed queue creation happens later in this method.
+            var requestedActions = (parsed.ActionItems ?? new List<LocalCommandActionItem>())
+                .Select(action => new LocalCommandActionItem
                 {
                     DeviceId = action.DeviceId, WidgetId = action.WidgetId, Value = action.Value
                 }).ToList();
+
+            if (parsed.Action == LocalCommandAction.CONTROL && parsed.ActionItems != null && parsed.ActionItems.Count > 0)
+            {
                 var scenarioPlan = IoTScenarioCommandPlanner.Plan(
                     requestedActions,
                     BuildMarfaDeviceSnapshot(),
@@ -2761,9 +2762,10 @@ namespace ESP32AIControl.UWP
                         catch { prerequisites = null; }
                         if (prerequisites == null)
                         {
-                            _delayedCommandStore.Remove(command.Id);
-                            MarfaCoreDiagnostics.Log("MARFA delayed command cancelled: invalid prerequisite data");
-                            continue;
+                            BlockDelayedCommandGroupInSession(command);
+                            StatusText.Text = "Отложенная команда остановлена: данные зависимостей повреждены. Группа заблокирована для проверки.";
+                            MarfaCoreDiagnostics.Log("MARFA delayed command group quarantined: invalid prerequisite data");
+                            break;
                         }
                         var liveDevices = BuildMarfaDeviceSnapshot();
                         bool prerequisitesConfirmed = prerequisites.All(requirement =>
@@ -2779,9 +2781,10 @@ namespace ESP32AIControl.UWP
                         {
                             if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - command.ExecuteAtUnixMs > 30000)
                             {
-                                _delayedCommandStore.Remove(command.Id);
-                                StatusText.Text = "Отложенная команда Марфы отменена: ESP32 не подтвердила подготовку сценария.";
-                                MarfaCoreDiagnostics.Log("MARFA delayed command cancelled: prerequisite acknowledgement timeout");
+                                BlockDelayedCommandGroupInSession(command);
+                                StatusText.Text = "Отложенная команда остановлена: ESP32 не подтвердила подготовку сценария. Группа заблокирована для проверки.";
+                                MarfaCoreDiagnostics.Log("MARFA delayed command group quarantined: prerequisite acknowledgement timeout");
+                                break;
                             }
                             continue;
                         }
