@@ -132,8 +132,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             var selected = matching[0];
             var identifiers = (selected.Stored.SensorIds ?? new List<string>())
-                .Concat(selected.Model.Identifiers).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var resolved = new Dictionary<string, Tuple<MarfaDevice, MarfaWidgetState>>(StringComparer.OrdinalIgnoreCase);
+                .Concat(selected.Model.Identifiers).Distinct(StringComparer.Ordinal).ToList();
+            var resolved = new Dictionary<string, Tuple<MarfaDevice, MarfaWidgetState>>(StringComparer.Ordinal);
             foreach (var id in identifiers)
             {
                 var found = allWidgets.Where(x => Same(x.Widget.Id, id)).ToList();
@@ -174,7 +174,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     " to logical state " + effectiveTargetId + "=" + effectiveDesiredValue);
             }
 
-            var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var variables = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var pair in resolved) variables[pair.Key] = pair.Value.Item2.Value ?? "";
             var context = new IoTScenarioEvaluationContext { Variables = variables };
 
@@ -225,7 +225,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var validCandidates = new List<List<Requirement>>();
                 foreach (var candidate in Derive(condition, context, resolved))
                 {
-                    var simulated = new Dictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
+                    var simulated = new Dictionary<string, string>(variables, StringComparer.Ordinal);
                     foreach (var requirement in candidate) simulated[requirement.WidgetId] = requirement.Value;
                     var after = new IoTScenarioEvaluationContext { Variables = simulated };
                     if (IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(condition, after)))
@@ -354,7 +354,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                         return resolved.TryGetValue(requirement.WidgetId, out entry) &&
                             IsControllable(entry.Item2) &&
                             !Equivalent(entry.Item2.Value, requirement.Value);
-                    }).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                    }).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.Ordinal)
                       .Select(x => x.First()).ToList();
                     if (filtered.Count > 0 || branchAlreadyActive) result.Add(filtered);
                 }
@@ -376,9 +376,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             if (candidates == null || candidates.Count == 0) return null;
             var unique = candidates.Select(candidate => candidate
-                    .GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
-                    .Select(g => g.First()).OrderBy(x => x.WidgetId, StringComparer.OrdinalIgnoreCase).ToList())
-                .GroupBy(PlanKey, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+                    .GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.Ordinal)
+                    .Select(g => g.First()).OrderBy(x => x.WidgetId, StringComparer.Ordinal).ToList())
+                .GroupBy(PlanKey, StringComparer.Ordinal).Select(g => g.First()).ToList();
             int minCount = unique.Min(x => x.Count);
             var best = unique.Where(x => x.Count == minCount).ToList();
             return best.Count == 1 ? best[0] : null;
@@ -392,8 +392,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             string desired = Normalize(desiredValue);
             if (desired != "0" && desired != "1") return null;
-            var byId = allWidgets.Where(x => !String.IsNullOrWhiteSpace(x.Widget.Id)).GroupBy(x => x.Widget.Id, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+            var byId = allWidgets.Where(x => !String.IsNullOrWhiteSpace(x.Widget.Id)).GroupBy(x => x.Widget.Id, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
             List<WidgetEntry> requestedEntries;
             if (!byId.TryGetValue(targetWidgetId, out requestedEntries) || requestedEntries.Count != 1) return null;
 
@@ -419,7 +419,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     direct.Add(Tuple.Create(stateAction.TargetId, stateValue));
                 }
             }
-            var uniqueDirect = direct.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.OrdinalIgnoreCase)
+            var uniqueDirect = direct.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.Ordinal)
                 .Select(g => g.First()).ToList();
             if (uniqueDirect.Count == 1) return uniqueDirect[0];
             if (uniqueDirect.Count > 1) return Tuple.Create("", "");
@@ -447,7 +447,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     graph.Add(Tuple.Create(id, desired));
                 }
             }
-            var uniqueGraph = graph.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.OrdinalIgnoreCase)
+            var uniqueGraph = graph.GroupBy(x => x.Item1 + "=" + x.Item2, StringComparer.Ordinal)
                 .Select(g => g.First()).ToList();
             return uniqueGraph.Count == 1 ? uniqueGraph[0] : uniqueGraph.Count > 1 ? Tuple.Create("", "") : null;
         }
@@ -462,7 +462,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             if (model == null || (desiredValue != "0" && desiredValue != "1")) return null;
 
-            var modeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var modeIds = new HashSet<string>(StringComparer.Ordinal);
             var linkedRules = new List<DeviceScenarioRule>();
             foreach (var actuatorRule in model.Rules)
             {
@@ -510,7 +510,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return new ScenarioCommandPlan { Actions = baseActions.ToList(),
                     BlockedReason = "Не удалось безопасно разрешить переключатель ручного режима." };
 
-            var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var variables = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var pair in resolved) variables[pair.Key] = pair.Value.Item2.Value ?? "";
             var context = new IoTScenarioEvaluationContext { Variables = variables };
             var candidateChains = new List<ChainResult>();
@@ -543,7 +543,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                             continue;
                         }
 
-                        var child = ResolveVariable(requirement.WidgetId, wanted, model, resolved, context, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                        var child = ResolveVariable(requirement.WidgetId, wanted, model, resolved, context, new HashSet<string>(StringComparer.Ordinal));
                         if (child == null)
                         {
                             Tuple<MarfaDevice, MarfaWidgetState> current;
@@ -563,7 +563,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     candidateChains.Add(new ChainResult
                     {
                         Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
-                        ControllableDependencies = dependencies.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                        ControllableDependencies = dependencies.Distinct(StringComparer.Ordinal).ToList()
                     });
                 }
             }
@@ -577,7 +577,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             int cheapestChain = candidateChains.Min(x => x.Actions.Count);
             var bestChains = candidateChains.Where(x => x.Actions.Count == cheapestChain)
-                .GroupBy(ChainKey, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
+                .GroupBy(ChainKey, StringComparer.Ordinal).Select(x => x.First()).ToList();
             if (bestChains.Count != 1)
                 return new ScenarioCommandPlan
                 {
@@ -626,7 +626,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }
 
             if (visiting.Contains(variable)) return null;
-            var next = new HashSet<string>(visiting, StringComparer.OrdinalIgnoreCase) { variable };
+            var next = new HashSet<string>(visiting, StringComparer.Ordinal) { variable };
             var writers = model.Rules.Where(rule => rule.Actions.Any(action =>
                 Same(action.TargetId, variable) &&
                 Equivalent(EvaluateText(action.Expression, context), wanted))).ToList();
@@ -659,14 +659,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     if (valid && dependencies.Count > 0)
                         candidates.Add(new ChainResult {
                             Actions = actions.GroupBy(Key).Select(x => x.First()).ToList(),
-                            ControllableDependencies = dependencies.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                            ControllableDependencies = dependencies.Distinct(StringComparer.Ordinal).ToList()
                         });
                 }
             }
             if (candidates.Count == 0) return null;
             int cheapest = candidates.Min(x => x.Actions.Count);
             var best = candidates.Where(x => x.Actions.Count == cheapest)
-                .GroupBy(ChainKey, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
+                .GroupBy(ChainKey, StringComparer.Ordinal).Select(x => x.First()).ToList();
             return best.Count == 1 ? best[0] : null;
         }
 
@@ -686,7 +686,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     if (left.Count == 0 || right.Count == 0) return result;
                     foreach (var a in left)
                         foreach (var b in right)
-                            result.Add(a.Concat(b).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                            result.Add(a.Concat(b).GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.Ordinal)
                                 .Select(g => g.First()).ToList());
                     return result;
                 }
@@ -742,7 +742,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             IDictionary<string, Tuple<MarfaDevice, MarfaWidgetState>> resolved,
             string wanted)
         {
-            var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var candidates = new HashSet<string>(StringComparer.Ordinal);
             Action<IoTExpr> visit = null;
             visit = e =>
             {
@@ -890,7 +890,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     foreach (var a in left)
                         foreach (var b in right)
                             result.Add(a.Concat(b)
-                                .GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.OrdinalIgnoreCase)
+                                .GroupBy(x => x.WidgetId + "=" + x.Value, StringComparer.Ordinal)
                                 .Select(g => g.First()).ToList());
                     return result;
                 }
@@ -1033,16 +1033,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 return number.ToString("0.################", CultureInfo.InvariantCulture);
             return (value ?? "").Trim().ToLowerInvariant();
         }
-        private static bool Same(string left, string right) { return String.Equals(left ?? "", right ?? "", StringComparison.OrdinalIgnoreCase); }
+        private static bool Same(string left, string right) { return String.Equals(left ?? "", right ?? "", StringComparison.Ordinal); }
         private static string Key(LocalCommandActionItem x) { return x.DeviceId + "/" + x.WidgetId + "/" + x.Value; }
         private static string Key(ScenarioPrerequisite x) { return x.DeviceId + "/" + x.WidgetId + "/" + x.Value; }
         private static string PlanKey(IEnumerable<Requirement> items) { return String.Join("|", items.Select(x => x.WidgetId + "=" + x.Value)); }
         private static string ChainKey(ChainResult chain)
         {
             return String.Join("|", (chain.Actions ?? new List<LocalCommandActionItem>())
-                .Select(Key).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + "#" +
+                .Select(Key).OrderBy(x => x, StringComparer.Ordinal)) + "#" +
                 String.Join("|", (chain.ControllableDependencies ?? new List<string>())
-                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+                    .OrderBy(x => x, StringComparer.Ordinal));
         }
     }
 }
