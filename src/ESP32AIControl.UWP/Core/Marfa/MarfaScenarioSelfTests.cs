@@ -188,6 +188,32 @@ if vbtn78 == 1 then { btn43 = 1; }
                 Check(plan.Actions.Count == 1 && plan.Actions[0].DeviceId == "door-esp" && plan.Actions[0].WidgetId == "DOOR", "cross-device actuator leaked into plan");
             }, ref passed, ref failed);
 
+            RunCase(lines, "Matches Android compound-condition truth-table samples", () =>
+            {
+                var cases = new[]
+                {
+                    new { Expr = "TEMP > 28 & HUM < 60", Values = new Dictionary<string,string> { { "TEMP", "30" }, { "HUM", "55" } }, Expected = true },
+                    new { Expr = "TEMP > 28 | HUM < 60", Values = new Dictionary<string,string> { { "TEMP", "20" }, { "HUM", "50" } }, Expected = true },
+                    new { Expr = "TEMP > 30 | HUM < 40 & MODE == 1", Values = new Dictionary<string,string> { { "TEMP", "20" }, { "HUM", "30" }, { "MODE", "1" } }, Expected = true },
+                    new { Expr = "TEMP > 30 | HUM < 40 & MODE == 1", Values = new Dictionary<string,string> { { "TEMP", "20" }, { "HUM", "50" }, { "MODE", "1" } }, Expected = false },
+                    new { Expr = "!AUTO & TEMP > 10", Values = new Dictionary<string,string> { { "AUTO", "0" }, { "TEMP", "11" } }, Expected = true },
+                    new { Expr = "TEMP < -5", Values = new Dictionary<string,string> { { "TEMP", "-6" } }, Expected = true },
+                    new { Expr = "TEMP < -5", Values = new Dictionary<string,string> { { "TEMP", "-5" } }, Expected = false },
+                    new { Expr = "TEMP > 21.5", Values = new Dictionary<string,string> { { "TEMP", "21.6" } }, Expected = true },
+                    new { Expr = "TEMP == 21.5", Values = new Dictionary<string,string> { { "TEMP", "21.5" } }, Expected = true },
+                    new { Expr = "RAIN == 1 | SOIL < 25", Values = new Dictionary<string,string> { { "RAIN", "0" }, { "SOIL", "24" } }, Expected = true },
+                    new { Expr = "TEMP >= 22 & TEMP <= 26 & HUM != 100", Values = new Dictionary<string,string> { { "TEMP", "26" }, { "HUM", "99" } }, Expected = true },
+                    new { Expr = "TEMP >= 22 & TEMP <= 26 & HUM != 100", Values = new Dictionary<string,string> { { "TEMP", "27" }, { "HUM", "99" } }, Expected = false }
+                };
+                foreach (var item in cases)
+                {
+                    var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse("if " + item.Expr + " then TARGET = 1;"));
+                    Check(model.ParserErrors.Count == 0 && model.Rules.Count == 1, "parse failed for " + item.Expr);
+                    var context = new IoTScenarioEvaluationContext { Variables = item.Values };
+                    var actual = IoTScenarioEvaluator.IsTruthy(IoTScenarioEvaluator.Evaluate(model.Rules[0].Condition.Expression, context));
+                    Check(actual == item.Expected, "wrong truth value for " + item.Expr + " expected=" + item.Expected + " actual=" + actual);
+                }
+            }, ref passed, ref failed);
             lines.Insert(0, "MARFA SCENARIO CORE SELF-TESTS");
             lines.Add("");
             lines.Add("ИТОГО: " + passed + " успешно, " + failed + " ошибок.");
