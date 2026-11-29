@@ -569,7 +569,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     .Count(w => Same(w.Id, chosen.Widget.Id)) != 1)
                     return Result(LocalCommandAction.CLARIFY,
                         "ID переключателя «" + chosen.Widget.Id + "» повторяется на нескольких ESP. Назначьте уникальные ID, затем повторите правило.");
-                if (chosen == null && toggleCandidates.GroupBy(x => x.Widget.Id, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+                if (chosen == null && toggleCandidates.GroupBy(x => x.Widget.Id, StringComparer.Ordinal).Any(g => g.Count() > 1))
                     return Result(LocalCommandAction.CLARIFY,
                         "У нескольких переключателей совпадают ID. Для сценария с длительностью нужны уникальные ID элементов.");
                 if (chosen == null)
@@ -637,9 +637,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
             var sensor = sensorResolution.Candidate;
             var target = targetResolution.Candidate;
             int sensorIdCount = devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
-                .Count(w => String.Equals(w.Id, sensor.Widget.Id, StringComparison.OrdinalIgnoreCase));
+                .Count(w => Same(w.Id, sensor.Widget.Id));
             int targetIdCount = devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
-                .Count(w => String.Equals(w.Id, target.Widget.Id, StringComparison.OrdinalIgnoreCase));
+                .Count(w => Same(w.Id, target.Widget.Id));
             if (sensorIdCount != 1 || targetIdCount != 1)
                 return Result(LocalCommandAction.CLARIFY,
                     "Для условного сценария ID датчика и исполнительного элемента должны быть уникальными во всей конфигурации ESP32.");
