@@ -304,3 +304,18 @@
 - Код просмотрен после изменений и ссылки методов/вызовов сверены. Сборка UWP/ARM и проверка поведения File.Replace на целевой версии Windows 10 Mobile в этой сессии не запускались; поэтому runtime-совместимость пока не подтверждена.
 
 Статус: **устранены обнаруженные потери данных при миграции/неудачном сохранении по статическому анализу кода; требуется сборка и проверка на ARM-устройстве**.
+
+### 18. Жизненный цикл распознавания при Suspended: устранена гонка незавершённой остановки
+
+Проверены реальные методы Android MarfaVoiceService.kt и UWP App.xaml.cs/MainPage.xaml.cs.
+- Android onStartCommand() при включённом always-listening поднимает foreground service, захватывает wake lock, запускает wake-word режим и возвращает START_STICKY. onTaskRemoved() сохраняет работу, если background_work_enabled=true; onDestroy() освобождает движок, TTS, receiver и wake lock.
+- UWP StartMarfaContinuousAsync() создаёт SpeechRecognizer ru-RU с Dictation constraint и ContinuousRecognitionSession; wake word «марфа» фильтруется уже в HandleMarfaRecognizedTextAsync(). Это не тот же механизм, что Android Vosk wake-word engine + последующее распознавание команды.
+- UWP App.OnSuspending() раньше вызывал синхронный MainPage.OnAppSuspending(), который запускал StopMarfaContinuousAsync() без await; suspension deferral завершался сразу. Таким образом система могла приостановить приложение до фактической остановки и Dispose SpeechRecognizer.
+- Исправлено: MainPage.OnAppSuspendingAsync() теперь асинхронно ожидает StopMarfaContinuousAsync(); App.OnSuspending стал async void и удерживает SuspendingDeferral до завершения очистки. Добавлена обработка исключения и диагностика.
+- Коммиты: MainPage 3e67fa17941cfaffe43b9f03b59131531d5e163a; App 79291577339fc74a16f029b2d1ccffe157adab09; System import ba50520112a8f61f7903e9bd638255051af7f1f9.
+
+Оставшееся функциональное отличие:
+- UWP по-прежнему останавливает распознавание при Suspended и запускает его заново при Resuming; foreground microphone service / START_STICKY / Android wake lock в текущем WP10-коде не обнаружены. Это не перенесённая семантика фоновой работы, а платформенное отличие, требующее отдельного решения в пределах доступных Windows 10 Mobile background execution API.
+- Ни сборка, ни suspend/resume на ARM-устройстве после правки не запускались.
+
+Статус: **гонка завершения остановки распознавателя исправлена по коду; полная эквивалентность фоновой службы Android пока отсутствует**.
