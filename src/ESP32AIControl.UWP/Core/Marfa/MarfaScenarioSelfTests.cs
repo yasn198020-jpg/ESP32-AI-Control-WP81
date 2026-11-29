@@ -14,6 +14,13 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var lines = new List<string>();
             int passed = 0, failed = 0;
+            RunCase(lines, "Scenario monitor formats booleans as ESP32 1/0 values like Android", () =>
+            {
+                Check(StoredScenarioMonitor.ComparableText(new IoTValue.BooleanValue(true)) == "1",
+                    "true did not map to the ESP32 on value");
+                Check(StoredScenarioMonitor.ComparableText(new IoTValue.BooleanValue(false)) == "0",
+                    "false did not map to the ESP32 off value");
+            }, ref passed, ref failed);
             RunCase(lines, "Parser accepts IoTManager scenario=> export", () =>
             {
                 var parsed = IoTScenarioParser.Parse("scenario=>if MODE == 1 then DOOR = 1;");
