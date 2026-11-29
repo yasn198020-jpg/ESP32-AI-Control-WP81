@@ -147,6 +147,29 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (smartRule != null) return Remember(smartRule, text);
             }
 
+            if (IsValueQuestion(text))
+            {
+                var resolution = analytical.ResolveSensor(text, devices);
+                if (resolution.Candidate == null)
+                {
+                    pending.Clear();
+                    if (resolution.Candidates.Count > 0)
+                        pending.Add(new Pending
+                        {
+                            OriginalText = text, Kind = LocalCommandAction.READ_VALUE,
+                            Candidates = resolution.Candidates.Select(x => new Candidate { Device = x.Device, Widget = x.Widget, Score = x.Score }).ToList()
+                        });
+                    dialog.SetPending(text);
+                    return Result(LocalCommandAction.CLARIFY, resolution.Clarification ?? "Уточните, какой датчик использовать.");
+                }
+                var w = resolution.Candidate.Widget;
+                return Remember(new LocalCommandResult
+                {
+                    Action = LocalCommandAction.READ_VALUE, DeviceId = resolution.Candidate.Device.Id,
+                    WidgetId = w.Id, Value = w.Value ?? "", Reply = MarfaSpeechTextFormatter.FormatTemperatureForSpeech(w.Value, w.Unit, w.Title).Insert(0, (w.Title ?? w.Id) + ": ")
+                }, text);
+            }
+
             ActionSpec action = DetectAction(text);
             long delay = ParseTime(text);
             if (action != null)
@@ -198,29 +221,6 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     Reply = ControlReply(action, selected.Widget.Title, delay, actions.Count)
                 };
                 return Remember(result, text);
-            }
-
-            if (IsValueQuestion(text))
-            {
-                var resolution = analytical.ResolveSensor(text, devices);
-                if (resolution.Candidate == null)
-                {
-                    pending.Clear();
-                    if (resolution.Candidates.Count > 0)
-                        pending.Add(new Pending
-                        {
-                            OriginalText = text, Kind = LocalCommandAction.READ_VALUE,
-                            Candidates = resolution.Candidates.Select(x => new Candidate { Device = x.Device, Widget = x.Widget, Score = x.Score }).ToList()
-                        });
-                    dialog.SetPending(text);
-                    return Result(LocalCommandAction.CLARIFY, resolution.Clarification ?? "Уточните, какой датчик использовать.");
-                }
-                var w = resolution.Candidate.Widget;
-                return Remember(new LocalCommandResult
-                {
-                    Action = LocalCommandAction.READ_VALUE, DeviceId = resolution.Candidate.Device.Id,
-                    WidgetId = w.Id, Value = w.Value ?? "", Reply = MarfaSpeechTextFormatter.FormatTemperatureForSpeech(w.Value, w.Unit, w.Title).Insert(0, (w.Title ?? w.Id) + ": ")
-                }, text);
             }
 
             return Remember(Result(LocalCommandAction.NOT_FOUND,
