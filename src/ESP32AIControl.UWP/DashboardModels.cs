@@ -133,6 +133,9 @@ namespace ESP32AIControl.UWP
         }
         private readonly Dictionary<string, PendingCommand> _pendingCommands =
             new Dictionary<string, PendingCommand>(StringComparer.OrdinalIgnoreCase);
+        // Serialize command publication per globally unique widget ID.
+        private readonly Dictionary<string, SemaphoreSlim> _commandPublishGates =
+            new Dictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
         private ushort _packetId;
         private readonly Dictionary<string, long> _lastDeviceMessageAt =
             new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -188,6 +191,29 @@ namespace ESP32AIControl.UWP
         }
 
         public async Task<string> SendControlWithIdAsync(string deviceId, string widgetId, string value)
+        {
+            if (String.IsNullOrWhiteSpace(widgetId)) return null;
+            SemaphoreSlim publishGate;
+            lock (_stateLock)
+            {
+                if (!_commandPublishGates.TryGetValue(widgetId, out publishGate))
+                {
+                    publishGate = new SemaphoreSlim(1, 1);
+                    _commandPublishGates.Add(widgetId, publishGate);
+                }
+            }
+            await publishGate.WaitAsync();
+            try
+            {
+                return await SendControlWithIdCoreAsync(deviceId, widgetId, value);
+            }
+            finally
+            {
+                publishGate.Release();
+            }
+        }
+
+        private async Task<string> SendControlWithIdCoreAsync(string deviceId, string widgetId, string value)
         {
             if (!IsConnected || String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId))
                 return null;
