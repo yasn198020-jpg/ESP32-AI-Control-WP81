@@ -2876,8 +2876,8 @@ namespace ESP32AIControl.UWP
         private static bool SameDelayedAction(LocalCommandActionItem left, LocalCommandActionItem right)
         {
             return left != null && right != null &&
-                String.Equals(left.DeviceId ?? "", right.DeviceId ?? "", StringComparison.OrdinalIgnoreCase) &&
-                String.Equals(left.WidgetId ?? "", right.WidgetId ?? "", StringComparison.OrdinalIgnoreCase) &&
+                String.Equals(left.DeviceId ?? "", right.DeviceId ?? "", StringComparison.Ordinal) &&
+                String.Equals(left.WidgetId ?? "", right.WidgetId ?? "", StringComparison.Ordinal) &&
                 ValuesEquivalent(left.Value, right.Value);
         }
 
@@ -2885,9 +2885,9 @@ namespace ESP32AIControl.UWP
         {
             if (action == null) return false;
             var matches = (devices ?? new List<MarfaDevice>())
-                .Where(device => String.Equals(device.Id, action.DeviceId, StringComparison.OrdinalIgnoreCase))
+                .Where(device => String.Equals(device.Id, action.DeviceId, StringComparison.Ordinal))
                 .SelectMany(device => (device.Widgets ?? new List<MarfaWidgetState>())
-                    .Where(widget => String.Equals(widget.Id, action.WidgetId, StringComparison.OrdinalIgnoreCase))
+                    .Where(widget => String.Equals(widget.Id, action.WidgetId, StringComparison.Ordinal))
                     .Select(widget => new { Device = device, Widget = widget }))
                 .ToList();
             return matches.Count == 1 && matches[0].Device.Online &&
@@ -3069,10 +3069,10 @@ namespace ESP32AIControl.UWP
                         bool prerequisitesConfirmed = prerequisites.All(requirement =>
                         {
                             var matches = liveDevices.SelectMany(d => (d.Widgets ?? new List<MarfaWidgetState>())
-                                .Where(w => String.Equals(w.Id, requirement.WidgetId, StringComparison.OrdinalIgnoreCase))
+                                .Where(w => String.Equals(w.Id, requirement.WidgetId, StringComparison.Ordinal))
                                 .Select(w => new { Device = d, Widget = w })).ToList();
                             return matches.Count == 1 && matches[0].Device.Online &&
-                                String.Equals(matches[0].Device.Id, requirement.DeviceId, StringComparison.OrdinalIgnoreCase) &&
+                                String.Equals(matches[0].Device.Id, requirement.DeviceId, StringComparison.Ordinal) &&
                                 ValuesEquivalent(matches[0].Widget.Value, requirement.Value);
                         });
                         if (!prerequisitesConfirmed)
@@ -3556,8 +3556,8 @@ namespace ESP32AIControl.UWP
             var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? ""));
             root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.Summary(model), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 8) });
             var labels = devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
-                .GroupBy(w => w.Id, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.OrdinalIgnoreCase);
+                .GroupBy(w => w.Id, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.Ordinal);
             root.Children.Add(new TextBlock { Text = "Действия устройства", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
             root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.ActionOverview(model, labels), TextWrapping = TextWrapping.Wrap });
             root.Children.Add(new TextBlock { Text = "Дерево логики устройства", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
