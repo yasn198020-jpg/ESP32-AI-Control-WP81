@@ -179,6 +179,11 @@ namespace ESP32AIControl.UWP
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
             _marfaWasListeningBeforeSuspend = _marfaRecognizer != null;
+            // Cancel both active playback and a TTS operation that is still
+            // synthesizing. SpeakMarfaAsync checks _isSuspended again after
+            // synthesis, so a late stream cannot start playing after resume.
+            try { if (_marfaAudio != null) _marfaAudio.Stop(); } catch { }
+            CompleteMarfaSpeechPlayback(false);
             _marfaSpeaking = false;
             _delayedCommandTimer.Stop();
             // The OS may suspend while an MQTT publish/ack is in progress.
@@ -1248,6 +1253,7 @@ namespace ESP32AIControl.UWP
 
         private async Task SpeakMarfaAsync(string text)
         {
+            if (_isSuspended) return;
             var recognizer = _marfaRecognizer;
             bool pauseRecognition = recognizer != null && !_isSuspended;
             try
@@ -1307,6 +1313,10 @@ namespace ESP32AIControl.UWP
                 try { stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml); }
                 catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(text ?? ""); }
 
+                // Synthesis is asynchronous and may finish after the OS has
+                // suspended the app. Never start audio or create a new playback
+                // completion source for a suspended session.
+                if (_isSuspended) return;
                 var playback = new TaskCompletionSource<bool>();
                 _marfaSpeechPlaybackCompletion = playback;
                 _marfaAudio.SetSource(stream, stream.ContentType);
