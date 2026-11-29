@@ -1314,8 +1314,10 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
-                await SavePendingMarfaSmartRuleAsync(pending, output);
+                // Clear before committing, matching Android's consume-on-confirm
+                // order and preventing duplicate scenario creation after a crash.
                 ClearPendingMarfaSmartRule();
+                await SavePendingMarfaSmartRuleAsync(pending, output);
             }
             finally { _marfaPendingSmartRuleResumeRunning = false; }
         }
@@ -1409,8 +1411,10 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
-                await SavePendingMarfaSmartRuleAsync(parsed, output);
+                // Consume the pending confirmation before writing the scenario,
+                // so a process restart cannot replay an already accepted answer.
                 ClearPendingMarfaSmartRule();
+                await SavePendingMarfaSmartRuleAsync(parsed, output);
                 return;
             }
 
