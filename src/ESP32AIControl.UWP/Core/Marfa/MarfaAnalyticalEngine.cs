@@ -63,7 +63,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
             if (!String.IsNullOrEmpty(exactId))
             {
-                var matches = all.Where(c => String.Equals(c.Widget.Id, exactId, StringComparison.OrdinalIgnoreCase)).ToList();
+                var matches = all.Where(c => String.Equals((c.Widget.Id ?? "").Trim(), exactId, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (matches.Count == 1) return new ControlResolution { Candidate = matches[0], Candidates = matches };
                 return new ControlResolution { Candidates = matches, Clarification = matches.Count > 1
                     ? "ID элемента «" + exactId + "» найден несколько раз. Нужен уникальный ID."
@@ -233,7 +233,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
 
         private int ControlScore(string text, string page, string exactId, MarfaDevice device, MarfaWidgetState widget, string desired)
         {
-            if (exactId != null && !String.Equals(widget.Id, exactId, StringComparison.OrdinalIgnoreCase)) return -100000;
+            if (exactId != null && !String.Equals((widget.Id ?? "").Trim(), exactId, StringComparison.OrdinalIgnoreCase)) return -100000;
             string title = SemanticSearchText(widget.Title), widgetPage = SemanticSearchText(widget.Page), deviceName = SemanticSearchText(device.Name);
             int score = 0;
             var aliases = EntityAliases(DetectEntityKind(text));
