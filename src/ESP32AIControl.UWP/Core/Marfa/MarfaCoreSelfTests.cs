@@ -75,6 +75,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Clarification != null && result.Clarification.IndexOf("дверь", StringComparison.OrdinalIgnoreCase) >= 0,
                     "door clarification was not produced");
             }, ref passed, ref failed);
+            Case(output, "Vent entity matcher retains Android fallback for generic vent labels", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("v1", "Вент", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var engine = new MarfaAnalyticalEngine();
+                Check(engine.ResolveControl("открой вент на вкладке Теплица", devices, "1").Candidate != null,
+                    "Android fallback for vent label was lost");
+            }, ref passed, ref failed);
             Case(output, "Explicit limit-switch request never falls back to temperature", () =>
             {
                 var result = new MarfaAnalyticalEngine().ResolveSensor("покажи концевик", SensorDevices());
