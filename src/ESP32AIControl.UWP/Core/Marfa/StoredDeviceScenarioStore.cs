@@ -49,6 +49,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 if (loadFailed) return false;
                 var next = items.Select(Clone).ToList();
                 int index = next.FindIndex(x => x.Id == scenario.Id);
+                var duplicateSource = next.FirstOrDefault(x =>
+                    !String.Equals(x.Id, scenario.Id, StringComparison.Ordinal) &&
+                    IoTManagerJsonImporter.SameScenarioSource(x.Source, scenario.Source));
+                if (duplicateSource != null) return false;
                 if (index < 0) next.Add(Clone(scenario)); else next[index] = Clone(scenario);
                 if (!PersistLocked(next)) return false;
                 items = next;
