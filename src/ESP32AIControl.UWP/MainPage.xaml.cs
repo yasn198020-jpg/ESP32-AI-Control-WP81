@@ -852,11 +852,16 @@ namespace ESP32AIControl.UWP
             }
             if (_marfaProcessing) return;
             string normalized = NormalizeVoicePhrase(phrase);
-            var wake = System.Text.RegularExpressions.Regex.Match(normalized, @"^\s*марфа\b\s*(.*)$");
+            string[] words = normalized.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            int wakeIndex = Array.FindIndex(words, word =>
+                word == "марфа" || word == "марфу" || word == "марфе" ||
+                word == "марфой" || word == "марфы" || word == "марф");
             string command = "";
-            if (wake.Success)
+            if (wakeIndex >= 0)
             {
-                command = wake.Groups[1].Value.Trim();
+                // Match Android Vosk: accept inflected forms and locate the
+                // wake word anywhere in the recognized phrase.
+                command = String.Join(" ", words.Skip(wakeIndex + 1)).Trim();
                 if (command.Length == 0)
                 {
                     _marfaWakeUntil = DateTimeOffset.UtcNow.AddSeconds(10);
@@ -1251,7 +1256,7 @@ namespace ESP32AIControl.UWP
         private static string NormalizeVoicePhrase(string value)
         {
             if (String.IsNullOrWhiteSpace(value)) return "";
-            var chars = value.Trim().ToLowerInvariant().Select(ch =>
+            var chars = value.Trim().ToLowerInvariant().Replace('ё', 'е').Select(ch =>
                 Char.IsLetterOrDigit(ch) || Char.IsWhiteSpace(ch) ? ch : ' ').ToArray();
             return String.Join(" ", new string(chars).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
         }
