@@ -28,6 +28,18 @@ namespace ESP32AIControl.UWP.Core.Marfa
             lock (gate) return items.Select(Clone).ToList();
         }
 
+        public StoredDeviceScenario FindBySource(string source)
+        {
+            string normalized = IoTManagerJsonImporter.NormalizeScenarioSource(source);
+            if (String.IsNullOrWhiteSpace(normalized)) return null;
+            lock (gate)
+            {
+                var match = items.FirstOrDefault(x =>
+                    IoTManagerJsonImporter.SameScenarioSource(x.Source, normalized));
+                return match == null ? null : Clone(match);
+            }
+        }
+
         public bool Save(StoredDeviceScenario scenario)
         {
             if (scenario == null) throw new ArgumentNullException("scenario");
