@@ -346,6 +346,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     ids.Contains("vent-living") && ids.Contains("door-tomato") &&
                     !ids.Contains("door-cucumber"),
                     "resolved vent branch was lost or wrong door was selected");
+                Check(result.Reply.Contains("выполняю 2 элемента"),
+                    "combined clarification reply did not summarize both selected controls");
             }, ref passed, ref failed);
             Case(output, "Partially resolved clarification keeps remaining branch for next answer", () =>
             {
