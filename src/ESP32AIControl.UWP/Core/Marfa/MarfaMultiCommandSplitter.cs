@@ -54,7 +54,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             var normalized = RussianSemanticNormalizer.Normalize(text ?? "");
             if (String.IsNullOrWhiteSpace(normalized)) return false;
-            var tokens = Regex.Split(normalized, @"\\s+").Where(x => x.Length > 0).ToList();
+            var tokens = Regex.Split(normalized, @"\s+").Where(x => x.Length > 0).ToList();
             int actionCount = tokens.Count(ActionForms.ContainsKey);
             if (actionCount == 0) return false;
 
@@ -65,7 +65,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }.Contains(x));
             bool hasConjunction = tokens.Contains("и");
             bool hasConditional = Regex.IsMatch(normalized,
-                @"\\b(?:если|когда|при\\s+температуре|как\\s+только|при\\s+условии)\\b");
+                @"\b(?:если|когда|при\s+температуре|как\s+только|при\s+условии)\b");
 
             return (hasConjunction && hasQuestionIntent) || (hasConditional && actionCount > 1);
         }
