@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -855,6 +856,7 @@ namespace ESP32AIControl.UWP
     {
         private readonly object _gate = new object();
         private const string SettingKey = "delayed_device_commands";
+        private const string FileName = "delayed-device-commands.json";
         private List<DelayedDeviceCommand> _items;
         private bool _loadFailed;
         private string _loadError;
@@ -1040,12 +1042,33 @@ namespace ESP32AIControl.UWP
             {
                 try
                 {
-                    object raw;
-                    string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingKey, out raw)
-                        ? Convert.ToString(raw) : "";
+                    string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+                    bool migrated = false;
+                    string json = File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : "";
+                    if (String.IsNullOrWhiteSpace(json) && !File.Exists(path))
+                    {
+                        object raw;
+                        json = ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingKey, out raw)
+                            ? Convert.ToString(raw) : "";
+                        migrated = !String.IsNullOrWhiteSpace(json);
+                    }
                     _items = String.IsNullOrWhiteSpace(json)
                         ? new List<DelayedDeviceCommand>()
                         : (JsonConvert.DeserializeObject<List<DelayedDeviceCommand>>(json) ?? new List<DelayedDeviceCommand>());
+
+                    // Move legacy LocalSettings data to a file before deleting the
+                    // old copy: LocalSettings values are limited to 8 KB each.
+                    if (migrated)
+                    {
+                        if (SaveLocked(_items))
+                            ApplicationData.Current.LocalSettings.Values.Remove(SettingKey);
+                        else
+                        {
+                            _loadFailed = true;
+                            _loadError = "Не удалось перенести очередь из LocalSettings в файл.";
+                            MarfaCoreDiagnostics.Log("MARFA delayed queue migration failed; legacy copy retained and writes disabled");
+                        }
+                    }
 
                     // A persisted DISPATCHING row means the app may have stopped
                     // between MQTT publish and queue removal. Never replay it blindly.
@@ -1090,15 +1113,24 @@ namespace ESP32AIControl.UWP
 
         private bool SaveLocked(IList<DelayedDeviceCommand> items)
         {
+            string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName);
+            string tempPath = path + ".tmp";
             try
             {
-                string json = JsonConvert.SerializeObject(items);
-                ApplicationData.Current.LocalSettings.Values[SettingKey] = json;
+                // Commit a complete file before replacing the previous queue.
+                // This avoids LocalSettings' 8 KB per-value ceiling and keeps the
+                // previous durable queue intact if serialization/write fails.
+                File.WriteAllText(tempPath, JsonConvert.SerializeObject(items), new UTF8Encoding(false));
+                if (File.Exists(path))
+                    File.Replace(tempPath, path, null);
+                else
+                    File.Move(tempPath, path);
                 return true;
             }
             catch (Exception ex)
             {
-                MarfaCoreDiagnostics.Log("MARFA delayed command store save failed: " + ex.Message);
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                MarfaCoreDiagnostics.Log("MARFA delayed command store save failed; previous queue retained: " + ex.Message);
                 return false;
             }
         }
