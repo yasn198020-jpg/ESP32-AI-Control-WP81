@@ -961,9 +961,14 @@ namespace ESP32AIControl.UWP
                 command = String.Join(" ", words.Skip(wakeIndex + 1)).Trim();
                 if (command.Length == 0)
                 {
-                    _marfaWakeUntil = DateTimeOffset.UtcNow.AddSeconds(10);
+                    // Android starts its 10-second command capture after the
+                    // "Слушаю" utterance has finished. Start the UWP follow-up
+                    // window at the same point, not before TTS playback.
+                    _marfaWakeUntil = DateTimeOffset.MinValue;
                     output.Text = "Распознано: «" + phrase + "». Марфа слушает команду.";
                     await SpeakMarfaAsync("Слушаю");
+                    if (!_isSuspended && _marfaRecognizer != null)
+                        _marfaWakeUntil = DateTimeOffset.UtcNow.AddSeconds(10);
                     return;
                 }
             }
