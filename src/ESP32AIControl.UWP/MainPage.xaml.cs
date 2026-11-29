@@ -832,6 +832,12 @@ namespace ESP32AIControl.UWP
         private async Task HandleMarfaRecognizedTextAsync(string phrase, TextBlock output)
         {
             if (_isSuspended) return;
+            if (TryHandleMarfaStop(phrase, output))
+            {
+                if (!_marfaProcessing && !String.IsNullOrWhiteSpace(output.Text))
+                    await SpeakMarfaAsync(output.Text);
+                return;
+            }
             if (_marfaAwaitingVoiceConfirmation)
             {
                 string confirmation = NormalizeVoicePhrase(phrase);
@@ -1251,6 +1257,44 @@ namespace ESP32AIControl.UWP
                 Double.TryParse(y, NumberStyles.Any, CultureInfo.InvariantCulture, out b))
                 return Math.Abs(a - b) < 0.000001;
             return String.Equals(x, y, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private bool TryHandleMarfaStop(string phrase, TextBlock output)
+        {
+            string normalized = NormalizeVoicePhrase(phrase);
+            string[] words = normalized.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var meaningful = words.Where(word =>
+                word != "марф" && word != "марфа" && word != "марфу" &&
+                word != "марфе" && word != "марфой" && word != "марфы" &&
+                word != "пожалуйста" && word != "прошу").ToArray();
+            string command = String.Join(" ", meaningful);
+            if (command != "стоп" && command != "остановись" &&
+                command != "отмена" && command != "отменить")
+                return false;
+
+            _marfaWakeUntil = DateTimeOffset.MinValue;
+            _marfaCommandEngine.ClearDialogContext();
+            _marfaAwaitingVoiceConfirmation = false;
+            _marfaVoiceConfirmation = false;
+            _marfaActiveDialog?.Hide();
+
+            // Match Android's cancel-latest-scheduled behavior. Do not delete
+            // every queued command: only the newest pending action is cancelled.
+            var latest = _delayedCommandStore.GetAll()
+                .OrderByDescending(item => item.CreatedAtUnixMs)
+                .FirstOrDefault();
+            if (latest != null)
+            {
+                _delayedCommandStore.Remove(latest.Id);
+                output.Text = "Отменила последнюю запланированную команду.";
+                MarfaCoreDiagnostics.Log("MARFA stop: cancelled latest delayed command " + latest.Id);
+            }
+            else
+            {
+                output.Text = "Диалог Марфы остановлен.";
+                MarfaCoreDiagnostics.Log("MARFA stop: no delayed command; dialogue context cleared");
+            }
+            return true;
         }
 
         private static string NormalizeVoicePhrase(string value)
