@@ -151,11 +151,15 @@ namespace ESP32AIControl.UWP
             };
             DeviceCommandRequested += async (sender, args) =>
             {
-                bool sent = await _mqtt.SendControlAsync(args.Device.Id, args.Widget.Id, args.Value);
-                if (!sent)
+                string commandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, args.Widget.Id, args.Value);
+                bool confirmed = !String.IsNullOrWhiteSpace(commandId) &&
+                    await WaitForWidgetCommandConfirmationAsync(args.Device.Id, args.Widget.Id, commandId, 10500);
+                if (!confirmed)
                 {
                     var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
-                        () => StatusText.Text = "Команда не отправлена: нет соединения MQTT.");
+                        () => StatusText.Text = String.IsNullOrWhiteSpace(commandId)
+                            ? "Команда не отправлена: MQTT недоступен или элемент не поддерживает управление."
+                            : "ESP32 не подтвердила команду с панели управления.");
                 }
             };
             ShowDashboard();
@@ -386,8 +390,17 @@ namespace ESP32AIControl.UWP
                 {
                     foreach (var action in scenario.Actions)
                     {
-                        bool sent = await _mqtt.SendControlAsync(action.DeviceId, action.WidgetId, action.Value);
-                        if (!sent) break;
+                        string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, action.Value);
+                        if (String.IsNullOrWhiteSpace(commandId))
+                        {
+                            StatusText.Text = "Сценарий «" + scenario.Title + "» остановлен: MQTT не принял публикацию.";
+                            break;
+                        }
+                        if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500))
+                        {
+                            StatusText.Text = "Сценарий «" + scenario.Title + "» остановлен: ESP32 не подтвердила «" + action.WidgetId + "».";
+                            break;
+                        }
                     }
                 }
             }
