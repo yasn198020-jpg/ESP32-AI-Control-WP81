@@ -216,7 +216,34 @@ namespace ESP32AIControl.UWP.Core.Marfa
         private static bool Number(IoTValue v,out double n){var x=v as IoTValue.Number;if(x!=null){n=x.Value;return true;}n=0;return false;}
         private static bool Truthy(IoTValue v){var b=v as IoTValue.BooleanValue;if(b!=null)return b.Value;var n=v as IoTValue.Number;if(n!=null)return Math.Abs(n.Value)>0.000001;var s=v as IoTValue.Text;return s!=null&&!String.IsNullOrWhiteSpace(s.Value)&&s.Value!="0"&&!s.Value.Equals("false",StringComparison.OrdinalIgnoreCase);}
         private static bool Compare(IoTValue l,IoTValue r,out int cmp){cmp=0;if(l is IoTValue.Unknown||r is IoTValue.Unknown)return false;double a,b;if(Number(l,out a)&&Number(r,out b)){cmp=a.CompareTo(b);return true;}string x=Text(l),y=Text(r);if(x==null||y==null)return false;cmp=String.CompareOrdinal(x,y);return true;}
-        private static string Text(IoTValue v){var s=v as IoTValue.Text;if(s!=null)return s.Value;var n=v as IoTValue.Number;if(n!=null)return n.Value.ToString(CultureInfo.InvariantCulture);var b=v as IoTValue.BooleanValue;if(b!=null)return b.Value.ToString();return null;}
+        private static string Text(IoTValue v)
+        {
+            var s = v as IoTValue.Text;
+            if (s != null) return s.Value;
+            var n = v as IoTValue.Number;
+            if (n != null) return NumberText(n.Value);
+            var b = v as IoTValue.BooleanValue;
+            if (b != null) return b.Value ? "true" : "false";
+            return null;
+        }
+        private static string NumberText(double value)
+        {
+            string text = value.ToString("R", CultureInfo.InvariantCulture);
+            if (Double.IsNaN(value) || Double.IsInfinity(value)) return text;
+            int exponentIndex = text.IndexOf('E');
+            if (exponentIndex < 0) exponentIndex = text.IndexOf('e');
+            if (exponentIndex < 0) return text.IndexOf('.') >= 0 ? text : text + ".0";
+
+            string mantissa = text.Substring(0, exponentIndex);
+            if (mantissa.IndexOf('.') < 0) mantissa += ".0";
+            string exponentText = text.Substring(exponentIndex + 1);
+            int exponent;
+            if (Int32.TryParse(exponentText, NumberStyles.Integer, CultureInfo.InvariantCulture, out exponent))
+                exponentText = exponent.ToString(CultureInfo.InvariantCulture);
+            else
+                exponentText = exponentText.TrimStart('+');
+            return mantissa + "E" + exponentText;
+        }
         private static IoTValue Builtin(string name){DateTime n=DateTime.Now;switch((name??"").ToLowerInvariant()){case "gethours":return new IoTValue.Number(n.Hour);case "getminutes":return new IoTValue.Number(n.Minute);case "getseconds":return new IoTValue.Number(n.Second);case "getmonth":return new IoTValue.Number(n.Month);case "getday":return new IoTValue.Number(n.Day);case "gethhmm":return new IoTValue.Number(n.Hour*100+n.Minute);case "gethhmmss":return new IoTValue.Number(n.Hour*10000+n.Minute*100+n.Second);default:return new IoTValue.Unknown();}}
     }
 
