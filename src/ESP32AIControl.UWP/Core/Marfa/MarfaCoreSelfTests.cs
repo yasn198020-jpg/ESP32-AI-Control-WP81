@@ -395,6 +395,21 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     ids.SequenceEqual(new[] { "door-c", "door-t" }),
                     "new multi-command was captured by the previous pending branch");
             }, ref passed, ref failed);
+            Case(output, "Multi-command splitter recognizes all actuator synonyms supported by parser", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("home",
+                    Widget("DOOR", "Дверь", MarfaWidgetType.TOGGLE, "0", "Дом"),
+                    Widget("LIGHT", "Свет", MarfaWidgetType.TOGGLE, "1", "Дом")) };
+                var split = MarfaMultiCommandSplitter.Split("распахни дверь и погаси свет", devices);
+                Check(split.Count == 2 && split[0] == "открыть дверь" && split[1] == "выключить свет",
+                    "splitter failed to canonicalize parser-supported actuator synonyms: " + String.Join(" | ", split));
+                var result = new MarfaCommandEngine().Parse("распахни дверь и погаси свет", devices);
+                Check(result.Action == LocalCommandAction.CONTROL &&
+                    result.ActionItems.Count == 2 &&
+                    result.ActionItems.Any(x => x.WidgetId == "DOOR" && x.Value == "1") &&
+                    result.ActionItems.Any(x => x.WidgetId == "LIGHT" && x.Value == "0"),
+                    "different synonym actions were merged or assigned the same value");
+            }, ref passed, ref failed);
             Case(output, "Learned variant returns all actions for one phrase", () =>
             {
                 var commands = new List<TrainedVoiceCommand> {
