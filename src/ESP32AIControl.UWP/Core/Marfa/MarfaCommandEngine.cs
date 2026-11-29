@@ -385,12 +385,15 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 var first = controls[0];
                 var items = controls.SelectMany(x => x.ActionItems ?? new List<LocalCommandActionItem>())
                     .GroupBy(x => x.DeviceId + "/" + x.WidgetId + "/" + x.Value).Select(g => g.First()).ToList();
+                long delay = controls.Max(x => x.DelayMs);
+                string reply = lastAction != null && items.Count > 1
+                    ? ControlReply(lastAction, "", delay, items.Count)
+                    : String.Join("; ", controls.Select(x => x.Reply));
                 return new LocalCommandResult
                 {
                     Action = LocalCommandAction.CONTROL, DeviceId = first.DeviceId, WidgetId = first.WidgetId,
                     Value = first.Value, ActionItems = items, NeedsConfirmation = controls.Any(x => x.NeedsConfirmation),
-                    DelayMs = controls.Max(x => x.DelayMs),
-                    Reply = String.Join("; ", controls.Select(x => x.Reply)), SubResults = controls
+                    DelayMs = delay, Reply = reply, SubResults = controls
                 };
             }
             var reads = results.Where(x => x.Action == LocalCommandAction.READ_VALUE).ToList();
