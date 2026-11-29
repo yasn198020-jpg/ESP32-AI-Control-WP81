@@ -1542,6 +1542,9 @@ namespace ESP32AIControl.UWP
             if (parsed.DelayMs > 0)
             {
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                // Keep all queue rows from this spoken multi-action command in
+                // one cancellation group; the store still persists them atomically.
+                string commandGroupId = Guid.NewGuid().ToString("N");
                 var delayedItems = new List<DelayedDeviceCommand>();
                 foreach (var action in parsed.ActionItems)
                 {
@@ -1559,6 +1562,7 @@ namespace ESP32AIControl.UWP
                         WidgetName = targetWidget.Title ?? action.WidgetId,
                         Value = action.Value,
                         CreatedAtUnixMs = now,
+                        CommandGroupId = commandGroupId,
                         ExecuteAtUnixMs = now + parsed.DelayMs + (isPrerequisite ? 0 : 3000),
                         ScenarioPrerequisitesJson = !isPrerequisite && parsed.ScenarioPlan != null &&
                             parsed.ScenarioPlan.Prerequisites != null && parsed.ScenarioPlan.Prerequisites.Count > 0
@@ -1714,22 +1718,32 @@ namespace ESP32AIControl.UWP
                 return true;
             }
             var latest = queuedCommands.OrderByDescending(item => item.ExecuteAtUnixMs).FirstOrDefault();
-            if (latest != null && _delayedCommandsInFlight.Contains(latest.Id))
+            if (latest != null)
             {
-                output.Text = "Последняя команда уже отправляется устройству и не может быть отменена.";
-                MarfaCoreDiagnostics.Log("MARFA stop: latest delayed command is already in flight " + latest.Id);
-            }
-            else if (latest != null)
-            {
-                if (_delayedCommandStore.Remove(latest.Id))
+                var commandGroup = String.IsNullOrWhiteSpace(latest.CommandGroupId)
+                    ? new List<DelayedDeviceCommand> { latest }
+                    : queuedCommands.Where(item => String.Equals(
+                        item.CommandGroupId, latest.CommandGroupId, StringComparison.Ordinal)).ToList();
+                var inFlight = commandGroup.FirstOrDefault(item => _delayedCommandsInFlight.Contains(item.Id));
+                if (inFlight != null)
                 {
-                    output.Text = "Отменила последнюю запланированную команду.";
-                    MarfaCoreDiagnostics.Log("MARFA stop: cancelled latest pending delayed command " + latest.Id);
+                    output.Text = "Последняя команда (или её часть) уже отправляется устройству и не может быть отменена целиком.";
+                    MarfaCoreDiagnostics.Log("MARFA stop: latest delayed command group is in flight group=" +
+                        (latest.CommandGroupId ?? latest.Id) + " item=" + inFlight.Id);
+                }
+                else if (_delayedCommandStore.RemoveGroup(latest.CommandGroupId, latest.Id))
+                {
+                    output.Text = commandGroup.Count > 1
+                        ? "Отменила составную запланированную команду целиком (" + commandGroup.Count + " частей)."
+                        : "Отменила последнюю запланированную команду.";
+                    MarfaCoreDiagnostics.Log("MARFA stop: cancelled latest delayed command group=" +
+                        (latest.CommandGroupId ?? latest.Id) + " items=" + commandGroup.Count);
                 }
                 else
                 {
                     output.Text = "Не удалось сохранить отмену команды. Очередь не изменена.";
-                    MarfaCoreDiagnostics.Log("MARFA stop: delayed command cancellation persistence failed " + latest.Id);
+                    MarfaCoreDiagnostics.Log("MARFA stop: delayed command group cancellation persistence failed " +
+                        (latest.CommandGroupId ?? latest.Id));
                 }
             }
             else
