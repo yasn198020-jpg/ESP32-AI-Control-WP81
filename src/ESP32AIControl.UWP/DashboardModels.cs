@@ -1443,6 +1443,10 @@ namespace ESP32AIControl.UWP
             {
                 if (_runtimeStateNeedsBaseline)
                 {
+                    bool completeSnapshot = _items.Where(x => x.Enabled)
+                        .SelectMany(x => x.Conditions ?? new List<AutomationCondition>())
+                        .All(condition => rawValues.ContainsKey(condition.WidgetId));
+                    if (!completeSnapshot) return triggered;
                     PrimeRuntimeStateLocked(rawValues, values, now);
                     if (PersistEdgesLocked()) _runtimeStateNeedsBaseline = false;
                     MarfaCoreDiagnostics.Log("Automation runtime state was incomplete; current telemetry primed without firing scenarios.");
