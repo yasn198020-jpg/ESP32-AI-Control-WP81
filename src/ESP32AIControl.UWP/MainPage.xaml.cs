@@ -66,6 +66,7 @@ namespace ESP32AIControl.UWP
         private bool _isSuspended;
         private bool _marfaConfirmationIsSmartRule;
         private bool _marfaConfirmationAllowsRefinement;
+        private LocalCommandAction? _marfaLastNaturalAction;
         private string _marfaVoiceConfirmationRefinement;
         private LocalCommandResult _marfaPendingSmartRule;
         private bool _marfaPendingSmartRuleResumeRunning;
@@ -1627,6 +1628,7 @@ namespace ESP32AIControl.UWP
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
         {
             var parsed = _marfaCommandEngine.Parse(recognizedText, BuildMarfaDeviceSnapshot());
+            _marfaLastNaturalAction = parsed.Action;
             _marfaFollowUpPending = parsed.Action == LocalCommandAction.CLARIFY;
             output.Text += "\n" + parsed.Reply;
             // Keep the user's original targets outside the CONTROL block because
@@ -1731,6 +1733,12 @@ namespace ESP32AIControl.UWP
                 {
                     output.Text += "\nПовторно разбираю уточнение: «" + refinement + "».";
                     await ExecuteNaturalMarfaCommandAsync(refinement, output);
+                    // A non-command refinement must not leave the command that
+                    // was just declined as the remembered target for a later
+                    // pronoun ("закрой её"). CLARIFY/CONTROL/READ_VALUE retain
+                    // their newly produced context.
+                    if (_marfaLastNaturalAction == LocalCommandAction.NOT_FOUND)
+                        _marfaCommandEngine.ClearDialogContext();
                     return;
                 }
                 _marfaCommandEngine.ClearDialogContext();
