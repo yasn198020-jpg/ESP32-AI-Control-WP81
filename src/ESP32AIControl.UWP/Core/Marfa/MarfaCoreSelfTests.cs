@@ -121,6 +121,23 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     result.ConditionWidgetId == "TEMP" && result.ActionWidgetId == "VENT" &&
                     result.ConditionOperator == ">", "threshold smart rule did not resolve its sensor and target");
             }, ref passed, ref failed);
+            Case(output, "Temperature smart rule resumes after sensor clarification", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("greenhouse",
+                    Widget("TEMP-T", "Температура помидоров", MarfaWidgetType.VALUE, "29", "Помидоры", "°C"),
+                    Widget("TEMP-C", "Температура огурцов", MarfaWidgetType.VALUE, "24", "Огурцы", "°C"),
+                    Widget("VENT-T", "Форточка", MarfaWidgetType.TOGGLE, "0", "Помидоры"),
+                    Widget("VENT-C", "Форточка", MarfaWidgetType.TOGGLE, "0", "Огурцы")) };
+                var engine = new MarfaCommandEngine();
+                var clarification = engine.Parse("если температура больше 25 градусов, открой форточку", devices);
+                Check(clarification.Action == LocalCommandAction.CLARIFY,
+                    "ambiguous sensor/action pair did not request clarification");
+                var result = engine.Parse("помидоры", devices);
+                Check(result.Action == LocalCommandAction.SMART_RULE &&
+                    result.ConditionWidgetId == "TEMP-T" && result.ActionWidgetId == "VENT-T" &&
+                    result.ConditionOperator == ">",
+                    "page clarification did not resume the original threshold rule");
+            }, ref passed, ref failed);
             Case(output, "Smart rule accepts falling-temperature grammar", () =>
             {
                 var devices = new List<MarfaDevice> { Device("greenhouse",
