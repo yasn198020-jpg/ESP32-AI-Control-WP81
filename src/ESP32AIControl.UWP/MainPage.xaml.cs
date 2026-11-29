@@ -1576,24 +1576,50 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
-                // Clear before committing, matching Android's consume-on-confirm
-                // order and preventing duplicate scenario creation after a crash.
-                ClearPendingMarfaSmartRule();
-                await SavePendingMarfaSmartRuleAsync(pending, output);
+                // Keep the durable pending record until every scenario has
+                // been persisted. Deterministic scenario IDs make retries idempotent.
+                if (await SavePendingMarfaSmartRuleAsync(pending, output))
+                    ClearPendingMarfaSmartRule();
+                else
+                    output.Text += "\nОжидающее правило сохранено для повторной попытки.";
             }
             finally { _marfaPendingSmartRuleResumeRunning = false; }
         }
 
-        private async Task SavePendingMarfaSmartRuleAsync(LocalCommandResult parsed, TextBlock output)
+        private static string BuildMarfaSmartRuleScenarioId(LocalCommandResult rule)
+        {
+            string identity = String.Join("|", new[]
+            {
+                rule.ConditionDeviceId ?? "", rule.ConditionWidgetId ?? "",
+                rule.ConditionOperator ?? "",
+                rule.ConditionThreshold.ToString(CultureInfo.InvariantCulture),
+                rule.ActionDeviceId ?? "", rule.ActionWidgetId ?? "", rule.ActionValue ?? ""
+            });
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(identity));
+                return "marfa-" + BitConverter.ToString(hash).Replace("-", "").Substring(0, 32).ToLowerInvariant();
+            }
+        }
+
+        private async Task<bool> SavePendingMarfaSmartRuleAsync(LocalCommandResult parsed, TextBlock output)
         {
             var smartRules = parsed.SubResults != null && parsed.SubResults.Count > 0
                 ? parsed.SubResults.Where(x => x.Action == LocalCommandAction.SMART_RULE).ToList()
                 : new List<LocalCommandResult> { parsed };
+            if (smartRules.Count == 0)
+            {
+                output.Text += "\nНе найдено ни одного правила для сохранения.";
+                return false;
+            }
+
             int saved = 0;
+            int failed = 0;
             foreach (var smartRule in smartRules)
             {
-                _scenarioStore.Save(new AutomationScenario
+                bool ok = _scenarioStore.Save(new AutomationScenario
                 {
+                    Id = BuildMarfaSmartRuleScenarioId(smartRule),
                     Title = smartRule.Reply,
                     Message = "Условие выполнено: {value}",
                     Enabled = true,
@@ -1619,10 +1645,22 @@ namespace ESP32AIControl.UWP
                         }
                     }
                 });
-                saved++;
+                if (ok) saved++; else failed++;
             }
-            output.Text += "\nСценариев сохранено: " + saved + " из " + smartRules.Count +
-                ". Марфа будет отслеживать условия по данным ESP32.";
+
+            output.Text += "\nСценариев сохранено: " + saved + " из " + smartRules.Count + ".";
+            if (failed > 0)
+            {
+                output.Text += " Не удалось записать " + failed +
+                    ". Подтверждение сохранено; повторите попытку после освобождения памяти.";
+                MarfaCoreDiagnostics.Log("MARFA smart-rule commit incomplete; pending confirmation retained saved=" +
+                    saved + " failed=" + failed);
+                return false;
+            }
+
+            output.Text += " Марфа будет отслеживать условия по данным ESP32.";
+            MarfaCoreDiagnostics.Log("MARFA smart-rule commit complete; saved=" + saved);
+            return true;
         }
 
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
@@ -1689,10 +1727,12 @@ namespace ESP32AIControl.UWP
                     output.Text += "\nСоздание сценария отменено.";
                     return;
                 }
-                // Consume the pending confirmation before writing the scenario,
-                // so a process restart cannot replay an already accepted answer.
-                ClearPendingMarfaSmartRule();
-                await SavePendingMarfaSmartRuleAsync(parsed, output);
+                // Retain the pending record until durable scenario storage succeeds.
+                // A restart can safely retry because each scenario has a stable ID.
+                if (await SavePendingMarfaSmartRuleAsync(parsed, output))
+                    ClearPendingMarfaSmartRule();
+                else
+                    output.Text += "\nОжидающее правило сохранено для повторной попытки.";
                 return;
             }
 
