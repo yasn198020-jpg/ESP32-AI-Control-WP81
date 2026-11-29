@@ -970,7 +970,7 @@ namespace ESP32AIControl.UWP
                     @"\b(нет|отмена|отмени|отменить|не\s+(?:надо|нужно|делай|делать|выполняй|выполнять|сохраняй|сохранять|создавай|создавать))\b");
                 bool accepted = System.Text.RegularExpressions.Regex.IsMatch(
                     confirmation,
-                    @"\b(да|подтверждаю|выполняй|выполни|сохрани|согласен|согласна)\b");
+                    @"\b(да|подтверждаю|выполняй|выполни|сохрани|сохранить|верно|правильно|согласен|согласна)\b");
                 if (rejected) answer = false;
                 else if (accepted) answer = true;
                 if (answer.HasValue)
