@@ -134,6 +134,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs > 0 &&
                     result.DelayMs <= 24L * 60L * 60L * 1000L, "spoken absolute time was not converted to a delay");
             }, ref passed, ref failed);
+            Case(output, "Invalid numeric clock time blocks later spoken time", () =>
+            {
+                var devices = new List<MarfaDevice> { Device("d1",
+                    Widget("door1", "Дверь", MarfaWidgetType.TOGGLE, "0", "Теплица")) };
+                var result = new MarfaCommandEngine().Parse("открой дверь в 25 и в пять часов", devices);
+                Check(result.Action == LocalCommandAction.CONTROL && result.DelayMs == 0,
+                    "invalid first numeric clock time was reinterpreted using a later spoken hour");
+            }, ref passed, ref failed);
             Case(output, "Unrecognized relative time falls through to absolute clock time", () =>
             {
                 var devices = new List<MarfaDevice> { Device("d1",
