@@ -45,12 +45,13 @@ namespace ESP32AIControl.UWP
         public long LastUpdatedUnixMs { get; set; }
         public string ConfigJson { get; set; }
         public string CommandState { get; set; }
+        public string CommandId { get; set; }
         public string ExpectedCommandValue { get; set; }
 
         public WidgetModel()
         {
             Id = ""; Title = ""; Type = "VALUE"; DefinitionName = "";
-            Value = ""; Unit = ""; Page = ""; ConfigJson = "{}"; CommandState = ""; ExpectedCommandValue = "";
+            Value = ""; Unit = ""; Page = ""; ConfigJson = "{}"; CommandState = ""; CommandId = ""; ExpectedCommandValue = "";
         }
 
         public string EffectiveDefinition
@@ -183,8 +184,13 @@ namespace ESP32AIControl.UWP
 
         public async Task<bool> SendControlAsync(string deviceId, string widgetId, string value)
         {
+            return await SendControlWithIdAsync(deviceId, widgetId, value) != null;
+        }
+
+        public async Task<string> SendControlWithIdAsync(string deviceId, string widgetId, string value)
+        {
             if (!IsConnected || String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId))
-                return false;
+                return null;
             string key = deviceId + "/" + widgetId;
             string commandId = Guid.NewGuid().ToString("N");
             lock (_stateLock)
@@ -219,6 +225,7 @@ namespace ESP32AIControl.UWP
                     }
                 }
                 widget.CommandState = "PENDING";
+                widget.CommandId = commandId;
                 widget.ExpectedCommandValue = value ?? "";
                 _pendingCommands[key] = new PendingCommand { Id = commandId, ExpectedStatus = ExpectedStatusValue(widget, value) };
                 PublishSnapshotLocked();
@@ -255,7 +262,7 @@ namespace ESP32AIControl.UWP
                     }
                 }
             });
-            return true;
+            return commandId;
         }
 
         private static double ConfigDouble(IDictionary<string, object> config, string key, double fallback)
