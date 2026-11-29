@@ -980,3 +980,12 @@
 - WP10: добавлен SemaphoreSlim _marfaStartSemaphore. StartMarfaContinuousAsync() захватывает его до подготовки recognizer, после захвата проверяет уже установленный _marfaRecognizer и освобождает семафор в finally. StopMarfaContinuousAsync() использует тот же семафор, чтобы остановка/освобождение не пересекались с подготовкой нового recognizer. Внешние вызовы остаются async и ждут завершения операции.
 - Существующие Completed и TTS resume retry-петли не менялись; они повторно запускают текущую continuous session, а не создают новую SpeechRecognizer. Состояние suspend по-прежнему проверяется в lifecycle handlers и callbacks. Проверка этого блока статическая; проверка фактического поведения API SpeechRecognizer на телефоне требуется отдельно.
 - Изменён только WP10 MainPage.xaml.cs и журнал. Коммиты: 1f239d5355e53124ce8f5b9f697470775208873a (сериализация startup) и 5dbbec0b29facfc2ee9b65d5ee2be72f5690a6b7 (сериализация stop). Self-tests, build, ARM build и тест на Lumia не запускались.
+
+
+## 80. Recovery failure: очистка окончательно потерянного recognizer
+
+- Проверен Completed retry path в WP10: после четырёх неудачных StartAsync() выводилось предупреждение, но _marfaRecognizer оставался ненулевым и указывал на завершённую сессию. StartMarfaContinuousAsync() затем сразу возвращался по проверке non-null, поэтому повторный ручной запуск не создавал новую сессию. Это реальный lifecycle дефект.
+- Исправлено в MainPage.xaml.cs: после исчерпания попыток recovery handler синхронизируется через _marfaStartSemaphore, проверяет identity текущего recognizer и отсутствие suspend, сбрасывает ссылку и wake latch, освобождает/dispose recognizer. UI теперь сообщает, что прослушивание потеряно и Марфу можно запустить снова. Семофор освобождается в finally.
+- Сверено с Android recovery принципом: при окончательном сбое захват не должен оставаться в состоянии, которое блокирует повторную инициализацию. Android не редактировался.
+- Статическая проверка подтверждает наличие очистки reference, latch reset, dispose, identity guard, semaphore finally и новой UI-строки. Runtime/build/device checks не выполнены.
+- Коммит исправления: 040546ac40c8ee5d0d2daf97d7eebab3d8b7aef7.
