@@ -548,16 +548,23 @@ namespace ESP32AIControl.UWP
                         if (widget == null) { widget = new WidgetModel { Id = widgetId }; device.Widgets.Add(widget); }
                         string widgetType = (string)json["widget"] ?? "status";
                         string normalizedType = widgetType.Trim().ToLowerInvariant();
-                        widget.Title = (string)json["descr"] ?? (string)json["label"] ?? (string)json["name"] ?? widgetId;
+                        string descr = ((string)json["descr"] ?? "").Trim();
+                        string label = ((string)json["label"] ?? "").Trim();
+                        string name = ((string)json["name"] ?? "").Trim();
+                        widget.Title = !String.IsNullOrWhiteSpace(descr) ? descr :
+                            (!String.IsNullOrWhiteSpace(label) ? label :
+                            (!String.IsNullOrWhiteSpace(name) ? name : widgetId));
                         widget.Type = normalizedType == "toggle" ? "TOGGLE" :
                             (normalizedType == "button" || normalizedType == "vbtn" || normalizedType == "btn") ? "BUTTON" :
                             (normalizedType.StartsWith("input") || new[] { "text", "number", "slider", "range", "rangeservo", "select" }.Contains(normalizedType)) ? "INPUT" :
                             (normalizedType.StartsWith("anydata") || normalizedType.StartsWith("chart") ||
                              new[] { "value", "fillgauge", "progressline", "progress-line", "progressround", "progress-round" }.Contains(normalizedType)) ? "VALUE" : "STATUS";
-                        widget.DefinitionName = ((string)json["name"] ?? widgetType).Trim();
-                        if (widget.DefinitionName.Length == 0) widget.DefinitionName = widgetType;
-                        widget.Page = (string)json["page"] ?? "";
-                        widget.Order = (int?)json["order"] ?? 0;
+                        widget.DefinitionName = name.Length == 0 ? widgetType : name;
+                        widget.Page = ((string)json["page"] ?? "").Trim();
+                        int order = 0;
+                        JToken orderToken = json["order"];
+                        if (orderToken != null) Int32.TryParse(orderToken.ToString(), out order);
+                        widget.Order = order;
                         widget.ConfigJson = json.ToString(Formatting.None);
                         widget.Unit = ((string)json["after"] ?? "").Trim();
                     }
