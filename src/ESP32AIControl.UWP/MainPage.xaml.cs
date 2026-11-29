@@ -3380,13 +3380,37 @@ namespace ESP32AIControl.UWP
                     if (file == null) return;
                     string raw = await Windows.Storage.FileIO.ReadTextAsync(file);
                     var imported = IoTManagerJsonImporter.Parse(file.Name, raw);
-                    title.Text = imported.Title;
+                    if (editingScenario != null &&
+                        !IoTManagerJsonImporter.SameScenarioSource(source.Text, imported.Source))
+                    {
+                        message.Text = "Сейчас редактируется другой сценарий. Сначала сохраните его или вернитесь к списку, затем импортируйте новый файл.";
+                        return;
+                    }
+
+                    var matching = editingScenario ?? _marfaScenarioStore.FindBySource(imported.Source);
+                    var currentIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
+                        StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim())
+                        .Where(x => x.Length > 0);
+                    var preservedIds = matching == null
+                        ? currentIds
+                        : (matching.SensorIds ?? new List<string>()).Concat(currentIds);
+                    var mergedIds = preservedIds.Concat(imported.SensorIds)
+                        .Where(x => !String.IsNullOrWhiteSpace(x))
+                        .Select(x => x.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+                    editingScenario = matching;
+                    _editingMarfaScenarioId = matching == null ? null : matching.Id;
+                    title.Text = matching == null ? imported.Title :
+                        (String.IsNullOrWhiteSpace(title.Text) ? matching.Title : title.Text);
                     source.Text = imported.Source;
-                    ids.Text = String.Join("\n", imported.SensorIds);
+                    ids.Text = String.Join("\n", mergedIds);
                     var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(imported.Source));
                     message.Text = "Файл: " + file.Name + "\nЭлементов config: " + imported.ConfigCount +
-                        "\nУникальных ID: " + imported.SensorIds.Count + "\n" +
-                        DeviceScenarioModelFormatter.Summary(model);
+                        "\nУникальных ID в файле: " + imported.SensorIds.Count +
+                        (matching == null ? "\nНовый сценарий. Сохраните после проверки." :
+                            "\nНайден существующий сценарий: «" + matching.Title + "». ID и состояние включения сохранены; список датчиков объединён.") +
+                        "\n" + DeviceScenarioModelFormatter.Summary(model);
                 }
                 catch (Exception ex) { message.Text = "Ошибка импорта: " + ex.Message; }
             };
@@ -3407,6 +3431,13 @@ namespace ESP32AIControl.UWP
                 {
                     message.Text = "Нужно название, хотя бы один ID и корректный сценарий.\n" +
                         DeviceScenarioModelFormatter.Summary(model);
+                    return;
+                }
+                var duplicate = _marfaScenarioStore.FindBySource(source.Text);
+                if (duplicate != null && (editingScenario == null || duplicate.Id != editingScenario.Id))
+                {
+                    message.Text = "Такой сценарий уже сохранён: «" + duplicate.Title +
+                        "». Откройте его для изменения, чтобы не создавать дубликат.";
                     return;
                 }
                 bool saved = _marfaScenarioStore.Save(new StoredDeviceScenario {
