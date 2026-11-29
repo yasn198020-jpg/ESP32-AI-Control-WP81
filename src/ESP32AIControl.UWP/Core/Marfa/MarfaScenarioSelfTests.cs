@@ -28,7 +28,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 Check(!IoTManagerJsonImporter.SameScenarioSource(source, source.Replace("TEMP", "temp")),
                     "case-sensitive DSL identifiers were incorrectly treated as identical");
                 var imported = IoTManagerJsonImporter.Parse("greenhouse.json",
-                    "{\"config\":[{\"id\":\"TEMP\"},{\"id\":\"temp\"},{\"id\":\"TEMP\"}]}\n" + source);
+                    "\uFEFF{\"config\":[{\"id\":\"TEMP\"},{\"id\":\"temp\"},{\"id\":\"TEMP\"}]}\n" + source);
                 Check(imported.Title == "greenhouse" && imported.ConfigCount == 3,
                     "import metadata was not preserved");
                 Check(imported.SensorIds.Count == 2 && imported.SensorIds.Contains("TEMP") && imported.SensorIds.Contains("temp"),
