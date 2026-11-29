@@ -45,6 +45,31 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return token;
         }
 
+        /// <summary>
+        /// Detects mixed question/control and multi-action conditional phrases that
+        /// cannot yet be represented by the single-result voice command contract.
+        /// Such phrases must fail closed instead of being shortened by SplitClause.
+        /// </summary>
+        public static bool HasUnsupportedMixedIntent(string text)
+        {
+            var normalized = RussianSemanticNormalizer.Normalize(text ?? "");
+            if (String.IsNullOrWhiteSpace(normalized)) return false;
+            var tokens = Regex.Split(normalized, @"\\s+").Where(x => x.Length > 0).ToList();
+            int actionCount = tokens.Count(ActionForms.ContainsKey);
+            if (actionCount == 0) return false;
+
+            bool hasQuestionIntent = tokens.Any(x => new[]
+            {
+                "сколько", "какая", "какое", "какой", "покажи", "показать",
+                "скажи", "сказать", "узнай", "узнать", "что"
+            }.Contains(x));
+            bool hasConjunction = tokens.Contains("и");
+            bool hasConditional = Regex.IsMatch(normalized,
+                @"\\b(?:если|когда|при\\s+температуре|как\\s+только|при\\s+условии)\\b");
+
+            return (hasConjunction && hasQuestionIntent) || (hasConditional && actionCount > 1);
+        }
+
         public static IList<string> Split(string text, IList<MarfaDevice> devices)
         {
             var normalized = RussianSemanticNormalizer.Normalize(text ?? "");
