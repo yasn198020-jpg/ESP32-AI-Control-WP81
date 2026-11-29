@@ -1476,11 +1476,11 @@
 ## 129. EmojiSemanticText: Unicode-name fallback
 
 - Сверены Android `EmojiSemanticText.normalize()`, `forSpeech()`, `normalizeUncached()`, `translateUnicodeName()` и WP10 `Normalize()`, `ForSpeech()`, `ReplaceKnown()`.
-- Найдено функциональное расхождение: Android для неизвестного/неперечисленного символа пытается получить Unicode name через `Character.getName()`, затем переводит английские компоненты имени на русский (лицо, жесты, животные, стрелки, инструменты, погода и др.). WP10 вместо этого подставляет общий текст «эмодзи»; таблица `UnicodeNames` в C# ограничена коротким списком и не используется в fallback. Поэтому поиск по emoji-only/смешанным названиям и TTS теряют семантику неизвестных символов.
-- Основные явные замены Replacements сопоставлены: наборы совпадают практически полностью; WP10 имеет дополнительную конкретизацию `🪴` → «растения горшок» вместо Android «растения». Существенная потеря находится именно в fallback Unicode-name translation, а не в основном словаре IoTManager.
-- Исправление не внесено в этом блоке: целевой UWP/.NET API, доступный проекту, не предоставляет эквивалентного Android `Character.getName(codePoint)`; подмена на произвольное имя была бы недостоверной. Требуется отдельный проверенный Unicode-name mapping/таблица codepoint→русское значение с сохранением generic fallback для неизвестных символов.
-- Источники: Android `EmojiSemanticText.kt` SHA `e47dfe47d354c2da9b9246a337ca8ae7012a5849`; WP10 `EmojiSemanticText.cs` SHA `d7b027397a03bc8dd889591c6e02b379b584262a`. Android не изменялся.
-
+- Найденное расхождение исправлено в WP10: Android использует `Character.getName(codePoint)`, которого нет в целевом UWP/.NET API. Вместо прежнего безусловного «эмодзи» добавлена явная таблица Unicode code point → русское семантическое значение для распространённых лиц/эмоций, жестов, сердец, животных, растений, погоды, транспорта, устройств, времени, графиков, стрелок и управляющих символов.
+- Оба пути теперь используют один fallback: `Normalize()` добавляет русское значение к нормализованному поисковому тексту, `ForSpeech()` произносит то же значение. Для символов, которых нет в проверенной таблице (в том числе новых Unicode-эмодзи), сохранён общий fallback «эмодзи» — выдуманные Unicode-названия не генерируются.
+- Добавлены self-test проверки для сердца и собаки в Normalize/ForSpeech и для неизвестного символа с generic fallback. Основные явные IoTManager replacements не менялись; Android-ветка не изменялась.
+- Commits WP10: реализация `4519df7e122952dfdf8b2e77506c4f2b34456532`; regression checks `c9036f1116132512ce7a2300cf3c55f2ea8aaab0`.
+- Ограничение: это проверенный локальный code-point mapping, а не полная копия базы имён Unicode Android; символы вне таблицы остаются generic. Self-tests не запускались; компиляция, ARM build, MQTT и Lumia не выполнялись.
 ## 130. Общие контракты MarfaCore
 
 - Сверены Android `LocalCommandAction`, `LocalCommandActionItem`, `LocalCommandResult`, `MarfaScenarioAdvisor`, `TrainedCommandRepository` и WP10 соответствующие C# типы.
