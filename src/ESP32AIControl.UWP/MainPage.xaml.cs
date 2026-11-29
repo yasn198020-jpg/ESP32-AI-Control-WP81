@@ -1688,7 +1688,13 @@ namespace ESP32AIControl.UWP
                         }
                     }
                 });
-                if (ok) saved++; else failed++;
+                if (ok)
+                {
+                    saved++;
+                    _scenarioStore.PrimeScenarioFromDevices(
+                        BuildMarfaSmartRuleScenarioId(smartRule), _dashboardSnapshot.Devices);
+                }
+                else failed++;
             }
 
             output.Text += "\nСценариев сохранено: " + saved + " из " + smartRules.Count + ".";
