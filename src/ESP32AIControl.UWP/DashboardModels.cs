@@ -341,6 +341,13 @@ namespace ESP32AIControl.UWP
             return commandId;
         }
 
+        private static long NextWidgetUpdateTimestamp(WidgetModel widget)
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            return widget != null && now <= widget.LastUpdatedUnixMs
+                ? widget.LastUpdatedUnixMs + 1 : now;
+        }
+
         private static double ConfigDouble(IDictionary<string, object> config, string key, double fallback)
         {
             object raw;
@@ -680,7 +687,7 @@ namespace ESP32AIControl.UWP
                         }
                         if (widget == null) { widget = new WidgetModel { Id = widgetId, Title = widgetId }; device.Widgets.Add(widget); }
                         widget.Value = value;
-                        widget.LastUpdatedUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        widget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(widget);
                         if (leaf == "status")
                         {
                             PendingCommand pending = null;
@@ -726,7 +733,7 @@ namespace ESP32AIControl.UWP
                                         commandWidget.CommandState = "CONFIRMED";
                                         commandWidget.CommandId = pending.Id;
                                         commandWidget.Value = value;
-                                        commandWidget.LastUpdatedUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                        commandWidget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(commandWidget);
                                     }
                                 }
                             }
