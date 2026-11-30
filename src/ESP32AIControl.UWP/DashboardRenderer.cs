@@ -61,7 +61,7 @@ namespace ESP32AIControl.UWP
             {
                 var tabs = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled,
-                    VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0, 0, 0, 8) };
+                    VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0, 0, 0, 6) };
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 foreach (var page in pages)
                 {
@@ -71,11 +71,11 @@ namespace ESP32AIControl.UWP
                     var button = new Button { Content = (hasGear ? "⚙  " : "") + (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage),
                         Background = selected ? Accent : Panel,
                         Foreground = selected ? new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) : Primary,
-                        Padding = new Thickness(14, 8, 14, 8),
+                        Padding = new Thickness(12, 7, 12, 7),
                         BorderBrush = selected ? Accent : new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
                         BorderThickness = new Thickness(1), MinWidth = 0 };
                     var pageCopy = page;
-                    button.Margin = new Thickness(0, 0, 6, 0);
+                    button.Margin = new Thickness(0, 0, 5, 0);
                     button.Click += (s, e) => { _activePage = pageCopy; _selectPage(pageCopy); Render(); };
                     row.Children.Add(button);
                 }
@@ -127,7 +127,7 @@ namespace ESP32AIControl.UWP
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, false);
-                    body.Children.Add(new Grid { Children = { Text(widget.Title, 16, Primary, true), valueText } });
+                    body.Children.Add(new Grid { Children = { Text(widget.Title, 15, Primary, true), valueText } });
                     var slider = new Slider { Minimum = min, Maximum = max, Value = initial, StepFrequency = Math.Max((max-min)/100.0, 0.1) };
                     slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
                     slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
@@ -137,7 +137,7 @@ namespace ESP32AIControl.UWP
                 }
                 else if (definition == "select")
                 {
-                    body.Children.Add(Text(widget.Title, 17, Primary, false));
+                    body.Children.Add(Text(widget.Title, 15, Primary, false));
                     var config = widget.ReadConfig();
                     var options = ReadOptions(config);
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
@@ -208,7 +208,7 @@ namespace ESP32AIControl.UWP
                 }
                 else
                 {
-                    body.Children.Add(Text(widget.Title, 16, Primary, false));
+                    body.Children.Add(Text(widget.Title, 15, Primary, false));
                     var config = widget.ReadConfig();
                     double numericValue;
                     var suffix = String.IsNullOrWhiteSpace(widget.Unit) ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "") : widget.Unit;
