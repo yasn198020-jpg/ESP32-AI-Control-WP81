@@ -1980,3 +1980,13 @@ Android ScenarioEngine использует обычные Kotlin Map/Set и с�
 
 Commit d1dbb4012dd4da2ddb6266afa5267771ff3d5883.
 Проверка по Android ScenarioEngine.key()/conditionMatches() и WP10 ScenarioAutomationStore. Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 275 — список управляющих виджетов сценария
+
+Android ScenariosScreen controls строится из уже дедуплицированного conditionWidgets и содержит только TOGGLE/BUTTON. WP10 ранее строил controls заново по всем устройствам, допускал INPUT и повторяющиеся глобальные widgetId. Это давало иные варианты действий, чем Android, и могло показать неоднозначные дубликаты.
+
+Исправлено: controls теперь фильтруется из общего отсортированного/deduplicated conditionWidgets только по TOGGLE/BUTTON.
+
+Commit bbcf58cd5da31ef9981daf0d3d46c9daec160f91.
+Проверка по Android ScenariosScreen controls и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
