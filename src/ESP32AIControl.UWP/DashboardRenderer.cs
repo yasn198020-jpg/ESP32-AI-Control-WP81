@@ -266,7 +266,10 @@ namespace ESP32AIControl.UWP
                 var series = new List<List<double>>();
                 if (status != null)
                 {
-                    foreach (var point in status.OfType<JObject>())
+                    // Parse only the visible tail. The previous implementation parsed
+                    // the complete retained MQTT JSON array and discarded all but the
+                    // last maxCount points afterwards, wasting CPU and allocations.
+                    foreach (var point in status.OfType<JObject>().Skip(Math.Max(0, status.Count - maxCount)))
                     {
                         for (int n = 1; n <= 3; n++)
                         {
