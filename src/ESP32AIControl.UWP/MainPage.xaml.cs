@@ -3839,7 +3839,9 @@ namespace ESP32AIControl.UWP
                 }
                 if (verifyEnabled.IsChecked != true) { verifySeconds = 30; expectedValue = 1.0; }
                 var scenario = existing ?? new AutomationScenario();
-                scenario.Title = title.Text.Trim(); scenario.Message = message.Text; scenario.ActionType = kind;
+                scenario.Title = title.Text.Trim();
+                scenario.Message = String.IsNullOrWhiteSpace(message.Text) ? "{value}" : message.Text.Trim();
+                scenario.ActionType = kind;
                 scenario.Enabled = enabled.IsChecked == true; scenario.NotificationEnabled = notifications.IsChecked == true;
                 scenario.VerifyEnabled = verifyEnabled.IsChecked == true;
                 scenario.VerifyTimeoutSec = verifySeconds;
