@@ -2050,8 +2050,8 @@ namespace ESP32AIControl.UWP
                 if (item.VerifyWidgetId == null) item.VerifyWidgetId = "";
                 if (item.VerifySuccessMessage == null) item.VerifySuccessMessage = "Подтверждение получено: {value}";
                 if (item.VerifyFailureMessage == null) item.VerifyFailureMessage = "Подтверждение не получено";
-                if (item.VerifyEnabled && String.IsNullOrWhiteSpace(item.VerifyWidgetId))
-                    throw new InvalidDataException("Automation scenario has no verification widget: " + item.Id);
+                // Android keeps incomplete verify settings loadable; startVerification()
+                // simply skips them until the user configures a target widget.
                 foreach (var condition in item.Conditions)
                 {
                     if (condition.Operator != ">" && condition.Operator != ">=" &&
