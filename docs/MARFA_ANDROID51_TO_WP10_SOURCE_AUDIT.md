@@ -1823,3 +1823,19 @@ WP10 ExecuteScenariosAsync() ранее ожидал WaitForWidgetCommandConfirm
 
 Commit 017094114dc13e400e2532a7165353e118667b42.
 Проверка по Android ScenarioActionExecutor/AppRuntime.sendWidgetCommand() и WP10 ExecuteScenariosAsync()/MqttDeviceService. Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 260 — подстановки уведомления сценария и значение вызвавшего события
+
+Android ScenarioNotifier.notify() подставляет в текст уведомления все четыре шаблона: {value}, {threshold}, {device}, {widget}. Для многокомпонентного условия {value} — rawValue конкретного MQTT-события, которое перевело сценарий в TRUE; для ON_FOR_GT передаётся значение контрольного виджета при срабатывании таймера. WP10 ранее подставлял только {value} и всегда брал значение первого условия, что давало неверный текст при срабатывании по другому условию.
+
+Исправлено:
+- AutomationScenario получил runtime-only TriggerWidgetId/TriggerValue с JsonIgnore;
+- ScenarioAutomationStore.Evaluate заполняет их для обычного edge-trigger и ON_FOR_GT;
+- ExecuteScenariosAsync подставляет {value}, {threshold}, {device}, {widget} с Android-семантикой.
+
+Commits:
+- 2b87306eaced04bbc1fbdb23ef61671858708409 — runtime-контекст события.
+- 0c432c229efb79496840da2925debc6253c5926d — уведомления и placeholders.
+
+Проверка по Android ScenarioNotifier.notify() и ScenarioEngine.onValue()/updateDurationRule(), затем по WP10 Evaluate()/ExecuteScenariosAsync(). Компиляция и тесты не запускались.
