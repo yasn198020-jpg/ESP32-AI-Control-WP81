@@ -13,9 +13,24 @@ using Windows.Networking;
 using Windows.Networking.Sockets;
 using Windows.Storage;
 using Windows.Storage.Streams;
+using ESP32AIControl.UWP.Core.Marfa;
 
 namespace ESP32AIControl.UWP
 {
+    /// <summary>UWP-compatible atomic replacement for files in LocalFolder.</summary>
+    public static class UwpFileOperations
+    {
+        public static void ReplaceFile(string sourcePath, string destinationPath)
+        {
+            Task.Run(async () =>
+            {
+                StorageFile source = await StorageFile.GetFileFromPathAsync(sourcePath);
+                StorageFile destination = await StorageFile.GetFileFromPathAsync(destinationPath);
+                await source.MoveAndReplaceAsync(destination);
+            }).GetAwaiter().GetResult();
+        }
+    }
+
     // Platform-neutral dashboard state. It deliberately contains no Lumia-specific sizing.
     public sealed class DeviceModel
     {
@@ -1290,7 +1305,7 @@ namespace ESP32AIControl.UWP
                 // previous durable queue intact if serialization/write fails.
                 File.WriteAllText(tempPath, JsonConvert.SerializeObject(items), new UTF8Encoding(false));
                 if (File.Exists(path))
-                    File.Replace(tempPath, path, null);
+                    UwpFileOperations.ReplaceFile(tempPath, path);
                 else
                     File.Move(tempPath, path);
                 return true;
