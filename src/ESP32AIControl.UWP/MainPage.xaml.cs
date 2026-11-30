@@ -105,7 +105,9 @@ namespace ESP32AIControl.UWP
 
         public MainPage()
         {
+            App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
+            App.SetStartupStage("Чтение сохранённых настроек интерфейса");
             object savedTextScale;
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("text_scale", out savedTextScale))
             {
@@ -114,16 +116,20 @@ namespace ESP32AIControl.UWP
                     NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
                     _textScale = Math.Max(0.8, Math.Min(1.5, parsedTextScale));
             }
+            App.SetStartupStage("Подготовка аудиосистемы Марфы");
             _marfaAudio = MarfaAudio;
             _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
             _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
+            App.SetStartupStage("Подготовка голосового интерфейса");
             _marfaOutput = new TextBlock();
             _marfaPendingSmartRule = RestorePendingMarfaSmartRule();
             Loaded += async (sender, args) =>
             {
+                App.SetStartupStage("Первичная отрисовка интерфейса");
                 ApplyTextScaleToTree(this);
                 if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                 {
+                    App.SetStartupStage("Автозапуск голосового помощника Марфа");
                     try
                     {
                         await StartMarfaContinuousAsync(_marfaOutput);
@@ -132,9 +138,13 @@ namespace ESP32AIControl.UWP
                     }
                     catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA auto-start/recovery failed: " + ex.Message); }
                 }
+                App.SetStartupStage("Запуск завершён — интерфейс готов");
+                App.CompleteStartup();
             };
+            App.SetStartupStage("Инициализация сценариев Марфы");
             _marfaScenarioMonitor = new StoredScenarioMonitor(_marfaScenarioStore);
             _marfaCommandEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
+            App.SetStartupStage("Создание отрисовщика панели устройств");
             _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
@@ -142,6 +152,7 @@ namespace ESP32AIControl.UWP
             object showUpdated;
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("show_last_updated", out showUpdated))
                 _dashboardRenderer.ShowLastUpdated = Convert.ToBoolean(showUpdated);
+            App.SetStartupStage("Запуск журнала диагностики");
             _diagnostics.Add("App", "Приложение запущено.");
             MarfaCoreDiagnostics.Sink = message => _diagnostics.Add("Marfa", message);
             try
@@ -153,6 +164,7 @@ namespace ESP32AIControl.UWP
                         " частей команды требуют проверки после прерванной отправки. Автоматический повтор заблокирован.";
             }
             catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA delayed recovery notice failed: " + ex.Message); }
+            App.SetStartupStage("Подключение обработчиков MQTT и UDP");
             _mqtt.ConnectionChanged += connected =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
@@ -187,6 +199,7 @@ namespace ESP32AIControl.UWP
                     if (PageTitle.Text == "UDP") StatusText.Text = message;
                 });
             };
+            App.SetStartupStage("Регистрация обработки команд устройств");
             DeviceCommandRequested += async (sender, args) =>
             {
                 string commandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, args.Widget.Id, args.Value);
@@ -200,13 +213,16 @@ namespace ESP32AIControl.UWP
                             : "ESP32 не подтвердила команду с панели управления.");
                 }
             };
+            App.SetStartupStage("Построение главной панели устройств");
             ShowDashboard();
             UpdateNavigation(HomeNav);
+            App.SetStartupStage("Восстановление MQTT-подключения");
             TryRestoreMqttConnection();
             _delayedCommandTimer.Tick += DelayedCommandTimer_Tick;
             _delayedCommandTimer.Start();
             _udpPruneTimer.Tick += (sender, args) => _udpDiscovery.PruneExpired();
             _udpPruneTimer.Start();
+            App.SetStartupStage("Запуск UDP-обнаружения устройств");
             var udpStart = _udpDiscovery.StartAsync();
             udpStart.ContinueWith(task =>
             {
@@ -217,6 +233,7 @@ namespace ESP32AIControl.UWP
                 }
             });
             SizeChanged += MainPage_SizeChanged;
+            App.SetStartupStage("Завершение создания главного экрана");
         }
 
         public async Task OnAppSuspendingAsync()
