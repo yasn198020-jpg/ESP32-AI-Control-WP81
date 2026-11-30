@@ -3681,6 +3681,28 @@ namespace ESP32AIControl.UWP
                         };
                         row.Children.Add(removeCondition);
                     }
+                    var moveConditionUp = new Button { Content = "↑", IsEnabled = conditionIndex > 0, Margin = new Thickness(2, 0, 0, 0) };
+                    moveConditionUp.Click += (sender, args) =>
+                    {
+                        if (conditionIndex <= 0 || conditionIndex >= conditions.Count) return;
+                        var temp = conditions[conditionIndex - 1];
+                        conditions[conditionIndex - 1] = conditions[conditionIndex];
+                        conditions[conditionIndex] = temp;
+                        if (conditions.Count > 0) conditions[0].Connector = "AND";
+                        renderConditions();
+                    };
+                    var moveConditionDown = new Button { Content = "↓", IsEnabled = conditionIndex < conditions.Count - 1, Margin = new Thickness(2, 0, 0, 0) };
+                    moveConditionDown.Click += (sender, args) =>
+                    {
+                        if (conditionIndex < 0 || conditionIndex >= conditions.Count - 1) return;
+                        var temp = conditions[conditionIndex + 1];
+                        conditions[conditionIndex + 1] = conditions[conditionIndex];
+                        conditions[conditionIndex] = temp;
+                        if (conditions.Count > 0) conditions[0].Connector = "AND";
+                        renderConditions();
+                    };
+                    row.Children.Add(moveConditionUp);
+                    row.Children.Add(moveConditionDown);
                     conditionsPanel.Children.Add(row);
                 }
             };
