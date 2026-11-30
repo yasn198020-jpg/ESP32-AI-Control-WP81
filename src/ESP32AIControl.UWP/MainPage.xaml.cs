@@ -1079,6 +1079,8 @@ namespace ESP32AIControl.UWP
                 row.Children.Add(remove);
                 root.Children.Add(new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
+                    CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
                     Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = row
                 });
             }
@@ -2764,7 +2766,7 @@ namespace ESP32AIControl.UWP
             {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
-                var cardContent = new StackPanel { Margin = new Thickness(12) };
+                var cardContent = new StackPanel();
                 var card = new Border { Margin = new Thickness(0, 4, 0, 6), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = cardContent };
                 cardContent.Children.Add(new TextBlock { Text = "«" + command.Phrase + "»", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = (device == null ? command.DeviceId : device.Name) + " • " + (widget == null ? command.WidgetId : widget.Title), TextWrapping = TextWrapping.Wrap });
@@ -4459,7 +4461,9 @@ namespace ESP32AIControl.UWP
             {
                 list.Children.Add(new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
-                    Padding = new Thickness(10), Margin = new Thickness(0, 3, 0, 3),
+                    CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                    Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 3, 0, 3),
                     Child = new StackPanel {
                         Children = {
                             new TextBlock { Text = entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " + entry.Source, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 180, 194)) },
@@ -4613,7 +4617,9 @@ namespace ESP32AIControl.UWP
                     cardBody.Children.Add(new TextBlock { Text = "Прошивка: " + device.FirmwareVersion + "    Последний пакет: " + device.LastSeenAt.ToLocalTime().ToString("HH:mm:ss"), TextWrapping = TextWrapping.Wrap });
                     list.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
-                        Padding = new Thickness(12), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
+                        CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                        Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
                     });
                 }
             }
