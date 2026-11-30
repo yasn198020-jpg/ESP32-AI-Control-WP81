@@ -62,7 +62,10 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border x:Name="SideMenu" Grid.Column="0" Background="{StaticResource PanelBrush}"
+            <Border x:Name="SideMenu" Grid.Column="0" Grid.ColumnSpan="2"
+                    Width="220" HorizontalAlignment="Left"
+                    Background="{StaticResource PanelBrush}" Panel.ZIndex="10"
+                    BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
                     Visibility="Collapsed">
                 <ScrollViewer>
                     <StackPanel>
