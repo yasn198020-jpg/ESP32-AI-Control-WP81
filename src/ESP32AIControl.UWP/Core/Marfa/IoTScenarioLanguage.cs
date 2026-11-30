@@ -73,7 +73,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     if(Char.IsLetter(c)||c=='_')
                     {int st=i++;while(i<s.Length&&(Char.IsLetterOrDigit(s[i])||s[i]=='_'||s[i]=='.'))i++;string w=s.Substring(st,i-st);string l=w.ToLowerInvariant();a.Add(new Token(l=="if"?T.If:l=="then"?T.Then:l=="else"?T.Else:T.Id,w,st));continue;}
                     int p=i;
-                    if(i+1<s.Length){string two=s.Substring(i,2);T? tt=two=="<="?T.Le:two==">="?T.Ge:two=="=="?T.Eq:two=="!="?T.Ne:two==":="?T.SilentAssign:null;if(tt.HasValue){a.Add(new Token(tt.Value,two,p));i+=2;continue;}}
+                    if(i+1<s.Length){string two=s.Substring(i,2);T? tt=null;if(two=="<=")tt=T.Le;else if(two==">=")tt=T.Ge;else if(two=="==")tt=T.Eq;else if(two=="!=")tt=T.Ne;else if(two==":=")tt=T.SilentAssign;if(tt.HasValue){a.Add(new Token(tt.Value,two,p));i+=2;continue;}}
                     T type;
                     switch(c){case '=':type=T.Assign;break;case '<':type=T.Lt;break;case '>':type=T.Gt;break;case '+':type=T.Plus;break;case '-':type=T.Minus;break;case '*':type=T.Mul;break;case '/':type=T.Div;break;case '&':type=T.And;break;case '|':type=T.Or;break;case '!':type=T.Bang;break;case '(':type=T.Lp;break;case ')':type=T.Rp;break;case '{':type=T.Lb;break;case '}':type=T.Rb;break;case ',':type=T.Comma;break;case ';':type=T.Semi;break;default:Errors.Add("Неизвестный символ '"+c+"' в позиции "+i);i++;continue;}
                     a.Add(new Token(type,c.ToString(),i++));
@@ -169,7 +169,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
         {
             if (model == null) return "";
             return String.Join("; ", model.Rules.SelectMany(x => x.Actions)
-                .Select(x => x.TargetId + " = " + IoTScenarioParser.Render(x.Expression)).Distinct());
+                .Select(x => x.TargetId + " = " + IoTScenarioSemanticAnalyzer.Render(x.Expression)).Distinct());
         }
 
         private static void CollectExpr(IoTExpr e,ISet<string> ids){var v=e as IoTExpr.Variable;if(v!=null){ids.Add(v.Name);return;}var u=e as IoTExpr.Unary;if(u!=null){CollectExpr(u.Expression,ids);return;}var b=e as IoTExpr.Binary;if(b!=null){CollectExpr(b.Left,ids);CollectExpr(b.Right,ids);return;}var c=e as IoTExpr.Call;if(c!=null)foreach(var x in c.Args)CollectExpr(x,ids);}
