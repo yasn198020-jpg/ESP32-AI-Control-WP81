@@ -4459,9 +4459,9 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 8) };
-            var refresh = new Button { Content = "Обновить" };
+            var refresh = new Button { Content = "Обновить", MinHeight = 40 };
             refresh.Click += (sender, args) => RenderJournalEntries();
-            var clear = new Button { Content = "Очистить журнал", Margin = new Thickness(8, 0, 0, 0) };
+            var clear = new Button { Content = "Очистить журнал", MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
             clear.Click += async (sender, args) =>
             {
                 var dialog = new ContentDialog { Title = "Очистить журнал?", Content = "Все диагностические записи будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
@@ -4469,6 +4469,7 @@ namespace ESP32AIControl.UWP
             };
             actions.Children.Add(refresh); actions.Children.Add(clear);
             DashboardHost.Children.Add(actions);
+            ApplyTextScaleToTree(DashboardHost);
             RenderJournalEntries();
         }
 
@@ -4489,7 +4490,7 @@ namespace ESP32AIControl.UWP
                     Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 3, 0, 3),
                     Child = new StackPanel {
                         Children = {
-                            new TextBlock { Text = entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " + entry.Source, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 180, 194)) },
+                            new TextBlock { Text = entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " + entry.Source, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 180, 194)) },
                             new TextBlock { Text = entry.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) }
                         }
                     }
@@ -4594,24 +4595,25 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 6), Spacing = 4 };
-            var start = new Button { Content = "Запустить поиск", Margin = new Thickness(0, 0, 8, 0) };
+            var start = new Button { Content = "Запустить поиск", MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
             start.Click += async (sender, args) =>
             {
                 try { await _udpDiscovery.StartAsync(); StatusText.Text = "UDP-поиск запущен."; }
                 catch (Exception ex) { StatusText.Text = "Не удалось запустить UDP: " + ex.Message; }
             };
-            var stop = new Button { Content = "Остановить поиск" };
+            var stop = new Button { Content = "Остановить поиск", MinHeight = 40 };
             stop.Click += (sender, args) => _udpDiscovery.Stop();
-            var refresh = new Button { Content = "Обновить список", Margin = new Thickness(8, 0, 0, 0) };
+            var refresh = new Button { Content = "Обновить список", MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
             refresh.Click += (sender, args) => RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
             actions.Children.Add(start); actions.Children.Add(stop); actions.Children.Add(refresh);
             DashboardHost.Children.Add(actions);
             DashboardHost.Children.Add(new TextBlock {
                 Text = "Порт UDP 4210 · broadcast 255.255.255.255 · срок актуальности устройства 5 минут",
-                TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 172, 184)),
+                TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 172, 184)),
                 Margin = new Thickness(0, 0, 0, 8)
             });
             RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
+            ApplyTextScaleToTree(DashboardHost);
             StatusText.Text = _udpDiagnostic;
         }
 
@@ -4635,7 +4637,7 @@ namespace ESP32AIControl.UWP
                     var cardBody = new StackPanel();
                     cardBody.Children.Add(new TextBlock {
                         Text = String.IsNullOrWhiteSpace(device.Name) ? (String.IsNullOrWhiteSpace(device.Id) ? device.Wg : device.Id) : device.Name,
-                        FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold
+                        FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold
                     });
                     cardBody.Children.Add(new TextBlock { Text = "IP: " + device.Ip + "    ID: " + device.Id, TextWrapping = TextWrapping.Wrap });
                     cardBody.Children.Add(new TextBlock { Text = "WG: " + device.Wg + "    Статус: " + device.Status, TextWrapping = TextWrapping.Wrap });
