@@ -1312,6 +1312,11 @@ namespace ESP32AIControl.UWP
 
             _marfaRecognizer = recognizer;
             System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
+            // Match Android tts.stop(): invalidate queued/in-progress Marfa speech
+            // and terminate active playback before announcing the cancellation.
+            System.Threading.Interlocked.Increment(ref _marfaSpeechGeneration);
+            try { _marfaAudio?.Stop(); } catch { }
+            CompleteMarfaSpeechPlayback(false);
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             for (int attempt = 1; attempt <= 4; attempt++)
@@ -1637,10 +1642,10 @@ namespace ESP32AIControl.UWP
                 try { stream = await _marfaSynthesizer.SynthesizeSsmlToStreamAsync(ssml); }
                 catch { stream = await _marfaSynthesizer.SynthesizeTextToStreamAsync(speechText); }
 
-                // Synthesis is asynchronous and may finish after the OS has
-                // suspended the app. Never start audio or create a new playback
-                // completion source for a suspended session.
-                if (_isSuspended) return;
+                // Synthesis is asynchronous and may finish after STOP invalidated
+                // this utterance. Do not start stale audio after cancellation.
+                if (_isSuspended || requestedGeneration !=
+                    System.Threading.Interlocked.CompareExchange(ref _marfaSpeechGeneration, 0, 0)) return;
                 var playback = new TaskCompletionSource<bool>();
                 _marfaSpeechPlaybackCompletion = playback;
                 _marfaAudio.SetSource(stream, stream.ContentType);
