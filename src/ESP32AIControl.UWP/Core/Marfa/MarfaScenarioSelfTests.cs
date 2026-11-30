@@ -82,7 +82,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             }, ref passed, ref failed);
             RunCase(lines, "Renders numeric literals like Android Double.toString", () =>
             {
-                Check(IoTScenarioParser.Render(new IoTExpr.NumberLiteral(1.0)) == "1",
+                Check(IoTScenarioSemanticAnalyzer.Render(new IoTExpr.NumberLiteral(1.0)) == "1",
                     "integral number literal retained an unwanted .0 suffix");
                 Check(IoTScenarioParser.Render(new IoTExpr.NumberLiteral(10000000.0)) == "1.0E7",
                     "large number literal did not use Android scientific notation");
