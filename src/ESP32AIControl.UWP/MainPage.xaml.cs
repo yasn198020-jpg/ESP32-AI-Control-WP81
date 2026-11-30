@@ -1868,8 +1868,13 @@ namespace ESP32AIControl.UWP
             if (rule == null || rule.Action != LocalCommandAction.SMART_RULE) return false;
             try
             {
-                ApplicationData.Current.LocalSettings.Values[MarfaPendingSmartRuleKey] =
-                    Newtonsoft.Json.JsonConvert.SerializeObject(rule);
+                string serialized = Newtonsoft.Json.JsonConvert.SerializeObject(rule);
+                if (serialized.Length > 6000)
+                {
+                    MarfaCoreDiagnostics.Log("MARFA pending smart rule was not saved: it exceeds the safe LocalSettings value limit; existing recovery data was preserved.");
+                    return false;
+                }
+                ApplicationData.Current.LocalSettings.Values[MarfaPendingSmartRuleKey] = serialized;
                 MarfaCoreDiagnostics.Log("MARFA pending smart rule persisted for restart recovery.");
                 return true;
             }
@@ -4624,6 +4629,12 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Порт должен быть числом от 1 до 65535.";
                     return;
                 }
+                if ((host.Text ?? "").Length > 512 || (prefix.Text ?? "").Length > 128 ||
+                    (username.Text ?? "").Length > 256 || (password.Password ?? "").Length > 512)
+                {
+                    StatusText.Text = "Слишком длинные параметры MQTT. Максимум: адрес 512, prefix 128, логин 256, пароль 512 символов.";
+                    return;
+                }
                 SaveMqttSetting("host", host.Text);
                 SaveMqttSetting("port", portNumber.ToString());
                 SaveMqttSetting("prefix", prefix.Text);
@@ -4664,7 +4675,15 @@ namespace ESP32AIControl.UWP
 
         private void SaveMqttSetting(string key, string value)
         {
-            ApplicationData.Current.LocalSettings.Values["mqtt_" + key] = value ?? "";
+            value = value ?? "";
+            int maxLength = key == "host" ? 512 : key == "prefix" ? 128 :
+                key == "username" || key == "password" ? 512 : 16;
+            if (value.Length > maxLength)
+            {
+                MarfaCoreDiagnostics.Log("MQTT setting was not saved because it exceeds the safe length: " + key);
+                return;
+            }
+            ApplicationData.Current.LocalSettings.Values["mqtt_" + key] = value;
         }
 
         private async void TryRestoreMqttConnection()
