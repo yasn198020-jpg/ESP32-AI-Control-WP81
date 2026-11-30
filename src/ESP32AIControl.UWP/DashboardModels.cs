@@ -1087,12 +1087,29 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 if (_loadFailed) return false;
+                var matching = _items.Where(x =>
+                    String.IsNullOrWhiteSpace(commandGroupId)
+                        ? String.Equals(x.Id, fallbackId, StringComparison.Ordinal)
+                        : String.Equals(x.CommandGroupId, commandGroupId, StringComparison.Ordinal)).ToList();
+                if (matching.Count == 0) return false;
+
+                // Cancellation and dispatch claim must be mutually exclusive even
+                // if a caller reaches this store from a different thread. The UI
+                // also checks its in-flight set, but only the persisted state under
+                // this lock can close the gap between that check and TryMarkDispatching.
+                if (matching.Any(x =>
+                    String.Equals(x.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase)))
+                {
+                    MarfaCoreDiagnostics.Log("MARFA delayed group cancellation refused: dispatch already claimed group=" +
+                        (String.IsNullOrWhiteSpace(commandGroupId) ? fallbackId : commandGroupId));
+                    return false;
+                }
+
                 var next = _items.Where(x =>
                     String.IsNullOrWhiteSpace(commandGroupId)
                         ? !String.Equals(x.Id, fallbackId, StringComparison.Ordinal)
                         : !String.Equals(x.CommandGroupId, commandGroupId, StringComparison.Ordinal))
                     .Select(Clone).ToList();
-                if (next.Count == _items.Count) return false;
                 if (!SaveLocked(next)) return false;
                 _items = next;
                 return true;
