@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Text;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -24,6 +25,15 @@ namespace ESP32AIControl.UWP
     public sealed partial class MainPage : Page
     {
         private bool _menuOpen;
+        private double _textScale = 1.0;
+        private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
+            new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
+
+        private sealed class FontSizeBaseline
+        {
+            public double Value;
+            public FontSizeBaseline(double value) { Value = value; }
+        }
         // Marfa runtime state shared by recognition, confirmation and settings flows.
         private TextBlock _marfaOutput;
         private bool _marfaAwaitingVoiceConfirmation;
@@ -96,6 +106,15 @@ namespace ESP32AIControl.UWP
         public MainPage()
         {
             InitializeComponent();
+            object savedTextScale;
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("text_scale", out savedTextScale))
+            {
+                double parsedTextScale;
+                if (Double.TryParse(Convert.ToString(savedTextScale, CultureInfo.InvariantCulture),
+                    NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
+                    _textScale = Math.Max(0.8, Math.Min(1.5, parsedTextScale));
+            }
+            LayoutUpdated += (sender, args) => ApplyTextScaleToTree(this);
             _marfaAudio = MarfaAudio;
             _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
             _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
@@ -4662,7 +4681,90 @@ namespace ESP32AIControl.UWP
             }
             catch (Exception ex) { StatusText.Text = "Ошибка очистки данных: " + ex.Message; }
         }
-        private void TextSize_Click(object sender, RoutedEventArgs e) { SetSection("Размер текста", "Размер текста", "Масштаб интерфейса и читаемость на разных экранах."); }
+        private void TextSize_Click(object sender, RoutedEventArgs e)
+        {
+            SetSection("Размер текста", "Размер текста", "Изменение размера текста во всём интерфейсе приложения.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+
+            var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            panel.Children.Add(new TextBlock {
+                Text = "Выберите удобный размер текста. Изменения применяются сразу и сохраняются автоматически.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16)
+            });
+
+            var valueText = new TextBlock {
+                Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%",
+                FontSize = 22, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 8)
+            };
+            var slider = new Slider {
+                Minimum = 0.8, Maximum = 1.5, StepFrequency = 0.05,
+                Value = _textScale, HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            slider.ValueChanged += (sender, args) =>
+            {
+                _textScale = Math.Max(0.8, Math.Min(1.5, args.NewValue));
+                ApplicationData.Current.LocalSettings.Values["text_scale"] =
+                    _textScale.ToString(CultureInfo.InvariantCulture);
+                valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
+                ApplyTextScaleToTree(this);
+            };
+            panel.Children.Add(new TextBlock { Text = "Мелкий", FontSize = 12 });
+            panel.Children.Add(slider);
+            panel.Children.Add(new TextBlock { Text = "Крупный", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right });
+            panel.Children.Add(valueText);
+
+            var reset = new Button {
+                Content = "Сбросить размер",
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 18, 0, 0)
+            };
+            reset.Click += (sender, args) => slider.Value = 1.0;
+            panel.Children.Add(reset);
+            panel.Children.Add(new TextBlock {
+                Text = "Диапазон: 80–150%. По умолчанию — 100%.",
+                FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 12, 0, 0)
+            });
+            DashboardHost.Children.Add(panel);
+            ApplyTextScaleToTree(this);
+            StatusText.Text = "Размер текста: " + Math.Round(_textScale * 100) + "%.";
+        }
+
+        private void ApplyTextScaleToTree(DependencyObject root)
+        {
+            if (root == null) return;
+            var element = root as FrameworkElement;
+            if (element != null)
+            {
+                double currentSize = 0;
+                var control = element as Control;
+                var textBlock = element as TextBlock;
+                if (control != null) currentSize = control.FontSize;
+                else if (textBlock != null) currentSize = textBlock.FontSize;
+
+                if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
+                {
+                    FontSizeBaseline baseline;
+                    if (!_textSizeBaselines.TryGetValue(element, out baseline))
+                    {
+                        baseline = new FontSizeBaseline(currentSize);
+                        _textSizeBaselines.Add(element, baseline);
+                    }
+                    double scaled = baseline.Value * _textScale;
+                    if (Math.Abs(currentSize - scaled) > 0.01)
+                    {
+                        if (control != null) control.FontSize = scaled;
+                        else if (textBlock != null) textBlock.FontSize = scaled;
+                    }
+                }
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+                ApplyTextScaleToTree(VisualTreeHelper.GetChild(root, i));
+        }
         private void ToggleLastUpdated_Click(object sender, RoutedEventArgs e)
         {
             _dashboardRenderer.ShowLastUpdated = !_dashboardRenderer.ShowLastUpdated;
