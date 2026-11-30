@@ -633,6 +633,16 @@ namespace ESP32AIControl.UWP.Core.Marfa
             return null;
         }
 
+        private static string Normalize(string value)
+        {
+            return RussianSemanticNormalizer.Normalize(EmojiSemanticText.Normalize(value ?? ""));
+        }
+
+        private static bool ContainsAny(string text, params string[] words)
+        {
+            return words.Any(word => (text ?? "").Contains(word));
+        }
+
         private static IEnumerable<MarfaWidgetState> SafeWidgets(MarfaDevice d) { return d.Widgets ?? new List<MarfaWidgetState>(); }
         private static string ExplicitElementId(string text,IList<MarfaDevice>d) { var tokens=Tokens(text); return d.SelectMany(SafeWidgets).Select(w=>(w.Id ?? "").Trim()).Where(id=>!String.IsNullOrWhiteSpace(id)).Distinct().OrderByDescending(id=>id.Length).FirstOrDefault(id=>tokens.Any(t=>String.Equals(t,id,StringComparison.OrdinalIgnoreCase))); }
     }
