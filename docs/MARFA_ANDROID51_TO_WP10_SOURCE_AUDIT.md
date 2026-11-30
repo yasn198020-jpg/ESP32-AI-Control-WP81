@@ -1783,3 +1783,21 @@ Commits:
 - 64d53063ee98e4829840135cdbfd1c864d0f23d1
 
 Проверка по Android ScenarioStore.kt и WP10 ScenarioAutomationStore. Компиляция и тесты не выполнялись.
+
+
+## Блок 257 — миграция старого одноусловного сценария и одного MQTT-действия
+
+Android ScenarioStore.parseRaw() умеет читать старый формат сценария, где условия хранились в корневых полях deviceId/widgetId/operator/threshold, а MQTT-действие — в actionDeviceId/actionWidgetId/actionValue. WP10 ParseDefinitions() до этого требовал непустые массивы Conditions/Actions. Это ломало миграцию старого automation_scenarios_v1 через LoadDefinitionsLocked(): валидная старая запись могла привести к отказу загрузки всего набора.
+
+Исправлено:
+- AutomationScenario снова содержит legacy single-condition/single-action поля.
+- ParseDefinitions преобразует корневые старые поля в Conditions/Actions, если новые массивы отсутствуют.
+- Редактор синхронизирует legacy-поля с первым условием и первым действием при сохранении.
+- Новые многусловные сценарии сохраняют прежнюю структуру Conditions/Actions.
+
+Commits:
+- 02aec375e12de378f7e332e77b7aa851bb682a24 — модель и миграция legacy полей.
+- 35d38a7dfc7395fd01b8aa0711fbb1bea7b2719c — поправка к модели: legacy DeviceId остаётся корневым полем, widget identity в AutomationCondition глобальный.
+- d8a67af80f9771d095f56975215dae3cf8a5af46 — синхронизация legacy полей из редактора.
+
+Проверка по Android ScenarioStore.parseRaw()/save() и WP10 LoadDefinitionsLocked()/ParseDefinitions(). Компиляция и тесты не запускались.
