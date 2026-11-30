@@ -61,7 +61,7 @@ namespace ESP32AIControl.UWP
             {
                 var tabs = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled,
-                    VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0, 0, 0, 10) };
+                    VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0, 0, 0, 8) };
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 foreach (var page in pages)
                 {
@@ -69,9 +69,11 @@ namespace ESP32AIControl.UWP
                     var hasGear = page.Contains("⚙") || page.Contains("⚙️") || page.Contains("⚙︎");
                     var displayPage = page.Replace("⚙️", "").Replace("⚙︎", "").Replace("⚙", "").Trim();
                     var button = new Button { Content = (hasGear ? "⚙  " : "") + (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage),
-                        Background = selected ? new SolidColorBrush(Color.FromArgb(255, 98, 98, 98)) : Panel,
-                        Foreground = Primary, Padding = new Thickness(16, 10, 16, 10),
-                        BorderThickness = new Thickness(0), MinWidth = 0 };
+                        Background = selected ? Accent : Panel,
+                        Foreground = selected ? new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) : Primary,
+                        Padding = new Thickness(14, 8, 14, 8),
+                        BorderBrush = selected ? Accent : new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                        BorderThickness = new Thickness(1), MinWidth = 0 };
                     var pageCopy = page;
                     button.Margin = new Thickness(0, 0, 6, 0);
                     button.Click += (s, e) => { _activePage = pageCopy; _selectPage(pageCopy); Render(); };
@@ -97,8 +99,8 @@ namespace ESP32AIControl.UWP
             {
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
-                var card = new Border { Background = Card, CornerRadius = new CornerRadius(10),
-                    Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(14, 10, 14, 10) };
+                var card = new Border { Background = Card, CornerRadius = new CornerRadius(8), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                    BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 7), Padding = new Thickness(12, 8, 12, 8) };
                 var body = new StackPanel();
                 card.Child = body;
                 if (definition == "toggle")
@@ -125,7 +127,7 @@ namespace ESP32AIControl.UWP
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, false);
-                    body.Children.Add(new Grid { Children = { Text(widget.Title, 17, Primary, false), valueText } });
+                    body.Children.Add(new Grid { Children = { Text(widget.Title, 16, Primary, true), valueText } });
                     var slider = new Slider { Minimum = min, Maximum = max, Value = initial, StepFrequency = Math.Max((max-min)/100.0, 0.1) };
                     slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
                     slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
@@ -436,7 +438,7 @@ namespace ESP32AIControl.UWP
         private static Button ActionButton(string caption)
         {
             return new Button { Content = caption, Background = Accent, Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)),
-                Padding = new Thickness(16, 7, 16, 7), BorderThickness = new Thickness(0), MinWidth = 0 };
+                Padding = new Thickness(14, 7, 14, 7), BorderThickness = new Thickness(0), MinWidth = 0 };
         }
 
         private static bool IsOn(string value)
