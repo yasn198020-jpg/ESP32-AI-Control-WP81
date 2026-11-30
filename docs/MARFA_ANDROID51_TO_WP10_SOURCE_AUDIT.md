@@ -2119,3 +2119,13 @@ Android ScenarioStore.parseRaw() обходит conditions/actions поэлем�
 
 Commit bd473ccd17be597f088c20706ebe8e22cef6be28.
 Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
+
+
+## Дополнительная самопроверка после блока 304 — момент старта verify
+
+При итоговом просмотре сериализованного ExecuteScenariosAsync обнаружено, что после добавления _scenarioExecutionSemaphore StartScenarioVerification() оставался внутри очереди действий. Если предыдущий сценарий долго публиковал MQTT-действия, тайм-аут следующего verify начинался с задержкой, а раннее подтверждение могло прийти до создания ожидания. Android начинает verify синхронно в ScenarioEngine.onValue() до dispatch действия.
+
+Исправлено: все verify-задачи запускаются немедленно при входе ExecuteScenariosAsync, до ожидания semaphore; очередь по-прежнему сериализует только уведомления/публикации действий.
+
+Commit 4836036b01e9b04637bd7f3e9d0a4b9e36c64e86.
+Проверка по Android ScenarioEngine.onValue() и WP10 ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
