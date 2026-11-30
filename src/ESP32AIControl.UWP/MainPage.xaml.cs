@@ -537,14 +537,14 @@ namespace ESP32AIControl.UWP
                         string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, action.Value);
                         if (String.IsNullOrWhiteSpace(commandId))
                         {
-                            StatusText.Text = "Сценарий «" + scenario.Title + "» остановлен: MQTT не принял публикацию.";
-                            break;
+                            // Android ScenarioActionExecutor treats this result as
+                            // publish acceptance only and continues dispatching the
+                            // remaining actions; /status acknowledgement is tracked
+                            // independently by the MQTT command service.
+                            _diagnostics.Add("ScenarioAction", "Публикация не принята: " +
+                                scenario.Title + " → " + action.DeviceId + "/" + action.WidgetId);
+                            continue;
                         }
-                        if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500))
-                        {
-                            StatusText.Text = "Сценарий «" + scenario.Title + "» остановлен: ESP32 не подтвердила «" + action.WidgetId + "».";
-                            break;
-                        
                         if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId)) break;}
                     }
                 }
