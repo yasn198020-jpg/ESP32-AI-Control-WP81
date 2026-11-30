@@ -931,7 +931,7 @@ namespace ESP32AIControl.UWP
             scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
             root.Children.Add(scenarioEditor);
             root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)) });
-            root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var commands = _trainedCommandStore.Load();
             if (commands.Count == 0)
                 root.Children.Add(new TextBlock { Text = "Сначала создайте команды в разделе «Команды».", TextWrapping = TextWrapping.Wrap });
@@ -2659,7 +2659,7 @@ namespace ESP32AIControl.UWP
             devicePicker.SelectionChanged += (s, a) => refreshWidgets();
             if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
 
-            root.Children.Add(new TextBlock { Text = "Создать обученную команду", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Создать обученную команду", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock { Text = "Фраза команды" });
             root.Children.Add(phrase);
             var speakPhrase = new Button { Content = "🎤 Произнести фразу", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
@@ -2770,7 +2770,7 @@ namespace ESP32AIControl.UWP
             int fixedChildCount = root.Tag is int ? (int)root.Tag : root.Children.Count;
             while (root.Children.Count > fixedChildCount) root.Children.RemoveAt(root.Children.Count - 1);
             var commands = _trainedCommandStore.Load();
-            root.Children.Add(new TextBlock { Text = "Сохранённые команды: " + commands.Count, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Сохранённые команды: " + commands.Count, FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
             if (commands.Count == 0)
                 root.Children.Add(new TextBlock { Text = "Пока нет обученных команд. Создайте первую команду выше.", TextWrapping = TextWrapping.Wrap });
             foreach (var command in commands)
@@ -2829,7 +2829,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            root.Children.Add(new TextBlock { Text = "Выберите датчик", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Выберите датчик", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var devicePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Устройство" };
             var widgetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Датчик / значение" };
             var devices = _dashboardSnapshot.Devices.ToList();
@@ -3177,14 +3177,14 @@ namespace ESP32AIControl.UWP
                 info.Text = "Команда сохранена. Она будет отправлена в назначенное время, когда приложение активно и MQTT подключён.";
                 RefreshPendingCommandList(listPanel);
             };
-            root.Children.Add(new TextBlock { Text = "Создание отложенной команды", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Создание отложенной команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(devicePicker);
             root.Children.Add(widgetPicker);
             root.Children.Add(valueBox);
             root.Children.Add(delayBox);
             root.Children.Add(addButton);
             root.Children.Add(info);
-            root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 16, Margin = new Thickness(0, 18, 0, 4), FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 18, Margin = new Thickness(0, 18, 0, 4), FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(listPanel);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             ApplyTextScaleToTree(root);
@@ -3907,7 +3907,7 @@ namespace ESP32AIControl.UWP
                 actions.AddRange(existing.Actions.Select(x => new AutomationAction { DeviceId = x.DeviceId, WidgetId = x.WidgetId, Value = x.Value }));
                 renderConditions(); renderActions();
             }
-            root.Children.Add(new TextBlock { Text = existing == null ? "Новый сценарий" : "Редактирование сценария", FontSize = 16 });
+            root.Children.Add(new TextBlock { Text = existing == null ? "Новый сценарий" : "Редактирование сценария", FontSize = 18 });
             root.Children.Add(title); root.Children.Add(sensorPicker); root.Children.Add(operatorPicker); root.Children.Add(threshold); root.Children.Add(connector); root.Children.Add(addCondition); root.Children.Add(conditionsPanel);
             root.Children.Add(actionType); root.Children.Add(message); root.Children.Add(controlPicker); root.Children.Add(actionValue); root.Children.Add(addAction); root.Children.Add(actionsPanel);
             var enabled = new CheckBox { Content = "Сценарий включён", IsChecked = existing == null ? true : existing.Enabled };
@@ -4157,7 +4157,7 @@ namespace ESP32AIControl.UWP
             var deviations = _marfaScenarioMonitor.Snapshot();
             if (deviations.Count > 0)
             {
-                root.Children.Add(new TextBlock { Text = "Текущие отклонения", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+                root.Children.Add(new TextBlock { Text = "Текущие отклонения", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
                 foreach (var deviation in deviations)
                     root.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 75, 43, 48)),
@@ -4166,7 +4166,7 @@ namespace ESP32AIControl.UWP
                     });
             }
 
-            root.Children.Add(new TextBlock { Text = "Сохранённые сценарии", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Сохранённые сценарии", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             var saved = _marfaScenarioStore.GetAll();
             if (saved.Count == 0)
                 root.Children.Add(new TextBlock { Text = "Сценариев IoTManager пока нет.", Margin = new Thickness(0, 4, 0, 8) });
@@ -4293,7 +4293,7 @@ namespace ESP32AIControl.UWP
                 preview.Text = String.Join("\n", lines);
             };
             root.Children.Add(command); root.Children.Add(check); root.Children.Add(preview);
-            root.Children.Add(new TextBlock { Text = "Исходный scenario=>", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Исходный scenario=>", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             root.Children.Add(new TextBlock { Text = item.Source, TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             ApplyTextScaleToTree(root);
