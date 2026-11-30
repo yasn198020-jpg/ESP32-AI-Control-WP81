@@ -513,6 +513,10 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteScenariosAsync(IList<AutomationScenario> scenarios, int? inheritedGeneration = null)
         {
+            // Verification timeout starts at the trigger event, not when the
+            // serialized MQTT action queue eventually reaches this scenario.
+            foreach (var scenario in scenarios)
+                if (scenario.VerifyEnabled) StartScenarioVerification(scenario);
             await _scenarioExecutionSemaphore.WaitAsync();
             try
             {
@@ -520,7 +524,6 @@ namespace ESP32AIControl.UWP
                 foreach (var scenario in scenarios)
             {
                 if (IsCommandSequenceCancelled(sequenceGeneration)) break;
-                if (scenario.VerifyEnabled) StartScenarioVerification(scenario);
                 if (scenario.NotificationEnabled)
                 {
                     var first = scenario.Conditions.FirstOrDefault();
