@@ -957,17 +957,17 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            root.Children.Add(new TextBlock { Text = "Доступные элементы ESP32", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Доступные элементы ESP32", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var available = BuildMarfaDeviceSnapshot().SelectMany(d => d.Widgets.Select(w =>
                 d.Name + ": " + w.Id + " — " + (String.IsNullOrWhiteSpace(w.Title) ? w.Id : w.Title) +
                 " [" + w.Type + ", " + (w.Value ?? "—") + (String.IsNullOrWhiteSpace(w.Unit) ? "" : " " + w.Unit) + "]")).ToList();
             root.Children.Add(new TextBlock {
                 Text = available.Count == 0 ? "Устройства пока не подключены." : String.Join("\n", available),
-                TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                TextWrapping = TextWrapping.Wrap, FontSize = 14,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190)),
                 Margin = new Thickness(0, 4, 0, 12)
             });
-            root.Children.Add(new TextBlock { Text = "Новый сценарий", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Новый сценарий", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var title = new TextBox { Header = "Название", PlaceholderText = "Например, Управление дверью" };
             var source = new TextBox {
                 Header = "Текст сценария",
@@ -979,11 +979,11 @@ namespace ESP32AIControl.UWP
             root.Children.Add(source);
             root.Children.Add(new TextBlock {
                 Text = "Поддерживаются IF / THEN / ELSE, блоки { }, присваивания = и :=, сравнения, арифметика, логические & и |, а также функции getHours(), getMinutes(), getHHMM() и другие функции времени.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8)
+                TextWrapping = TextWrapping.Wrap, FontSize = 14, Margin = new Thickness(0, 6, 0, 8)
             });
             string editingScenarioId = null;
             bool editingScenarioEnabled = true;
-            var save = new Button { Content = "Проверить и сохранить сценарий", MinHeight = 40 };
+            var save = new Button { Content = "Проверить и сохранить сценарий", MinHeight = 44 };
             save.Click += (sender, args) =>
             {
                 if (String.IsNullOrWhiteSpace(title.Text) || String.IsNullOrWhiteSpace(source.Text))
@@ -1018,7 +1018,7 @@ namespace ESP32AIControl.UWP
                 StatusText.Text = "Сценарий сохранён. Правил: " + model.Rules.Count + ".";
             };
             root.Children.Add(save);
-            root.Children.Add(new TextBlock { Text = "Сохранённые сценарии", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) });
+            root.Children.Add(new TextBlock { Text = "Сохранённые сценарии", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) });
             var saved = _marfaScenarioStore.GetAll();
             if (saved.Count == 0)
                 root.Children.Add(new TextBlock { Text = "Пока нет сценариев. Добавьте сценарий выше.", TextWrapping = TextWrapping.Wrap });
@@ -1049,21 +1049,21 @@ namespace ESP32AIControl.UWP
                 };
                 row.Children.Add(enabled);
                 row.Children.Add(new TextBlock {
-                    Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                    Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 13,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
                 });
                 var scenarioParse = IoTScenarioParser.Parse(scenario.Source ?? "");
                 var scenarioModel = IoTScenarioSemanticAnalyzer.Analyze(scenarioParse);
                 row.Children.Add(new TextBlock {
                     Text = IoTScenarioSemanticAnalyzer.Summary(scenarioModel),
-                    FontSize = 12, Margin = new Thickness(0, 5, 0, 2)
+                    FontSize = 13, Margin = new Thickness(0, 5, 0, 2)
                 });
                 row.Children.Add(new TextBlock {
                     Text = IoTScenarioSemanticAnalyzer.Tree(scenarioModel),
-                    TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap, FontSize = 13,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
                 });
-                var edit = new Button { Content = "Изменить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 6, 0) };
+                var edit = new Button { Content = "Изменить", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 6, 0) };
                 edit.Click += (sender, args) =>
                 {
                     editingScenarioId = scenarioId;
@@ -1074,7 +1074,7 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Редактирование сценария «" + scenario.Title + "».";
                 };
                 row.Children.Add(edit);
-                var remove = new Button { Content = "Удалить", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+                var remove = new Button { Content = "Удалить", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
                 remove.Click += (sender, args) =>
                 {
                     if (!_marfaScenarioStore.Delete(scenarioId))
@@ -1093,7 +1093,7 @@ namespace ESP32AIControl.UWP
                     Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = row
                 });
             }
-            root.Children.Add(new TextBlock { Text = "Текущие отклонения сценариев", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) });
+            root.Children.Add(new TextBlock { Text = "Текущие отклонения сценариев", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) });
             var deviations = _marfaScenarioMonitor.Snapshot();
             if (deviations.Count == 0)
                 root.Children.Add(new TextBlock { Text = "По сохранённым DSL-сценариям отклонений не обнаружено.", TextWrapping = TextWrapping.Wrap });
@@ -1105,7 +1105,7 @@ namespace ESP32AIControl.UWP
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 190, 110))
                 });
 
-            var back = new Button { Content = "Назад к Марфе", Margin = new Thickness(0, 12, 0, 0) };
+            var back = new Button { Content = "Назад к Марфе", MinHeight = 44, Margin = new Thickness(0, 12, 0, 0) };
             back.Click += (sender, args) => ShowMarfa();
             root.Children.Add(back);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -4693,6 +4693,7 @@ namespace ESP32AIControl.UWP
             info.Click += InfoButton_Click;
             panel.Children.Add(info);
             DashboardHost.Children.Add(panel);
+            ApplyTextScaleToTree(panel);
             StatusText.Text = "Локальные данные хранятся на устройстве.";
         }
 
