@@ -232,8 +232,8 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(text, i);
                 bool punctuation = category == UnicodeCategory.ConnectorPunctuation ||
                     category == UnicodeCategory.DashPunctuation ||
-                    category == UnicodeCategory.StartPunctuation ||
-                    category == UnicodeCategory.EndPunctuation ||
+                    category == UnicodeCategory.OpenPunctuation ||
+                    category == UnicodeCategory.ClosePunctuation ||
                     category == UnicodeCategory.OtherPunctuation ||
                     category == UnicodeCategory.InitialQuotePunctuation ||
                     category == UnicodeCategory.FinalQuotePunctuation;
