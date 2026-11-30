@@ -939,6 +939,7 @@ namespace ESP32AIControl.UWP
                 });
             }
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void ShowDeviceScenarios()
@@ -1100,6 +1101,7 @@ namespace ESP32AIControl.UWP
             back.Click += (sender, args) => ShowMarfa();
             root.Children.Add(back);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private bool IsMarfaAutoStartEnabled()
@@ -2752,6 +2754,7 @@ namespace ESP32AIControl.UWP
             root.Tag = root.Children.Count;
             RenderTrainedCommands(root);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void RenderTrainedCommands(StackPanel root)
@@ -3068,6 +3071,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = "Запись выполняется независимо от частоты MQTT; по умолчанию каждые 10 секунд.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) });
             root.Children.Add(refresh); root.Children.Add(export); root.Children.Add(info); root.Children.Add(chartScroll); root.Children.Add(clear);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
             var ignored = loadGraph();
         }
 
@@ -3173,6 +3177,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 16, Margin = new Thickness(0, 18, 0, 4), FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(listPanel);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
             RefreshPendingCommandList(listPanel);
         }
 
@@ -3679,6 +3684,7 @@ namespace ESP32AIControl.UWP
                 body.Children.Add(buttons); root.Children.Add(card);
             }
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void ShowScenarioEditor(AutomationScenario existing)
@@ -3995,6 +4001,7 @@ namespace ESP32AIControl.UWP
             cancel.Click += (s, e) => ShowScenarios();
             root.Children.Add(save); root.Children.Add(cancel);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void ShowMarfaDeviceScenarios()
@@ -4201,6 +4208,7 @@ namespace ESP32AIControl.UWP
                 });
             }
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void ShowMarfaScenarioDetails(string scenarioId)
@@ -4275,6 +4283,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = "Исходный scenario=>", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             root.Children.Add(new TextBlock { Text = item.Source, TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void Voice_Click(object sender, RoutedEventArgs e)
@@ -4419,6 +4428,7 @@ namespace ESP32AIControl.UWP
             languageTest.Click += (s, args) => diagnosticOutput.Text = MarfaCoreSelfTests.Run();
             root.Children.Add(languageTest);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            ApplyTextScaleToTree(root);
         }
 
         private void SaveMarfaVoiceSettings()
