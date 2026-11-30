@@ -232,24 +232,43 @@ namespace ESP32AIControl.UWP
             catch (Exception ex) { RaiseDiagnostic("Ошибка восстановления UDP-списка: " + ex.Message); }
         }
 
+        private static string LimitText(string value, int maxLength)
+        {
+            value = value ?? "";
+            return value.Length <= maxLength ? value : value.Substring(0, maxLength);
+        }
+
         private void SaveSnapshot(IList<UdpDiscoveredDevice> devices)
         {
             try
             {
+                // LocalSettings rejects a single value above its small per-value
+                // limit. Keep the serialized UDP cache well below 8 KB; the live
+                // in-memory discovery list is never truncated by this routine.
+                const int maxSerializedLength = 6000;
                 var array = new JsonArray();
-                foreach (var d in devices)
+                foreach (var d in (devices ?? new List<UdpDiscoveredDevice>())
+                    .OrderByDescending(x => x.LastSeenAt).Take(40))
                 {
                     var item = new JsonObject();
-                    item["wg"] = JsonValue.CreateStringValue(d.Wg ?? "");
-                    item["ip"] = JsonValue.CreateStringValue(d.Ip ?? "");
-                    item["id"] = JsonValue.CreateStringValue(d.Id ?? "");
-                    item["name"] = JsonValue.CreateStringValue(d.Name ?? "");
-                    item["status"] = JsonValue.CreateStringValue(d.Status ?? "");
-                    item["fv"] = JsonValue.CreateStringValue(d.FirmwareVersion ?? "");
+                    item["wg"] = JsonValue.CreateStringValue(LimitText(d.Wg, 128));
+                    item["ip"] = JsonValue.CreateStringValue(LimitText(d.Ip, 64));
+                    item["id"] = JsonValue.CreateStringValue(LimitText(d.Id, 128));
+                    item["name"] = JsonValue.CreateStringValue(LimitText(d.Name, 192));
+                    item["status"] = JsonValue.CreateStringValue(LimitText(d.Status, 96));
+                    item["fv"] = JsonValue.CreateStringValue(LimitText(d.FirmwareVersion, 64));
                     item["lastSeenAt"] = JsonValue.CreateStringValue(d.LastSeenAt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
                     array.Add(item);
+                    if (array.Stringify().Length > maxSerializedLength)
+                        array.RemoveAt(array.Count - 1);
                 }
-                ApplicationData.Current.LocalSettings.Values[SnapshotKey] = array.Stringify();
+                string serialized = array.Stringify();
+                if (serialized.Length > maxSerializedLength)
+                {
+                    RaiseDiagnostic("UDP-снимок не сохранён: превышен безопасный размер; предыдущая копия оставлена.");
+                    return;
+                }
+                ApplicationData.Current.LocalSettings.Values[SnapshotKey] = serialized;
             }
             catch (Exception ex) { RaiseDiagnostic("Ошибка сохранения UDP-списка: " + ex.Message); }
         }
