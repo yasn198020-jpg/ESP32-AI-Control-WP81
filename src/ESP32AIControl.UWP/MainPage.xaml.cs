@@ -1312,11 +1312,6 @@ namespace ESP32AIControl.UWP
 
             _marfaRecognizer = recognizer;
             System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
-            // Match Android tts.stop(): invalidate queued/in-progress Marfa speech
-            // and terminate active playback before announcing the cancellation.
-            System.Threading.Interlocked.Increment(ref _marfaSpeechGeneration);
-            try { _marfaAudio?.Stop(); } catch { }
-            CompleteMarfaSpeechPlayback(false);
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             for (int attempt = 1; attempt <= 4; attempt++)
@@ -2256,6 +2251,11 @@ namespace ESP32AIControl.UWP
                 return false;
 
             System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
+            // Match Android tts.stop(): invalidate queued/in-progress Marfa speech
+            // and terminate active playback before announcing the cancellation.
+            System.Threading.Interlocked.Increment(ref _marfaSpeechGeneration);
+            try { _marfaAudio?.Stop(); } catch { }
+            CompleteMarfaSpeechPlayback(false);
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             _marfaFollowUpPending = false;
