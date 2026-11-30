@@ -31,6 +31,11 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, UdpDiscoveredDevice> _devices =
             new Dictionary<string, UdpDiscoveredDevice>(StringComparer.OrdinalIgnoreCase);
         private DatagramSocket _socket;
+        // Serializes StartAsync calls: startup and resume can otherwise bind the
+        // same UDP port concurrently before _socket is assigned.
+        private readonly System.Threading.SemaphoreSlim _startGate =
+            new System.Threading.SemaphoreSlim(1, 1);
+        private int _lifecycleVersion;
         private bool _disposed;
         private DateTimeOffset _lastSnapshotPersistAt = DateTimeOffset.MinValue;
 
@@ -50,41 +55,59 @@ namespace ESP32AIControl.UWP
 
         public async System.Threading.Tasks.Task StartAsync()
         {
-            lock (_sync)
-            {
-                if (_disposed || _socket != null) return;
-            }
-
-            var socket = new DatagramSocket();
-            socket.MessageReceived += Socket_MessageReceived;
+            await _startGate.WaitAsync();
             try
             {
-                await socket.BindServiceNameAsync(Port);
+                int startVersion;
                 lock (_sync)
                 {
-                    if (_disposed || _socket != null)
-                    {
-                        socket.MessageReceived -= Socket_MessageReceived;
-                        socket.Dispose();
-                        return;
-                    }
-                    _socket = socket;
+                    if (_disposed || _socket != null) return;
+                    startVersion = _lifecycleVersion;
                 }
-                RaiseDiagnostic("UDP discovery слушает *:" + Port + "; ожидание broadcast");
+
+                var socket = new DatagramSocket();
+                socket.MessageReceived += Socket_MessageReceived;
+                try
+                {
+                    await socket.BindServiceNameAsync(Port);
+                    lock (_sync)
+                    {
+                        // Stop/suspend may happen while BindServiceNameAsync is
+                        // pending. Do not resurrect the listener after that stop.
+                        if (_disposed || _lifecycleVersion != startVersion || _socket != null)
+                        {
+                            socket.MessageReceived -= Socket_MessageReceived;
+                            socket.Dispose();
+                            return;
+                        }
+                        _socket = socket;
+                    }
+                    RaiseDiagnostic("UDP discovery слушает *:" + Port + "; ожидание broadcast");
+                }
+                catch (Exception ex)
+                {
+                    socket.MessageReceived -= Socket_MessageReceived;
+                    socket.Dispose();
+                    RaiseDiagnostic("Ошибка запуска UDP discovery: " + ex.Message);
+                    throw;
+                }
             }
-            catch (Exception ex)
+            finally
             {
-                socket.MessageReceived -= Socket_MessageReceived;
-                socket.Dispose();
-                RaiseDiagnostic("Ошибка запуска UDP discovery: " + ex.Message);
-                throw;
+                _startGate.Release();
             }
         }
 
         public void Stop()
         {
             DatagramSocket socket;
-            lock (_sync) { socket = _socket; _socket = null; }
+            lock (_sync)
+            {
+                // Invalidate an in-flight bind so it cannot complete after suspend/stop.
+                _lifecycleVersion++;
+                socket = _socket;
+                _socket = null;
+            }
             if (socket != null)
             {
                 socket.MessageReceived -= Socket_MessageReceived;
