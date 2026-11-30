@@ -302,6 +302,7 @@ namespace ESP32AIControl.UWP
         {
             if (_isSuspended) return;
             _isSuspended = true;
+            _dashboardRenderTimer.Stop();
             CancelAllScenarioVerifications();
             System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
             System.Threading.Interlocked.Increment(ref _lifecycleGeneration);
