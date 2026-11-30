@@ -383,6 +383,7 @@ namespace ESP32AIControl.UWP
             StatusText.Text = "Нет конфигурации. Подключитесь к MQTT и нажмите HELLO.";
             DashboardHost.Visibility = Visibility.Visible;
             _dashboardRenderer.Render();
+            ApplyTextScaleToTree(DashboardHost);
             _menuOpen = false;
             if (ActualWidth < 720)
             {
@@ -409,6 +410,7 @@ namespace ESP32AIControl.UWP
             var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
             if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+            ApplyTextScaleToTree(DashboardHost);
         }
 
         private void StartScenarioVerification(AutomationScenario scenario)
@@ -4651,8 +4653,10 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
             var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 6 };
             var lastUpdated = new CheckBox { Content = "Показывать время последнего обновления виджетов", IsChecked = _dashboardRenderer.ShowLastUpdated };
-            lastUpdated.Checked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = true; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = true; if (PageTitle.Text == "Главная") _dashboardRenderer.Render(); };
-            lastUpdated.Unchecked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = false; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = false; if (PageTitle.Text == "Главная") _dashboardRenderer.Render(); };
+            lastUpdated.Checked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = true; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = true; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+            ApplyTextScaleToTree(DashboardHost); };
+            lastUpdated.Unchecked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = false; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = false; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+            ApplyTextScaleToTree(DashboardHost); };
             panel.Children.Add(lastUpdated);
             panel.Children.Add(new TextBlock { Text = "Разрешения пакета", FontSize = 16, Margin = new Thickness(0, 18, 0, 6) });
             panel.Children.Add(new TextBlock { Text = "Интернет (internetClient) — MQTT и проверка обновлений. Частная сеть (privateNetworkClientServer) — поиск ESP32 по UDP. Микрофон — голосовые функции. Разрешения объявлены в манифесте приложения; Windows может дополнительно управлять доступом к микрофону в настройках конфиденциальности.", TextWrapping = TextWrapping.Wrap });
@@ -4793,6 +4797,7 @@ namespace ESP32AIControl.UWP
                 ? "Показано время последнего обновления элементов."
                 : "Время последнего обновления скрыто.";
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+            ApplyTextScaleToTree(DashboardHost);
         }
 
         private async void InfoButton_Click(object sender, RoutedEventArgs e)
