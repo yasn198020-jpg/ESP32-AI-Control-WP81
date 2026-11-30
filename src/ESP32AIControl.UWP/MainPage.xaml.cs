@@ -3115,8 +3115,8 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var devicePicker = new ComboBox { Header = "Устройство", MinWidth = 240 };
-            var widgetPicker = new ComboBox { Header = "Элемент управления", MinWidth = 240 };
+            var devicePicker = new ComboBox { Header = "Устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
+            var widgetPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
             var valueBox = new TextBox { Header = "Значение команды", PlaceholderText = "Например: 1, 0 или 23.5" };
             var delayBox = new TextBox { Header = "Выполнить через (минут)", Text = "5" };
             var info = new TextBlock { Text = "Важно: команда отправляется в назначенное время, только если приложение активно и MQTT подключён. Если Windows приостановит приложение, отправка произойдёт после возвращения в приложение и восстановления MQTT.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 175, 190)), Margin = new Thickness(0, 8, 0, 0) };
@@ -3716,7 +3716,7 @@ namespace ESP32AIControl.UWP
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
             var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message };
-            var sensorPicker = new ComboBox { Header = "Датчик", MinWidth = 220 };
+            var sensorPicker = new ComboBox { Header = "Датчик", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in conditionWidgets) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (sensorPicker.Items.Count > 0) sensorPicker.SelectedIndex = 0;
             var operatorPicker = new ComboBox { Header = "Оператор" };
@@ -3836,7 +3836,7 @@ namespace ESP32AIControl.UWP
             actionType.Items.Add(new ComboBoxItem { Content = "Только уведомление", Tag = "NOTIFICATION" });
             actionType.Items.Add(new ComboBoxItem { Content = "Управление MQTT", Tag = "MQTT_CONTROL" });
             SelectChoice(actionType, existing == null ? "NOTIFICATION" : existing.ActionType);
-            var controlPicker = new ComboBox { Header = "Элемент управления", MinWidth = 220 };
+            var controlPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in controls) controlPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Device.Id + "|" + x.Widget.Id });
             if (controlPicker.Items.Count > 0) controlPicker.SelectedIndex = 0;
             var actionValue = new TextBox { Header = "Значение действия", Text = "1" };
@@ -3916,7 +3916,7 @@ namespace ESP32AIControl.UWP
             var enabled = new CheckBox { Content = "Сценарий включён", IsChecked = existing == null ? true : existing.Enabled };
             var notifications = new CheckBox { Content = "Показывать уведомление", IsChecked = existing == null ? true : existing.NotificationEnabled };
             var verifyEnabled = new CheckBox { Content = "Проверять результат выполнения", IsChecked = existing != null && existing.VerifyEnabled };
-            var verifyTarget = new ComboBox { Header = "Контрольный виджет", MinWidth = 220 };
+            var verifyTarget = new ComboBox { Header = "Контрольный виджет", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in conditionWidgets)
                 verifyTarget.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (verifyTarget.Items.Count > 0) verifyTarget.SelectedIndex = 0;
@@ -4320,7 +4320,7 @@ namespace ESP32AIControl.UWP
             var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
             root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock { Text = "Выберите установленный голос Windows и настройте звучание ответов.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
-            var voice = new ComboBox { Header = "Голос Windows", MinWidth = 250 };
+            var voice = new ComboBox { Header = "Голос Windows", HorizontalAlignment = HorizontalAlignment.Stretch };
             var voices = SpeechSynthesizer.AllVoices.OrderBy(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(v => v.DisplayName).ToList();
             foreach (var item in voices)
