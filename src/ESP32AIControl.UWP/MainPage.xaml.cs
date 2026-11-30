@@ -69,7 +69,8 @@ namespace ESP32AIControl.UWP
         // command but persisting its queue removal failed.
         private readonly HashSet<string> _delayedCommandsCompletedButNotRemoved = new HashSet<string>();
         private bool _isSuspended;
-        private int _commandSequenceGeneration;
+        private int _marfaCommandSequenceGeneration;
+        private int _lifecycleGeneration;
         private bool _marfaConfirmationIsSmartRule;
         private bool _marfaConfirmationAllowsRefinement;
         private LocalCommandAction? _marfaLastNaturalAction;
@@ -192,7 +193,8 @@ namespace ESP32AIControl.UWP
             if (_isSuspended) return;
             _isSuspended = true;
             CancelAllScenarioVerifications();
-            System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
+            System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
+            System.Threading.Interlocked.Increment(ref _lifecycleGeneration);
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
@@ -522,10 +524,10 @@ namespace ESP32AIControl.UWP
             try
             {
                 int sequenceGeneration = inheritedGeneration ??
-                    System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+                    System.Threading.Interlocked.CompareExchange(ref _lifecycleGeneration, 0, 0);
                 foreach (var scenario in scenarios)
                 {
-                    if (IsCommandSequenceCancelled(sequenceGeneration)) break;
+                    if (IsLifecycleSequenceCancelled(sequenceGeneration)) break;
                     if (scenario.NotificationEnabled)
                     {
                         var first = scenario.Conditions.FirstOrDefault();
@@ -570,7 +572,7 @@ namespace ESP32AIControl.UWP
 
                     foreach (var action in scenarioActions ?? new List<AutomationAction>())
                     {
-                        if (IsCommandSequenceCancelled(sequenceGeneration)) break;
+                        if (IsLifecycleSequenceCancelled(sequenceGeneration)) break;
                         string actionValue = String.IsNullOrWhiteSpace(action.Value) ? "1" : action.Value;
                         string commandId;
                         try
@@ -1226,8 +1228,7 @@ namespace ESP32AIControl.UWP
                 // later, but invalidate pending command tickets immediately.
                 if (IsMarfaStopPhrase(phrase))
                 {
-                    System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
-                    _mqtt.CancelPendingCommands();
+                    System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
                 }
                 await _marfaResultSemaphore.WaitAsync();
                 int resultGateReleased = 0;
@@ -1310,7 +1311,7 @@ namespace ESP32AIControl.UWP
             };
 
             _marfaRecognizer = recognizer;
-            System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
+            System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             for (int attempt = 1; attempt <= 4; attempt++)
@@ -1902,7 +1903,7 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteNaturalMarfaCommandAsync(string recognizedText, TextBlock output)
         {
-            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _marfaCommandSequenceGeneration, 0, 0);
             var parsed = _marfaCommandEngine.Parse(recognizedText, BuildMarfaDeviceSnapshot());
             _marfaLastNaturalAction = parsed.Action;
             _marfaFollowUpPending = parsed.Action == LocalCommandAction.CLARIFY;
@@ -2112,7 +2113,7 @@ namespace ESP32AIControl.UWP
             bool dependencySequenceStopped = false;
             foreach (var action in parsed.ActionItems)
             {
-                if (IsCommandSequenceCancelled(sequenceGeneration)) { dependencySequenceStopped = true; break; }
+                if (IsMarfaCommandSequenceCancelled(sequenceGeneration)) { dependencySequenceStopped = true; break; }
                 var target = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
                 var targetWidget = target == null ? null : target.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
                 if (target == null || targetWidget == null)
@@ -2187,9 +2188,14 @@ namespace ESP32AIControl.UWP
             return false;
         }
 
-        private bool IsCommandSequenceCancelled(int generation)
+        private bool IsMarfaCommandSequenceCancelled(int generation)
         {
-            return _isSuspended || generation != System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+            return _isSuspended || generation != System.Threading.Interlocked.CompareExchange(ref _marfaCommandSequenceGeneration, 0, 0);
+        }
+
+        private bool IsLifecycleSequenceCancelled(int generation)
+        {
+            return _isSuspended || generation != System.Threading.Interlocked.CompareExchange(ref _lifecycleGeneration, 0, 0);
         }
         private bool IsWidgetCommandCancelled(string deviceId, string widgetId, string commandId)
         {
@@ -2250,16 +2256,10 @@ namespace ESP32AIControl.UWP
             _marfaVoiceConfirmation = false;
             _marfaActiveDialog?.Hide();
 
-            // Stop invalidates pending application tickets and prevents queued
-            // per-widget sends from starting. A PUBLISH already on the wire
-            // cannot be recalled; its outcome must be checked at the device.
-            foreach (var dispatchId in _delayedCommandsInFlight.ToList())
-            {
-                var active = _delayedCommandStore.GetAll().FirstOrDefault(item =>
-                    String.Equals(item.Id, dispatchId, StringComparison.Ordinal));
-                if (active != null) BlockDelayedCommandGroupInSession(active);
-            }
-            _mqtt.CancelPendingCommands();
+            // Stop is scoped to Marfa's dialogue and its not-yet-started scheduled
+            // command. It must not cancel manual panel controls or automation work.
+            // A delayed group already claimed for dispatch is left running, matching
+            // Android cancelLatestScheduled(): an already-started task cannot be cancelled.
 
             // Android chooses the newest scheduled item first and attempts one
             // atomic cancellation. If that newest item has already started, it
@@ -2309,7 +2309,6 @@ namespace ESP32AIControl.UWP
                 output.Text = "Диалог Марфы остановлен.";
                 MarfaCoreDiagnostics.Log("MARFA stop: no delayed command; dialogue context cleared");
             }
-            output.Text = "Ожидание и ещё не начатые отправки отменены на стороне приложения. Уже переданный MQTT-пакет отозвать нельзя.\n" + output.Text;
             return true;
         }
 
@@ -2369,7 +2368,7 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteTrainedVoiceCommandAsync(string recognizedText, TextBlock output)
         {
-            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _marfaCommandSequenceGeneration, 0, 0);
             var matcher = new TrainedCommandMatcher(new TrainedCommandRepositoryAdapter(_trainedCommandStore));
             var matches = matcher.MatchAll(recognizedText);
             if (matches.Count == 0)
@@ -2470,7 +2469,7 @@ namespace ESP32AIControl.UWP
             bool dependencySequenceStopped = false;
             foreach (var action in scenarioPlan.Actions)
             {
-                if (IsCommandSequenceCancelled(sequenceGeneration)) { dependencySequenceStopped = true; break; }
+                if (IsMarfaCommandSequenceCancelled(sequenceGeneration)) { dependencySequenceStopped = true; break; }
                 var targetDevice = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == action.DeviceId);
                 var targetWidget = targetDevice == null ? null : targetDevice.Widgets.FirstOrDefault(x => x.Id == action.WidgetId);
                 if (targetDevice == null || targetWidget == null || !targetDevice.Online)
@@ -3342,7 +3341,7 @@ namespace ESP32AIControl.UWP
         private async void DelayedCommandTimer_Tick(object sender, object e)
         {
             if (_delayedCommandTickRunning) return;
-            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+            int sequenceGeneration = System.Threading.Interlocked.CompareExchange(ref _lifecycleGeneration, 0, 0);
             _delayedCommandTickRunning = true;
             try
             {
@@ -3359,7 +3358,7 @@ namespace ESP32AIControl.UWP
                          String.Equals(x.ExecutionState, "PENDING", StringComparison.OrdinalIgnoreCase)) &&
                         !_delayedCommandsCompletedButNotRemoved.Contains(x.Id)).ToList())
                 {
-                    if (IsCommandSequenceCancelled(sequenceGeneration)) break;
+                    if (IsLifecycleSequenceCancelled(sequenceGeneration)) break;
                     // The loop works from a snapshot and may resume after an await.
                     // Re-check persistence and execution state so cancellation or
                     // recovery quarantine cannot leave a stale snapshot executable.
