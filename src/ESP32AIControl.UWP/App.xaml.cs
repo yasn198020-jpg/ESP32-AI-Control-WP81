@@ -1,15 +1,21 @@
 using System;
+using System.Linq;
 using Windows.ApplicationModel.Activation;
 using Windows.Storage;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
+using Windows.UI;
 
 namespace ESP32AIControl.UWP
 {
     sealed partial class App : Application
     {
         private const string StartupErrorKey = "wp10_last_startup_exception";
+        private static TextBlock _startupStageText;
+        private static Border _startupOverlay;
+        private static int _startupStageNumber;
 
         public App()
         {
@@ -19,8 +25,46 @@ namespace ESP32AIControl.UWP
             Resuming += OnResuming;
         }
 
+        public static void SetStartupStage(string description)
+        {
+            _startupStageNumber++;
+            string message = _startupStageNumber.ToString() + ". " + (description ?? "Загрузка");
+            try
+            {
+                ApplicationData.Current.LocalSettings.Values["wp10_last_startup_stage"] =
+                    DateTimeOffset.Now.ToString("O") + " | " + message;
+            }
+            catch { }
+
+            var text = _startupStageText;
+            if (text != null)
+            {
+                text.Text = message;
+                text.Visibility = Visibility.Visible;
+            }
+        }
+
+        public static void CompleteStartup()
+        {
+            try
+            {
+                ApplicationData.Current.LocalSettings.Values["wp10_last_startup_stage"] =
+                    DateTimeOffset.Now.ToString("O") + " | Загрузка завершена";
+            }
+            catch { }
+            if (_startupOverlay != null) _startupOverlay.Visibility = Visibility.Collapsed;
+        }
+
+        private static Frame GetMainFrame()
+        {
+            var root = Window.Current.Content as Grid;
+            return root == null ? Window.Current.Content as Frame :
+                root.Children.OfType<Frame>().FirstOrDefault();
+        }
+
         protected override async void OnLaunched(LaunchActivatedEventArgs e)
         {
+            SetStartupStage("Подготовка окна приложения");
             string previousError = null;
             try
             {
@@ -36,23 +80,60 @@ namespace ESP32AIControl.UWP
             if (!String.IsNullOrWhiteSpace(previousError))
                 await ShowStartupErrorAsync("Предыдущий запуск завершился с ошибкой:", previousError);
 
-            var frame = Window.Current.Content as Frame;
-            if (frame == null)
-            {
-                frame = new Frame();
-                Window.Current.Content = frame;
-            }
-
             try
             {
+                var root = new Grid();
+                var frame = new Frame();
+                root.Children.Add(frame);
+
+                var overlay = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 18, 20, 27)),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch
+                };
+                var panel = new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(24)
+                };
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "ESP32-AI-Control",
+                    FontSize = 24,
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Colors.White),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 24)
+                });
+                _startupStageText = new TextBlock
+                {
+                    Text = "Подготовка запуска…",
+                    FontSize = 18,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 195, 210)),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                };
+                panel.Children.Add(_startupStageText);
+                overlay.Child = panel;
+                root.Children.Add(overlay);
+                _startupOverlay = overlay;
+
+                Window.Current.Content = root;
+                Window.Current.Activate();
+                SetStartupStage("Ожидание отображения экрана загрузки");
+                await System.Threading.Tasks.Task.Delay(250);
+
+                SetStartupStage("Создание главного экрана");
                 if (frame.Content == null)
                     frame.Navigate(typeof(MainPage), e.Arguments);
-
-                Window.Current.Activate();
             }
             catch (Exception ex)
             {
                 SaveStartupError(ex);
+                SetStartupStage("ОШИБКА: " + ex.GetType().Name + " — " + ex.Message);
                 await ShowStartupErrorAsync("Не удалось открыть главный экран:", ex.ToString());
             }
         }
@@ -60,9 +141,14 @@ namespace ESP32AIControl.UWP
         private void App_UnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
         {
             SaveStartupError(e.Exception);
+            SetStartupStage("КРИТИЧЕСКАЯ ОШИБКА: " + e.Exception.Message);
             e.Handled = true;
-            var ignored = Window.Current.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
-                await ShowStartupErrorAsync("Критическая ошибка приложения:", e.Exception.ToString()));
+            var dispatcher = Window.Current == null ? null : Window.Current.Dispatcher;
+            if (dispatcher != null)
+            {
+                var ignored = dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                    await ShowStartupErrorAsync("Критическая ошибка приложения:", e.Exception.ToString()));
+            }
         }
 
         private static void SaveStartupError(Exception exception)
@@ -104,7 +190,7 @@ namespace ESP32AIControl.UWP
             var deferral = e.SuspendingOperation.GetDeferral();
             try
             {
-                var frame = Window.Current.Content as Frame;
+                var frame = GetMainFrame();
                 var page = frame == null ? null : frame.Content as MainPage;
                 if (page != null) await page.OnAppSuspendingAsync();
             }
@@ -120,7 +206,7 @@ namespace ESP32AIControl.UWP
 
         private void OnResuming(object sender, object e)
         {
-            var frame = Window.Current.Content as Frame;
+            var frame = GetMainFrame();
             var page = frame == null ? null : frame.Content as MainPage;
             if (page != null) page.OnAppResuming();
         }
