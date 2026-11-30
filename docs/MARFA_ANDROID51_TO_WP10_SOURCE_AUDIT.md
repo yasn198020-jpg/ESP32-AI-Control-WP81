@@ -2099,3 +2099,13 @@ Android ScenarioEditorDialog сохраняет verifySuccessMessage и verifyFa
 
 Commit 66d4ba9040fdfec6d667a397ceeb470fccac43cd.
 Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 303 — fallback timeout/value при некорректном вводе verify
+
+Android ScenarioEditorDialog сохраняет verifyTimeoutSec как parsedInt clamped 1–300, а при некорректном тексте использует 30; verifyValue — finite parsed double или 1.0. WP10 ранее блокировал сохранение при некорректном тайм-ауте/значении.
+
+Исправлено: WP10 теперь использует Android defaults и clamp; обязательным остаётся только выбор контрольного виджета при включённой проверке.
+
+Commit 1ba95abd869c084348cd7bcdbb8eb08faa7f988a.
+Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
