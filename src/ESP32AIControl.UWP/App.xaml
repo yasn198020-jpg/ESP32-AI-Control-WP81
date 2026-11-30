@@ -25,7 +25,6 @@
                 <Setter Property="Background" Value="{StaticResource CardBrush}"/>
                 <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
                 <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
-                <Setter Property="SelectionHighlightColor" Value="{StaticResource AccentBrush}"/>
                 <Setter Property="Padding" Value="10,7"/>
                 <Setter Property="MinHeight" Value="40"/>
             </Style>
