@@ -2144,3 +2144,13 @@ Android ScenarioStore.parseRaw() допускает MQTT_CONTROL с пустым
 
 Commit 2e7c0e146b21df072bed55e4e0ccfe675d99a0d7.
 Проверка по Android ScenarioStore.parseRaw()/ScenarioActionExecutor и WP10 ParseDefinitions()/ExecuteScenariosAsync(). Компиляция и тесты не запускались.
+
+
+## Блок 307 — explicit zero verify timeout
+
+Android parseRaw() clamps any stored integer timeout to 1–300; explicit zero becomes 1, while a missing field uses constructor/parser default 30. WP10 ранее заменял и отсутствующее, и явное нулевое значение на 30.
+
+Исправлено: AutomationScenario constructor сохраняет default 30 для отсутствующего поля, а ParseDefinitions теперь просто clamp-ит фактическое значение в 1–300; явный 0 становится 1.
+
+Commit af9fd749d9b9b3326bd00dfd7f4ad475a0bbfe67.
+Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
