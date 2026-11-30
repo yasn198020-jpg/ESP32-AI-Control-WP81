@@ -36,6 +36,8 @@ namespace ESP32AIControl.UWP
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
         private readonly Dictionary<string, System.Threading.CancellationTokenSource> _scenarioVerificationTasks =
             new Dictionary<string, System.Threading.CancellationTokenSource>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _scenarioVerificationBaselines =
+            new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly StoredDeviceScenarioStore _marfaScenarioStore = new StoredDeviceScenarioStore();
         private readonly StoredScenarioMonitor _marfaScenarioMonitor;
         private readonly MarfaCommandEngine _marfaCommandEngine;
@@ -376,7 +378,16 @@ namespace ESP32AIControl.UWP
             if (scenario == null || !scenario.VerifyEnabled || String.IsNullOrWhiteSpace(scenario.VerifyWidgetId)) return;
             CancelScenarioVerification(scenario.Id);
             var cancellation = new System.Threading.CancellationTokenSource();
-            lock (_scenarioVerificationTasks) _scenarioVerificationTasks[scenario.Id] = cancellation;
+            var target = _dashboardSnapshot.Devices
+                .SelectMany(device => device.Widgets ?? new System.Collections.ObjectModel.ObservableCollection<WidgetModel>())
+                .Where(widget => widget != null && String.Equals(widget.Id, scenario.VerifyWidgetId, StringComparison.Ordinal))
+                .ToList();
+            long baselineTimestamp = target.Count == 1 ? target[0].LastUpdatedUnixMs : Int64.MaxValue;
+            lock (_scenarioVerificationTasks)
+            {
+                _scenarioVerificationTasks[scenario.Id] = cancellation;
+                _scenarioVerificationBaselines[scenario.Id] = baselineTimestamp;
+            }
             int timeout = Math.Max(1, Math.Min(300, scenario.VerifyTimeoutSec <= 0 ? 30 : scenario.VerifyTimeoutSec));
             _diagnostics.Add("ScenarioVerify", "Ожидание подтверждения: " + scenario.Title + ", виджет " + scenario.VerifyWidgetId + ", " + timeout + " с.");
             Task.Delay(TimeSpan.FromSeconds(timeout), cancellation.Token).ContinueWith(async task =>
@@ -390,6 +401,7 @@ namespace ESP32AIControl.UWP
                         if (!_scenarioVerificationTasks.TryGetValue(scenario.Id, out current) ||
                             !Object.ReferenceEquals(current, cancellation)) return;
                         _scenarioVerificationTasks.Remove(scenario.Id);
+                        _scenarioVerificationBaselines.Remove(scenario.Id);
                     }
                     cancellation.Dispose();
                     var saved = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id);
@@ -407,6 +419,7 @@ namespace ESP32AIControl.UWP
             {
                 if (!_scenarioVerificationTasks.TryGetValue(scenarioId, out pending)) return;
                 _scenarioVerificationTasks.Remove(scenarioId);
+                _scenarioVerificationBaselines.Remove(scenarioId);
             }
             pending.Cancel();
             pending.Dispose();
@@ -432,6 +445,16 @@ namespace ESP32AIControl.UWP
                 // Android verification is keyed by the global widgetId. Ambiguous
                 // duplicate IDs are rejected rather than accepting an arbitrary value.
                 if (matches.Count != 1) continue;
+                long baselineTimestamp;
+                lock (_scenarioVerificationTasks)
+                {
+                    if (!_scenarioVerificationBaselines.TryGetValue(entry.Key, out baselineTimestamp)) continue;
+                }
+                // DevicesChanged is also raised for local command-state snapshots.
+                // Only a newer MQTT value event may satisfy verification; a stale
+                // retained/current value must not confirm a command retroactively.
+                if (matches[0].Widget.LastUpdatedUnixMs <= baselineTimestamp ||
+                    matches[0].Widget.LastUpdatedUnixMs <= 0) continue;
                 double actual;
                 if (!Double.TryParse((matches[0].Widget.Value ?? "").Trim().Replace(',', '.'),
                     NumberStyles.Any, CultureInfo.InvariantCulture, out actual)) continue;
