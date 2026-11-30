@@ -449,7 +449,10 @@ namespace ESP32AIControl.UWP
             PageTitle.Text = "Главная";
             SectionHeading.Text = "Устройства";
             SectionDescription.Text = "Устройства ESP32 и элементы управления";
-            StatusText.Text = "Нет конфигурации. Подключитесь к MQTT и нажмите HELLO.";
+            StatusText.Text = _dashboardSnapshot.Devices.Count > 0
+                ? "Восстановлены сохранённые данные: " + _dashboardSnapshot.Devices.Count +
+                    " устройств. Статус OFFLINE до получения свежих данных MQTT."
+                : "Нет сохранённых данных. Подключитесь к MQTT — приложение запросит конфигурацию устройств.";
             DashboardHost.Visibility = Visibility.Visible;
             _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost);
