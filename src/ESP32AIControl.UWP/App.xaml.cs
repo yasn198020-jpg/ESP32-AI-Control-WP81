@@ -171,6 +171,14 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        public static async System.Threading.Tasks.Task ReportStartupFailureAsync(Exception exception)
+        {
+            SaveStartupError(exception);
+            SetStartupStage("ОШИБКА ИНИЦИАЛИЗАЦИИ: " +
+                (exception == null ? "неизвестная ошибка" : exception.GetType().Name + " — " + exception.Message));
+            await ShowStartupErrorAsync("Не удалось завершить запуск приложения:", exception == null ? null : exception.ToString());
+        }
+
         private static async System.Threading.Tasks.Task ShowStartupErrorAsync(string title, string details)
         {
             try
