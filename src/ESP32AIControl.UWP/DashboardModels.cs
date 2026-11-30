@@ -2009,6 +2009,9 @@ namespace ESP32AIControl.UWP
                 if (String.IsNullOrWhiteSpace(item.Message))
                     item.Message = "Условие выполнено: {value}";
                 if (item.Conditions == null) item.Conditions = new List<AutomationCondition>();
+                else item.Conditions = item.Conditions.Where(x =>
+                    x != null && !String.IsNullOrWhiteSpace(x.WidgetId) &&
+                    !Double.IsNaN(x.Threshold) && !Double.IsInfinity(x.Threshold)).ToList();
                 if (item.Conditions.Count == 0 &&
                     !String.IsNullOrWhiteSpace(item.DeviceId) &&
                     !String.IsNullOrWhiteSpace(item.WidgetId) &&
@@ -2019,20 +2022,19 @@ namespace ESP32AIControl.UWP
                         Threshold = item.Threshold, Connector = "AND"
                     });
                 }
-                if (item.Conditions.Count == 0 || item.Conditions.Any(x =>
-                    x == null || String.IsNullOrWhiteSpace(x.WidgetId) ||
-                    Double.IsNaN(x.Threshold) || Double.IsInfinity(x.Threshold)))
+                if (item.Conditions.Count == 0)
                     throw new InvalidDataException("Automation scenario has invalid conditions: " + item.Id);
                 if (item.Actions == null) item.Actions = new List<AutomationAction>();
+                else item.Actions = item.Actions.Where(x => x != null &&
+                    !String.IsNullOrWhiteSpace(x.DeviceId) && !String.IsNullOrWhiteSpace(x.WidgetId)).ToList();
+                foreach (var action in item.Actions)
+                    if (String.IsNullOrWhiteSpace(action.Value)) action.Value = "1";
                 if (item.Actions.Count == 0 && !String.IsNullOrWhiteSpace(item.ActionDeviceId) &&
                     !String.IsNullOrWhiteSpace(item.ActionWidgetId))
                     item.Actions.Add(new AutomationAction {
                         DeviceId = item.ActionDeviceId, WidgetId = item.ActionWidgetId,
                         Value = String.IsNullOrWhiteSpace(item.ActionValue) ? "1" : item.ActionValue
                     });
-                if (item.Actions.Any(x => x == null || String.IsNullOrWhiteSpace(x.DeviceId) ||
-                    String.IsNullOrWhiteSpace(x.WidgetId) || x.Value == null))
-                    throw new InvalidDataException("Automation scenario has invalid actions: " + item.Id);
                 if (String.IsNullOrWhiteSpace(item.DeviceId)) item.DeviceId = "";
                 if (String.IsNullOrWhiteSpace(item.WidgetId)) item.WidgetId = item.Conditions[0].WidgetId;
                 if (String.IsNullOrWhiteSpace(item.Operator)) item.Operator = item.Conditions[0].Operator;
