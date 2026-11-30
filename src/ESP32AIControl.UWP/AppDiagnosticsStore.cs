@@ -39,7 +39,7 @@ namespace ESP32AIControl.UWP
 
                 // Trim oldest records until the single LocalSettings value fits.
                 // Measure the actual serialized text, not just the entry count.
-                while (entries.Count > 1)
+                while (entries.Count > 0)
                 {
                     string serialized = Serialize(entries);
                     if (serialized.Length <= MaxSerializedLength)
@@ -47,13 +47,12 @@ namespace ESP32AIControl.UWP
                         ApplicationData.Current.LocalSettings.Values[Key] = serialized;
                         return;
                     }
+                    // Remove a complete oldest record. Never cut the serialized
+                    // journal in the middle of a record or leave unreadable data.
                     entries.RemoveAt(0);
                 }
 
-                string finalValue = Serialize(entries);
-                if (finalValue.Length > MaxSerializedLength)
-                    finalValue = finalValue.Substring(finalValue.Length - MaxSerializedLength);
-                ApplicationData.Current.LocalSettings.Values[Key] = finalValue;
+                ApplicationData.Current.LocalSettings.Values[Key] = "";
             }
         }
 
