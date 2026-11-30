@@ -3447,6 +3447,10 @@ namespace ESP32AIControl.UWP
                 }
                 body.Children.Add(new TextBlock { Text = scenario.ActionType == "MQTT_CONTROL" ? "MQTT-действий: " + scenario.Actions.Count : "Только уведомление" });
                 body.Children.Add(new TextBlock { Text = scenario.Enabled ? "Включён" : "Выключен" });
+                if (scenario.VerifyEnabled)
+                    body.Children.Add(new TextBlock { Text = "Проверка результата: " + scenario.VerifyWidgetId +
+                        " = " + scenario.VerifyValue.ToString(CultureInfo.InvariantCulture) +
+                        " · тайм-аут " + scenario.VerifyTimeoutSec + " с", TextWrapping = TextWrapping.Wrap });
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal };
                 var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", Tag = scenario.Id };
                 toggle.Click += (s, e) =>
@@ -3456,6 +3460,7 @@ namespace ESP32AIControl.UWP
                         StatusText.Text = "Не удалось сохранить состояние сценария. Предыдущие данные сохранены.";
                         return;
                     }
+                    if (scenario.Enabled) CancelScenarioVerification(scenario.Id);
                     ShowScenarios();
                 };
                 var edit = new Button { Content = "Изменить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
@@ -3471,6 +3476,7 @@ namespace ESP32AIControl.UWP
                             StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены.";
                             return;
                         }
+                        CancelScenarioVerification(scenario.Id);
                         ShowScenarios();
                     }
                 };
