@@ -2069,3 +2069,13 @@ Android ScenarioStore.parseRaw() сохраняет сценарий даже е
 
 Commit 7e70947bfb45658a998037487eb908358b91a066.
 Проверка по Android parseRaw()/startVerification() и WP10 ParseDefinitions()/StartScenarioVerification(). Компиляция и тесты не запускались.
+
+
+## Блок 300 — первое живое значение нового виджета
+
+При проверке timestamp-based event detection выявлено, что первый timestamp неизвестного widgetId записывался как baseline без добавления ID в updatedWidgetIds. На чистой установке первый реальный MQTT value поэтому не мог вызвать сценарий, тогда как Android ScenarioEngine.onValue() обрабатывает первое событие как обычное событие; подавление выполняется только отдельным prime/baseline-путём.
+
+Исправлено: если runtime baseline не выполняется и widgetId впервые встречается с ненулевой LastUpdatedUnixMs, он включается в updatedWidgetIds. Восстановление повреждённого/неполного журнала по-прежнему проходит через PrimeRuntimeStateLocked() и не триггерит сценарии.
+
+Commit 490edc7e58359a7f980245b6f851354a9dd0857d.
+Проверка по Android ScenarioEngine.onValue()/primeFromStoredValues() и WP10 ScenarioAutomationStore.Evaluate(). Компиляция и MQTT-тесты не выполнялись.
