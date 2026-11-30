@@ -74,12 +74,12 @@
                 <ScrollViewer>
                     <StackPanel>
                         <TextBlock Text="РАЗДЕЛЫ" Foreground="{StaticResource AccentBrush}"
-                                   Margin="12,14,0,8" FontSize="12" FontWeight="SemiBold"/>
+                                   Margin="12,14,0,8" FontSize="13" FontWeight="SemiBold"/>
                         <Button Content="Сценарии" Style="{StaticResource MenuItemButtonStyle}" Click="Scenarios_Click"/>
                         <Button Content="Голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
                         <Button Content="Журнал" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
                         <TextBlock Text="НАСТРОЙКИ" Foreground="{StaticResource AccentBrush}"
-                                   Margin="12,22,0,8" FontSize="12" FontWeight="SemiBold"/>
+                                   Margin="12,22,0,8" FontSize="13" FontWeight="SemiBold"/>
                         <Button Content="MQTT подключение" Style="{StaticResource MenuItemButtonStyle}" Click="MqttSettings_Click"/>
                         <Button Content="UDP устройства" Style="{StaticResource MenuItemButtonStyle}" Click="UdpSettings_Click"/>
                         <Button Content="Настройки приложения" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
@@ -102,7 +102,7 @@
                         <TextBlock x:Name="StatusText" Text="Ожидание конфигурации устройств."
                                    Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,4"/>
                         <ProgressBar x:Name="UpdateProgressBar" Minimum="0" Maximum="100" Value="0" Height="6" Visibility="Collapsed" Margin="0,8,0,2"/>
-                        <TextBlock x:Name="UpdateProgressText" Text="" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"/>
+                        <TextBlock x:Name="UpdateProgressText" Text="" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed"/>
                         <Button x:Name="UpdateDownloadButton" Content="Скачать и установить"
                                 Visibility="Collapsed" HorizontalAlignment="Left"
                                 Margin="0,12,0,0" Click="DownloadUpdate_Click"/>
@@ -144,7 +144,7 @@
                         <TextBlock Text="Установка обновления" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,16"/>
                         <TextBlock Text="IP-адрес Lumia (HTTP)" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                         <TextBox x:Name="PortalAddressBox" PlaceholderText="Например, 192.168.1.58"/>
-                        <TextBlock Text="Логин и пароль не требуются. На Lumia отключите Authentication в настройках Device Portal. Телефон и приложение должны находиться в одной локальной сети." TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,12,0,16"/>
+                        <TextBlock Text="Логин и пароль не требуются. На Lumia отключите Authentication в настройках Device Portal. Телефон и приложение должны находиться в одной локальной сети." TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,12,0,16"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="Отмена" Click="PortalCancel_Click" Margin="0,0,8,0"/>
                             <Button Content="Продолжить" Click="PortalContinue_Click"/>
