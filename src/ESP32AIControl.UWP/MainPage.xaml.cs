@@ -3879,16 +3879,22 @@ namespace ESP32AIControl.UWP
                 int verifySeconds;
                 double expectedValue;
                 var verifyItem = verifyTarget.SelectedItem as ComboBoxItem;
-                if (verifyEnabled.IsChecked == true &&
-                    (verifyItem == null ||
-                     !Int32.TryParse(verifyTimeout.Text, out verifySeconds) || verifySeconds < 1 || verifySeconds > 300 ||
-                     !Double.TryParse((verifyValue.Text ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out expectedValue) ||
-                     Double.IsNaN(expectedValue) || Double.IsInfinity(expectedValue)))
+                if (verifyEnabled.IsChecked == true)
                 {
-                    StatusText.Text = "Для проверки выберите виджет, задайте тайм-аут 1–300 секунд и числовое ожидаемое значение.";
-                    return;
+                    if (verifyItem == null)
+                    {
+                        StatusText.Text = "Выберите контрольный виджет.";
+                        return;
+                    }
+                    verifySeconds = Int32.TryParse(verifyTimeout.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out verifySeconds)
+                        ? Math.Max(1, Math.Min(300, verifySeconds)) : 30;
+                    double parsedVerifyValue;
+                    expectedValue = Double.TryParse((verifyValue.Text ?? "").Replace(',', '.'), NumberStyles.Any,
+                        CultureInfo.InvariantCulture, out parsedVerifyValue) &&
+                        !Double.IsNaN(parsedVerifyValue) && !Double.IsInfinity(parsedVerifyValue)
+                        ? parsedVerifyValue : 1.0;
                 }
-                if (verifyEnabled.IsChecked != true) { verifySeconds = 30; expectedValue = 1.0; }
+                else { verifySeconds = 30; expectedValue = 1.0; }
                 var scenario = existing ?? new AutomationScenario();
                 scenario.Title = String.IsNullOrWhiteSpace(title.Text) ? "Сценарий" : title.Text.Trim();
                 scenario.Message = String.IsNullOrWhiteSpace(message.Text) ? "{value}" : message.Text.Trim();
