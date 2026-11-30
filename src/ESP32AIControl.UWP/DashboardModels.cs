@@ -2027,7 +2027,9 @@ namespace ESP32AIControl.UWP
                     !String.IsNullOrWhiteSpace(x.DeviceId) && !String.IsNullOrWhiteSpace(x.WidgetId)).ToList();
                 foreach (var action in item.Actions)
                     if (String.IsNullOrWhiteSpace(action.Value)) action.Value = "1";
-                if (item.Actions.Count == 0 && !String.IsNullOrWhiteSpace(item.ActionDeviceId) &&
+                if (item.Actions.Count == 0 &&
+                    String.Equals(item.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) &&
+                    !String.IsNullOrWhiteSpace(item.ActionDeviceId) &&
                     !String.IsNullOrWhiteSpace(item.ActionWidgetId))
                     item.Actions.Add(new AutomationAction {
                         DeviceId = item.ActionDeviceId, WidgetId = item.ActionWidgetId,
