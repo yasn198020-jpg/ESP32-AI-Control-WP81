@@ -2001,7 +2001,7 @@ namespace ESP32AIControl.UWP
                 if (!ids.Add(item.Id))
                     throw new InvalidDataException("Duplicate automation scenario ID: " + item.Id);
                 if (String.IsNullOrWhiteSpace(item.Title))
-                    item.Title = "Новый сценарий";
+                    item.Title = "Сценарий";
                 if (String.IsNullOrWhiteSpace(item.Message))
                     item.Message = "Условие выполнено: {value}";
                 if (item.Conditions == null) item.Conditions = new List<AutomationCondition>();
