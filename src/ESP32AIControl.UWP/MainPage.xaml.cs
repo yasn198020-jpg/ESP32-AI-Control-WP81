@@ -4315,7 +4315,7 @@ namespace ESP32AIControl.UWP
                 _marfaVoicePreset = Convert.ToString(value) ?? "custom";
 
             var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
-            root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock { Text = "Выберите установленный голос Windows и настройте звучание ответов.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
             var voice = new ComboBox { Header = "Голос Windows", MinWidth = 250 };
             var voices = SpeechSynthesizer.AllVoices.OrderBy(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
@@ -4333,12 +4333,12 @@ namespace ESP32AIControl.UWP
             root.Children.Add(voice);
 
             root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
-            var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+            var presets = new WrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 2, ItemWidth = 150, ItemHeight = 44, HorizontalAlignment = HorizontalAlignment.Left };
             var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
             var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
             Action<string, string, double, double> addPreset = (id, label, rateValue, pitchValue) =>
             {
-                var button = new Button { Content = label, Tag = id, Margin = new Thickness(0, 0, 6, 0) };
+                var button = new Button { Content = label, Tag = id, Margin = new Thickness(0, 0, 6, 4), MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
                 button.Click += (s, args) =>
                 {
                     _marfaVoicePreset = id; _marfaSpeechRate = rateValue; _marfaSpeechPitch = pitchValue;
@@ -4386,12 +4386,12 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 10, 0, 0)
             });
 
-            root.Children.Add(new TextBlock { Text = "Проверка команд Marfa", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Проверка команд Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
             root.Children.Add(new TextBlock { Text = "Локальный разбор и план сценария. Проверка не отправляет MQTT-команды и не меняет состояние ESP32.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
             var diagnosticCommand = new TextBox { Header = "Команда", Text = "Выключи автомат управления", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
             var diagnosticFollowUp = new TextBox { Header = "Ответ на уточнение (необязательно)", PlaceholderText = "Например: теплица", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40 };
             var diagnosticOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var diagnose = new Button { Content = "Проверить Marfa без MQTT", MinHeight = 40 };
+            var diagnose = new Button { Content = "Проверить Marfa без MQTT", MinHeight = 44 };
             diagnose.Click += (s, args) =>
             {
                 var snapshot = BuildMarfaDeviceSnapshot();
@@ -4434,10 +4434,10 @@ namespace ESP32AIControl.UWP
                 diagnosticOutput.Text = report.ToString();
             };
             root.Children.Add(diagnosticCommand); root.Children.Add(diagnosticFollowUp); root.Children.Add(diagnose); root.Children.Add(diagnosticOutput);
-            var selfTest = new Button { Content = "Тесты сценарного ядра (без MQTT)", MinHeight = 40, Margin = new Thickness(0, 8, 0, 0) };
+            var selfTest = new Button { Content = "Тесты сценарного ядра (без MQTT)", MinHeight = 44, Margin = new Thickness(0, 8, 0, 0) };
             selfTest.Click += (s, args) => diagnosticOutput.Text = MarfaScenarioSelfTests.Run();
             root.Children.Add(selfTest);
-            var languageTest = new Button { Content = "Тесты языка, уточнений и обученных команд", MinHeight = 40, Margin = new Thickness(0, 6, 0, 0) };
+            var languageTest = new Button { Content = "Тесты языка, уточнений и обученных команд", MinHeight = 44, Margin = new Thickness(0, 6, 0, 0) };
             languageTest.Click += (s, args) => diagnosticOutput.Text = MarfaCoreSelfTests.Run();
             root.Children.Add(languageTest);
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
