@@ -1503,6 +1503,12 @@ namespace ESP32AIControl.UWP
                 _edges.Remove(id);
                 _durationStartedAt.Remove(id);
                 _durationFired.Remove(id);
+                // Android ScenarioEngine.cancelScenario() clears the per-condition
+                // edge cache and the "wait for next TRUE update" latch on every
+                // enable/disable transition. Retaining either here can suppress a
+                // legitimate new edge or leave a scenario permanently disarmed.
+                _conditionValues.Remove(id);
+                _awaitingTrueUpdates.Remove(id);
                 if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
                 return true;
             }
