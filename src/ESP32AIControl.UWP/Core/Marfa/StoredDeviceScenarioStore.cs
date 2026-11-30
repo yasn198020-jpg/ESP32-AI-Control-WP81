@@ -249,7 +249,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                     // If the copy fails, the current primary remains untouched.
                     if (!primaryWasInvalid)
                         File.Copy(path, backupPath, true);
-                    File.Replace(tempPath, path, null);
+                    UwpFileOperations.ReplaceFile(tempPath, path);
                     primaryWasInvalid = false;
                 }
                 else
