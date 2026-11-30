@@ -151,7 +151,7 @@ namespace ESP32AIControl.UWP
                 }
                 else if (definition == "inputdate" || definition == "inputtm")
                 {
-                    var row = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4 };
+                    var row = new StackPanel { Orientation = Orientation.Vertical };
                     if (definition == "inputdate")
                     {
                         var picker = new DatePicker { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 150 };
