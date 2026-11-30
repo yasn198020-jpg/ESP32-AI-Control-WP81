@@ -1329,7 +1329,11 @@ namespace ESP32AIControl.UWP
         public string ActionDeviceId { get; set; }
         public string ActionWidgetId { get; set; }
         public string ActionValue { get; set; }
-        // Android Scenario.verify* parity. Widget identity is global; DeviceId is
+        [JsonIgnore]
+        public string TriggerWidgetId { get; set; }
+        [JsonIgnore]
+        public string TriggerValue { get; set; }
+        // Android Scenario.verify* parity. Widget identity is
         // retained for compatibility and diagnostics, as in the Android model.
         public bool VerifyEnabled { get; set; }
         public int VerifyTimeoutSec { get; set; }
@@ -1348,6 +1352,7 @@ namespace ESP32AIControl.UWP
             Actions = new List<AutomationAction>();
             DeviceId = ""; WidgetId = ""; Operator = ">"; Threshold = 0.0;
             ActionDeviceId = ""; ActionWidgetId = ""; ActionValue = "1";
+            TriggerWidgetId = ""; TriggerValue = "";
             VerifyEnabled = false; VerifyTimeoutSec = 30;
             VerifyDeviceId = ""; VerifyWidgetId = ""; VerifyOperator = "=";
             VerifyValue = 1.0;
@@ -1616,7 +1621,10 @@ namespace ESP32AIControl.UWP
                             (mqttAvailable && (scenario.Actions != null && scenario.Actions.Count > 0 && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId))));
                         if (!_durationFired.Contains(scenario.Id) && actionReady && now - started >= durationMs)
                         {
-                            triggered.Add(Clone(scenario));
+                            var durationTrigger = Clone(scenario);
+                            durationTrigger.TriggerWidgetId = condition.WidgetId;
+                            durationTrigger.TriggerValue = raw;
+                            triggered.Add(durationTrigger);
                             if (_durationFired.Add(scenario.Id)) stateChanged = true;
                         }
                         continue;
@@ -1694,7 +1702,14 @@ namespace ESP32AIControl.UWP
 
                     bool edgeWasTrue;
                     bool hadEdge = _edges.TryGetValue(scenario.Id, out edgeWasTrue);
-                    if (!hadEdge || !edgeWasTrue) triggered.Add(Clone(scenario));
+                    if (!hadEdge || !edgeWasTrue)
+                    {
+                        var triggerWidgetId = conditions.First(condition => updatedWidgetIds.Contains(condition.WidgetId)).WidgetId;
+                        var triggeredScenario = Clone(scenario);
+                        triggeredScenario.TriggerWidgetId = triggerWidgetId;
+                        triggeredScenario.TriggerValue = rawValues.ContainsKey(triggerWidgetId) ? rawValues[triggerWidgetId] : "";
+                        triggered.Add(triggeredScenario);
+                    }
                     if (!hadEdge || !edgeWasTrue)
                     {
                         _edges[scenario.Id] = true;
