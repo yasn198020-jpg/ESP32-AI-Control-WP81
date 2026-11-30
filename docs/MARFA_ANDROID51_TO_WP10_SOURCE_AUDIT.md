@@ -2352,3 +2352,26 @@ WP10 до исправления:
 - По проверенным веткам явной ошибки WP10 в переходе wake→command и восстановлении continuous session не обнаружено.
 
 **Статус:** пункт 7 завершён статической сверкой. Код не изменён. Сборка, компиляция и тесты на устройстве не выполнялись.
+
+
+## Блок 368 — follow-up окна, таймауты команд и уточняющий диалог
+
+**Пункт 8 проверен целиком:** момент открытия follow-up capture после TTS, 10-секундное командное окно, 15-секундное окно уточнения, SpeechDetected latch для final-result задержки, timeout/empty-result и возврат к wake-word.
+
+**Android 5.1.1 — app-kitkat LegacyVoskSpeechEngine + MarfaVoiceService**
+- WAKE_WORD не имеет командного таймаута; обнаружение wake word без хвоста вызывает «Слушаю», после завершения TTS переводит backend в COMMAND (10 секунд).
+- COMMAND и MANUAL таймауты различаются (10 и 30 секунд). Timeout выдаёт onNoCommand; при always-listening сервис прекращает текущий decoder режим и возвращает WAKE_WORD после паузы и ожидания завершения TTS. Одноразовый capture не должен оставаться активным.
+- speakThenListen() не начинает следующий режим до TTS completion/error, дополнительно проверяет tts.isSpeaking; captureCommandAfterSpeech переводит в COMMAND, pending clarification/confirmation — в MANUAL.
+- CLARIFY/refinement/confirmation устанавливают follow-up flags; при обычном завершении командной обработки без follow-up возвращается wake-word режим. Android MANUAL timeout ограничивает этот режим 30 сек.
+
+**WP10 — MainPage.xaml.cs**
+- При голом wake word сначала сбрасывает deadline/latch, озвучивает «Слушаю», затем открывает 10 секунд (после TTS); командная фраза, начавшаяся до deadline, принимается через StateChanged latch даже если final-result пришёл позднее.
+- После ответа engine follow-up окно на уточнение открывается на 15 секунд и только при _marfaFollowUpPending; deadline устанавливается после TTS, чтобы озвучивание не расходовало время. Обычные завершённые команды не оставляют follow-up.
+- Result routing consuming deadline/latch очищает окно; посторонняя фраза без wake word и вне окна отбрасывается. Пустые final results также отвергаются.
+- Confirmation dialog имеет отдельный 30-секундный timeout (ранее проверено в блоке 366); его voice handling не следует путать с 15-секундным окном engine clarification.
+
+**Итог сопоставления**
+- Точки начала окон, pause во время TTS, окно голого wake word, уточнение только после CLARIFY и защита от delayed final совпадают по смыслу. Длительности уточнения различаются: Android MANUAL — 30 сек. на распознавание; WP10 engine-follow-up — 15 сек., а confirmation dialog — 30 сек. UWP capture продолжает работать continuous, но допускает только routing в пределах deadline/latch. Это различие backend/UI-реализации, существенный дефект не подтверждён.
+- Не обнаружено подтверждённой потери/зависания follow-up state в проверенных переходах; код не изменён. Сборка и voice runtime тесты не проводились.
+
+**Статус:** пункт 8 завершён статически.
