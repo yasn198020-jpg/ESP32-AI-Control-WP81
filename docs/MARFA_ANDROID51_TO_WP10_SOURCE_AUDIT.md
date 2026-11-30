@@ -1839,3 +1839,12 @@ Commits:
 - 0c432c229efb79496840da2925debc6253c5926d — уведомления и placeholders.
 
 Проверка по Android ScenarioNotifier.notify() и ScenarioEngine.onValue()/updateDurationRule(), затем по WP10 Evaluate()/ExecuteScenariosAsync(). Компиляция и тесты не запускались.
+
+
+## Блок 261 — пустое значение MQTT-действия
+
+Android ScenarioActionExecutor.executeNow() нормализует пустое action.value к "1" через ifBlank { "1" }. WP10 передавал пустую строку в SendControlWithIdAsync(), что могло отправить пустой status вместо бинарного включения.
+
+Исправлено в ExecuteScenariosAsync(): перед публикацией пустое/пробельное значение заменяется на "1", сохраняя Android default. Commit fc5b7c1e0414dc2fbae96152cd0517e2647f0868.
+
+Проверка по Android ScenarioActionExecutor и WP10 MainPage. Компиляция и MQTT-тесты не выполнялись.
