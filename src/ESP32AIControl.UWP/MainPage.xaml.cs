@@ -1387,19 +1387,19 @@ namespace ESP32AIControl.UWP
         private async Task HandleMarfaRecognizedTextAsync(string phrase, TextBlock output)
         {
             if (_isSuspended) return;
-            // Android stops recognition while an accepted command is executing.
-            // UWP Dictation stays continuous, so discard callbacks during execution
-            // (except the explicit yes/no confirmation state) instead of letting a
-            // late "stop" falsely claim to cancel an MQTT command already in flight.
-            if (_marfaProcessing && !_marfaAwaitingVoiceConfirmation)
-            {
-                MarfaCoreDiagnostics.Log("MARFA ignored recognition while command execution is in progress: " + phrase);
-                return;
-            }
+            // Stop is a control-plane action: process it even while a Marfa command
+            // owns the dialogue gate, but never let it cancel panel/scenario work.
             if (TryHandleMarfaStop(phrase, output))
             {
                 if (!_marfaProcessing && !String.IsNullOrWhiteSpace(output.Text))
                     await SpeakMarfaAsync(output.Text);
+                return;
+            }
+            // UWP Dictation stays continuous. Ignore other callbacks while an
+            // accepted command is executing (except its explicit yes/no state).
+            if (_marfaProcessing && !_marfaAwaitingVoiceConfirmation)
+            {
+                MarfaCoreDiagnostics.Log("MARFA ignored recognition while command execution is in progress: " + phrase);
                 return;
             }
             if (_marfaAwaitingVoiceConfirmation)
@@ -2138,12 +2138,13 @@ namespace ESP32AIControl.UWP
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500);
+                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500, sequenceGeneration);
                 if (!confirmedByDevice)
                 {
                     output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
-                    if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId) || hasPrerequisites)
+                    if (_isSuspended || IsMarfaCommandSequenceCancelled(sequenceGeneration) ||
+                        IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId) || hasPrerequisites)
                     { dependencySequenceStopped = true; break; }
                     continue;
                 }
@@ -2166,11 +2167,13 @@ namespace ESP32AIControl.UWP
                 output.Text += "\nПодтверждено ESP32: " + sentCount + " из " + parsed.ActionItems.Count + " действий.";
         }
 
-        private async Task<bool> WaitForWidgetCommandConfirmationAsync(string deviceId, string widgetId, string commandId, int timeoutMs)
+        private async Task<bool> WaitForWidgetCommandConfirmationAsync(string deviceId, string widgetId, string commandId, int timeoutMs, int? marfaSequenceGeneration = null)
         {
             var deadline = DateTimeOffset.UtcNow.AddMilliseconds(timeoutMs);
             while (DateTimeOffset.UtcNow < deadline)
             {
+                if (marfaSequenceGeneration.HasValue &&
+                    IsMarfaCommandSequenceCancelled(marfaSequenceGeneration.Value)) return false;
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == deviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == widgetId);
                 if (widget == null || device == null || !device.Online) return false;
@@ -2247,6 +2250,7 @@ namespace ESP32AIControl.UWP
                 command != "отмена" && command != "отменить")
                 return false;
 
+            System.Threading.Interlocked.Increment(ref _marfaCommandSequenceGeneration);
             _marfaWakeUntil = DateTimeOffset.MinValue;
             System.Threading.Interlocked.Exchange(ref _marfaWakeCaptureStarted, 0);
             _marfaFollowUpPending = false;
@@ -2487,11 +2491,12 @@ namespace ESP32AIControl.UWP
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500))
+                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500, sequenceGeneration))
                 {
                     output.Text += "\nESP32 не подтвердила действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
-                    if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId) || hasPrerequisites)
+                    if (_isSuspended || IsMarfaCommandSequenceCancelled(sequenceGeneration) ||
+                        IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId) || hasPrerequisites)
                     { dependencySequenceStopped = true; break; }
                     continue;
                 }
