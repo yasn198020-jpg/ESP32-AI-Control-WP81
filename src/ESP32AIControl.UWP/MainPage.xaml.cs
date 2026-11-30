@@ -3711,7 +3711,13 @@ namespace ESP32AIControl.UWP
             {
                 var selected = sensorPicker.SelectedItem as ComboBoxItem;
                 double value;
-                if (selected == null || !Double.TryParse(threshold.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out value)) { StatusText.Text = "Выберите датчик и числовой порог."; return; }
+                if (selected == null ||
+                    !Double.TryParse((threshold.Text ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value) ||
+                    Double.IsNaN(value) || Double.IsInfinity(value))
+                {
+                    StatusText.Text = "Выберите датчик и числовой порог.";
+                    return;
+                }
                 var op = operatorPicker.SelectedItem as ComboBoxItem;
                 var join = connector.SelectedItem as ComboBoxItem;
                 conditions.Add(new AutomationCondition { WidgetId = Convert.ToString(selected.Tag), Operator = op == null ? ">" : Convert.ToString(op.Tag), Threshold = value, Connector = conditions.Count == 0 ? "AND" : (join == null ? "AND" : Convert.ToString(join.Tag)) });
