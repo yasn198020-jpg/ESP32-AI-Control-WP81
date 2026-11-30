@@ -1990,3 +1990,13 @@ Android ScenariosScreen controls строится из уже дедуплици
 
 Commit bbcf58cd5da31ef9981daf0d3d46c9daec160f91.
 Проверка по Android ScenariosScreen controls и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 276 — сортировка и дедупликация выбора виджетов
+
+Android сначала сортирует conditionWidgets по странице, порядку, названию и ID устройства, а затем применяет distinctBy(widgetId); при повторяющемся глобальном ID сохраняется первый элемент именно в этом порядке. WP10 ранее группировал и выбирал первый элемент до сортировки, поэтому мог показать другой виджет-дубликат.
+
+Исправлено: WP10 теперь сортирует исходный список, затем дедуплицирует по точному global widgetId, как Android.
+
+Commit 2204be0c9f3565d9021e7fd537c29db9c4200ce5.
+Проверка по Android ScenariosScreen conditionWidgets и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
