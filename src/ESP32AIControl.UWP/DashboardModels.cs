@@ -1511,7 +1511,6 @@ namespace ESP32AIControl.UWP
         {
             var values = new Dictionary<string, double>(StringComparer.Ordinal);
             var rawValues = new Dictionary<string, string>(StringComparer.Ordinal);
-            var onlineDeviceIds = new HashSet<string>(StringComparer.Ordinal);
             var widgetTimestamps = new Dictionary<string, long>(StringComparer.Ordinal);
             var deviceList = (devices ?? Enumerable.Empty<DeviceModel>()).ToList();
             var widgetCounts = deviceList.SelectMany(d => d.Widgets ?? new ObservableCollection<WidgetModel>())
@@ -1520,7 +1519,6 @@ namespace ESP32AIControl.UWP
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
             foreach (var device in deviceList)
             {
-                if (device.Online) onlineDeviceIds.Add(device.Id);
                 foreach (var widget in device.Widgets ?? new ObservableCollection<WidgetModel>())
                 {
                     if (widget == null || String.IsNullOrWhiteSpace(widget.Id)) continue;
