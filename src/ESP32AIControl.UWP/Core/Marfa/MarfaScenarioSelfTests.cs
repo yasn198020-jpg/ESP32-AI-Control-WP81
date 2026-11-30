@@ -84,9 +84,9 @@ namespace ESP32AIControl.UWP.Core.Marfa
             {
                 Check(IoTScenarioSemanticAnalyzer.Render(new IoTExpr.NumberLiteral(1.0)) == "1",
                     "integral number literal retained an unwanted .0 suffix");
-                Check(IoTScenarioParser.Render(new IoTExpr.NumberLiteral(10000000.0)) == "1.0E7",
+                Check(IoTScenarioSemanticAnalyzer.Render(new IoTExpr.NumberLiteral(10000000.0)) == "1.0E7",
                     "large number literal did not use Android scientific notation");
-                Check(IoTScenarioParser.Render(new IoTExpr.NumberLiteral(0.0001)) == "1.0E-4",
+                Check(IoTScenarioSemanticAnalyzer.Render(new IoTExpr.NumberLiteral(0.0001)) == "1.0E-4",
                     "small number literal did not use Android scientific notation");
             }, ref passed, ref failed);
             RunCase(lines, "Matches Android mixed number/text and boolean/text comparisons", () =>
