@@ -62,8 +62,8 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, long> _scenarioVerificationBaselines =
             new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly StoredDeviceScenarioStore _marfaScenarioStore = new StoredDeviceScenarioStore();
-        private readonly StoredScenarioMonitor _marfaScenarioMonitor;
-        private readonly MarfaCommandEngine _marfaCommandEngine;
+        private StoredScenarioMonitor _marfaScenarioMonitor;
+        private MarfaCommandEngine _marfaCommandEngine;
         private SpeechRecognizer _marfaRecognizer;
         private int _marfaStartRequests;
         private readonly System.Threading.SemaphoreSlim _marfaStartSemaphore = new System.Threading.SemaphoreSlim(1, 1);
@@ -107,29 +107,16 @@ namespace ESP32AIControl.UWP
         {
             App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
-            App.SetStartupStage("Чтение сохранённых настроек интерфейса");
-            object savedTextScale;
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("text_scale", out savedTextScale))
-            {
-                double parsedTextScale;
-                if (Double.TryParse(Convert.ToString(savedTextScale, CultureInfo.InvariantCulture),
-                    NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
-                    _textScale = Math.Max(0.8, Math.Min(1.5, parsedTextScale));
-            }
-            App.SetStartupStage("Подготовка аудиосистемы Марфы");
-            _marfaAudio = MarfaAudio;
-            _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
-            _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
-            App.SetStartupStage("Подготовка голосового интерфейса");
-            _marfaOutput = new TextBlock();
-            _marfaPendingSmartRule = RestorePendingMarfaSmartRule();
             Loaded += async (sender, args) =>
             {
+                await InitializePageAsync();
                 App.SetStartupStage("Первичная отрисовка интерфейса");
+                await System.Threading.Tasks.Task.Yield();
                 ApplyTextScaleToTree(this);
                 if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                 {
                     App.SetStartupStage("Автозапуск голосового помощника Марфа");
+                    await System.Threading.Tasks.Task.Yield();
                     try
                     {
                         await StartMarfaContinuousAsync(_marfaOutput);
@@ -141,10 +128,35 @@ namespace ESP32AIControl.UWP
                 App.SetStartupStage("Запуск завершён — интерфейс готов");
                 App.CompleteStartup();
             };
+        }
+
+        private async Task InitializePageAsync()
+        {
+            App.SetStartupStage("Чтение сохранённых настроек интерфейса");
+            await System.Threading.Tasks.Task.Yield();
+            object savedTextScale;
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("text_scale", out savedTextScale))
+            {
+                double parsedTextScale;
+                if (Double.TryParse(Convert.ToString(savedTextScale, CultureInfo.InvariantCulture),
+                    NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
+                    _textScale = Math.Max(0.8, Math.Min(1.5, parsedTextScale));
+            }
+            App.SetStartupStage("Подготовка аудиосистемы Марфы");
+            await System.Threading.Tasks.Task.Yield();
+            _marfaAudio = MarfaAudio;
+            _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
+            _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
+            App.SetStartupStage("Подготовка голосового интерфейса");
+            await System.Threading.Tasks.Task.Yield();
+            _marfaOutput = new TextBlock();
+            _marfaPendingSmartRule = RestorePendingMarfaSmartRule();
             App.SetStartupStage("Инициализация сценариев Марфы");
+            await System.Threading.Tasks.Task.Yield();
             _marfaScenarioMonitor = new StoredScenarioMonitor(_marfaScenarioStore);
             _marfaCommandEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
             App.SetStartupStage("Создание отрисовщика панели устройств");
+            await System.Threading.Tasks.Task.Yield();
             _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
@@ -153,6 +165,7 @@ namespace ESP32AIControl.UWP
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("show_last_updated", out showUpdated))
                 _dashboardRenderer.ShowLastUpdated = Convert.ToBoolean(showUpdated);
             App.SetStartupStage("Запуск журнала диагностики");
+            await System.Threading.Tasks.Task.Yield();
             _diagnostics.Add("App", "Приложение запущено.");
             MarfaCoreDiagnostics.Sink = message => _diagnostics.Add("Marfa", message);
             try
@@ -165,6 +178,7 @@ namespace ESP32AIControl.UWP
             }
             catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA delayed recovery notice failed: " + ex.Message); }
             App.SetStartupStage("Подключение обработчиков MQTT и UDP");
+            await System.Threading.Tasks.Task.Yield();
             _mqtt.ConnectionChanged += connected =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
@@ -200,6 +214,7 @@ namespace ESP32AIControl.UWP
                 });
             };
             App.SetStartupStage("Регистрация обработки команд устройств");
+            await System.Threading.Tasks.Task.Yield();
             DeviceCommandRequested += async (sender, args) =>
             {
                 string commandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, args.Widget.Id, args.Value);
@@ -214,15 +229,18 @@ namespace ESP32AIControl.UWP
                 }
             };
             App.SetStartupStage("Построение главной панели устройств");
+            await System.Threading.Tasks.Task.Yield();
             ShowDashboard();
             UpdateNavigation(HomeNav);
             App.SetStartupStage("Восстановление MQTT-подключения");
+            await System.Threading.Tasks.Task.Yield();
             TryRestoreMqttConnection();
             _delayedCommandTimer.Tick += DelayedCommandTimer_Tick;
             _delayedCommandTimer.Start();
             _udpPruneTimer.Tick += (sender, args) => _udpDiscovery.PruneExpired();
             _udpPruneTimer.Start();
             App.SetStartupStage("Запуск UDP-обнаружения устройств");
+            await System.Threading.Tasks.Task.Yield();
             var udpStart = _udpDiscovery.StartAsync();
             udpStart.ContinueWith(task =>
             {
@@ -234,6 +252,7 @@ namespace ESP32AIControl.UWP
             });
             SizeChanged += MainPage_SizeChanged;
             App.SetStartupStage("Завершение создания главного экрана");
+            await System.Threading.Tasks.Task.Yield();
         }
 
         public async Task OnAppSuspendingAsync()
