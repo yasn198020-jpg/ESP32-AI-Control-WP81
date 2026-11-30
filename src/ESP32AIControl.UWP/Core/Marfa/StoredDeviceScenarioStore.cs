@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using Newtonsoft.Json;
 using Windows.Storage;
+using ESP32AIControl.UWP;
 
 namespace ESP32AIControl.UWP.Core.Marfa
 {
@@ -217,7 +218,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
             {
                 File.Copy(backupPath, tempPath, true);
                 if (File.Exists(path))
-                    File.Replace(tempPath, path, null);
+                    UwpFileOperations.ReplaceFile(tempPath, path);
                 else
                     File.Move(tempPath, path);
                 return true;
