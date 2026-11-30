@@ -831,7 +831,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 4 };
-            root.Children.Add(new TextBlock { Text = "Марфа", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Марфа", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
             root.Children.Add(new TextBlock {
                 Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. При сворачивании Windows приостанавливает микрофон; при возвращении в приложение Марфа запускается снова.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
@@ -843,12 +843,12 @@ namespace ESP32AIControl.UWP
             if (_marfaOutput == null) _marfaOutput = new TextBlock();
             var recognized = _marfaOutput;
             recognized.TextWrapping = TextWrapping.Wrap;
-            recognized.Margin = new Thickness(0, 8, 0, 8);
+            recognized.Margin = new Thickness(0, 4, 0, 4);
             if (_marfaRecognizer == null && String.IsNullOrWhiteSpace(recognized.Text))
                 recognized.Text = "Прослушивание выключено.";
             var listen = new Button {
                 Content = _marfaRecognizer == null ? "🎙 Запустить Марфу" : "Остановить Марфу",
-                HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40
+                HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44
             };
             var autoStart = new CheckBox {
                 Content = "Автоматически запускать при открытии приложения (передний план)",
@@ -899,7 +899,7 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(listen);
             root.Children.Add(autoStart);
-            var manualCommand = new Button { Content = "🎤 Сказать команду", MinHeight = 40, Margin = new Thickness(0, 6, 0, 4) };
+            var manualCommand = new Button { Content = "🎤 Сказать команду", MinHeight = 44, Margin = new Thickness(0, 6, 0, 4) };
             manualCommand.Click += async (sender, args) =>
             {
                 manualCommand.IsEnabled = false;
@@ -919,7 +919,13 @@ namespace ESP32AIControl.UWP
                 finally { manualCommand.IsEnabled = true; }
             };
             root.Children.Add(manualCommand);
-            root.Children.Add(recognized);
+            root.Children.Add(new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 8),
+                Child = recognized
+            });
             root.Children.Add(_marfaAudio);
             var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 40, Margin = new Thickness(0, 8, 0, 4) };
             scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
