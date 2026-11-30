@@ -514,7 +514,13 @@ namespace ESP32AIControl.UWP
                 {
                     var first = scenario.Conditions.FirstOrDefault();
                     var sensor = first == null ? null : _dashboardSnapshot.Devices.SelectMany(x => x.Widgets).FirstOrDefault(x => x.Id == first.WidgetId);
-                    string message = (scenario.Message ?? "Условие выполнено").Replace("{value}", sensor == null ? "" : sensor.Value);
+                    string triggerValue = !String.IsNullOrEmpty(scenario.TriggerValue)
+                        ? scenario.TriggerValue : (sensor == null ? "" : sensor.Value);
+                    string message = (scenario.Message ?? "Условие выполнено")
+                        .Replace("{value}", triggerValue)
+                        .Replace("{threshold}", scenario.Threshold.ToString("0.################", CultureInfo.InvariantCulture))
+                        .Replace("{device}", scenario.DeviceId ?? "")
+                        .Replace("{widget}", scenario.WidgetId ?? "");
                     await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                     {
                         StatusText.Text = "Сценарий «" + scenario.Title + "»: " + message;
