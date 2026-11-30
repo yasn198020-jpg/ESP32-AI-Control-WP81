@@ -2030,3 +2030,13 @@ Android ScenarioActionExecutor.executeNow() при пустом actions испо
 
 Commit b4177ff65b5ac05cd44be5de6d641de74c14d8c0.
 Проверка по Android ScenarioActionExecutor legacy fallback и WP10 ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 281 — сериализация выполнения нескольких сценариев
+
+Android ScenarioActionExecutor использует один single-thread executor: dispatch разных сценариев и списков их действий выполняется последовательно, без параллельного перемешивания. WP10 ранее запускал ExecuteScenariosAsync() отдельной fire-and-forget Task на каждом DevicesChanged, поэтому две группы сценариев могли отправлять MQTT-действия одновременно и перемешивать последовательности.
+
+Исправлено: добавлен _scenarioExecutionSemaphore; весь ExecuteScenariosAsync сериализован через WaitAsync()/finally Release(). Проверка command generation внутри очереди сохраняет отмену при suspension/отмене команды.
+
+Commit b9747bda696b1546c0bde012f762995f90e2c746.
+Проверка по Android ScenarioActionExecutor single-thread executor и WP10 вызовам ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
