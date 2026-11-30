@@ -27,9 +27,9 @@
     <Grid>
         <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="56"/>
+            <RowDefinition Height="52"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="76"/>
+            <RowDefinition Height="64"/>
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0" Background="{StaticResource AppBackgroundBrush}"
@@ -45,7 +45,7 @@
                         Click="MenuButton_Click" FontSize="23" Background="Transparent"
                         BorderThickness="0" Foreground="{StaticResource PrimaryTextBrush}"/>
                 <TextBlock x:Name="PageTitle" Grid.Column="1" Text="Главная"
-                           VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"
+                           VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold"
                            Foreground="{StaticResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis"/>
                 <Button Grid.Column="2" Content="◷" Click="ToggleLastUpdated_Click"
                         FontSize="20" Background="Transparent" BorderThickness="0"
@@ -85,7 +85,7 @@
                 </ScrollViewer>
             </Border>
 
-            <Grid Grid.Column="1" x:Name="ContentHost" Margin="12,10">
+            <Grid Grid.Column="1" x:Name="ContentHost" Margin="10,8">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="ContentStack">
                         <TextBlock x:Name="SectionHeading" Text="ESP32-AI-Control"
@@ -120,9 +120,9 @@
                 <Button x:Name="HomeNav" Grid.Column="0" Style="{StaticResource NavButtonStyle}"
                         Click="Home_Click" Content="⌂&#x0a;Главная"/>
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
-                        Click="Marfa_Click" Content="🎙&#x0a;Марфа"/>
+                        Click="Marfa_Click" Content="◉&#x0a;Марфа"/>
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
-                        Click="Commands_Click" Content="🎤&#x0a;Команды"/>
+                        Click="Commands_Click" Content="♪&#x0a;Команды"/>
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
                         Click="History_Click" Content="▥&#x0a;История"/>
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
