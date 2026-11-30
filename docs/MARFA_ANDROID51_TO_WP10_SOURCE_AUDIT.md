@@ -2109,3 +2109,13 @@ Android ScenarioEditorDialog сохраняет verifyTimeoutSec как parsedIn
 
 Commit 1ba95abd869c084348cd7bcdbb8eb08faa7f988a.
 Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 304 — пропуск некорректных элементов условий/действий
+
+Android ScenarioStore.parseRaw() обходит conditions/actions поэлементно и пропускает null/невалидные элементы, сохраняя остальные корректные записи. WP10 ParseDefinitions() ранее отклонял весь файл, если в одном массиве встречался null, пустой widgetId или некорректное действие.
+
+Исправлено: WP10 фильтрует некорректные элементы, оставляет валидные, использует legacy fallback при пустом списке действий и нормализует пустое action.value к "1". Если после фильтрации не осталось ни одного условия и legacy condition отсутствует, запись по-прежнему считается недействительной.
+
+Commit bd473ccd17be597f088c20706ebe8e22cef6be28.
+Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
