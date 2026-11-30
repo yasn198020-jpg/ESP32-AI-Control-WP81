@@ -1940,3 +1940,13 @@ Android ScenarioEditorDialog сохраняет пустое/пробельно�
 Исправлено в ShowScenarioEditor save: сообщение Trim(); если после Trim пусто — сохраняется "{value}". Commit 5d3dd45023f9b3d46b0e8545eb39293255d154fb.
 
 Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 271 — десятичная запятая в пороге нового условия
+
+Android ScenarioEditorDialog преобразует запятую в точку перед toDoubleOrNull(), поэтому значение 25,5 сохраняется как 25.5. WP10 addCondition использовал Double.TryParse с InvariantCulture без замены запятой; это могло трактовать запятую как разделитель тысяч и сохранить 255.
+
+Исправлено: перед разбором порога запятая заменяется точкой; NaN/Infinity отклоняются так же, как Android finite-check.
+
+Commit 78359e1b4bb5e5756689fbfe9ac0cf1a5831f3c3.
+Проверка по Android ScenariosScreen threshold parsing и WP10 addCondition.Click. Компиляция и UI-тесты не запускались.
