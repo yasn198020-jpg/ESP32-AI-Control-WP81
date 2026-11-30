@@ -1554,7 +1554,14 @@ namespace ESP32AIControl.UWP
 
                 foreach (var pair in rawValues)
                 {
-                    if (IsOnValue(pair.Value))
+                    double binaryValue;
+                    if (!Double.TryParse((pair.Value ?? "").Trim().Replace(',', '.'),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out binaryValue))
+                        continue;
+                    // Android records widgetOnSinceAt only for the binary 0/1
+                    // convention. A positive analogue value (e.g. 24°C) must
+                    // not become the start time of a later duration rule.
+                    if (Math.Abs(binaryValue - 1.0) < 0.000001)
                     {
                         if (!_widgetOnSinceAt.ContainsKey(pair.Key))
                         {
@@ -1562,7 +1569,8 @@ namespace ESP32AIControl.UWP
                             stateChanged = true;
                         }
                     }
-                    else if (_widgetOnSinceAt.Remove(pair.Key)) stateChanged = true;
+                    else if (Math.Abs(binaryValue) < 0.000001 &&
+                        _widgetOnSinceAt.Remove(pair.Key)) stateChanged = true;
                 }
 
                 foreach (var scenario in _items.Where(x => x.Enabled))
@@ -2103,17 +2111,8 @@ namespace ESP32AIControl.UWP
         {
             double number;
             string normalized = (value ?? "").Trim().Replace(',', '.');
-            if (Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number))
-                return number > 0.000001;
-            return normalized.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("on", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("включен", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("включена", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("включено", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("включены", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("работает", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("активен", StringComparison.OrdinalIgnoreCase) ||
-                normalized.Equals("активна", StringComparison.OrdinalIgnoreCase);
+            return Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
+                !Double.IsNaN(number) && !Double.IsInfinity(number) && number > 0.0;
         }
 
         private static AutomationScenario Clone(AutomationScenario item)
