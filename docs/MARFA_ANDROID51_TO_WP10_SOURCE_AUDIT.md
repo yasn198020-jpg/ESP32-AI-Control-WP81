@@ -2040,3 +2040,12 @@ Android ScenarioActionExecutor использует один single-thread execu
 
 Commit b9747bda696b1546c0bde012f762995f90e2c746.
 Проверка по Android ScenarioActionExecutor single-thread executor и WP10 вызовам ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 294 — fallback title при загрузке сценария
+
+Android ScenarioStore.parseRaw() нормализует пустое название сохранённого сценария к «Сценарий». WP10 ParseDefinitions() использовал «Новый сценарий», что меняло отображаемое название старых/повреждённых записей.
+
+Исправлено: fallback ParseDefinitions изменён на «Сценарий». Commit 38ef61f503c8ee39c1789166362ce6c6be5ad0bd.
+
+Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
