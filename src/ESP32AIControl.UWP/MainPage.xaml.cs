@@ -490,16 +490,23 @@ namespace ESP32AIControl.UWP
                 .Replace("{device}", scenario.VerifyDeviceId ?? "")
                 .Replace("{widget}", scenario.VerifyWidgetId ?? "");
             string title = (success ? "Подтверждение: " : "Не подтверждено: ") + scenario.Title;
-            StatusText.Text = title + " — " + message;
-            try
+            if (scenario.NotificationEnabled)
             {
-                var xml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
-                var nodes = xml.GetElementsByTagName("text");
-                nodes.Item(0).AppendChild(xml.CreateTextNode(title));
-                nodes.Item(1).AppendChild(xml.CreateTextNode(message));
-                ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(xml));
+                StatusText.Text = title + " — " + message;
+                try
+                {
+                    var xml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
+                    var nodes = xml.GetElementsByTagName("text");
+                    nodes.Item(0).AppendChild(xml.CreateTextNode(title));
+                    nodes.Item(1).AppendChild(xml.CreateTextNode(message));
+                    ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(xml));
+                }
+                catch { }
             }
-            catch { }
+            else
+            {
+                _diagnostics.Add("ScenarioVerify", "Уведомление отключено для сценария " + scenario.Title);
+            }
             _diagnostics.Add("ScenarioVerify", (success ? "Успех: " : "Тайм-аут: ") + scenario.Title + " — " + message);
         }
 
