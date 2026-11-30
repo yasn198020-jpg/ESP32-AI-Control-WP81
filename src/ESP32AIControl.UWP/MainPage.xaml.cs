@@ -3533,14 +3533,21 @@ namespace ESP32AIControl.UWP
 
         private void ShowScenarioEditor(AutomationScenario existing)
         {
-            var sensors = _dashboardSnapshot.Devices.SelectMany(d => d.Widgets.Where(w => w.Type == "VALUE" || w.Type == "STATUS").Select(w => new { Device = d, Widget = w })).ToList();
+            var conditionWidgets = _dashboardSnapshot.Devices
+                .SelectMany(d => d.Widgets.Where(w => w.Type == "VALUE" || w.Type == "STATUS" || w.Type == "TOGGLE" || w.Type == "BUTTON")
+                    .Select(w => new { Device = d, Widget = w }))
+                .GroupBy(x => x.Widget.Id, StringComparer.Ordinal)
+                .Select(group => group.First())
+                .OrderBy(x => String.IsNullOrWhiteSpace(x.Widget.Page) ? "Основная" : x.Widget.Page, StringComparer.Ordinal)
+                .ThenBy(x => x.Widget.Order).ThenBy(x => x.Widget.Title, StringComparer.Ordinal)
+                .ThenBy(x => x.Device.Id, StringComparer.Ordinal).ToList();
             var controls = _dashboardSnapshot.Devices.SelectMany(d => d.Widgets.Where(w => w.Type == "TOGGLE" || w.Type == "BUTTON" || w.Type == "INPUT").Select(w => new { Device = d, Widget = w })).ToList();
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
             var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message };
             var sensorPicker = new ComboBox { Header = "Датчик", MinWidth = 220 };
-            foreach (var x in sensors) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
+            foreach (var x in conditionWidgets) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (sensorPicker.Items.Count > 0) sensorPicker.SelectedIndex = 0;
             var operatorPicker = new ComboBox { Header = "Оператор" };
             foreach (var op in new[] { ">", ">=", "<", "<=", "=" }) operatorPicker.Items.Add(new ComboBoxItem { Content = op, Tag = op });
@@ -3557,7 +3564,7 @@ namespace ESP32AIControl.UWP
                 conditionsPanel.Children.Clear();
                 foreach (var c in conditions)
                 {
-                    var found = sensors.FirstOrDefault(x => x.Widget.Id == c.WidgetId);
+                    var found = conditionWidgets.FirstOrDefault(x => x.Widget.Id == c.WidgetId);
                     conditionsPanel.Children.Add(new TextBlock { Text = (c.Connector == "OR" ? "ИЛИ " : "") + (found == null ? c.WidgetId : found.Widget.Title) + " " + c.Operator + " " + c.Threshold.ToString(CultureInfo.InvariantCulture) });
                 }
             };
@@ -3613,12 +3620,12 @@ namespace ESP32AIControl.UWP
             var notifications = new CheckBox { Content = "Показывать уведомление", IsChecked = existing == null ? true : existing.NotificationEnabled };
             var verifyEnabled = new CheckBox { Content = "Проверять результат выполнения", IsChecked = existing != null && existing.VerifyEnabled };
             var verifyTarget = new ComboBox { Header = "Контрольный виджет", MinWidth = 220 };
-            foreach (var x in sensors)
+            foreach (var x in conditionWidgets)
                 verifyTarget.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (verifyTarget.Items.Count > 0) verifyTarget.SelectedIndex = 0;
             if (existing != null && !String.IsNullOrWhiteSpace(existing.VerifyWidgetId))
             {
-                int targetIndex = sensors.FindIndex(x => String.Equals(x.Widget.Id, existing.VerifyWidgetId, StringComparison.Ordinal));
+                int targetIndex = conditionWidgets.FindIndex(x => String.Equals(x.Widget.Id, existing.VerifyWidgetId, StringComparison.Ordinal));
                 if (targetIndex >= 0) verifyTarget.SelectedIndex = targetIndex;
             }
             var verifyTimeout = new TextBox { Header = "Максимум секунд (1–300)", Text = existing == null ? "30" : existing.VerifyTimeoutSec.ToString(CultureInfo.InvariantCulture) };
