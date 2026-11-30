@@ -197,11 +197,14 @@ namespace ESP32AIControl.UWP
                     double value;
                     Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
                     var max = definition == "fillgauge" ? 100 : Math.Max(0.0001, widget.ConfigNumber("max", 100));
-                    var gauge = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 5) };
+                    var gauge = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+                    gauge.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+                    gauge.ColumnDefinitions.Add(new ColumnDefinition());
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
                     var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
                     details.Children.Add(Text(widget.Title, 17, Primary, true));
                     details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Accent, false));
+                    Grid.SetColumn(details, 1);
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
                 }
