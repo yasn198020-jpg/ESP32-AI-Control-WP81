@@ -34,6 +34,7 @@ namespace ESP32AIControl.UWP
         private readonly HistoryStore _historyStore = new HistoryStore();
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
+        private readonly System.Threading.SemaphoreSlim _scenarioExecutionSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly Dictionary<string, System.Threading.CancellationTokenSource> _scenarioVerificationTasks =
             new Dictionary<string, System.Threading.CancellationTokenSource>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _scenarioVerificationBaselines =
@@ -512,8 +513,11 @@ namespace ESP32AIControl.UWP
 
         private async Task ExecuteScenariosAsync(IList<AutomationScenario> scenarios, int? inheritedGeneration = null)
         {
-            int sequenceGeneration = inheritedGeneration ?? System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
-            foreach (var scenario in scenarios)
+            await _scenarioExecutionSemaphore.WaitAsync();
+            try
+            {
+                int sequenceGeneration = inheritedGeneration ?? System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+                foreach (var scenario in scenarios)
             {
                 if (IsCommandSequenceCancelled(sequenceGeneration)) break;
                 if (scenario.VerifyEnabled) StartScenarioVerification(scenario);
@@ -580,6 +584,10 @@ namespace ESP32AIControl.UWP
                         if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId)) break;}
                     }
                 }
+            }
+            finally
+            {
+                _scenarioExecutionSemaphore.Release();
             }
         }
 
