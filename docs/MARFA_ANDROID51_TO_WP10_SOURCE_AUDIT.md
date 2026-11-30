@@ -2000,3 +2000,13 @@ Android сначала сортирует conditionWidgets по странице
 
 Commit 2204be0c9f3565d9021e7fd537c29db9c4200ce5.
 Проверка по Android ScenariosScreen conditionWidgets и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 277 — пустое название сценария
+
+Android ScenarioEditorDialog сохраняет пустое/пробельное название как «Сценарий». WP10 ранее блокировал сохранение с ошибкой, если title был пуст.
+
+Исправлено: проверяется только наличие хотя бы одного условия; пустое название нормализуется в «Сценарий».
+
+Commit 0b6b35e71013d00112630ceeba528becf9a0ebde.
+Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
