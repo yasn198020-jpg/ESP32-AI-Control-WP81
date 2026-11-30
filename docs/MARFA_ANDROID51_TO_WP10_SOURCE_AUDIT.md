@@ -1801,3 +1801,13 @@ Commits:
 - d8a67af80f9771d095f56975215dae3cf8a5af46 — синхронизация legacy полей из редактора.
 
 Проверка по Android ScenarioStore.parseRaw()/save() и WP10 LoadDefinitionsLocked()/ParseDefinitions(). Компиляция и тесты не запускались.
+
+
+## Блок 258 — отмена verify при suspension
+
+Android ScenarioEngine.setRuntimeActive(false) отменяет все ожидающие verificationTasks и durationTasks, не превращая приостановку службы в логический FALSE-переход. В WP10 OnAppSuspendingAsync останавливала MQTT и таймеры очереди, но оставляла CancellationTokenSource проверки результата активными. После возобновления Task.Delay мог завершиться и показать ложный тайм-аут, хотя во время suspension движок не получал телеметрию.
+
+Исправлено: OnAppSuspendingAsync вызывает CancelAllScenarioVerifications(); метод безопасно снимает список активных ID и отменяет каждую задачу с удалением её baseline. Возобновление не восстанавливает старые проверки, что соответствует Android setRuntimeActive(false).
+
+Commit 687cfe332619364b3cc84da1420cf5df0cba0e66.
+Проверка по Android ScenarioEngine.setRuntimeActive() и WP10 OnAppSuspendingAsync(). Компиляция и тесты не выполнялись.
