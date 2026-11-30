@@ -114,7 +114,6 @@ namespace ESP32AIControl.UWP
                     NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
                     _textScale = Math.Max(0.8, Math.Min(1.5, parsedTextScale));
             }
-            LayoutUpdated += (sender, args) => ApplyTextScaleToTree(this);
             _marfaAudio = MarfaAudio;
             _marfaAudio.MediaEnded += (sender, args) => CompleteMarfaSpeechPlayback(true);
             _marfaAudio.MediaFailed += (sender, args) => CompleteMarfaSpeechPlayback(false);
@@ -122,6 +121,7 @@ namespace ESP32AIControl.UWP
             _marfaPendingSmartRule = RestorePendingMarfaSmartRule();
             Loaded += async (sender, args) =>
             {
+                ApplyTextScaleToTree(this);
                 if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                 {
                     try
