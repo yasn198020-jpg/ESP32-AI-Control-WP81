@@ -1320,6 +1320,16 @@ namespace ESP32AIControl.UWP
         public string ActionType { get; set; }
         public List<AutomationCondition> Conditions { get; set; }
         public List<AutomationAction> Actions { get; set; }
+        // Android Scenario.verify* parity. Widget identity is global; DeviceId is
+        // retained for compatibility and diagnostics, as in the Android model.
+        public bool VerifyEnabled { get; set; }
+        public int VerifyTimeoutSec { get; set; }
+        public string VerifyDeviceId { get; set; }
+        public string VerifyWidgetId { get; set; }
+        public string VerifyOperator { get; set; }
+        public double VerifyValue { get; set; }
+        public string VerifySuccessMessage { get; set; }
+        public string VerifyFailureMessage { get; set; }
         public AutomationScenario()
         {
             Id = Guid.NewGuid().ToString("N"); Title = "Новый сценарий";
@@ -1327,6 +1337,11 @@ namespace ESP32AIControl.UWP
             NotificationEnabled = true; ActionType = "NOTIFICATION";
             Conditions = new List<AutomationCondition>();
             Actions = new List<AutomationAction>();
+            VerifyEnabled = false; VerifyTimeoutSec = 30;
+            VerifyDeviceId = ""; VerifyWidgetId = ""; VerifyOperator = "=";
+            VerifyValue = 1.0;
+            VerifySuccessMessage = "Подтверждение получено: {value}";
+            VerifyFailureMessage = "Подтверждение не получено";
         }
     }
 
@@ -1803,6 +1818,19 @@ namespace ESP32AIControl.UWP
                 if (item.Actions.Any(x => x == null || String.IsNullOrWhiteSpace(x.DeviceId) ||
                     String.IsNullOrWhiteSpace(x.WidgetId) || x.Value == null))
                     throw new InvalidDataException("Automation scenario has invalid actions: " + item.Id);
+                item.VerifyTimeoutSec = Math.Max(1, Math.Min(300, item.VerifyTimeoutSec <= 0 ? 30 : item.VerifyTimeoutSec));
+                if (String.IsNullOrWhiteSpace(item.VerifyOperator)) item.VerifyOperator = "=";
+                if (item.VerifyOperator != ">" && item.VerifyOperator != ">=" &&
+                    item.VerifyOperator != "<" && item.VerifyOperator != "<=" && item.VerifyOperator != "=")
+                    throw new InvalidDataException("Unknown verification operator: " + item.VerifyOperator);
+                if (Double.IsNaN(item.VerifyValue) || Double.IsInfinity(item.VerifyValue))
+                    item.VerifyValue = 1.0;
+                if (item.VerifyDeviceId == null) item.VerifyDeviceId = "";
+                if (item.VerifyWidgetId == null) item.VerifyWidgetId = "";
+                if (item.VerifySuccessMessage == null) item.VerifySuccessMessage = "Подтверждение получено: {value}";
+                if (item.VerifyFailureMessage == null) item.VerifyFailureMessage = "Подтверждение не получено";
+                if (item.VerifyEnabled && String.IsNullOrWhiteSpace(item.VerifyWidgetId))
+                    throw new InvalidDataException("Automation scenario has no verification widget: " + item.Id);
                 foreach (var condition in item.Conditions)
                 {
                     if (condition.Operator != ">" && condition.Operator != ">=" &&
