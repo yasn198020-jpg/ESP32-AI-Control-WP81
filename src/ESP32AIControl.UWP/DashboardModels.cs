@@ -160,6 +160,95 @@ namespace ESP32AIControl.UWP
         private Task _runTask = Task.CompletedTask;
         private bool _connected;
         private bool _disposed;
+        private const string DashboardSnapshotFileName = "mqtt-dashboard-snapshot.json";
+        private const string DashboardSnapshotBackupFileName = "mqtt-dashboard-snapshot.json.bak";
+        private DateTimeOffset _lastSnapshotPersistAt = DateTimeOffset.MinValue;
+        private const int DashboardSnapshotMaxChars = 1500000;
+
+        public MqttDeviceService()
+        {
+            LoadPersistedSnapshot();
+        }
+
+        public IList<DeviceModel> GetSnapshot()
+        {
+            lock (_stateLock) return CloneDevices(_devices.Values);
+        }
+
+        private static IList<DeviceModel> CloneDevices(IEnumerable<DeviceModel> devices)
+        {
+            return (devices ?? Enumerable.Empty<DeviceModel>()).Where(d => d != null)
+                .Select(d => new DeviceModel {
+                    Id = d.Id ?? "", Name = d.Name ?? "", Online = d.Online,
+                    Widgets = new ObservableCollection<WidgetModel>((d.Widgets ?? new ObservableCollection<WidgetModel>())
+                        .Where(w => w != null).Select(w => new WidgetModel {
+                            Id=w.Id ?? "", Title=w.Title ?? "", Type=w.Type ?? "STATUS",
+                            DefinitionName=w.DefinitionName ?? "", Value=w.Value ?? "", Unit=w.Unit ?? "",
+                            Page=w.Page ?? "", Order=w.Order, LastUpdatedUnixMs=w.LastUpdatedUnixMs,
+                            ConfigJson=w.ConfigJson ?? "{}", CommandState="", CommandId="",
+                            ExpectedCommandValue=""
+                        }))
+                }).ToList();
+        }
+
+        private void LoadPersistedSnapshot()
+        {
+            string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, DashboardSnapshotFileName);
+            string backup = Path.Combine(ApplicationData.Current.LocalFolder.Path, DashboardSnapshotBackupFileName);
+            foreach (string candidate in new[] { path, backup })
+            {
+                if (!File.Exists(candidate)) continue;
+                try
+                {
+                    var loaded = JsonConvert.DeserializeObject<List<DeviceModel>>(File.ReadAllText(candidate, Encoding.UTF8));
+                    if (loaded == null || loaded.Count > 200) throw new InvalidDataException("Invalid cached device count.");
+                    foreach (var device in loaded)
+                    {
+                        if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
+                        device.Online = false;
+                        if (device.Widgets == null) device.Widgets = new ObservableCollection<WidgetModel>();
+                        device.Widgets = new ObservableCollection<WidgetModel>(device.Widgets.Where(w => w != null));
+                        foreach (var widget in device.Widgets)
+                        {
+                            widget.CommandState = "";
+                            widget.CommandId = "";
+                            widget.ExpectedCommandValue = "";
+                        }
+                        _devices[device.Id] = device;
+                    }
+                    WriteLog("MQTT: восстановлен локальный снимок: " + _devices.Count + " устройств (показаны OFFLINE до ответа ESP32).");
+                    return;
+                }
+                catch (Exception ex) { WriteLog("MQTT: не удалось прочитать локальный снимок " + Path.GetFileName(candidate) + ": " + ex.Message); }
+            }
+        }
+
+        private void PersistSnapshotLocked()
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (now - _lastSnapshotPersistAt < TimeSpan.FromSeconds(3)) return;
+            try
+            {
+                string json = JsonConvert.SerializeObject(CloneDevices(_devices.Values));
+                if (json.Length > DashboardSnapshotMaxChars)
+                {
+                    WriteLog("MQTT: локальный снимок слишком велик; предыдущая сохранённая копия оставлена без изменений.");
+                    return;
+                }
+                string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, DashboardSnapshotFileName);
+                string backup = Path.Combine(ApplicationData.Current.LocalFolder.Path, DashboardSnapshotBackupFileName);
+                string temp = path + ".tmp";
+                File.WriteAllText(temp, json, new UTF8Encoding(false));
+                if (File.Exists(path))
+                {
+                    File.Copy(path, backup, true);
+                    UwpFileOperations.ReplaceFile(temp, path);
+                }
+                else File.Move(temp, path);
+                _lastSnapshotPersistAt = now;
+            }
+            catch (Exception ex) { WriteLog("MQTT: ошибка сохранения локального снимка: " + ex.Message); }
+        }
 
         public event Action<bool> ConnectionChanged;
         public event Action<string> Log;
@@ -880,16 +969,10 @@ namespace ESP32AIControl.UWP
 
         private void PublishSnapshotLocked()
         {
-            if (DevicesChanged == null) return;
-            var copy = _devices.Values.Select(d => new DeviceModel {
-                Id = d.Id, Name = d.Name, Online = d.Online,
-                Widgets = new ObservableCollection<WidgetModel>(d.Widgets.Select(w => new WidgetModel {
-                    Id=w.Id, Title=w.Title, Type=w.Type, DefinitionName=w.DefinitionName, Value=w.Value,
-                    Unit=w.Unit, Page=w.Page, Order=w.Order, LastUpdatedUnixMs=w.LastUpdatedUnixMs,
-                    ConfigJson=w.ConfigJson, CommandState=w.CommandState, CommandId=w.CommandId, ExpectedCommandValue=w.ExpectedCommandValue
-                }))
-            }).ToList();
-            DevicesChanged(copy);
+            PersistSnapshotLocked();
+            var handler = DevicesChanged;
+            if (handler == null) return;
+            handler(CloneDevices(_devices.Values));
         }
 
         private void WriteLog(string message) { if (Log != null) Log(message); }
