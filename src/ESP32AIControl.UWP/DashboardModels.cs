@@ -1564,7 +1564,14 @@ namespace ESP32AIControl.UWP
                     long previous;
                     if (!_widgetLastUpdatedAt.TryGetValue(pair.Key, out previous))
                     {
-                        if (pair.Value > 0) _widgetLastUpdatedAt[pair.Key] = pair.Value;
+                        if (pair.Value > 0)
+                        {
+                            _widgetLastUpdatedAt[pair.Key] = pair.Value;
+                            // Android ScenarioEngine receives the first real
+                            // MQTT value as an event; only explicit runtime
+                            // baseline priming suppresses it.
+                            updatedWidgetIds.Add(pair.Key);
+                        }
                         stateChanged = true;
                     }
                     else if (pair.Value > previous)
