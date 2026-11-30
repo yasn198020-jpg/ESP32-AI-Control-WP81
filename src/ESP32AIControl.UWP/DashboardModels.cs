@@ -1053,7 +1053,16 @@ namespace ESP32AIControl.UWP
                     ["value"] = command.Value ?? "",
                     ["variants"] = new JArray((command.Variants ?? new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase))
                 });
-            Windows.Storage.ApplicationData.Current.LocalSettings.Values[StorageKey] = array.ToString(Formatting.None);
+            string serialized = array.ToString(Formatting.None);
+            // One LocalSettings value is limited to roughly 8 KB. Refuse an
+            // oversized update instead of throwing during UI interaction or
+            // replacing the user's existing training set with truncated data.
+            if (serialized.Length > 6000)
+            {
+                MarfaCoreDiagnostics.Log("Trained voice commands were not saved: serialized data exceeds the safe LocalSettings limit; existing commands were preserved.");
+                return;
+            }
+            Windows.Storage.ApplicationData.Current.LocalSettings.Values[StorageKey] = serialized;
         }
 
         public void Add(TrainedVoiceCommand command)
@@ -2272,6 +2281,14 @@ namespace ESP32AIControl.UWP
                     JsonConvert.SerializeObject(_awaitingTrueUpdates),
                     JsonConvert.SerializeObject(_widgetLastUpdatedAt)
                 };
+                // Validate every independent LocalSettings value before the
+                // first write. This prevents a partial seven-key commit when
+                // any one runtime dictionary grows beyond the platform limit.
+                if (values.Any(value => value.Length > 6000))
+                {
+                    MarfaCoreDiagnostics.Log("Automation runtime state not saved: one state value exceeds the safe LocalSettings limit; previous committed state retained.");
+                    return false;
+                }
                 var settings = ApplicationData.Current.LocalSettings.Values;
                 settings[RuntimeKey] = values[0];
                 settings[RuntimeKey + "_duration_started"] = values[1];
@@ -2447,7 +2464,11 @@ namespace ESP32AIControl.UWP
                 var array = new JArray(_graphConfigs.Select(x => new JObject {
                     ["d"] = x.DeviceId, ["w"] = x.WidgetId, ["m"] = x.Mode, ["i"] = x.IntervalMs
                 }));
-                Windows.Storage.ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = array.ToString(Formatting.None);
+                string serialized = array.ToString(Formatting.None);
+                if (serialized.Length <= 6000)
+                    Windows.Storage.ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = serialized;
+                else
+                    MarfaCoreDiagnostics.Log("History graph configuration was not saved: LocalSettings size limit; previous configuration preserved.");
             }
         }
 
@@ -2461,7 +2482,11 @@ namespace ESP32AIControl.UWP
                 var array = new JArray(_graphConfigs.Select(x => new JObject {
                     ["d"] = x.DeviceId, ["w"] = x.WidgetId, ["m"] = x.Mode, ["i"] = x.IntervalMs
                 }));
-                Windows.Storage.ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = array.ToString(Formatting.None);
+                string serialized = array.ToString(Formatting.None);
+                if (serialized.Length <= 6000)
+                    Windows.Storage.ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = serialized;
+                else
+                    MarfaCoreDiagnostics.Log("History graph configuration was not saved: LocalSettings size limit; previous configuration preserved.");
             }
         }
 
