@@ -2049,3 +2049,13 @@ Android ScenarioStore.parseRaw() нормализует пустое назва�
 Исправлено: fallback ParseDefinitions изменён на «Сценарий». Commit 38ef61f503c8ee39c1789166362ce6c6be5ad0bd.
 
 Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
+
+
+## Блок 298 — нормализация неизвестных операторов при загрузке
+
+Android ScenarioStore.normalizeOperator() заменяет неизвестный оператор на ">"; это позволяет загрузить остальные сценарии и продолжить работу. WP10 ParseDefinitions() ранее бросал InvalidDataException для неизвестного condition.Operator или verifyOperator, из-за чего мог отклонить весь файл сценариев.
+
+Исправлено: неизвестные операторы условий и verify теперь нормализуются в ">", как Android. Известный ON_FOR_GT сохранён.
+
+Commit 0dcf365bd7d346cd29915eaefc181fa5e8f5ee67.
+Проверка по Android ScenarioStore.normalizeOperator() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
