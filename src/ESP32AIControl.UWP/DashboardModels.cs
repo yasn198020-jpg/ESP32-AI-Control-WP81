@@ -2127,7 +2127,7 @@ namespace ESP32AIControl.UWP
             try
             {
                 File.Copy(backupPath, tempPath, true);
-                if (File.Exists(path)) File.Replace(tempPath, path, null);
+                if (File.Exists(path)) UwpFileOperations.ReplaceFile(tempPath, path);
                 else File.Move(tempPath, path);
                 return true;
             }
@@ -2152,7 +2152,7 @@ namespace ESP32AIControl.UWP
                 if (File.Exists(path))
                 {
                     if (!_definitionsPrimaryInvalid) File.Copy(path, backupPath, true);
-                    File.Replace(tempPath, path, null);
+                    UwpFileOperations.ReplaceFile(tempPath, path);
                 }
                 else File.Move(tempPath, path);
                 _definitionsPrimaryInvalid = false;
