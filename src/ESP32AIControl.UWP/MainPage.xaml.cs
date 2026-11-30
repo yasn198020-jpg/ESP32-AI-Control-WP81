@@ -517,48 +517,57 @@ namespace ESP32AIControl.UWP
             // serialized MQTT action queue eventually reaches this scenario.
             foreach (var scenario in scenarios)
                 if (scenario.VerifyEnabled) StartScenarioVerification(scenario);
+
             await _scenarioExecutionSemaphore.WaitAsync();
             try
             {
-                int sequenceGeneration = inheritedGeneration ?? System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
+                int sequenceGeneration = inheritedGeneration ??
+                    System.Threading.Interlocked.CompareExchange(ref _commandSequenceGeneration, 0, 0);
                 foreach (var scenario in scenarios)
-            {
-                if (IsCommandSequenceCancelled(sequenceGeneration)) break;
-                if (scenario.NotificationEnabled)
                 {
-                    var first = scenario.Conditions.FirstOrDefault();
-                    var sensor = first == null ? null : _dashboardSnapshot.Devices.SelectMany(x => x.Widgets).FirstOrDefault(x => x.Id == first.WidgetId);
-                    string triggerValue = !String.IsNullOrEmpty(scenario.TriggerValue)
-                        ? scenario.TriggerValue : (sensor == null ? "" : sensor.Value);
-                    string message = (scenario.Message ?? "Условие выполнено")
-                        .Replace("{value}", triggerValue)
-                        .Replace("{threshold}", scenario.Threshold.ToString("0.################", CultureInfo.InvariantCulture))
-                        .Replace("{device}", scenario.DeviceId ?? "")
-                        .Replace("{widget}", scenario.WidgetId ?? "");
-                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                    if (IsCommandSequenceCancelled(sequenceGeneration)) break;
+                    if (scenario.NotificationEnabled)
                     {
-                        StatusText.Text = "Сценарий «" + scenario.Title + "»: " + message;
-                        try
+                        var first = scenario.Conditions.FirstOrDefault();
+                        var sensor = first == null ? null : _dashboardSnapshot.Devices
+                            .SelectMany(x => x.Widgets).FirstOrDefault(x => x.Id == first.WidgetId);
+                        string triggerValue = !String.IsNullOrEmpty(scenario.TriggerValue)
+                            ? scenario.TriggerValue : (sensor == null ? "" : sensor.Value);
+                        string message = (scenario.Message ?? "Условие выполнено")
+                            .Replace("{value}", triggerValue)
+                            .Replace("{threshold}", scenario.Threshold.ToString("0.################", CultureInfo.InvariantCulture))
+                            .Replace("{device}", scenario.DeviceId ?? "")
+                            .Replace("{widget}", scenario.WidgetId ?? "");
+                        await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                         {
-                            var toastXml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
-                            var textNodes = toastXml.GetElementsByTagName("text");
-                            textNodes.Item(0).AppendChild(toastXml.CreateTextNode(scenario.Title));
-                            textNodes.Item(1).AppendChild(toastXml.CreateTextNode(message));
-                            ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(toastXml));
-                        }
-                        catch { }
-                    });
-                }
-                if (scenario.ActionType == "MQTT_CONTROL")
-                {
+                            StatusText.Text = "Сценарий «" + scenario.Title + "»: " + message;
+                            try
+                            {
+                                var toastXml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
+                                var textNodes = toastXml.GetElementsByTagName("text");
+                                textNodes.Item(0).AppendChild(toastXml.CreateTextNode(scenario.Title));
+                                textNodes.Item(1).AppendChild(toastXml.CreateTextNode(message));
+                                ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(toastXml));
+                            }
+                            catch { }
+                        });
+                    }
+
+                    if (scenario.ActionType != "MQTT_CONTROL") continue;
                     var scenarioActions = scenario.Actions;
                     if ((scenarioActions == null || scenarioActions.Count == 0) &&
                         !String.IsNullOrWhiteSpace(scenario.ActionDeviceId) &&
                         !String.IsNullOrWhiteSpace(scenario.ActionWidgetId))
+                    {
                         scenarioActions = new List<AutomationAction> {
-                            new AutomationAction { DeviceId = scenario.ActionDeviceId, WidgetId = scenario.ActionWidgetId,
-                                Value = String.IsNullOrWhiteSpace(scenario.ActionValue) ? "1" : scenario.ActionValue }
+                            new AutomationAction {
+                                DeviceId = scenario.ActionDeviceId,
+                                WidgetId = scenario.ActionWidgetId,
+                                Value = String.IsNullOrWhiteSpace(scenario.ActionValue) ? "1" : scenario.ActionValue
+                            }
                         };
+                    }
+
                     foreach (var action in scenarioActions ?? new List<AutomationAction>())
                     {
                         if (IsCommandSequenceCancelled(sequenceGeneration)) break;
@@ -576,15 +585,14 @@ namespace ESP32AIControl.UWP
                         }
                         if (String.IsNullOrWhiteSpace(commandId))
                         {
-                            // Android ScenarioActionExecutor treats this result as
-                            // publish acceptance only and continues dispatching the
-                            // remaining actions; /status acknowledgement is tracked
-                            // independently by the MQTT command service.
+                            // Android treats the sender result as PUBLISH acceptance only;
+                            // /status acknowledgement is tracked independently.
                             _diagnostics.Add("ScenarioAction", "Публикация не принята: " +
                                 scenario.Title + " → " + action.DeviceId + "/" + action.WidgetId);
                             continue;
                         }
-                        if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId)) break;}
+                        if (_isSuspended || IsWidgetCommandCancelled(action.DeviceId, action.WidgetId, commandId))
+                            break;
                     }
                 }
             }
