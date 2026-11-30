@@ -2069,8 +2069,8 @@ namespace ESP32AIControl.UWP
                 }
                 if (!String.Equals(item.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase))
                     item.ActionType = "NOTIFICATION";
-                else if (item.Actions.Count == 0)
-                    throw new InvalidDataException("MQTT scenario has no actions: " + item.Id);
+                // Android keeps an empty MQTT action list loadable; execution
+                // records NO ACTIONS while the scenario notification still runs.
             }
             return loaded;
         }
