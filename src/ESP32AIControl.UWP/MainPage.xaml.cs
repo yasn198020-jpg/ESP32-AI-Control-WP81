@@ -540,7 +540,8 @@ namespace ESP32AIControl.UWP
                     foreach (var action in scenario.Actions)
                     {
                         if (IsCommandSequenceCancelled(sequenceGeneration)) break;
-                        string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, action.Value);
+                        string actionValue = String.IsNullOrWhiteSpace(action.Value) ? "1" : action.Value;
+                        string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, actionValue);
                         if (String.IsNullOrWhiteSpace(commandId))
                         {
                             // Android ScenarioActionExecutor treats this result as
