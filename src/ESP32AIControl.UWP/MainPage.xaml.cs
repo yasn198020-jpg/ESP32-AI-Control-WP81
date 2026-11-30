@@ -119,7 +119,7 @@ namespace ESP32AIControl.UWP
                     await InitializePageAsync();
                     App.SetStartupStage("Первичная отрисовка интерфейса");
                     await System.Threading.Tasks.Task.Yield();
-                    ApplyTextScaleToTree(this);
+                    ApplyTextScaleToTree(DashboardHost);
                     if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                     {
                         App.SetStartupStage("Автозапуск голосового помощника Марфа");
@@ -1028,7 +1028,7 @@ namespace ESP32AIControl.UWP
                     Margin = new Thickness(0, 5, 0, 5)
                 });
             }
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -1190,7 +1190,7 @@ namespace ESP32AIControl.UWP
             var back = new Button { Content = "Назад к Марфе", MinHeight = 44, Margin = new Thickness(0, 12, 0, 0) };
             back.Click += (sender, args) => ShowMarfa();
             root.Children.Add(back);
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -2848,7 +2848,7 @@ namespace ESP32AIControl.UWP
             // Preserve every editor control; only the generated command cards are refreshed.
             root.Tag = root.Children.Count;
             RenderTrainedCommands(root);
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -3181,7 +3181,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = "Срок хранения" }); root.Children.Add(retentionPicker);
             root.Children.Add(new TextBlock { Text = "Запись выполняется независимо от частоты MQTT; по умолчанию каждые 10 секунд.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) });
             root.Children.Add(refresh); root.Children.Add(export); root.Children.Add(info); root.Children.Add(chartScroll); root.Children.Add(clear);
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
             var ignored = loadGraph();
         }
@@ -3287,7 +3287,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(info);
             root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 18, Margin = new Thickness(0, 18, 0, 4), FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(listPanel);
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
             RefreshPendingCommandList(listPanel);
         }
@@ -3747,7 +3747,7 @@ namespace ESP32AIControl.UWP
                     body.Children.Add(new TextBlock { Text = "Проверка результата: " + scenario.VerifyWidgetId +
                         " = " + scenario.VerifyValue.ToString(CultureInfo.InvariantCulture) +
                         " · тайм-аут " + scenario.VerifyTimeoutSec + " с", TextWrapping = TextWrapping.Wrap });
-                var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
+                var buttons = new StackPanel { Orientation = Orientation.Vertical };
                 var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", Tag = scenario.Id };
                 toggle.Click += (s, e) =>
                 {
@@ -3795,7 +3795,7 @@ namespace ESP32AIControl.UWP
                 buttons.Children.Add(toggle); buttons.Children.Add(edit); buttons.Children.Add(copy); buttons.Children.Add(remove);
                 body.Children.Add(buttons); root.Children.Add(card);
             }
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -4114,7 +4114,7 @@ namespace ESP32AIControl.UWP
             var cancel = new Button { Content = "Назад", Margin = new Thickness(0, 6, 0, 0) };
             cancel.Click += (s, e) => ShowScenarios();
             root.Children.Add(save); root.Children.Add(cancel);
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -4323,7 +4323,7 @@ namespace ESP32AIControl.UWP
                     Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
                 });
             }
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -4398,7 +4398,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(command); root.Children.Add(check); root.Children.Add(preview);
             root.Children.Add(new TextBlock { Text = "Исходный scenario=>", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             root.Children.Add(new TextBlock { Text = item.Source, TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -4436,7 +4436,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(voice);
 
             root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
-            var presets = new WrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 2, ItemWidth = 150, ItemHeight = 44, HorizontalAlignment = HorizontalAlignment.Left };
+            var presets = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch };
             var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
             var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
             Action<string, string, double, double> addPreset = (id, label, rateValue, pitchValue) =>
@@ -4463,7 +4463,7 @@ namespace ESP32AIControl.UWP
             pitch.ValueChanged += (s, args) => { _marfaSpeechPitch = args.NewValue; _marfaVoicePreset = "custom"; pitchLabel.Text = "Высота голоса: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(pitchLabel); root.Children.Add(pitch);
 
-            var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 170, ItemHeight = 48, Margin = new Thickness(0, 12, 0, 0) };
+            var buttons = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 12, 0, 0) };
             var save = new Button { Content = "Сохранить настройки" };
             save.Click += (s, args) =>
             {
@@ -4543,7 +4543,7 @@ namespace ESP32AIControl.UWP
             var languageTest = new Button { Content = "Тесты языка, уточнений и обученных команд", MinHeight = 44, Margin = new Thickness(0, 6, 0, 0) };
             languageTest.Click += (s, args) => diagnosticOutput.Text = MarfaCoreSelfTests.Run();
             root.Children.Add(languageTest);
-            DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
@@ -4561,7 +4561,7 @@ namespace ESP32AIControl.UWP
             SetSection("Журнал", "Журнал событий", "Диагностика приложения, MQTT и UDP. Хранится до 500 последних записей.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48, Margin = new Thickness(0, 8, 0, 8) };
+            var actions = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 8) };
             var refresh = new Button { Content = "Обновить", MinHeight = 40 };
             refresh.Click += (sender, args) => RenderJournalEntries();
             var clear = new Button { Content = "Очистить журнал", MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
@@ -4617,7 +4617,7 @@ namespace ESP32AIControl.UWP
             var passwordLabel = new TextBlock { Text = "Пароль", Margin = new Thickness(0, 8, 0, 2) };
             var password = new PasswordBox { PlaceholderText = "Пароль", Password = ReadMqttSetting("password", "") };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = ReadMqttSetting("tls", "false") == "true" };
-            var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
+            var buttons = new StackPanel { Orientation = Orientation.Vertical };
             var connect = new Button { Content = "Подключить", MinWidth = 120 };
             var disconnect = new Button { Content = "Отключить", MinWidth = 110 };
             var hello = new Button { Content = "Отправить HELLO", MinWidth = 130 };
@@ -4663,7 +4663,7 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(username); panel.Children.Add(passwordLabel); panel.Children.Add(password); panel.Children.Add(tls);
             panel.Children.Add(buttons);
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(this);
+            ApplyTextScaleToTree(DashboardHost);
         }
 
         private string ReadMqttSetting(string key, string fallback)
@@ -4711,7 +4711,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48, Margin = new Thickness(0, 8, 0, 6) };
+            var actions = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 6) };
             var start = new Button { Content = "Запустить поиск", MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
             start.Click += async (sender, args) =>
             {
@@ -4865,7 +4865,7 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
-                ApplyTextScaleToTree(this);
+                ApplyTextScaleToTree(DashboardHost);
             };
             panel.Children.Add(new TextBlock { Text = "Мелкий", FontSize = 13 });
             panel.Children.Add(slider);
@@ -4885,43 +4885,79 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 12, 0, 0)
             });
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(this);
+            ApplyTextScaleToTree(DashboardHost);
             StatusText.Text = "Размер текста: " + Math.Round(_textScale * 100) + "%.";
         }
 
         private void ApplyTextScaleToTree(DependencyObject root)
         {
             if (root == null) return;
-            var element = root as FrameworkElement;
-            if (element != null)
-            {
-                double currentSize = 0;
-                var control = element as Control;
-                var textBlock = element as TextBlock;
-                if (control != null) currentSize = control.FontSize;
-                else if (textBlock != null) currentSize = textBlock.FontSize;
 
-                if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
+            // Use an iterative, bounded walk instead of recursive visual-tree
+            // traversal. Dynamic UWP templates can be deep and may change while
+            // controls are being measured; recursion here could terminate the app.
+            var pending = new Stack<DependencyObject>();
+            var visited = new HashSet<DependencyObject>();
+            pending.Push(root);
+            int visitedCount = 0;
+
+            while (pending.Count > 0 && visitedCount < 5000)
+            {
+                var current = pending.Pop();
+                if (current == null || !visited.Add(current)) continue;
+                visitedCount++;
+
+                var element = current as FrameworkElement;
+                if (element != null)
                 {
-                    FontSizeBaseline baseline;
-                    if (!_textSizeBaselines.TryGetValue(element, out baseline))
+                    try
                     {
-                        baseline = new FontSizeBaseline(currentSize);
-                        _textSizeBaselines.Add(element, baseline);
+                        double currentSize = 0;
+                        var control = element as Control;
+                        var textBlock = element as TextBlock;
+                        if (control != null) currentSize = control.FontSize;
+                        else if (textBlock != null) currentSize = textBlock.FontSize;
+
+                        if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
+                        {
+                            FontSizeBaseline baseline;
+                            if (!_textSizeBaselines.TryGetValue(element, out baseline))
+                            {
+                                baseline = new FontSizeBaseline(currentSize);
+                                _textSizeBaselines.Add(element, baseline);
+                            }
+
+                            double scaled = baseline.Value * _textScale;
+                            if (Math.Abs(currentSize - scaled) > 0.01)
+                            {
+                                if (control != null) control.FontSize = scaled;
+                                else if (textBlock != null) textBlock.FontSize = scaled;
+                            }
+                        }
                     }
-                    double scaled = baseline.Value * _textScale;
-                    if (Math.Abs(currentSize - scaled) > 0.01)
+                    catch
                     {
-                        if (control != null) control.FontSize = scaled;
-                        else if (textBlock != null) textBlock.FontSize = scaled;
+                        // A templated control may become unavailable while the
+                        // page is rebuilding. Skip that element, not the page.
                     }
                 }
-            }
 
-            int count = VisualTreeHelper.GetChildrenCount(root);
-            for (int i = 0; i < count; i++)
-                ApplyTextScaleToTree(VisualTreeHelper.GetChild(root, i));
+                int childCount = 0;
+                try { childCount = VisualTreeHelper.GetChildrenCount(current); }
+                catch { continue; }
+
+                for (int i = childCount - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        var child = VisualTreeHelper.GetChild(current, i);
+                        if (child != null) pending.Push(child);
+                    }
+                    catch { }
+                }
+            }
         }
+
         private void ToggleLastUpdated_Click(object sender, RoutedEventArgs e)
         {
             _dashboardRenderer.ShowLastUpdated = !_dashboardRenderer.ShowLastUpdated;
