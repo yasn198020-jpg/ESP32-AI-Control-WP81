@@ -33,6 +33,27 @@
                 <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
                 <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
                 <Setter Property="MinHeight" Value="40"/>
+                <Setter Property="Padding" Value="8,4"/>
+            </Style>
+            <Style TargetType="PasswordBox">
+                <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
+                <Setter Property="MinHeight" Value="40"/>
+                <Setter Property="Padding" Value="10,7"/>
+            </Style>
+            <Style TargetType="DatePicker">
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+                <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+                <Setter Property="MinHeight" Value="40"/>
+            </Style>
+            <Style TargetType="TimePicker">
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+                <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+                <Setter Property="MinHeight" Value="40"/>
+            </Style>
+            <Style TargetType="Slider">
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
             </Style>
 
             <Style TargetType="TextBlock">
