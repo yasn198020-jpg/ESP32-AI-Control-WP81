@@ -1970,3 +1970,13 @@ Commit 4d0e0b60f07aadad0c2fa18c64934b43676e1055.
 
 Commit 3e4edfe7e7299b1554ca1cb3d8e2931463655fa8.
 Проверка по двум местам присвоения LastUpdatedUnixMs в WP10 MqttDeviceService. Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 274 — регистр MQTT widgetId в сценарных переменных
+
+Android ScenarioEngine использует обычные Kotlin Map/Set и сравнение widgetId через точное равенство; MQTT topic segments чувствительны к регистру. WP10 ScenarioAutomationStore ранее создавал values/rawValues/widgetTimestamps/updatedWidgetIds и группировал дубликаты с OrdinalIgnoreCase. Поэтому, например, WidgetA и widgeta могли сливаться или ошибочно считаться дубликатами.
+
+Исправлено: в PrimeScenarioFromDevices и Evaluate сравнение ключей widgetId стало StringComparer.Ordinal; widgetCounts и updatedWidgetIds также case-sensitive. Для onlineDeviceIds применён тот же точный контракт ID.
+
+Commit d1dbb4012dd4da2ddb6266afa5267771ff3d5883.
+Проверка по Android ScenarioEngine.key()/conditionMatches() и WP10 ScenarioAutomationStore. Компиляция и MQTT-тесты не выполнялись.
