@@ -10,7 +10,9 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="2,6"/>
+            <Setter Property="Padding" Value="2,4"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinHeight" Value="0"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -19,7 +21,9 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Padding" Value="16,11"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
     </Page.Resources>
@@ -87,9 +91,9 @@
 
             <Grid Grid.Column="1" x:Name="ContentHost" Margin="10,8">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="ContentStack">
+                    <StackPanel x:Name="ContentStack" Spacing="4">
                         <TextBlock x:Name="SectionHeading" Text="ESP32-AI-Control"
-                                   FontSize="24" FontWeight="SemiBold"
+                                   FontSize="22" FontWeight="SemiBold"
                                    Foreground="{StaticResource PrimaryTextBrush}"/>
                         <TextBlock x:Name="SectionDescription"
                                    Text="Основное приложение ESP32-AI-Control"
