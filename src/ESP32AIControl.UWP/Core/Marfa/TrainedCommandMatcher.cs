@@ -45,10 +45,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
             if (containedScores.Count > 0)
             {
                 int bestSpecificity = containedScores.Max(x => x.Specificity);
-                var bestGroups = new HashSet<string>(containedScores
+                var containedGroups = new HashSet<string>(containedScores
                     .Where(x => x.Specificity == bestSpecificity).Select(x => x.Key));
-                if (bestGroups.Count != 1) return new List<TrainedVoiceCommand>();
-                return commands.Where(c => bestGroups.Contains(Normalize(c.Phrase))).ToList();
+                if (containedGroups.Count != 1) return new List<TrainedVoiceCommand>();
+                return commands.Where(c => containedGroups.Contains(Normalize(c.Phrase))).ToList();
             }
 
             // Short speech can match all meaningful words of a longer variant.
