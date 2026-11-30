@@ -2007,7 +2007,7 @@ namespace ESP32AIControl.UWP
                 if (item.Actions.Any(x => x == null || String.IsNullOrWhiteSpace(x.DeviceId) ||
                     String.IsNullOrWhiteSpace(x.WidgetId) || x.Value == null))
                     throw new InvalidDataException("Automation scenario has invalid actions: " + item.Id);
-                if (String.IsNullOrWhiteSpace(item.DeviceId)) item.DeviceId = item.Conditions[0].DeviceId ?? "";
+                if (String.IsNullOrWhiteSpace(item.DeviceId)) item.DeviceId = "";
                 if (String.IsNullOrWhiteSpace(item.WidgetId)) item.WidgetId = item.Conditions[0].WidgetId;
                 if (String.IsNullOrWhiteSpace(item.Operator)) item.Operator = item.Conditions[0].Operator;
                 if (item.Threshold == 0.0) item.Threshold = item.Conditions[0].Threshold;
