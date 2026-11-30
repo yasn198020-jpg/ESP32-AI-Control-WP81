@@ -119,7 +119,7 @@ namespace ESP32AIControl.UWP
                     await InitializePageAsync();
                     App.SetStartupStage("Первичная отрисовка интерфейса");
                     await System.Threading.Tasks.Task.Yield();
-                    ApplyTextScaleToTree(DashboardHost);
+                    ApplyTextScaleToTree(this);
                     if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                     {
                         App.SetStartupStage("Автозапуск голосового помощника Марфа");
@@ -4402,7 +4402,39 @@ namespace ESP32AIControl.UWP
             ApplyTextScaleToTree(root);
         }
 
+        private void ShowSectionFailure(string section, Exception exception)
+        {
+            string details = exception == null ? "Неизвестная ошибка." : exception.GetType().Name + ": " + exception.Message;
+            try
+            {
+                DashboardHost.Children.Clear();
+                DashboardHost.Visibility = Visibility.Visible;
+                var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "Не удалось открыть раздел «" + section + "». Данные приложения не изменены.",
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 16,
+                    Margin = new Thickness(0, 0, 0, 8)
+                });
+                panel.Children.Add(new TextBlock { Text = details, TextWrapping = TextWrapping.Wrap });
+                DashboardHost.Children.Add(panel);
+                StatusText.Text = "Ошибка открытия раздела: " + details;
+            }
+            catch
+            {
+                try { StatusText.Text = "Ошибка открытия раздела «" + section + "»: " + details; }
+                catch { }
+            }
+        }
+
         private void Voice_Click(object sender, RoutedEventArgs e)
+        {
+            try { ShowVoiceSettings(); }
+            catch (Exception ex) { ShowSectionFailure("Голос", ex); }
+        }
+
+        private void ShowVoiceSettings()
         {
             SetSection("Голос", "Настройки голоса", "Голос Марфы: темп, высота, установленный голос и тест произношения.");
             DashboardHost.Visibility = Visibility.Visible;
@@ -4554,7 +4586,11 @@ namespace ESP32AIControl.UWP
             ApplicationData.Current.LocalSettings.Values["marfa_voice_id"] = _marfaVoiceId ?? "";
             ApplicationData.Current.LocalSettings.Values["marfa_voice_preset"] = _marfaVoicePreset ?? "custom";
         }
-        private void Journal_Click(object sender, RoutedEventArgs e) { ShowJournal(); }
+        private void Journal_Click(object sender, RoutedEventArgs e)
+        {
+            try { ShowJournal(); }
+            catch (Exception ex) { ShowSectionFailure("Журнал", ex); }
+        }
 
         private void ShowJournal()
         {
@@ -4604,6 +4640,12 @@ namespace ESP32AIControl.UWP
             StatusText.Text = "Записей в журнале: " + entries.Count;
         }
         private void MqttSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try { ShowMqttSettings(); }
+            catch (Exception ex) { ShowSectionFailure("MQTT", ex); }
+        }
+
+        private void ShowMqttSettings()
         {
             SetSection("MQTT", "Подключение MQTT", "Настройки брокера и состояние связи с ESP32.");
             DashboardHost.Visibility = Visibility.Visible;
@@ -4703,7 +4745,11 @@ namespace ESP32AIControl.UWP
             }
             catch (Exception ex) { StatusText.Text = "Не удалось восстановить MQTT: " + ex.Message; }
         }
-        private void UdpSettings_Click(object sender, RoutedEventArgs e) { ShowUdpSettings(); }
+        private void UdpSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try { ShowUdpSettings(); }
+            catch (Exception ex) { ShowSectionFailure("UDP", ex); }
+        }
 
         private void ShowUdpSettings()
         {
@@ -4865,7 +4911,7 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
-                ApplyTextScaleToTree(DashboardHost);
+                ApplyTextScaleToTree(this);
             };
             panel.Children.Add(new TextBlock { Text = "Мелкий", FontSize = 13 });
             panel.Children.Add(slider);
@@ -4885,7 +4931,7 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 12, 0, 0)
             });
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(DashboardHost);
+            ApplyTextScaleToTree(this);
             StatusText.Text = "Размер текста: " + Math.Round(_textScale * 100) + "%.";
         }
 
