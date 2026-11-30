@@ -1450,7 +1450,8 @@ namespace ESP32AIControl.UWP
                 for (int i = 0; i < scenario.Conditions.Count; i++)
                 {
                     double current;
-                    if (values.TryGetValue(scenario.Conditions[i].WidgetId, out current))
+                    if (!String.Equals(scenario.Conditions[i].Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase) &&
+                        values.TryGetValue(scenario.Conditions[i].WidgetId, out current))
                         conditionStates[i] = Compare(current, scenario.Conditions[i]);
                 }
                 _conditionValues[scenarioId] = conditionStates;
@@ -1656,6 +1657,7 @@ namespace ESP32AIControl.UWP
                     for (int i = 0; i < conditions.Count; i++)
                     {
                         var condition = conditions[i];
+                        if (String.Equals(condition.Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase)) continue;
                         if (!updatedWidgetIds.Contains(condition.WidgetId)) continue;
                         double currentValue;
                         if (!values.TryGetValue(condition.WidgetId, out currentValue)) continue;
@@ -1763,7 +1765,8 @@ namespace ESP32AIControl.UWP
                 for (int i = 0; i < scenario.Conditions.Count; i++)
                 {
                     double value;
-                    if (values.TryGetValue(scenario.Conditions[i].WidgetId, out value))
+                    if (!String.Equals(scenario.Conditions[i].Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase) &&
+                        values.TryGetValue(scenario.Conditions[i].WidgetId, out value))
                         conditionStates[i] = Compare(value, scenario.Conditions[i]);
                 }
                 _conditionValues[scenario.Id] = conditionStates;
@@ -1773,6 +1776,11 @@ namespace ESP32AIControl.UWP
         private static bool? EvaluateConditions(IList<AutomationCondition> conditions, IDictionary<string, double> values)
         {
             if (conditions == null || conditions.Count == 0) return false;
+            // Android conditionMatches() returns UNKNOWN for ON_FOR_GT; it is
+            // supported only as a single-condition duration rule.
+            if (conditions.Any(condition =>
+                String.Equals(condition.Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase)))
+                return null;
             double first;
             if (!values.TryGetValue(conditions[0].WidgetId, out first)) return null;
             bool result = Compare(first, conditions[0]);
