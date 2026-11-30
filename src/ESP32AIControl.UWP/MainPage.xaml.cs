@@ -3705,13 +3705,56 @@ namespace ESP32AIControl.UWP
             var actionValue = new TextBox { Header = "Значение действия", Text = "1" };
             var actionsPanel = new StackPanel();
             var actions = new List<AutomationAction>();
-            Action renderActions = () =>
+            Action renderActions = null;
+            renderActions = () =>
             {
                 actionsPanel.Children.Clear();
-                foreach (var a in actions)
+                foreach (var action in actions.ToList())
                 {
-                    var found = controls.FirstOrDefault(x => x.Device.Id == a.DeviceId && x.Widget.Id == a.WidgetId);
-                    actionsPanel.Children.Add(new TextBlock { Text = (found == null ? a.DeviceId + "/" + a.WidgetId : found.Widget.Title) + " → " + a.Value });
+                    int actionIndex = actions.IndexOf(action);
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
+                    var targetPicker = new ComboBox { Width = 205 };
+                    foreach (var item in controls)
+                        targetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Device.Id + "|" + item.Widget.Id });
+                    int targetIndex = controls.FindIndex(x => x.Device.Id == action.DeviceId && x.Widget.Id == action.WidgetId);
+                    if (targetIndex >= 0) targetPicker.SelectedIndex = targetIndex;
+                    targetPicker.SelectionChanged += (sender, args) =>
+                    {
+                        var selectedTarget = targetPicker.SelectedItem as ComboBoxItem;
+                        if (selectedTarget == null) return;
+                        var ids = Convert.ToString(selectedTarget.Tag).Split('|');
+                        if (ids.Length == 2) { action.DeviceId = ids[0]; action.WidgetId = ids[1]; }
+                    };
+                    var valueEditor = new TextBox { Width = 70, Text = action.Value ?? "1" };
+                    valueEditor.TextChanged += (sender, args) => action.Value = valueEditor.Text;
+                    row.Children.Add(targetPicker);
+                    row.Children.Add(valueEditor);
+                    var up = new Button { Content = "↑", IsEnabled = actionIndex > 0, Margin = new Thickness(2, 0, 0, 0) };
+                    up.Click += (sender, args) =>
+                    {
+                        if (actionIndex <= 0 || actionIndex >= actions.Count) return;
+                        var temp = actions[actionIndex - 1]; actions[actionIndex - 1] = actions[actionIndex]; actions[actionIndex] = temp;
+                        renderActions();
+                    };
+                    var copyAction = new Button { Content = "Копия", Margin = new Thickness(2, 0, 0, 0) };
+                    copyAction.Click += (sender, args) =>
+                    {
+                        actions.Insert(actionIndex + 1, new AutomationAction {
+                            DeviceId = action.DeviceId, WidgetId = action.WidgetId, Value = action.Value
+                        });
+                        renderActions();
+                    };
+                    var down = new Button { Content = "↓", IsEnabled = actionIndex < actions.Count - 1, Margin = new Thickness(2, 0, 0, 0) };
+                    down.Click += (sender, args) =>
+                    {
+                        if (actionIndex < 0 || actionIndex >= actions.Count - 1) return;
+                        var temp = actions[actionIndex + 1]; actions[actionIndex + 1] = actions[actionIndex]; actions[actionIndex] = temp;
+                        renderActions();
+                    };
+                    var removeAction = new Button { Content = "×", Margin = new Thickness(2, 0, 0, 0) };
+                    removeAction.Click += (sender, args) => { actions.Remove(action); renderActions(); };
+                    row.Children.Add(up); row.Children.Add(copyAction); row.Children.Add(down); row.Children.Add(removeAction);
+                    actionsPanel.Children.Add(row);
                 }
             };
             var addAction = new Button { Content = "Добавить действие" };
