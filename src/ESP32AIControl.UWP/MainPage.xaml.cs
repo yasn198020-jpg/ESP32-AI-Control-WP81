@@ -2959,7 +2959,7 @@ namespace ESP32AIControl.UWP
                 {
                     double y = top + (bottom - top) * i / 4.0;
                     chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = 1 });
-                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = 10, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
+                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
                     Canvas.SetLeft(label, 2); Canvas.SetTop(label, y - 8); chart.Children.Add(label);
                 }
                 var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 117, 190, 255));
@@ -2981,8 +2981,8 @@ namespace ESP32AIControl.UWP
                 }
                 var firstTime = DateTimeOffset.FromUnixTimeMilliseconds(points[0].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
                 var lastTime = DateTimeOffset.FromUnixTimeMilliseconds(points[points.Count - 1].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var startLabel = new TextBlock { Text = firstTime, FontSize = 10, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
-                var endLabel = new TextBlock { Text = lastTime, FontSize = 10, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
+                var startLabel = new TextBlock { Text = firstTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
+                var endLabel = new TextBlock { Text = lastTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
                 Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5);
                 Canvas.SetLeft(endLabel, Math.Max(left, right - 90)); Canvas.SetTop(endLabel, bottom + 5);
                 chart.Children.Add(startLabel); chart.Children.Add(endLabel);
@@ -4139,7 +4139,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(title);
             root.Children.Add(source);
             root.Children.Add(ids);
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
             actions.Children.Add(validate);
             actions.Children.Add(save);
             root.Children.Add(actions);
