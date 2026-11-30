@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using System.Text;
 using System.Globalization;
@@ -23,6 +24,17 @@ namespace ESP32AIControl.UWP
     public sealed partial class MainPage : Page
     {
         private bool _menuOpen;
+        // Marfa runtime state shared by recognition, confirmation and settings flows.
+        private TextBlock _marfaOutput;
+        private bool _marfaAwaitingVoiceConfirmation;
+        private bool? _marfaVoiceConfirmation;
+        private ContentDialog _marfaActiveDialog;
+        private bool _marfaWasListeningBeforeSuspend;
+        private double _marfaSpeechRate = 1.0;
+        private double _marfaSpeechPitch = 1.0;
+        private string _marfaVoiceId = "";
+        private string _marfaVoicePreset = "custom";
+        private string _editingMarfaScenarioId;
         private readonly DashboardSnapshot _dashboardSnapshot = new DashboardSnapshot();
         private DashboardRenderer _dashboardRenderer;
         private UpdateManifest _pendingUpdateManifest;
@@ -960,14 +972,14 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "В сценарии не найдено ни одного правила с действиями.";
                     return;
                 }
-                bool saved = _marfaScenarioStore.Save(new StoredDeviceScenario {
+                bool scenarioSaved = _marfaScenarioStore.Save(new StoredDeviceScenario {
                     Id = String.IsNullOrWhiteSpace(editingScenarioId) ? Guid.NewGuid().ToString("N") : editingScenarioId,
                     Title = title.Text.Trim(),
                     Source = source.Text,
                     SensorIds = model.Identifiers.ToList(),
                     Enabled = editingScenarioEnabled
                 });
-                if (!saved) { StatusText.Text = "Не удалось сохранить сценарий на диск. Старые данные сохранены."; return; }
+                if (!scenarioSaved) { StatusText.Text = "Не удалось сохранить сценарий на диск. Старые данные сохранены."; return; }
                 MarfaCoreDiagnostics.Log("MARFA DSL scenario saved: " + title.Text.Trim() + ", rules=" + model.Rules.Count);
                 editingScenarioId = null;
                 editingScenarioEnabled = true;
@@ -1565,6 +1577,12 @@ namespace ESP32AIControl.UWP
             if (playback != null) playback.TrySetResult(completed);
         }
 
+        private static string EscapeXmlText(string value)
+        {
+            return (value ?? "").Replace("&", "&amp;").Replace("<", "&lt;")
+                .Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&apos;");
+        }
+
         private async Task SpeakMarfaAsync(string text)
         {
             if (_isSuspended) return;
@@ -1627,10 +1645,10 @@ namespace ESP32AIControl.UWP
                 // before TTS. Apply the same speech-only transformation on UWP;
                 // keep the original text untouched in the UI and command store.
                 string speechText = EmojiSemanticText.ForSpeech(text ?? "");
-                string escaped = System.Security.SecurityElement.Escape(speechText);
+                string escaped = EscapeXmlText(speechText);
                 string language = voice == null ? "ru-RU" : voice.Language;
                 string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" +
-                    System.Security.SecurityElement.Escape(language) + "'><prosody rate='" + rate +
+                    EscapeXmlText(language) + "'><prosody rate='" + rate +
                     "' pitch='" + pitch + "'>" + escaped + "</prosody></speak>";
                 _marfaSpeaking = true;
                 Windows.Media.SpeechSynthesis.SpeechSynthesisStream stream;
@@ -1893,7 +1911,7 @@ namespace ESP32AIControl.UWP
                     ". Подтверждение сохранено; повторите попытку после освобождения памяти.";
                 MarfaCoreDiagnostics.Log("MARFA smart-rule commit incomplete; pending confirmation retained saved=" +
                     saved + " failed=" + failed);
-                return false;
+                return Task.FromResult(false);
             }
 
             output.Text += " Марфа будет отслеживать условия по данным ESP32.";
@@ -3979,7 +3997,6 @@ namespace ESP32AIControl.UWP
                 Header = "Блок scenario=>",
                 AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                 MinHeight = 150, MaxHeight = 260,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             var ids = new TextBox {
                 Header = "ID датчиков и виджетов (по одному на строку)",
@@ -4068,12 +4085,12 @@ namespace ESP32AIControl.UWP
                         "». Откройте его для изменения, чтобы не создавать дубликат.";
                     return;
                 }
-                bool saved = _marfaScenarioStore.Save(new StoredDeviceScenario {
+                bool marfaScenarioSaved = _marfaScenarioStore.Save(new StoredDeviceScenario {
                     Id = editingScenario == null ? Guid.NewGuid().ToString("N") : editingScenario.Id,
                     Title = title.Text.Trim(), Source = source.Text.Trim(),
                     SensorIds = sensorIds, Enabled = editingScenario == null || editingScenario.Enabled
                 });
-                if (!saved)
+                if (!marfaScenarioSaved)
                 {
                     message.Text = "Не удалось сохранить сценарий на диск. Старые данные сохранены.";
                     return;
