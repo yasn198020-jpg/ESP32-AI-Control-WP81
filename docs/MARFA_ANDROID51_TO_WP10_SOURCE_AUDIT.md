@@ -1858,3 +1858,13 @@ Android AppRuntime передаёт результат ScenarioEngine.onVerifica
 
 Commit cec210f6e058e0ff76adf0420f978c6f3449f9ad.
 Проверка по Android AppRuntime.onVerificationResult и WP10 CompleteScenarioVerification(). Компиляция и тесты не запускались.
+
+
+## Блок 263 — типы виджетов в условиях и проверке результата
+
+Android ScenariosScreen строит conditionWidgets из VALUE, STATUS, TOGGLE и BUTTON; именно этот список используется для условий и выбора verify-виджета. Отдельный список sensors (VALUE/STATUS) предназначен для другого назначения. WP10 ShowScenarioEditor использовал только VALUE/STATUS в sensorPicker и verifyTarget, поэтому пользователь не мог создать условие или проверку по состоянию переключателя/кнопки.
+
+Исправлено: WP10 теперь строит conditionWidgets из четырёх Android-типов, убирает дубликаты по глобальному widgetId и сортирует как Android (страница, порядок, заголовок, устройство). Этот список используется в редакторе условий и в выборе verify-виджета. Список управляющих элементов оставлен отдельно.
+
+Commit a564a5b0c9cc4b87cc5256c2bf1fe58fdbb86288.
+Проверка по Android ScenariosScreen conditionWidgets и WP10 ShowScenarioEditor. Компиляция и UI-тесты не выполнялись.
