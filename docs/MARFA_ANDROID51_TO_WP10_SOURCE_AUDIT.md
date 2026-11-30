@@ -2154,3 +2154,13 @@ Android parseRaw() clamps any stored integer timeout to 1–300; explicit zero b
 
 Commit af9fd749d9b9b3326bd00dfd7f4ad475a0bbfe67.
 Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
+
+
+## Блок 308 — legacy action fallback только для MQTT_CONTROL
+
+Android ScenarioStore.parseRaw() создаёт legacy single action из actionDeviceId/actionWidgetId/actionValue только если actionType == MQTT_CONTROL. WP10 ранее создавал её для любого actionType, включая NOTIFICATION, что оставляло лишнее действие в модели и карточке.
+
+Исправлено: миграция legacy action ограничена MQTT_CONTROL, сравнение actionType без учёта регистра как в WP10 parser.
+
+Commit 15f7c617958959823c9d87884056dad6b9919e49.
+Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
