@@ -221,7 +221,7 @@ namespace ESP32AIControl.UWP
                 {
                     var age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
                     string ageText = age < 60 ? age + " сек назад" : age < 3600 ? (age/60) + " мин назад" : age < 86400 ? (age/3600) + " ч назад" : (age/86400) + " дн назад";
-                    body.Children.Add(Text("обновлено " + ageText, 11, Muted, false));
+                    body.Children.Add(Text("обновлено " + ageText, 12, Muted, false));
                 }
                 if (!entry.Device.Online) body.Children.Add(Text("Офлайн", 13, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true));
                 if (!String.IsNullOrWhiteSpace(widget.CommandState))
@@ -291,9 +291,9 @@ namespace ESP32AIControl.UWP
                 {
                     var names = namesRaw as JArray;
                     if (names != null && names.Count > 0)
-                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 12, Muted, true));
+                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 13, Muted, true));
                 }
-                panel.Children.Add(Text("Точек: " + series.Max(v => v.Count), 12, Muted, false));
+                panel.Children.Add(Text("Точек: " + series.Max(v => v.Count), 13, Muted, false));
             }
             catch { panel.Children.Add(Text("Данные графика пока недоступны", 13, Muted, true)); }
             return panel;
