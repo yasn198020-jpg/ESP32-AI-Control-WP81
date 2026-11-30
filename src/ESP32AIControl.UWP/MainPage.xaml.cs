@@ -53,6 +53,7 @@ namespace ESP32AIControl.UWP
         private readonly UdpDiscoveryService _udpDiscovery = new UdpDiscoveryService();
         private readonly AppDiagnosticsStore _diagnostics = new AppDiagnosticsStore();
         private readonly DispatcherTimer _udpPruneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        private readonly DispatcherTimer _dashboardRenderTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         private string _udpDiagnostic = "UDP-приёмник ещё не запускался.";
         private readonly HistoryStore _historyStore = new HistoryStore();
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
@@ -173,6 +174,15 @@ namespace ESP32AIControl.UWP
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)));
+            _dashboardRenderTimer.Tick += (sender, args) =>
+            {
+                _dashboardRenderTimer.Stop();
+                if (PageTitle.Text == "Главная" && _dashboardRenderer != null)
+                {
+                    _dashboardRenderer.Render();
+                    ApplyTextScaleToTree(DashboardHost);
+                }
+            };
             object showUpdated;
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("show_last_updated", out showUpdated))
                 _dashboardRenderer.ShowLastUpdated = Convert.ToBoolean(showUpdated);
@@ -491,8 +501,14 @@ namespace ESP32AIControl.UWP
                 var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
                 if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
             }
-            if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
-            ApplyTextScaleToTree(DashboardHost);
+            if (PageTitle.Text == "Главная")
+            {
+                // MQTT may deliver a burst of widget updates. Keep processing every
+                // snapshot for history and scenarios, but coalesce expensive visual
+                // tree reconstruction into one render after the burst settles.
+                _dashboardRenderTimer.Stop();
+                _dashboardRenderTimer.Start();
+            }
         }
 
         private void StartScenarioVerification(AutomationScenario scenario)
