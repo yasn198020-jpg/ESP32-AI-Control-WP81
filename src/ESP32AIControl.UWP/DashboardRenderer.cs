@@ -126,7 +126,7 @@ namespace ESP32AIControl.UWP
                     if (factor == 0) factor = 1;
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
-                    var valueText = Text(Format(initial) + widget.Unit, 16, Primary, false);
+                    var valueText = Text(Format(initial) + widget.Unit, 16, Primary, true);
                     var rangeHeader = new StackPanel { Spacing = 0 };
                     rangeHeader.Children.Add(Text(widget.Title, 15, Primary, true));
                     rangeHeader.Children.Add(valueText);
@@ -166,7 +166,7 @@ namespace ESP32AIControl.UWP
                         send.Click += (s, e) => _send(entry.Device, widget, picker.Time.ToString(@"hh\\:mm", CultureInfo.InvariantCulture));
                         row.Children.Add(picker); row.Children.Add(send);
                     }
-                    body.Children.Add(Text(widget.Title, 17, Primary, false));
+                    body.Children.Add(Text(widget.Title, 17, Primary, true));
                     body.Children.Add(row);
                 }
                 else if (definition == "input" || definition == "inputtxt" || definition == "inputdgt")
