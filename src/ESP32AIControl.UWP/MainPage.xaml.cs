@@ -544,7 +544,15 @@ namespace ESP32AIControl.UWP
                 }
                 if (scenario.ActionType == "MQTT_CONTROL")
                 {
-                    foreach (var action in scenario.Actions)
+                    var scenarioActions = scenario.Actions;
+                    if ((scenarioActions == null || scenarioActions.Count == 0) &&
+                        !String.IsNullOrWhiteSpace(scenario.ActionDeviceId) &&
+                        !String.IsNullOrWhiteSpace(scenario.ActionWidgetId))
+                        scenarioActions = new List<AutomationAction> {
+                            new AutomationAction { DeviceId = scenario.ActionDeviceId, WidgetId = scenario.ActionWidgetId,
+                                Value = String.IsNullOrWhiteSpace(scenario.ActionValue) ? "1" : scenario.ActionValue }
+                        };
+                    foreach (var action in scenarioActions ?? new List<AutomationAction>())
                     {
                         if (IsCommandSequenceCancelled(sequenceGeneration)) break;
                         string actionValue = String.IsNullOrWhiteSpace(action.Value) ? "1" : action.Value;
