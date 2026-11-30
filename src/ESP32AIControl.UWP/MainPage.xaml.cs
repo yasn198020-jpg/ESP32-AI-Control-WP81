@@ -3670,14 +3670,17 @@ namespace ESP32AIControl.UWP
                         };
                         row.Children.Add(joinButton);
                     }
-                    var removeCondition = new Button { Content = "×", Margin = new Thickness(3, 0, 0, 0) };
-                    removeCondition.Click += (sender, args) =>
+                    if (conditionIndex > 0)
                     {
-                        conditions.Remove(condition);
-                        if (conditions.Count > 0) conditions[0].Connector = "AND";
-                        renderConditions();
-                    };
-                    row.Children.Add(removeCondition);
+                        var removeCondition = new Button { Content = "×", Margin = new Thickness(3, 0, 0, 0) };
+                        removeCondition.Click += (sender, args) =>
+                        {
+                            conditions.Remove(condition);
+                            if (conditions.Count > 0) conditions[0].Connector = "AND";
+                            renderConditions();
+                        };
+                        row.Children.Add(removeCondition);
+                    }
                     conditionsPanel.Children.Add(row);
                 }
             };
