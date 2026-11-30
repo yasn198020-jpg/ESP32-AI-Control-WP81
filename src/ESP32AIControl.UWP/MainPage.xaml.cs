@@ -4481,7 +4481,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
             var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "192.168.1.10", Text = ReadMqttSetting("host", "") };
             var port = new TextBox { Header = "Порт", Text = ReadMqttSetting("port", "1883") };
             var prefix = new TextBox { Header = "MQTT prefix", Text = ReadMqttSetting("prefix", "IoTManager") };
@@ -4529,6 +4529,7 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(username); panel.Children.Add(passwordLabel); panel.Children.Add(password); panel.Children.Add(tls);
             panel.Children.Add(buttons);
             DashboardHost.Children.Add(panel);
+            ApplyTextScaleToTree(this);
         }
 
         private string ReadMqttSetting(string key, string fallback)
@@ -4568,7 +4569,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 8) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 6), Spacing = 4 };
             var start = new Button { Content = "Запустить поиск", Margin = new Thickness(0, 0, 8, 0) };
             start.Click += async (sender, args) =>
             {
@@ -4595,7 +4596,7 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "UDP") return;
             var old = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault(x => Convert.ToString(x.Tag) == "udp-device-list");
             if (old != null) DashboardHost.Children.Remove(old);
-            var list = new StackPanel { Tag = "udp-device-list", Margin = new Thickness(0, 4, 0, 0) };
+            var list = new StackPanel { Tag = "udp-device-list", Margin = new Thickness(0, 4, 0, 0), Spacing = 3 };
             if (devices == null || devices.Count == 0)
             {
                 list.Children.Add(new TextBlock {
@@ -4629,6 +4630,7 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 172, 184))
             });
             DashboardHost.Children.Add(list);
+            ApplyTextScaleToTree(list);
         }
         private void AppSettings_Click(object sender, RoutedEventArgs e) { ShowAppSettings(); }
 
