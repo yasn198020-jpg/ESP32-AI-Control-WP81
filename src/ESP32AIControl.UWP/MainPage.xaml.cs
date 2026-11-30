@@ -3490,8 +3490,30 @@ namespace ESP32AIControl.UWP
                         : condition.Operator + " " + condition.Threshold.ToString(CultureInfo.InvariantCulture);
                     body.Children.Add(new TextBlock { Text = (condition.Connector == "OR" ? "ИЛИ " : "") + (widget == null ? condition.WidgetId : widget.Title) + " " + conditionLabel, TextWrapping = TextWrapping.Wrap });
                 }
-                body.Children.Add(new TextBlock { Text = scenario.ActionType == "MQTT_CONTROL" ? "MQTT-действий: " + scenario.Actions.Count : "Только уведомление" });
-                body.Children.Add(new TextBlock { Text = scenario.Enabled ? "Включён" : "Выключен" });
+                if (scenario.ActionType == "MQTT_CONTROL")
+                {
+                    var displayActions = scenario.Actions;
+                    if ((displayActions == null || displayActions.Count == 0) &&
+                        !String.IsNullOrWhiteSpace(scenario.ActionDeviceId) &&
+                        !String.IsNullOrWhiteSpace(scenario.ActionWidgetId))
+                        displayActions = new List<AutomationAction> {
+                            new AutomationAction { DeviceId = scenario.ActionDeviceId, WidgetId = scenario.ActionWidgetId,
+                                Value = String.IsNullOrWhiteSpace(scenario.ActionValue) ? "1" : scenario.ActionValue }
+                        };
+                    if (displayActions == null || displayActions.Count == 0)
+                        body.Children.Add(new TextBlock { Text = "Действие: не задано" });
+                    else
+                        for (int actionIndex = 0; actionIndex < displayActions.Count; actionIndex++)
+                        {
+                            var action = displayActions[actionIndex];
+                            body.Children.Add(new TextBlock { Text = "Действие " + (actionIndex + 1) + ": " +
+                                action.DeviceId + "/" + action.WidgetId + " → " +
+                                (String.IsNullOrWhiteSpace(action.Value) ? "1" : action.Value), TextWrapping = TextWrapping.Wrap });
+                        }
+                }
+                else body.Children.Add(new TextBlock { Text = "Действие: уведомление" });
+                body.Children.Add(new TextBlock { Text = (scenario.Enabled ? "Включён" : "Выключен") +
+                    "  •  " + (scenario.NotificationEnabled ? "уведомления включены" : "без уведомлений") });
                 if (scenario.VerifyEnabled)
                     body.Children.Add(new TextBlock { Text = "Проверка результата: " + scenario.VerifyWidgetId +
                         " = " + scenario.VerifyValue.ToString(CultureInfo.InvariantCulture) +
