@@ -2784,7 +2784,7 @@ namespace ESP32AIControl.UWP
                 cardContent.Children.Add(new TextBlock { Text = command.Value == "__READ_VALUE__" ? "ПРОИЗНЕСТИ ЗНАЧЕНИЕ" : command.Value == "1" ? "ВКЛ / ОТКРЫТЬ" : "ВЫКЛ / ЗАКРЫТЬ" });
                 if (command.Variants != null && command.Variants.Count > 1)
                     cardContent.Children.Add(new TextBlock { Text = "Варианты: " + String.Join(", ", command.Variants), TextWrapping = TextWrapping.Wrap });
-                var actions = new StackPanel { Orientation = Orientation.Horizontal };
+                var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
                 var addVariant = new Button { Content = "Добавить вариант" };
                 addVariant.Click += (s, a) =>
                 {
@@ -3646,7 +3646,7 @@ namespace ESP32AIControl.UWP
                     body.Children.Add(new TextBlock { Text = "Проверка результата: " + scenario.VerifyWidgetId +
                         " = " + scenario.VerifyValue.ToString(CultureInfo.InvariantCulture) +
                         " · тайм-аут " + scenario.VerifyTimeoutSec + " с", TextWrapping = TextWrapping.Wrap });
-                var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+                var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
                 var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", Tag = scenario.Id };
                 toggle.Click += (s, e) =>
                 {
@@ -4458,7 +4458,7 @@ namespace ESP32AIControl.UWP
             SetSection("Журнал", "Журнал событий", "Диагностика приложения, MQTT и UDP. Хранится до 500 последних записей.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 8) };
+            var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48, Margin = new Thickness(0, 8, 0, 8) };
             var refresh = new Button { Content = "Обновить", MinHeight = 40 };
             refresh.Click += (sender, args) => RenderJournalEntries();
             var clear = new Button { Content = "Очистить журнал", MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
@@ -4514,7 +4514,7 @@ namespace ESP32AIControl.UWP
             var passwordLabel = new TextBlock { Text = "Пароль", Margin = new Thickness(0, 8, 0, 2) };
             var password = new PasswordBox { PlaceholderText = "Пароль", Password = ReadMqttSetting("password", "") };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = ReadMqttSetting("tls", "false") == "true" };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
             var connect = new Button { Content = "Подключить", MinWidth = 120 };
             var disconnect = new Button { Content = "Отключить", MinWidth = 110 };
             var hello = new Button { Content = "Отправить HELLO", MinWidth = 130 };
