@@ -34,6 +34,8 @@ namespace ESP32AIControl.UWP
         private readonly HistoryStore _historyStore = new HistoryStore();
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
+        private readonly Dictionary<string, System.Threading.CancellationTokenSource> _scenarioVerificationTasks =
+            new Dictionary<string, System.Threading.CancellationTokenSource>(StringComparer.Ordinal);
         private readonly StoredDeviceScenarioStore _marfaScenarioStore = new StoredDeviceScenarioStore();
         private readonly StoredScenarioMonitor _marfaScenarioMonitor;
         private readonly MarfaCommandEngine _marfaCommandEngine;
@@ -361,11 +363,113 @@ namespace ESP32AIControl.UWP
                         if (widget.Type == "VALUE" || widget.Type == "STATUS")
                             _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
                 }
+            CheckScenarioVerifications(_dashboardSnapshot.Devices);
             var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
             if (triggered.Count > 0) _ = ExecuteScenariosAsync(triggered);
             var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
             if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+        }
+
+        private void StartScenarioVerification(AutomationScenario scenario)
+        {
+            if (scenario == null || !scenario.VerifyEnabled || String.IsNullOrWhiteSpace(scenario.VerifyWidgetId)) return;
+            CancelScenarioVerification(scenario.Id);
+            var cancellation = new System.Threading.CancellationTokenSource();
+            lock (_scenarioVerificationTasks) _scenarioVerificationTasks[scenario.Id] = cancellation;
+            int timeout = Math.Max(1, Math.Min(300, scenario.VerifyTimeoutSec <= 0 ? 30 : scenario.VerifyTimeoutSec));
+            _diagnostics.Add("ScenarioVerify", "Ожидание подтверждения: " + scenario.Title + ", виджет " + scenario.VerifyWidgetId + ", " + timeout + " с.");
+            Task.Delay(TimeSpan.FromSeconds(timeout), cancellation.Token).ContinueWith(async task =>
+            {
+                if (task.IsCanceled) return;
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    System.Threading.CancellationTokenSource current;
+                    lock (_scenarioVerificationTasks)
+                    {
+                        if (!_scenarioVerificationTasks.TryGetValue(scenario.Id, out current) ||
+                            !Object.ReferenceEquals(current, cancellation)) return;
+                        _scenarioVerificationTasks.Remove(scenario.Id);
+                    }
+                    cancellation.Dispose();
+                    var saved = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id);
+                    if (saved == null || !saved.Enabled || !saved.VerifyEnabled) return;
+                    CompleteScenarioVerification(saved, false, "");
+                });
+            }, TaskScheduler.Default).Unwrap();
+        }
+
+        private void CancelScenarioVerification(string scenarioId)
+        {
+            if (String.IsNullOrWhiteSpace(scenarioId)) return;
+            System.Threading.CancellationTokenSource pending;
+            lock (_scenarioVerificationTasks)
+            {
+                if (!_scenarioVerificationTasks.TryGetValue(scenarioId, out pending)) return;
+                _scenarioVerificationTasks.Remove(scenarioId);
+            }
+            pending.Cancel();
+            pending.Dispose();
+        }
+
+        private void CheckScenarioVerifications(IEnumerable<DeviceModel> devices)
+        {
+            List<KeyValuePair<string, System.Threading.CancellationTokenSource>> pending;
+            lock (_scenarioVerificationTasks) pending = _scenarioVerificationTasks.ToList();
+            foreach (var entry in pending)
+            {
+                var scenario = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == entry.Key);
+                if (scenario == null || !scenario.Enabled || !scenario.VerifyEnabled)
+                {
+                    CancelScenarioVerification(entry.Key);
+                    continue;
+                }
+                var matches = (devices ?? Enumerable.Empty<DeviceModel>())
+                    .SelectMany(device => (device.Widgets ?? new System.Collections.ObjectModel.ObservableCollection<WidgetModel>())
+                        .Where(widget => widget != null && String.Equals(widget.Id, scenario.VerifyWidgetId, StringComparison.Ordinal))
+                        .Select(widget => new { Device = device, Widget = widget }))
+                    .ToList();
+                // Android verification is keyed by the global widgetId. Ambiguous
+                // duplicate IDs are rejected rather than accepting an arbitrary value.
+                if (matches.Count != 1) continue;
+                double actual;
+                if (!Double.TryParse((matches[0].Widget.Value ?? "").Trim().Replace(',', '.'),
+                    NumberStyles.Any, CultureInfo.InvariantCulture, out actual)) continue;
+                bool success;
+                switch (scenario.VerifyOperator ?? "=")
+                {
+                    case ">": success = actual > scenario.VerifyValue; break;
+                    case ">=": success = actual >= scenario.VerifyValue; break;
+                    case "<": success = actual < scenario.VerifyValue; break;
+                    case "<=": success = actual <= scenario.VerifyValue; break;
+                    default: success = Math.Abs(actual - scenario.VerifyValue) < 0.000001; break;
+                }
+                if (!success) continue;
+                CancelScenarioVerification(entry.Key);
+                CompleteScenarioVerification(scenario, true, matches[0].Widget.Value ?? "");
+            }
+        }
+
+        private void CompleteScenarioVerification(AutomationScenario scenario, bool success, string rawValue)
+        {
+            string template = success ? scenario.VerifySuccessMessage : scenario.VerifyFailureMessage;
+            string message = (template ?? (success ? "Подтверждение получено: {value}" : "Подтверждение не получено"))
+                .Replace("{value}", rawValue ?? "")
+                .Replace("{threshold}", scenario.VerifyValue.ToString("0.################", CultureInfo.InvariantCulture))
+                .Replace("{device}", scenario.VerifyDeviceId ?? "")
+                .Replace("{widget}", scenario.VerifyWidgetId ?? "");
+            string title = (success ? "Подтверждение: " : "Не подтверждено: ") + scenario.Title;
+            StatusText.Text = title + " — " + message;
+            try
+            {
+                var xml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
+                var nodes = xml.GetElementsByTagName("text");
+                nodes.Item(0).AppendChild(xml.CreateTextNode(title));
+                nodes.Item(1).AppendChild(xml.CreateTextNode(message));
+                ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(xml));
+            }
+            catch { }
+            _diagnostics.Add("ScenarioVerify", (success ? "Успех: " : "Тайм-аут: ") + scenario.Title + " — " + message);
         }
 
         private async Task ExecuteScenariosAsync(IList<AutomationScenario> scenarios, int? inheritedGeneration = null)
@@ -374,6 +478,7 @@ namespace ESP32AIControl.UWP
             foreach (var scenario in scenarios)
             {
                 if (IsCommandSequenceCancelled(sequenceGeneration)) break;
+                if (scenario.VerifyEnabled) StartScenarioVerification(scenario);
                 if (scenario.NotificationEnabled)
                 {
                     var first = scenario.Conditions.FirstOrDefault();
@@ -3455,7 +3560,25 @@ namespace ESP32AIControl.UWP
             root.Children.Add(actionType); root.Children.Add(message); root.Children.Add(controlPicker); root.Children.Add(actionValue); root.Children.Add(addAction); root.Children.Add(actionsPanel);
             var enabled = new CheckBox { Content = "Сценарий включён", IsChecked = existing == null ? true : existing.Enabled };
             var notifications = new CheckBox { Content = "Показывать уведомление", IsChecked = existing == null ? true : existing.NotificationEnabled };
+            var verifyEnabled = new CheckBox { Content = "Проверять результат выполнения", IsChecked = existing != null && existing.VerifyEnabled };
+            var verifyTarget = new ComboBox { Header = "Контрольный виджет", MinWidth = 220 };
+            foreach (var x in sensors)
+                verifyTarget.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
+            if (verifyTarget.Items.Count > 0) verifyTarget.SelectedIndex = 0;
+            if (existing != null && !String.IsNullOrWhiteSpace(existing.VerifyWidgetId))
+            {
+                int targetIndex = sensors.FindIndex(x => String.Equals(x.Widget.Id, existing.VerifyWidgetId, StringComparison.Ordinal));
+                if (targetIndex >= 0) verifyTarget.SelectedIndex = targetIndex;
+            }
+            var verifyTimeout = new TextBox { Header = "Максимум секунд (1–300)", Text = existing == null ? "30" : existing.VerifyTimeoutSec.ToString(CultureInfo.InvariantCulture) };
+            var verifyValue = new TextBox { Header = "Ожидаемое значение", Text = existing == null ? "1" : existing.VerifyValue.ToString(CultureInfo.InvariantCulture) };
+            var verifySuccess = new TextBox { Header = "Сообщение при успехе", Text = existing == null ? "Подтверждение получено: {value}" : existing.VerifySuccessMessage };
+            var verifyFailure = new TextBox { Header = "Сообщение при тайм-ауте", Text = existing == null ? "Подтверждение не получено" : existing.VerifyFailureMessage };
             root.Children.Add(enabled); root.Children.Add(notifications);
+            root.Children.Add(verifyEnabled); root.Children.Add(verifyTarget);
+            root.Children.Add(verifyTimeout); root.Children.Add(verifyValue);
+            root.Children.Add(verifySuccess); root.Children.Add(verifyFailure);
+            root.Children.Add(new TextBlock { Text = "Шаблоны: {value}, {threshold}, {device}, {widget}. Проверка завершается при следующем обновлении целевого виджета.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
             var save = new Button { Content = "Сохранить сценарий", Margin = new Thickness(0, 10, 0, 0) };
             save.Click += (s, e) =>
             {
@@ -3463,9 +3586,30 @@ namespace ESP32AIControl.UWP
                 var kindItem = actionType.SelectedItem as ComboBoxItem;
                 string kind = kindItem == null ? "NOTIFICATION" : Convert.ToString(kindItem.Tag);
                 if (kind == "MQTT_CONTROL" && actions.Count == 0) { StatusText.Text = "Добавьте хотя бы одно действие."; return; }
+                int verifySeconds;
+                double expectedValue;
+                var verifyItem = verifyTarget.SelectedItem as ComboBoxItem;
+                if (verifyEnabled.IsChecked == true &&
+                    (verifyItem == null ||
+                     !Int32.TryParse(verifyTimeout.Text, out verifySeconds) || verifySeconds < 1 || verifySeconds > 300 ||
+                     !Double.TryParse((verifyValue.Text ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out expectedValue) ||
+                     Double.IsNaN(expectedValue) || Double.IsInfinity(expectedValue)))
+                {
+                    StatusText.Text = "Для проверки выберите виджет, задайте тайм-аут 1–300 секунд и числовое ожидаемое значение.";
+                    return;
+                }
+                if (verifyEnabled.IsChecked != true) { verifySeconds = 30; expectedValue = 1.0; }
                 var scenario = existing ?? new AutomationScenario();
                 scenario.Title = title.Text.Trim(); scenario.Message = message.Text; scenario.ActionType = kind;
                 scenario.Enabled = enabled.IsChecked == true; scenario.NotificationEnabled = notifications.IsChecked == true;
+                scenario.VerifyEnabled = verifyEnabled.IsChecked == true;
+                scenario.VerifyTimeoutSec = verifySeconds;
+                scenario.VerifyWidgetId = scenario.VerifyEnabled ? Convert.ToString(verifyItem.Tag) : "";
+                scenario.VerifyDeviceId = "";
+                scenario.VerifyOperator = "=";
+                scenario.VerifyValue = expectedValue;
+                scenario.VerifySuccessMessage = String.IsNullOrWhiteSpace(verifySuccess.Text) ? "Подтверждение получено: {value}" : verifySuccess.Text;
+                scenario.VerifyFailureMessage = String.IsNullOrWhiteSpace(verifyFailure.Text) ? "Подтверждение не получено" : verifyFailure.Text;
                 scenario.Conditions = conditions.Select(x => new AutomationCondition { WidgetId = x.WidgetId, Operator = x.Operator, Threshold = x.Threshold, Connector = x.Connector }).ToList();
                 scenario.Actions = actions.Select(x => new AutomationAction { DeviceId = x.DeviceId, WidgetId = x.WidgetId, Value = x.Value }).ToList();
                 if (!_scenarioStore.Save(scenario))
@@ -3473,6 +3617,7 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Не удалось сохранить сценарий. Предыдущие данные сохранены.";
                     return;
                 }
+                CancelScenarioVerification(scenario.Id);
                 ShowScenarios();
                 StatusText.Text = "Сценарий сохранён.";
             };
