@@ -552,14 +552,14 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 ContainsAny(text, "включен", "включена", "включено", "включены", "работает", "активен", "активна"))
             {
                 var durationMs = ParseDurationMilliseconds(durationMatch);
-                var action = DetectAction(text);
-                if (durationMs <= 0 || action == null)
+                var durationAction = DetectAction(text);
+                if (durationMs <= 0 || durationAction == null)
                     return Result(LocalCommandAction.CLARIFY, "Укажите, какое действие выполнить после превышения времени работы автомата.");
                 double minutes = durationMs / 60000.0;
                 // Android resolves the automation toggle against the complete
                 // utterance, not only the clause after the action verb. Context
                 // may precede the verb ("... дольше 20 минут в теплице, выключи насос").
-                var resolution = analytical.ResolveControl(text, devices, action.Value);
+                var resolution = analytical.ResolveControl(text, devices, durationAction.Value);
                 var toggleCandidates = resolution.Candidates
                     .Where(x => x.Widget.Type == MarfaWidgetType.TOGGLE)
                     .GroupBy(x => x.Device.Id + "/" + x.Widget.Id).Select(g => g.First()).ToList();
@@ -576,7 +576,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                 {
                     pending.Clear();
                     pending.Add(new Pending {
-                        OriginalText = text, Kind = LocalCommandAction.SMART_RULE, Action = action,
+                        OriginalText = text, Kind = LocalCommandAction.SMART_RULE, Action = durationAction,
                         Candidates = toggleCandidates.Select(x => new Candidate { Device = x.Device, Widget = x.Widget, Score = x.Score }).ToList(),
                         DurationMinutes = minutes
                     });
@@ -892,6 +892,10 @@ namespace ESP32AIControl.UWP.Core.Marfa
             // Keep internal time/decimal separators: Android normalize() preserves
             // ':' and ',' so ParseTime can read HH:mm and decimal durations.
             return RussianSemanticNormalizer.Normalize(EmojiSemanticText.Normalize(value ?? ""));
+        }
+        private static bool Same(string left, string right)
+        {
+            return String.Equals(left ?? "", right ?? "", StringComparison.Ordinal);
         }
         private static bool ContainsAny(string text, params string[] words) { return words.Any(w => (text ?? "").Contains(w)); }
     }
