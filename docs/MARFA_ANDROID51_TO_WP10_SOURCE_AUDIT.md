@@ -1931,3 +1931,12 @@ Android ScenarioEditorDialog позволяет менять порядок ус
 
 Commit b7d76a39d581e19c728ba363318c4b959fb2d334.
 Проверка по Android ScenariosScreen drafts reorder и WP10 renderConditions(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 270 — пустой текст уведомления сценария
+
+Android ScenarioEditorDialog сохраняет пустое/пробельное сообщение как "{value}". WP10 ранее сохранял пустую строку; при срабатывании Replace("{value}", ...) оставлял пустое уведомление.
+
+Исправлено в ShowScenarioEditor save: сообщение Trim(); если после Trim пусто — сохраняется "{value}". Commit 5d3dd45023f9b3d46b0e8545eb39293255d154fb.
+
+Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
