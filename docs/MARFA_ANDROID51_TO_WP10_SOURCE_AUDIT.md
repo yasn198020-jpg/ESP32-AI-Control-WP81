@@ -2020,3 +2020,13 @@ Android ScenarioActionExecutor оборачивает sender.invoke() каждо
 
 Commit b379dc242b84735515aa4be81e2e0086e27b97f5.
 Проверка по Android ScenarioActionExecutor.executeNow() и WP10 ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 279 — runtime fallback для legacy single action
+
+Android ScenarioActionExecutor.executeNow() при пустом actions использует корневые actionDeviceId/actionWidgetId/actionValue. WP10 ParseDefinitions мигрирует такие поля при чтении, но ExecuteScenariosAsync напрямую перебирал только Actions; сценарий, созданный/сохранённый в памяти со старым набором полей, мог не отправить действие.
+
+Исправлено: перед dispatch WP10 строит fallback AutomationAction из legacy-полей, если Actions пуст. Значение пустого legacy actionValue нормализуется к "1".
+
+Commit b4177ff65b5ac05cd44be5de6d641de74c14d8c0.
+Проверка по Android ScenarioActionExecutor legacy fallback и WP10 ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
