@@ -140,7 +140,7 @@ namespace ESP32AIControl.UWP
                 }
                 else if (definition == "select")
                 {
-                    body.Children.Add(Text(widget.Title, 15, Primary, false));
+                    body.Children.Add(Text(widget.Title, 15, Primary, true));
                     var config = widget.ReadConfig();
                     var options = ReadOptions(config);
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
