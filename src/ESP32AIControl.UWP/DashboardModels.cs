@@ -1705,7 +1705,7 @@ namespace ESP32AIControl.UWP
             _awaitingTrueUpdates.Clear();
             _widgetLastUpdatedAt.Clear();
             foreach (var pair in rawValues)
-                if (IsOnValue(pair.Value)) _widgetOnSinceAt[pair.Key] = now;
+                if (IsBinaryOnValue(pair.Value)) _widgetOnSinceAt[pair.Key] = now;
 
             foreach (var scenario in _items.Where(x => x.Enabled))
             {
@@ -2113,6 +2113,15 @@ namespace ESP32AIControl.UWP
             string normalized = (value ?? "").Trim().Replace(',', '.');
             return Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
                 !Double.IsNaN(number) && !Double.IsInfinity(number) && number > 0.0;
+        }
+
+        private static bool IsBinaryOnValue(string value)
+        {
+            double number;
+            string normalized = (value ?? "").Trim().Replace(',', '.');
+            return Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
+                !Double.IsNaN(number) && !Double.IsInfinity(number) &&
+                Math.Abs(number - 1.0) < 0.000001;
         }
 
         private static AutomationScenario Clone(AutomationScenario item)
