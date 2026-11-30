@@ -3829,9 +3829,9 @@ namespace ESP32AIControl.UWP
             var save = new Button { Content = "Сохранить сценарий", Margin = new Thickness(0, 10, 0, 0) };
             save.Click += (s, e) =>
             {
-                if (String.IsNullOrWhiteSpace(title.Text) || conditions.Count == 0)
+                if (conditions.Count == 0)
                 {
-                    StatusText.Text = "Укажите название и добавьте условие.";
+                    StatusText.Text = "Добавьте хотя бы одно условие.";
                     return;
                 }
                 bool invalidConditionThreshold = conditionsPanel.Children.OfType<StackPanel>().Any(row =>
@@ -3864,7 +3864,7 @@ namespace ESP32AIControl.UWP
                 }
                 if (verifyEnabled.IsChecked != true) { verifySeconds = 30; expectedValue = 1.0; }
                 var scenario = existing ?? new AutomationScenario();
-                scenario.Title = title.Text.Trim();
+                scenario.Title = String.IsNullOrWhiteSpace(title.Text) ? "Сценарий" : title.Text.Trim();
                 scenario.Message = String.IsNullOrWhiteSpace(message.Text) ? "{value}" : message.Text.Trim();
                 scenario.ActionType = kind;
                 scenario.Enabled = enabled.IsChecked == true; scenario.NotificationEnabled = notifications.IsChecked == true;
