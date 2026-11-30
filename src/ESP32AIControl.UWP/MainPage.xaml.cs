@@ -3736,7 +3736,7 @@ namespace ESP32AIControl.UWP
                 {
                     int conditionIndex = conditions.IndexOf(condition);
                     var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6), Spacing = 3 };
-                    var widgetPicker = new ComboBox { Width = 190 };
+                    var widgetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                     foreach (var item in conditionWidgets)
                         widgetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Widget.Id });
                     int widgetIndex = conditionWidgets.FindIndex(x => String.Equals(x.Widget.Id, condition.WidgetId, StringComparison.Ordinal));
@@ -3746,7 +3746,7 @@ namespace ESP32AIControl.UWP
                         var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
                         if (selectedWidget != null) condition.WidgetId = Convert.ToString(selectedWidget.Tag);
                     };
-                    var conditionOperator = new ComboBox { Width = 72 };
+                    var conditionOperator = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                     foreach (var op in new[] { ">", ">=", "<", "<=", "=" })
                         conditionOperator.Items.Add(new ComboBoxItem { Content = op, Tag = op });
                     int operatorIndex = Array.IndexOf(new[] { ">", ">=", "<", "<=", "=" }, condition.Operator);
@@ -3756,7 +3756,7 @@ namespace ESP32AIControl.UWP
                         var selectedOperator = conditionOperator.SelectedItem as ComboBoxItem;
                         if (selectedOperator != null) condition.Operator = Convert.ToString(selectedOperator.Tag);
                     };
-                    var conditionThreshold = new TextBox { Width = 86, Text = condition.Threshold.ToString(CultureInfo.InvariantCulture) };
+                    var conditionThreshold = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch, Text = condition.Threshold.ToString(CultureInfo.InvariantCulture) };
                     conditionThreshold.TextChanged += (sender, args) =>
                     {
                         double parsed;
@@ -3848,7 +3848,7 @@ namespace ESP32AIControl.UWP
                 {
                     int actionIndex = actions.IndexOf(action);
                     var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6), Spacing = 3 };
-                    var targetPicker = new ComboBox { Width = 205 };
+                    var targetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                     foreach (var item in controls)
                         targetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Device.Id + "|" + item.Widget.Id });
                     int targetIndex = controls.FindIndex(x => x.Device.Id == action.DeviceId && x.Widget.Id == action.WidgetId);
@@ -3860,7 +3860,7 @@ namespace ESP32AIControl.UWP
                         var ids = Convert.ToString(selectedTarget.Tag).Split('|');
                         if (ids.Length == 2) { action.DeviceId = ids[0]; action.WidgetId = ids[1]; }
                     };
-                    var valueEditor = new TextBox { Width = 70, Text = action.Value ?? "1" };
+                    var valueEditor = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch, Text = action.Value ?? "1" };
                     valueEditor.TextChanged += (sender, args) => action.Value = valueEditor.Text;
                     row.Children.Add(targetPicker);
                     row.Children.Add(valueEditor);
