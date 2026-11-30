@@ -2920,3 +2920,62 @@ WP10 исправляет это последовательной отправк
 Код не менялся: найденные дефекты Android отмечены для последующего исправления в Android 5.1.1. По WP10 в проверенных участках подтверждён более безопасный контракт исполнения, новых подтверждённых дефектов не найдено.
 
 **Статус:** пункт 24 проверен по основным веткам движка и исполнителя; Android callback contract содержит подтверждённые риски. Переход к пункту 25 — финальная сквозная сверка источников и незакрытых расхождений.
+
+
+## Блок 385 — итоговая инвентаризация исходников Android 5.1.1 → WP10 (пункт 25)
+
+### Что проверено
+
+Сверены Git trees именно целевых веток:
+- Android: compat/android-5.1.1-api22-vosk.
+- WP: feature/windows10-mobile-android-ui-port.
+
+В Android marfa-core найдено 13 основных файлов движка; для каждого найден одноимённый WP10 UWP-файл:
+- DialogContext
+- EmojiSemanticText
+- IoTScenarioLanguage
+- MarfaAnalyticalEngine
+- MarfaClarificationResolver
+- MarfaCommandEngine
+- MarfaCoreContracts
+- MarfaCoreDiagnostics
+- MarfaMultiCommandSplitter
+- MarfaSpeechTextFormatter
+- RussianSemanticNormalizer
+- StoredDeviceScenario
+- TrainedCommandMatcher
+
+Также найден Android core Device.kt. Прямого одноимённого файла в папке WP10 Marfa нет: модель устройства/виджета представлена WP10 отдельными моделями проекта. Это требует сверки контрактов типов, а не копирования файла буквально.
+
+Android runtime/интеграция:
+- app/src/main содержит MarfaVoiceService.kt, MarfaCommandExecutor.kt, MarfaIntelligence.kt, MarfaMqttDispatch.kt, TrainedCommandStore.kt, VoiceCommandManager.kt и сценарные/launcher компоненты.
+- app-kitkat содержит LegacyVoskSpeechEngine.kt и KitKat-специфичный сценарный UI; Android 5.1.1 target branch при этом использует общий app/src/main код, а не отдельную копию всего runtime в app-kitkat.
+- WP10 runtime интегрирован в MainPage.xaml.cs, а UWP Core/Marfa содержит порт ядра и дополнительные классы хранения/планирования.
+
+WP10 имеет дополнительные компоненты без прямых одноимённых файлов в Android marfa-core: DeviceScenarioModelFormatter, IoTManagerJsonImporter, IoTScenarioCommandPlanner, StoredDeviceScenarioStore, StoredScenarioMonitor, а также self-tests. Это платформенная адаптация/инфраструктура, сама по себе не является потерей Android-кода.
+
+### Итоговые подтверждённые расхождения и дефекты Android
+
+1. SharedPreferences queue: отдельные ConcurrentHashMap для команд и payloads плюс snapshot без общего lock; риск несогласованной/устаревшей записи.
+2. Отложенное исполнение: Android удаляет запись из очереди в finally сразу после возврата из асинхронного perform, не дожидаясь всех MQTT callbacks.
+3. CONTROL lifecycle: runtime ?: return после установки awaitingCommandReply оставляет зависший флаг.
+4. CONTROL callback: исключение до callback и отсутствие callback-watchdog могут оставить сервис в ожидании; двухфазный callback отложенной команды смешивает «запланировано» и итог исполнения.
+5. MQTT протокол: локальный ticket не передаётся end-to-end в ESP32; поздний STATUS с тем же ожидаемым значением теоретически может подтвердить более новую команду.
+6. Wake/speech backend: Vosk partial wake fallback и foreground service Android не имеют прямого эквивалента в UWP; это платформенные ограничения, не пропущенные строки кода.
+7. Queue recovery: WP10 консервативно переводит неопределённые DISPATCHING в NEEDS_REVIEW; Android восстанавливает просроченные задания к выполнению, что менее безопасно при неоднозначном результате.
+8. Telemetry freshness: Android имеет отдельную логику OFFLINE/availability; WP10 repository хранит UpdatedAt, но полный UI stale/offline path ещё не закрыт.
+9. Полная parity runtime: WP10 заменяет Android VoiceService/LegacyVoskSpeechEngine системным SpeechRecognizer и MainPage orchestration; нельзя считать платформенные классы буквальными копиями.
+
+### Что не проверено / ограничения итога
+
+- Инвентаризация подтверждает наличие парных файлов, но не означает побайтную или построчную эквивалентность Kotlin и C#.
+- Не завершена отдельная исчерпывающая сверка Android Device.kt с UWP моделями устройств/виджетов.
+- Не закрыт полный UI stale/offline telemetry path.
+- Не просмотрены все Android runtime callback источники в AppRuntime/DeviceRepository и все WP10 внешние UI call sites.
+- Android и WP10 тесты не запускались; сборки не выполнялись; микрофон, TTS, MQTT и ESP32 физически не проверялись.
+
+### Исправления
+
+В этом итоговом проходе код не менялся. Android-дефекты оставлены в отчёте как отдельный список для последующего исправления в ветке Android 5.1.1. Windows 8.1 не изменялась.
+
+**Итог:** все 13 файлов основного Android marfa-core имеют соответствующие файлы в WP10 UWP по имени и назначению. Это подтверждает полноту структурного переноса ядра на уровне инвентаризации, но не даёт основания объявить перенос полностью проверенным: остаются перечисленные runtime, device-model, telemetry и callback проверки, а также тестирование на устройствах.
