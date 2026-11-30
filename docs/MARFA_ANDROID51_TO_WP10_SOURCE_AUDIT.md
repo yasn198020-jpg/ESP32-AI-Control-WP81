@@ -1848,3 +1848,13 @@ Android ScenarioActionExecutor.executeNow() нормализует пустое 
 Исправлено в ExecuteScenariosAsync(): перед публикацией пустое/пробельное значение заменяется на "1", сохраняя Android default. Commit fc5b7c1e0414dc2fbae96152cd0517e2647f0868.
 
 Проверка по Android ScenarioActionExecutor и WP10 MainPage. Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 262 — NotificationEnabled для результата verify
+
+Android AppRuntime передаёт результат ScenarioEngine.onVerificationResult в ScenarioNotifier.notifyVerification() только при scenario.notificationEnabled; иначе уведомление явно пропускается. WP10 CompleteScenarioVerification() ранее показывал Toast всегда, даже если пользователь выключил «Показывать уведомление».
+
+Исправлено: WP10 теперь показывает Toast и обновляет StatusText только при NotificationEnabled; диагностика результата остаётся доступной независимо от настройки.
+
+Commit cec210f6e058e0ff76adf0420f978c6f3449f9ad.
+Проверка по Android AppRuntime.onVerificationResult и WP10 CompleteScenarioVerification(). Компиляция и тесты не запускались.
