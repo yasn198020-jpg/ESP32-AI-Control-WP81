@@ -25,6 +25,7 @@ namespace ESP32AIControl.UWP
     public sealed partial class MainPage : Page
     {
         private bool _menuOpen;
+        private bool _initializationStarted;
         private double _textScale = 1.0;
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
@@ -109,24 +110,35 @@ namespace ESP32AIControl.UWP
             InitializeComponent();
             Loaded += async (sender, args) =>
             {
-                await InitializePageAsync();
-                App.SetStartupStage("Первичная отрисовка интерфейса");
-                await System.Threading.Tasks.Task.Yield();
-                ApplyTextScaleToTree(this);
-                if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
+                // Loaded may be raised again when the page is reattached. Do not
+                // start network services, timers or subscriptions twice.
+                if (_initializationStarted) return;
+                _initializationStarted = true;
+                try
                 {
-                    App.SetStartupStage("Автозапуск голосового помощника Марфа");
+                    await InitializePageAsync();
+                    App.SetStartupStage("Первичная отрисовка интерфейса");
                     await System.Threading.Tasks.Task.Yield();
-                    try
+                    ApplyTextScaleToTree(this);
+                    if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                     {
-                        await StartMarfaContinuousAsync(_marfaOutput);
-                        if (_marfaPendingSmartRule != null)
-                            await ResumePendingMarfaSmartRuleAsync(_marfaOutput);
+                        App.SetStartupStage("Автозапуск голосового помощника Марфа");
+                        await System.Threading.Tasks.Task.Yield();
+                        try
+                        {
+                            await StartMarfaContinuousAsync(_marfaOutput);
+                            if (_marfaPendingSmartRule != null)
+                                await ResumePendingMarfaSmartRuleAsync(_marfaOutput);
+                        }
+                        catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA auto-start/recovery failed: " + ex.Message); }
                     }
-                    catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA auto-start/recovery failed: " + ex.Message); }
+                    App.SetStartupStage("Запуск завершён — интерфейс готов");
+                    App.CompleteStartup();
                 }
-                App.SetStartupStage("Запуск завершён — интерфейс готов");
-                App.CompleteStartup();
+                catch (Exception ex)
+                {
+                    await App.ReportStartupFailureAsync(ex);
+                }
             };
         }
 
