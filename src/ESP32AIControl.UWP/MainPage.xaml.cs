@@ -3747,7 +3747,7 @@ namespace ESP32AIControl.UWP
                     body.Children.Add(new TextBlock { Text = "Проверка результата: " + scenario.VerifyWidgetId +
                         " = " + scenario.VerifyValue.ToString(CultureInfo.InvariantCulture) +
                         " · тайм-аут " + scenario.VerifyTimeoutSec + " с", TextWrapping = TextWrapping.Wrap });
-                var buttons = new StackPanel { Orientation = Orientation.Vertical };
+                var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
                 var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", Tag = scenario.Id };
                 toggle.Click += (s, e) =>
                 {
