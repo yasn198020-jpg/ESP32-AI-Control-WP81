@@ -3469,6 +3469,30 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var testNotification = new Button { Content = "🔔 Тест уведомления", MinHeight = 42 };
+            testNotification.Click += (s, e) =>
+            {
+                var sample = _scenarioStore.GetAll().FirstOrDefault();
+                string title = sample == null ? "Тест уведомления" : sample.Title;
+                string message = sample == null
+                    ? "Уведомления работают. Тестовое значение: 25.0°C"
+                    : (sample.Message ?? "Условие выполнено: {value}")
+                        .Replace("{value}", "25.0")
+                        .Replace("{threshold}", sample.Threshold.ToString("0.################", CultureInfo.InvariantCulture))
+                        .Replace("{device}", sample.DeviceId ?? "")
+                        .Replace("{widget}", sample.WidgetId ?? "");
+                try
+                {
+                    var xml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
+                    var nodes = xml.GetElementsByTagName("text");
+                    nodes.Item(0).AppendChild(xml.CreateTextNode(title));
+                    nodes.Item(1).AppendChild(xml.CreateTextNode(message));
+                    ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(xml));
+                    StatusText.Text = "Тестовое уведомление отправлено.";
+                }
+                catch (Exception ex) { StatusText.Text = "Не удалось показать тестовое уведомление: " + ex.Message; }
+            };
+            root.Children.Add(testNotification);
             var deviceLogic = new Button { Content = "Логика устройств IoTManager / Marfa", MinHeight = 46 };
             deviceLogic.Click += (s, e) => ShowMarfaDeviceScenarios();
             root.Children.Add(deviceLogic);
