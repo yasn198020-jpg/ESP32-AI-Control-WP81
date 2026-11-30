@@ -3897,8 +3897,9 @@ namespace ESP32AIControl.UWP
                         StatusText.Text = "Выберите контрольный виджет.";
                         return;
                     }
-                    verifySeconds = Int32.TryParse(verifyTimeout.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out verifySeconds)
-                        ? Math.Max(1, Math.Min(300, verifySeconds)) : 30;
+                    int parsedTimeout;
+                    verifySeconds = Int32.TryParse(verifyTimeout.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedTimeout)
+                        ? Math.Max(1, Math.Min(300, parsedTimeout)) : 30;
                     double parsedVerifyValue;
                     expectedValue = Double.TryParse((verifyValue.Text ?? "").Replace(',', '.'), NumberStyles.Any,
                         CultureInfo.InvariantCulture, out parsedVerifyValue) &&
