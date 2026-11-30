@@ -4148,7 +4148,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(title);
             root.Children.Add(source);
             root.Children.Add(ids);
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
+            var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 160, ItemHeight = 48, Margin = new Thickness(0, 8, 0, 0) };
             actions.Children.Add(validate);
             actions.Children.Add(save);
             root.Children.Add(actions);
@@ -4177,7 +4177,7 @@ namespace ESP32AIControl.UWP
                 cardBody.Children.Add(new TextBlock { Text = "ID: " + item.SensorIds.Count + " · Правил: " +
                     IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? "")).Rules.Count +
                     " · " + (item.Enabled ? "Контроль включён" : "Контроль выключен"), FontSize = 13 });
-                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+                var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48, Margin = new Thickness(0, 6, 0, 0) };
                 var open = new Button { Content = "Открыть / проверить", Tag = item.Id };
                 open.Click += (s, e) => ShowMarfaScenarioDetails(Convert.ToString(((Button)s).Tag));
                 var edit = new Button { Content = "Изменить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
@@ -4360,7 +4360,7 @@ namespace ESP32AIControl.UWP
             pitch.ValueChanged += (s, args) => { _marfaSpeechPitch = args.NewValue; _marfaVoicePreset = "custom"; pitchLabel.Text = "Высота голоса: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(pitchLabel); root.Children.Add(pitch);
 
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 170, ItemHeight = 48, Margin = new Thickness(0, 12, 0, 0) };
             var save = new Button { Content = "Сохранить настройки" };
             save.Click += (s, args) =>
             {
@@ -4594,7 +4594,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 6), Spacing = 4 };
+            var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48, Margin = new Thickness(0, 8, 0, 6) };
             var start = new Button { Content = "Запустить поиск", MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
             start.Click += async (sender, args) =>
             {
