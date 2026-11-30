@@ -68,7 +68,7 @@
 
             <Border x:Name="SideMenu" Grid.Column="0" Grid.ColumnSpan="2"
                     Width="220" HorizontalAlignment="Left"
-                    Background="{StaticResource PanelBrush}" Panel.ZIndex="10"
+                    Background="{StaticResource PanelBrush}" Canvas.ZIndex="10"
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
                     Visibility="Collapsed">
                 <ScrollViewer>
@@ -91,7 +91,7 @@
 
             <Grid Grid.Column="1" x:Name="ContentHost" Margin="10,8">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="ContentStack" Spacing="4">
+                    <StackPanel x:Name="ContentStack">
                         <TextBlock x:Name="SectionHeading" Text="ESP32-AI-Control"
                                    FontSize="22" FontWeight="SemiBold"
                                    Foreground="{StaticResource PrimaryTextBrush}"/>
