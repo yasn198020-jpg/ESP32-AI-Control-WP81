@@ -1868,3 +1868,13 @@ Android ScenariosScreen строит conditionWidgets из VALUE, STATUS, TOGGLE
 
 Commit a564a5b0c9cc4b87cc5256c2bf1fe58fdbb86288.
 Проверка по Android ScenariosScreen conditionWidgets и WP10 ShowScenarioEditor. Компиляция и UI-тесты не выполнялись.
+
+
+## Блок 264 — копирование сценария
+
+Android ScenariosScreen предоставляет действие «Копировать»: создаёт новый UUID, добавляет «(копия)» к названию, выключает новый сценарий и сохраняет остальные настройки/условия/действия. В WP10 списка такого действия не было.
+
+Исправлено: добавлена кнопка «Копировать»; сценарий глубоко клонируется через JSON, получает новый ID и суффикс, выключается и сохраняется через ScenarioAutomationStore.Save(), который сбрасывает runtime edge state для нового ID.
+
+Commit 30c5c13d89a48010fe4c6cc81ce3e00192155d1c.
+Проверка по Android ScenariosScreen и WP10 ShowScenarios/ScenarioAutomationStore.Save(). Компиляция и UI-тесты не выполнялись.
