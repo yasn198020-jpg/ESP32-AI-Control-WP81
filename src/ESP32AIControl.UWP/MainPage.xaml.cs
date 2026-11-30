@@ -2807,6 +2807,7 @@ namespace ESP32AIControl.UWP
                 };
                 root.Children.Add(clear);
             }
+            ApplyTextScaleToTree(root);
         }
 
         private void History_Click(object sender, RoutedEventArgs e)
@@ -3254,6 +3255,7 @@ namespace ESP32AIControl.UWP
                 cardContent.Children.Add(cancel);
                 panel.Children.Add(card);
             }
+            ApplyTextScaleToTree(panel);
         }
 
         private void BlockDelayedCommandGroupInSession(DelayedDeviceCommand command)
