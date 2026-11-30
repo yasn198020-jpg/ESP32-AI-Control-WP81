@@ -3641,6 +3641,15 @@ namespace ESP32AIControl.UWP
                 scenario.VerifyFailureMessage = String.IsNullOrWhiteSpace(verifyFailure.Text) ? "Подтверждение не получено" : verifyFailure.Text;
                 scenario.Conditions = conditions.Select(x => new AutomationCondition { WidgetId = x.WidgetId, Operator = x.Operator, Threshold = x.Threshold, Connector = x.Connector }).ToList();
                 scenario.Actions = actions.Select(x => new AutomationAction { DeviceId = x.DeviceId, WidgetId = x.WidgetId, Value = x.Value }).ToList();
+                var legacyCondition = scenario.Conditions.FirstOrDefault();
+                scenario.DeviceId = "";
+                scenario.WidgetId = legacyCondition == null ? "" : legacyCondition.WidgetId;
+                scenario.Operator = legacyCondition == null ? ">" : legacyCondition.Operator;
+                scenario.Threshold = legacyCondition == null ? 0.0 : legacyCondition.Threshold;
+                var legacyAction = scenario.Actions.FirstOrDefault();
+                scenario.ActionDeviceId = legacyAction == null ? "" : legacyAction.DeviceId;
+                scenario.ActionWidgetId = legacyAction == null ? "" : legacyAction.WidgetId;
+                scenario.ActionValue = legacyAction == null ? "1" : legacyAction.Value;
                 if (!_scenarioStore.Save(scenario))
                 {
                     StatusText.Text = "Не удалось сохранить сценарий. Предыдущие данные сохранены.";
