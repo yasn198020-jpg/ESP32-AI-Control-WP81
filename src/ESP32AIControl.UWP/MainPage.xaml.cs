@@ -3004,6 +3004,19 @@ namespace ESP32AIControl.UWP
                 ApplyTextScaleToTree(chart);
             };
 
+            // Refit the history chart when the phone rotates or the content area changes.
+            // Keep the 320px minimum for narrow layouts, where horizontal scrolling is intentional.
+            chartScroll.SizeChanged += (s, e) =>
+            {
+                double availableWidth = Math.Max(320, e.NewSize.Width);
+                if (Math.Abs(chart.Width - availableWidth) < 1) return;
+                chart.Width = availableWidth;
+                if (lastPoints != null && lastPoints.Count > 0)
+                {
+                    var redraw = loadGraph();
+                }
+            };
+
             periodPicker.SelectionChanged += async (s, a) =>
             {
                 var item = periodPicker.SelectedItem as ComboBoxItem;
