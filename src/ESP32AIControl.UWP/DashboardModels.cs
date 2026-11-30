@@ -2043,7 +2043,7 @@ namespace ESP32AIControl.UWP
                     if (String.IsNullOrWhiteSpace(item.ActionWidgetId)) item.ActionWidgetId = item.Actions[0].WidgetId;
                     if (String.IsNullOrWhiteSpace(item.ActionValue)) item.ActionValue = item.Actions[0].Value;
                 }
-                item.VerifyTimeoutSec = Math.Max(1, Math.Min(300, item.VerifyTimeoutSec <= 0 ? 30 : item.VerifyTimeoutSec));
+                item.VerifyTimeoutSec = Math.Max(1, Math.Min(300, item.VerifyTimeoutSec));
                 if (String.IsNullOrWhiteSpace(item.VerifyOperator)) item.VerifyOperator = "=";
                 if (item.VerifyOperator != ">" && item.VerifyOperator != ">=" &&
                     item.VerifyOperator != "<" && item.VerifyOperator != "<=" && item.VerifyOperator != "=")
