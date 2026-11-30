@@ -127,7 +127,10 @@ namespace ESP32AIControl.UWP
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, false);
-                    body.Children.Add(new Grid { Children = { Text(widget.Title, 15, Primary, true), valueText } });
+                    var rangeHeader = new StackPanel { Spacing = 0 };
+                    rangeHeader.Children.Add(Text(widget.Title, 15, Primary, true));
+                    rangeHeader.Children.Add(valueText);
+                    body.Children.Add(rangeHeader);
                     var slider = new Slider { Minimum = min, Maximum = max, Value = initial, StepFrequency = Math.Max((max-min)/100.0, 0.1) };
                     slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
                     slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
@@ -186,7 +189,7 @@ namespace ESP32AIControl.UWP
                 {
                     double value; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
                     var max = Math.Max(0.0001, widget.ConfigNumber("max", 100));
-                    body.Children.Add(Text(widget.Title + "   " + Format(value) + " / " + Format(max), 16, Primary, false));
+                    body.Children.Add(Text(widget.Title + "   " + Format(value) + " / " + Format(max), 16, Primary, true));
                     body.Children.Add(new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, Math.Min(max, value)), Height = Math.Max(2, widget.ConfigNumber("stroke", 10)) });
                 }
                 else if (definition == "progressround" || definition == "progress-round" || definition == "fillgauge")
@@ -197,7 +200,7 @@ namespace ESP32AIControl.UWP
                     var gauge = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 5) };
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
                     var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-                    details.Children.Add(Text(widget.Title, 17, Primary, false));
+                    details.Children.Add(Text(widget.Title, 17, Primary, true));
                     details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Accent, false));
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
@@ -243,7 +246,7 @@ namespace ESP32AIControl.UWP
             var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(Text(title, 17, Primary, false));
+            grid.Children.Add(Text(title, 17, Primary, true));
             return grid;
         }
 
@@ -251,7 +254,7 @@ namespace ESP32AIControl.UWP
         {
             var panel = new StackPanel();
             var config = widget.ReadConfig();
-            panel.Children.Add(Text(widget.Title, 17, Primary, false));
+            panel.Children.Add(Text(widget.Title, 17, Primary, true));
             try
             {
                 var root = JObject.Parse(widget.Value ?? "{}");
