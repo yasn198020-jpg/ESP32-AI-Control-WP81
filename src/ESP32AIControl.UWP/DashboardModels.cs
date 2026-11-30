@@ -163,6 +163,7 @@ namespace ESP32AIControl.UWP
         private const string DashboardSnapshotFileName = "mqtt-dashboard-snapshot.json";
         private const string DashboardSnapshotBackupFileName = "mqtt-dashboard-snapshot.json.bak";
         private DateTimeOffset _lastSnapshotPersistAt = DateTimeOffset.MinValue;
+        private bool _snapshotPrimaryInvalid;
         private const int DashboardSnapshotMaxChars = 1500000;
 
         public MqttDeviceService()
@@ -219,7 +220,12 @@ namespace ESP32AIControl.UWP
                     WriteLog("MQTT: восстановлен локальный снимок: " + _devices.Count + " устройств (показаны OFFLINE до ответа ESP32).");
                     return;
                 }
-                catch (Exception ex) { WriteLog("MQTT: не удалось прочитать локальный снимок " + Path.GetFileName(candidate) + ": " + ex.Message); }
+                catch (Exception ex)
+                {
+                    if (String.Equals(candidate, path, StringComparison.OrdinalIgnoreCase))
+                        _snapshotPrimaryInvalid = true;
+                    WriteLog("MQTT: не удалось прочитать локальный снимок " + Path.GetFileName(candidate) + ": " + ex.Message);
+                }
             }
         }
 
@@ -241,10 +247,13 @@ namespace ESP32AIControl.UWP
                 File.WriteAllText(temp, json, new UTF8Encoding(false));
                 if (File.Exists(path))
                 {
-                    File.Copy(path, backup, true);
+                    // Do not overwrite a known-good backup with a corrupt
+                    // primary that was just recovered from that backup.
+                    if (!_snapshotPrimaryInvalid) File.Copy(path, backup, true);
                     UwpFileOperations.ReplaceFile(temp, path);
                 }
                 else File.Move(temp, path);
+                _snapshotPrimaryInvalid = false;
                 _lastSnapshotPersistAt = now;
             }
             catch (Exception ex) { WriteLog("MQTT: ошибка сохранения локального снимка: " + ex.Message); }
