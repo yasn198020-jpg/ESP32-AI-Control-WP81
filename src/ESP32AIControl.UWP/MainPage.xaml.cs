@@ -2993,6 +2993,7 @@ namespace ESP32AIControl.UWP
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == selectedWidgetId);
                 selectedUnit = widget == null ? "" : widget.Unit;
                 if (!String.IsNullOrWhiteSpace(selectedUnit)) info.Text += " " + selectedUnit;
+                ApplyTextScaleToTree(chart);
             };
 
             periodPicker.SelectionChanged += async (s, a) =>
@@ -4487,6 +4488,7 @@ namespace ESP32AIControl.UWP
                 });
             }
             DashboardHost.Children.Add(list);
+            ApplyTextScaleToTree(list);
             StatusText.Text = "Записей в журнале: " + entries.Count;
         }
         private void MqttSettings_Click(object sender, RoutedEventArgs e)
