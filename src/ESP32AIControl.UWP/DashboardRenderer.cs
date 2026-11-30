@@ -127,7 +127,7 @@ namespace ESP32AIControl.UWP
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, true);
-                    var rangeHeader = new StackPanel { Spacing = 0 };
+                    var rangeHeader = new StackPanel { };
                     rangeHeader.Children.Add(Text(widget.Title, 15, Primary, true));
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
