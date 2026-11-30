@@ -3900,8 +3900,8 @@ namespace ESP32AIControl.UWP
                 scenario.VerifyDeviceId = "";
                 scenario.VerifyOperator = "=";
                 scenario.VerifyValue = expectedValue;
-                scenario.VerifySuccessMessage = String.IsNullOrWhiteSpace(verifySuccess.Text) ? "Подтверждение получено: {value}" : verifySuccess.Text;
-                scenario.VerifyFailureMessage = String.IsNullOrWhiteSpace(verifyFailure.Text) ? "Подтверждение не получено" : verifyFailure.Text;
+                scenario.VerifySuccessMessage = String.IsNullOrWhiteSpace(verifySuccess.Text) ? "Подтверждение получено: {value}" : verifySuccess.Text.Trim();
+                scenario.VerifyFailureMessage = String.IsNullOrWhiteSpace(verifyFailure.Text) ? "Подтверждение не получено" : verifyFailure.Text.Trim();
                 scenario.Conditions = conditions.Select(x => new AutomationCondition { WidgetId = x.WidgetId, Operator = x.Operator, Threshold = x.Threshold, Connector = x.Connector }).ToList();
                 scenario.Actions = actions.Select(x => new AutomationAction { DeviceId = x.DeviceId, WidgetId = x.WidgetId, Value = x.Value }).ToList();
                 var legacyCondition = scenario.Conditions.FirstOrDefault();
