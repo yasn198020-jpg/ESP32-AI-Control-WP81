@@ -132,7 +132,7 @@ namespace ESP32AIControl.UWP
                     slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
                     slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
                     body.Children.Add(slider);
-                    var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 12, Muted, false);
+                    var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 13, Muted, false);
                     body.Children.Add(rangeText);
                 }
                 else if (definition == "select")
