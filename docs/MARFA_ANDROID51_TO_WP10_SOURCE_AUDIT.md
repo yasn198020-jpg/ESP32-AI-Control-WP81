@@ -2089,3 +2089,13 @@ Android ScenarioEngine формирует trigger по условию незав
 
 Commit 9dad70e282b706b247ea65eb8b96f09ad49956ca.
 Проверка по Android ScenarioEngine.onValue()/updateDurationRule()/ScenarioActionExecutor и WP10 ScenarioAutomationStore.Evaluate(). Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 302 — trim шаблонов verify-уведомлений
+
+Android ScenarioEditorDialog сохраняет verifySuccessMessage и verifyFailureMessage через trim(). WP10 ранее сохранял непустой текст с ведущими/конечными пробелами как есть.
+
+Исправлено: оба шаблона обрезаются перед сохранением; пустые значения по-прежнему заменяются Android defaults.
+
+Commit 66d4ba9040fdfec6d667a397ceeb470fccac43cd.
+Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
