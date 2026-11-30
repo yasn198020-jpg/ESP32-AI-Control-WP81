@@ -2164,3 +2164,13 @@ Android ScenarioStore.parseRaw() создаёт legacy single action из action
 
 Commit 15f7c617958959823c9d87884056dad6b9919e49.
 Проверка по Android ScenarioStore.parseRaw() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
+
+
+## Блок 309 — точное сравнение бинарных значений 0/1
+
+Android ScenarioEngine записывает widgetOnSinceAt только при точном value == 1.0 и очищает при value == 0.0. WP10 после блока 256 использовал epsilon 1e-6, поэтому значение 0.9999995 могло ошибочно считаться включённым.
+
+Исправлено: обе проверки и baseline helper используют точное числовое равенство 1.0/0.0, как Android.
+
+Commit bdae59d8f6fede0673aab6b67cd677ea1d0ff813.
+Проверка по Android ScenarioEngine.onValue() и WP10 ScenarioAutomationStore. Компиляция и тесты не запускались.
