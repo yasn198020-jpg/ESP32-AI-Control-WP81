@@ -322,7 +322,8 @@ namespace ESP32AIControl.UWP
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            // Keep the phone layout fluid; the wider navigation rail is enabled at tablet/desktop widths.
+            // Phones keep the full-width content and show the navigation as an overlay.
+            // A permanent navigation rail is reserved for genuinely wide layouts.
             bool wide = e.NewSize.Width >= 720;
             if (wide)
             {
@@ -333,7 +334,7 @@ namespace ESP32AIControl.UWP
             }
             else
             {
-                MenuColumn.Width = new GridLength(_menuOpen ? 250 : 0);
+                MenuColumn.Width = new GridLength(0);
                 SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
                 BottomNavigation.Visibility = Visibility.Visible;
             }
@@ -341,11 +342,13 @@ namespace ESP32AIControl.UWP
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
         {
-            _menuOpen = !_menuOpen;
             if (ActualWidth >= 720)
                 return;
 
-            MenuColumn.Width = new GridLength(_menuOpen ? 250 : 0);
+            _menuOpen = !_menuOpen;
+            // Do not resize the content column: the menu floats above the page,
+            // matching the compact Android navigation drawer.
+            MenuColumn.Width = new GridLength(0);
             SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
         }
 
