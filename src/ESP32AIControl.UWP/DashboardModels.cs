@@ -338,7 +338,7 @@ namespace ESP32AIControl.UWP
                 }
                 return null;
             }
-            Task.Run(async () =>
+            _ = Task.Run(async () =>
             {
                 await Task.Delay(10000);
                 lock (_stateLock)
