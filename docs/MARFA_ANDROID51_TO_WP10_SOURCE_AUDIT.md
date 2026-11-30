@@ -2059,3 +2059,13 @@ Android ScenarioStore.normalizeOperator() заменяет неизвестны�
 
 Commit 0dcf365bd7d346cd29915eaefc181fa5e8f5ee67.
 Проверка по Android ScenarioStore.normalizeOperator() и WP10 ParseDefinitions(). Компиляция и тесты не запускались.
+
+
+## Блок 299 — неполная конфигурация verify не должна блокировать загрузку
+
+Android ScenarioStore.parseRaw() сохраняет сценарий даже если verifyEnabled=true, но verifyWidgetId пуст; ScenarioEngine.startVerification() безопасно пропускает такую настройку. WP10 ParseDefinitions() ранее отклонял весь набор сценариев из-за одного неполного verify.
+
+Исправлено: конфигурация остаётся загружаемой; StartScenarioVerification() по-прежнему безопасно выходит при пустом целевом виджете. Редактор WP10 не позволяет сохранить новую включённую проверку без выбора target.
+
+Commit 7e70947bfb45658a998037487eb908358b91a066.
+Проверка по Android parseRaw()/startVerification() и WP10 ParseDefinitions()/StartScenarioVerification(). Компиляция и тесты не запускались.
