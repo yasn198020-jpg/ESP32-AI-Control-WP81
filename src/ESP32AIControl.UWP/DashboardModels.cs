@@ -1320,6 +1320,15 @@ namespace ESP32AIControl.UWP
         public string ActionType { get; set; }
         public List<AutomationCondition> Conditions { get; set; }
         public List<AutomationAction> Actions { get; set; }
+        // Legacy single-condition/single-action fields retained for migration
+        // from automation_scenarios_v1 and Android-compatible JSON.
+        public string DeviceId { get; set; }
+        public string WidgetId { get; set; }
+        public string Operator { get; set; }
+        public double Threshold { get; set; }
+        public string ActionDeviceId { get; set; }
+        public string ActionWidgetId { get; set; }
+        public string ActionValue { get; set; }
         // Android Scenario.verify* parity. Widget identity is global; DeviceId is
         // retained for compatibility and diagnostics, as in the Android model.
         public bool VerifyEnabled { get; set; }
@@ -1337,6 +1346,8 @@ namespace ESP32AIControl.UWP
             NotificationEnabled = true; ActionType = "NOTIFICATION";
             Conditions = new List<AutomationCondition>();
             Actions = new List<AutomationAction>();
+            DeviceId = ""; WidgetId = ""; Operator = ">"; Threshold = 0.0;
+            ActionDeviceId = ""; ActionWidgetId = ""; ActionValue = "1";
             VerifyEnabled = false; VerifyTimeoutSec = 30;
             VerifyDeviceId = ""; VerifyWidgetId = ""; VerifyOperator = "=";
             VerifyValue = 1.0;
@@ -1971,14 +1982,41 @@ namespace ESP32AIControl.UWP
                     item.Title = "Новый сценарий";
                 if (String.IsNullOrWhiteSpace(item.Message))
                     item.Message = "Условие выполнено: {value}";
-                if (item.Conditions == null || item.Conditions.Count == 0 || item.Conditions.Any(x =>
+                if (item.Conditions == null) item.Conditions = new List<AutomationCondition>();
+                if (item.Conditions.Count == 0 &&
+                    !String.IsNullOrWhiteSpace(item.DeviceId) &&
+                    !String.IsNullOrWhiteSpace(item.WidgetId) &&
+                    !Double.IsNaN(item.Threshold) && !Double.IsInfinity(item.Threshold))
+                {
+                    item.Conditions.Add(new AutomationCondition {
+                        WidgetId = item.WidgetId, Operator = String.IsNullOrWhiteSpace(item.Operator) ? ">" : item.Operator,
+                        Threshold = item.Threshold, Connector = "AND"
+                    });
+                }
+                if (item.Conditions.Count == 0 || item.Conditions.Any(x =>
                     x == null || String.IsNullOrWhiteSpace(x.WidgetId) ||
                     Double.IsNaN(x.Threshold) || Double.IsInfinity(x.Threshold)))
                     throw new InvalidDataException("Automation scenario has invalid conditions: " + item.Id);
                 if (item.Actions == null) item.Actions = new List<AutomationAction>();
+                if (item.Actions.Count == 0 && !String.IsNullOrWhiteSpace(item.ActionDeviceId) &&
+                    !String.IsNullOrWhiteSpace(item.ActionWidgetId))
+                    item.Actions.Add(new AutomationAction {
+                        DeviceId = item.ActionDeviceId, WidgetId = item.ActionWidgetId,
+                        Value = String.IsNullOrWhiteSpace(item.ActionValue) ? "1" : item.ActionValue
+                    });
                 if (item.Actions.Any(x => x == null || String.IsNullOrWhiteSpace(x.DeviceId) ||
                     String.IsNullOrWhiteSpace(x.WidgetId) || x.Value == null))
                     throw new InvalidDataException("Automation scenario has invalid actions: " + item.Id);
+                if (String.IsNullOrWhiteSpace(item.DeviceId)) item.DeviceId = item.Conditions[0].DeviceId ?? "";
+                if (String.IsNullOrWhiteSpace(item.WidgetId)) item.WidgetId = item.Conditions[0].WidgetId;
+                if (String.IsNullOrWhiteSpace(item.Operator)) item.Operator = item.Conditions[0].Operator;
+                if (item.Threshold == 0.0) item.Threshold = item.Conditions[0].Threshold;
+                if (item.Actions.Count > 0)
+                {
+                    if (String.IsNullOrWhiteSpace(item.ActionDeviceId)) item.ActionDeviceId = item.Actions[0].DeviceId;
+                    if (String.IsNullOrWhiteSpace(item.ActionWidgetId)) item.ActionWidgetId = item.Actions[0].WidgetId;
+                    if (String.IsNullOrWhiteSpace(item.ActionValue)) item.ActionValue = item.Actions[0].Value;
+                }
                 item.VerifyTimeoutSec = Math.Max(1, Math.Min(300, item.VerifyTimeoutSec <= 0 ? 30 : item.VerifyTimeoutSec));
                 if (String.IsNullOrWhiteSpace(item.VerifyOperator)) item.VerifyOperator = "=";
                 if (item.VerifyOperator != ">" && item.VerifyOperator != ">=" &&
