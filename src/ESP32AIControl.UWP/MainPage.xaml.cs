@@ -3603,7 +3603,9 @@ namespace ESP32AIControl.UWP
                 .OrderBy(x => String.IsNullOrWhiteSpace(x.Widget.Page) ? "Основная" : x.Widget.Page, StringComparer.Ordinal)
                 .ThenBy(x => x.Widget.Order).ThenBy(x => x.Widget.Title, StringComparer.Ordinal)
                 .ThenBy(x => x.Device.Id, StringComparer.Ordinal).ToList();
-            var controls = _dashboardSnapshot.Devices.SelectMany(d => d.Widgets.Where(w => w.Type == "TOGGLE" || w.Type == "BUTTON" || w.Type == "INPUT").Select(w => new { Device = d, Widget = w })).ToList();
+            var controls = conditionWidgets
+                .Where(x => x.Widget.Type == "TOGGLE" || x.Widget.Type == "BUTTON")
+                .ToList();
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
