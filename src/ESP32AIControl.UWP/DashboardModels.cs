@@ -1359,6 +1359,10 @@ namespace ESP32AIControl.UWP
         private Dictionary<string, long> _durationStartedAt;
         private HashSet<string> _durationFired;
         private Dictionary<string, long> _widgetOnSinceAt;
+        // Android-compatible per-condition state and live-update latch.
+        private Dictionary<string, Dictionary<int, bool>> _conditionValues;
+        private HashSet<string> _awaitingTrueUpdates;
+        private Dictionary<string, long> _widgetLastUpdatedAt;
         // If persisted edge state is incomplete/corrupt, prime current telemetry
         // without firing actions. This prevents a restart from replaying true edges.
         private bool _runtimeStateNeedsBaseline;
@@ -1387,6 +1391,8 @@ namespace ESP32AIControl.UWP
                 _edges.Remove(scenario.Id);
                 _durationStartedAt.Remove(scenario.Id);
                 _durationFired.Remove(scenario.Id);
+                _conditionValues.Remove(scenario.Id);
+                _awaitingTrueUpdates.Remove(scenario.Id);
                 if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
                 return true;
             }
@@ -1417,6 +1423,19 @@ namespace ESP32AIControl.UWP
                     String.Equals(x.Id, scenarioId, StringComparison.Ordinal));
                 if (scenario == null) return;
                 _edges[scenarioId] = EvaluateConditions(scenario.Conditions, values) == true;
+                var conditionStates = new Dictionary<int, bool>();
+                for (int i = 0; i < scenario.Conditions.Count; i++)
+                {
+                    double current;
+                    if (values.TryGetValue(scenario.Conditions[i].WidgetId, out current))
+                        conditionStates[i] = Compare(current, scenario.Conditions[i]);
+                }
+                _conditionValues[scenarioId] = conditionStates;
+                _awaitingTrueUpdates.Remove(scenarioId);
+                foreach (var device in devices ?? Enumerable.Empty<DeviceModel>())
+                    foreach (var widget in device.Widgets ?? new ObservableCollection<WidgetModel>())
+                        if (widget != null && !String.IsNullOrWhiteSpace(widget.Id) && widget.LastUpdatedUnixMs > 0)
+                            _widgetLastUpdatedAt[widget.Id] = widget.LastUpdatedUnixMs;
                 _durationStartedAt.Remove(scenarioId);
                 _durationFired.Remove(scenarioId);
                 if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
@@ -1437,6 +1456,8 @@ namespace ESP32AIControl.UWP
                 _edges.Remove(id);
                 _durationStartedAt.Remove(id);
                 _durationFired.Remove(id);
+                _conditionValues.Remove(id);
+                _awaitingTrueUpdates.Remove(id);
                 if (!PersistEdgesLocked()) _runtimeStateNeedsBaseline = true;
                 return true;
             }
@@ -1468,6 +1489,7 @@ namespace ESP32AIControl.UWP
             var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var rawValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var onlineDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var widgetTimestamps = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             var deviceList = (devices ?? Enumerable.Empty<DeviceModel>()).ToList();
             var widgetCounts = deviceList.SelectMany(d => d.Widgets ?? new ObservableCollection<WidgetModel>())
                 .Where(w => w != null && !String.IsNullOrWhiteSpace(w.Id))
@@ -1485,6 +1507,7 @@ namespace ESP32AIControl.UWP
                         continue;
                     }
                     rawValues[widget.Id] = widget.Value ?? "";
+                    widgetTimestamps[widget.Id] = widget.LastUpdatedUnixMs;
                     double number;
                     if (Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number))
                         values[widget.Id] = number;
@@ -1503,10 +1526,32 @@ namespace ESP32AIControl.UWP
                         .All(condition => rawValues.ContainsKey(condition.WidgetId));
                     if (!completeSnapshot) return triggered;
                     PrimeRuntimeStateLocked(rawValues, values, now);
+                    foreach (var pair in widgetTimestamps)
+                        if (pair.Value > 0) _widgetLastUpdatedAt[pair.Key] = pair.Value;
                     if (PersistEdgesLocked()) _runtimeStateNeedsBaseline = false;
                     MarfaCoreDiagnostics.Log("Automation runtime state was incomplete; current telemetry primed without firing scenarios.");
                     return triggered;
                 }
+
+                // DevicesChanged also fires for local command-state snapshots. A widget
+                // is considered updated only when its MQTT value timestamp advances.
+                var updatedWidgetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var pair in widgetTimestamps)
+                {
+                    long previous;
+                    if (!_widgetLastUpdatedAt.TryGetValue(pair.Key, out previous))
+                    {
+                        if (pair.Value > 0) _widgetLastUpdatedAt[pair.Key] = pair.Value;
+                        stateChanged = true;
+                    }
+                    else if (pair.Value > previous)
+                    {
+                        updatedWidgetIds.Add(pair.Key);
+                        _widgetLastUpdatedAt[pair.Key] = pair.Value;
+                        stateChanged = true;
+                    }
+                }
+
                 foreach (var pair in rawValues)
                 {
                     if (IsOnValue(pair.Value))
@@ -1558,18 +1603,82 @@ namespace ESP32AIControl.UWP
                         continue;
                     }
 
-                    bool? match = EvaluateConditions(scenario.Conditions, values);
+                    var conditions = scenario.Conditions ?? new List<AutomationCondition>();
+                    if (!conditions.Any(condition => updatedWidgetIds.Contains(condition.WidgetId)))
+                        continue;
+
+                    Dictionary<int, bool> previousConditionValues;
+                    if (!_conditionValues.TryGetValue(scenario.Id, out previousConditionValues))
+                    {
+                        previousConditionValues = new Dictionary<int, bool>();
+                        _conditionValues[scenario.Id] = previousConditionValues;
+                    }
+                    bool fallingEdge = false;
+                    for (int i = 0; i < conditions.Count; i++)
+                    {
+                        var condition = conditions[i];
+                        if (!updatedWidgetIds.Contains(condition.WidgetId)) continue;
+                        double currentValue;
+                        if (!values.TryGetValue(condition.WidgetId, out currentValue)) continue;
+                        bool currentMatch = Compare(currentValue, condition);
+                        bool previousMatch;
+                        if (previousConditionValues.TryGetValue(i, out previousMatch) &&
+                            previousMatch && !currentMatch)
+                            fallingEdge = true;
+                        previousConditionValues[i] = currentMatch;
+                        stateChanged = true;
+                    }
+
+                    if (fallingEdge)
+                    {
+                        _edges[scenario.Id] = false;
+                        _awaitingTrueUpdates.Add(scenario.Id);
+                        stateChanged = true;
+                        continue;
+                    }
+
+                    bool? match = EvaluateConditions(conditions, values);
                     if (!match.HasValue) continue;
-                    if (match.Value &&
-                        String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) &&
+                    if (!match.Value)
+                    {
+                        bool wasTrue;
+                        if (!_edges.TryGetValue(scenario.Id, out wasTrue) || wasTrue)
+                        {
+                            _edges[scenario.Id] = false;
+                            stateChanged = true;
+                        }
+                        continue;
+                    }
+
+                    if (String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) &&
                         (!mqttAvailable || !(scenario.Actions != null && scenario.Actions.Count > 0 && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId)))))
                         continue;
-                    bool wasTrue;
-                    bool hadEdge = _edges.TryGetValue(scenario.Id, out wasTrue);
-                    if (match.Value && !wasTrue) triggered.Add(Clone(scenario));
-                    if (!hadEdge || wasTrue != match.Value)
+
+                    if (_awaitingTrueUpdates.Contains(scenario.Id))
                     {
-                        _edges[scenario.Id] = match.Value;
+                        bool updatedConditionTrue = false;
+                        for (int i = 0; i < conditions.Count; i++)
+                        {
+                            if (!updatedWidgetIds.Contains(conditions[i].WidgetId)) continue;
+                            double currentValue;
+                            if (values.TryGetValue(conditions[i].WidgetId, out currentValue) &&
+                                Compare(currentValue, conditions[i]))
+                            {
+                                updatedConditionTrue = true;
+                                break;
+                            }
+                        }
+                        if (!updatedConditionTrue) continue;
+                        _awaitingTrueUpdates.Remove(scenario.Id);
+                        stateChanged = true;
+                    }
+
+                    bool edgeWasTrue;
+                    bool hadEdge = _edges.TryGetValue(scenario.Id, out edgeWasTrue);
+                    if (!hadEdge || !edgeWasTrue) triggered.Add(Clone(scenario));
+                    if (!hadEdge || !edgeWasTrue)
+                    {
+                        _edges[scenario.Id] = true;
                         stateChanged = true;
                     }
                 }
@@ -1584,6 +1693,9 @@ namespace ESP32AIControl.UWP
             _durationStartedAt.Clear();
             _durationFired.Clear();
             _widgetOnSinceAt.Clear();
+            _conditionValues.Clear();
+            _awaitingTrueUpdates.Clear();
+            _widgetLastUpdatedAt.Clear();
             foreach (var pair in rawValues)
                 if (IsOnValue(pair.Value)) _widgetOnSinceAt[pair.Key] = now;
 
@@ -1604,6 +1716,14 @@ namespace ESP32AIControl.UWP
                 }
                 bool? current = EvaluateConditions(scenario.Conditions, values);
                 if (current.HasValue) _edges[scenario.Id] = current.Value;
+                var conditionStates = new Dictionary<int, bool>();
+                for (int i = 0; i < scenario.Conditions.Count; i++)
+                {
+                    double value;
+                    if (values.TryGetValue(scenario.Conditions[i].WidgetId, out value))
+                        conditionStates[i] = Compare(value, scenario.Conditions[i]);
+                }
+                _conditionValues[scenario.Id] = conditionStates;
             }
         }
 
@@ -1645,7 +1765,9 @@ namespace ESP32AIControl.UWP
                 var settings = ApplicationData.Current.LocalSettings.Values;
                 string[] runtimeKeys = {
                     RuntimeKey, RuntimeKey + "_duration_started",
-                    RuntimeKey + "_duration_fired", RuntimeKey + "_widget_on_since"
+                    RuntimeKey + "_duration_fired", RuntimeKey + "_widget_on_since",
+                    RuntimeKey + "_condition_values", RuntimeKey + "_awaiting_true",
+                    RuntimeKey + "_widget_last_updated"
                 };
                 int presentRuntimeKeys = runtimeKeys.Count(key => settings.ContainsKey(key));
                 object checksumRaw;
@@ -1704,6 +1826,37 @@ namespace ESP32AIControl.UWP
                         DeserializeRuntimeState(json, new Dictionary<string, long>(), RuntimeKey + "_widget_on_since");
                 }
                 catch { _widgetOnSinceAt = new Dictionary<string, long>(); _runtimeStateNeedsBaseline = true; }
+                try
+                {
+                    object raw;
+                    bool exists = settings.TryGetValue(RuntimeKey + "_condition_values", out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
+                    _conditionValues = String.IsNullOrWhiteSpace(json)
+                        ? new Dictionary<string, Dictionary<int, bool>>()
+                        : DeserializeRuntimeState(json, new Dictionary<string, Dictionary<int, bool>>(), RuntimeKey + "_condition_values");
+                }
+                catch { _conditionValues = new Dictionary<string, Dictionary<int, bool>>(); _runtimeStateNeedsBaseline = true; }
+                try
+                {
+                    object raw;
+                    bool exists = settings.TryGetValue(RuntimeKey + "_awaiting_true", out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
+                    _awaitingTrueUpdates = String.IsNullOrWhiteSpace(json) ? new HashSet<string>()
+                        : DeserializeRuntimeState(json, new HashSet<string>(), RuntimeKey + "_awaiting_true");
+                }
+                catch { _awaitingTrueUpdates = new HashSet<string>(); _runtimeStateNeedsBaseline = true; }
+                try
+                {
+                    object raw;
+                    bool exists = settings.TryGetValue(RuntimeKey + "_widget_last_updated", out raw);
+                    string json = exists ? Convert.ToString(raw) : "";
+                    if (exists && String.IsNullOrWhiteSpace(json)) _runtimeStateNeedsBaseline = true;
+                    _widgetLastUpdatedAt = String.IsNullOrWhiteSpace(json) ? new Dictionary<string, long>()
+                        : DeserializeRuntimeState(json, new Dictionary<string, long>(), RuntimeKey + "_widget_last_updated");
+                }
+                catch { _widgetLastUpdatedAt = new Dictionary<string, long>(); _runtimeStateNeedsBaseline = true; }
             }
         }
 
@@ -1911,15 +2064,21 @@ namespace ESP32AIControl.UWP
                     JsonConvert.SerializeObject(_edges),
                     JsonConvert.SerializeObject(_durationStartedAt),
                     JsonConvert.SerializeObject(_durationFired),
-                    JsonConvert.SerializeObject(_widgetOnSinceAt)
+                    JsonConvert.SerializeObject(_widgetOnSinceAt),
+                    JsonConvert.SerializeObject(_conditionValues),
+                    JsonConvert.SerializeObject(_awaitingTrueUpdates),
+                    JsonConvert.SerializeObject(_widgetLastUpdatedAt)
                 };
                 var settings = ApplicationData.Current.LocalSettings.Values;
                 settings[RuntimeKey] = values[0];
                 settings[RuntimeKey + "_duration_started"] = values[1];
                 settings[RuntimeKey + "_duration_fired"] = values[2];
                 settings[RuntimeKey + "_widget_on_since"] = values[3];
+                settings[RuntimeKey + "_condition_values"] = values[4];
+                settings[RuntimeKey + "_awaiting_true"] = values[5];
+                settings[RuntimeKey + "_widget_last_updated"] = values[6];
                 // Commit marker is written last. A process death between any of
-                // the four LocalSettings writes is detected on the next launch.
+                // the seven LocalSettings writes is detected on the next launch.
                 settings[RuntimeChecksumKey] = ComputeRuntimeChecksum(values);
                 return true;
             }
