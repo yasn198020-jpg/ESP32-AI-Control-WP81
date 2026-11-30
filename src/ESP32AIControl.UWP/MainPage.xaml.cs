@@ -548,7 +548,17 @@ namespace ESP32AIControl.UWP
                     {
                         if (IsCommandSequenceCancelled(sequenceGeneration)) break;
                         string actionValue = String.IsNullOrWhiteSpace(action.Value) ? "1" : action.Value;
-                        string commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, actionValue);
+                        string commandId;
+                        try
+                        {
+                            commandId = await _mqtt.SendControlWithIdAsync(action.DeviceId, action.WidgetId, actionValue);
+                        }
+                        catch (Exception ex)
+                        {
+                            _diagnostics.Add("ScenarioAction", "Ошибка публикации " +
+                                scenario.Title + " → " + action.DeviceId + "/" + action.WidgetId + ": " + ex.Message);
+                            continue;
+                        }
                         if (String.IsNullOrWhiteSpace(commandId))
                         {
                             // Android ScenarioActionExecutor treats this result as
