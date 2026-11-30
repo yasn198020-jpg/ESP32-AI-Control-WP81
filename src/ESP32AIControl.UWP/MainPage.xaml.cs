@@ -2765,7 +2765,7 @@ namespace ESP32AIControl.UWP
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
                 var cardContent = new StackPanel { Margin = new Thickness(12) };
-                var card = new Border { Margin = new Thickness(0, 4, 0, 8), Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 49)), Child = cardContent };
+                var card = new Border { Margin = new Thickness(0, 4, 0, 6), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = cardContent };
                 cardContent.Children.Add(new TextBlock { Text = "«" + command.Phrase + "»", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = (device == null ? command.DeviceId : device.Name) + " • " + (widget == null ? command.WidgetId : widget.Title), TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = command.Value == "__READ_VALUE__" ? "ПРОИЗНЕСТИ ЗНАЧЕНИЕ" : command.Value == "1" ? "ВКЛ / ОТКРЫТЬ" : "ВЫКЛ / ЗАКРЫТЬ" });
@@ -2873,7 +2873,7 @@ namespace ESP32AIControl.UWP
             var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(320, ActualWidth - 70), Height = 220, Background = new SolidColorBrush(Color.FromArgb(255, 35, 36, 42)) };
+            var chart = new Canvas { Width = Math.Max(320, ActualWidth - 70), Height = 220, Background = new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) };
             var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = 230 };
             var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
             var export = new Button { Content = "Экспортировать CSV", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -3205,7 +3205,7 @@ namespace ESP32AIControl.UWP
                         ? "Отправка начата; ожидается подтверждение."
                         : remaining <= 0 ? "Ожидает отправки"
                         : "Осталось: " + TimeSpan.FromMilliseconds(remaining).ToString(@"d\.hh\:mm\:ss");
-                cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value, FontSize = 17, TextWrapping = TextWrapping.Wrap });
+                cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value, FontSize = 15, TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = "Выполнение: " + when });
                 cardContent.Children.Add(new TextBlock { Text = executionLabel, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 205)), TextWrapping = TextWrapping.Wrap });
                 var commandGroup = String.IsNullOrWhiteSpace(command.CommandGroupId)
@@ -3591,7 +3591,7 @@ namespace ESP32AIControl.UWP
             {
                 var body = new StackPanel();
                 var card = new Border { Margin = new Thickness(0, 8, 0, 8), Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = body };
-                body.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 19, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                body.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
                 foreach (var condition in scenario.Conditions)
                 {
                     var widget = _dashboardSnapshot.Devices.SelectMany(x => x.Widgets).FirstOrDefault(x => x.Id == condition.WidgetId);
@@ -4153,7 +4153,7 @@ namespace ESP32AIControl.UWP
             foreach (var item in saved)
             {
                 var cardBody = new StackPanel();
-                cardBody.Children.Add(new TextBlock { Text = item.Title, FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                cardBody.Children.Add(new TextBlock { Text = item.Title, FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
                 cardBody.Children.Add(new TextBlock { Text = "ID: " + item.SensorIds.Count + " · Правил: " +
                     IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? "")).Rules.Count +
                     " · " + (item.Enabled ? "Контроль включён" : "Контроль выключен"), FontSize = 12 });
@@ -4308,7 +4308,7 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(voice);
 
-            root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
+            root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
             var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
             var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
