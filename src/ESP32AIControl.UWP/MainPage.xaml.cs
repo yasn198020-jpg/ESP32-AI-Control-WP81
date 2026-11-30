@@ -179,6 +179,9 @@ namespace ESP32AIControl.UWP
             catch (Exception ex) { MarfaCoreDiagnostics.Log("MARFA delayed recovery notice failed: " + ex.Message); }
             App.SetStartupStage("Подключение обработчиков MQTT и UDP");
             await System.Threading.Tasks.Task.Yield();
+
+            App.SetStartupStage("11a. Подписка на изменение состояния MQTT");
+            await System.Threading.Tasks.Task.Yield();
             _mqtt.ConnectionChanged += connected =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
@@ -188,15 +191,24 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = connected ? "MQTT подключён. Ожидание данных ESP32…" : "MQTT не подключён.";
                 });
             };
+
+            App.SetStartupStage("11b. Подписка на журнал MQTT");
+            await System.Threading.Tasks.Task.Yield();
             _mqtt.Log += message =>
             {
                 _diagnostics.Add("MQTT", message);
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => StatusText.Text = message);
             };
+
+            App.SetStartupStage("11c. Подписка на список MQTT-устройств");
+            await System.Threading.Tasks.Task.Yield();
             _mqtt.DevicesChanged += devices =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => SetDeviceSnapshot(devices));
             };
+
+            App.SetStartupStage("11d. Подписка на список UDP-устройств");
+            await System.Threading.Tasks.Task.Yield();
             _udpDiscovery.DevicesChanged += devices =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
@@ -204,6 +216,9 @@ namespace ESP32AIControl.UWP
                     if (PageTitle.Text == "UDP") RenderUdpDeviceList(devices);
                 });
             };
+
+            App.SetStartupStage("11e. Подписка на диагностику UDP");
+            await System.Threading.Tasks.Task.Yield();
             _udpDiscovery.Diagnostic += message =>
             {
                 _diagnostics.Add("UDP", message);
@@ -213,6 +228,9 @@ namespace ESP32AIControl.UWP
                     if (PageTitle.Text == "UDP") StatusText.Text = message;
                 });
             };
+
+            App.SetStartupStage("11f. Обработчики MQTT и UDP подключены");
+            await System.Threading.Tasks.Task.Yield();
             App.SetStartupStage("Регистрация обработки команд устройств");
             await System.Threading.Tasks.Task.Yield();
             DeviceCommandRequested += async (sender, args) =>
