@@ -2010,3 +2010,13 @@ Android ScenarioEditorDialog сохраняет пустое/пробельно�
 
 Commit 0b6b35e71013d00112630ceeba528becf9a0ebde.
 Проверка по Android ScenariosScreen onSave и WP10 ShowScenarioEditor(). Компиляция и UI-тесты не запускались.
+
+
+## Блок 278 — исключение при отправке одного действия
+
+Android ScenarioActionExecutor оборачивает sender.invoke() каждого действия в отдельный try/catch и продолжает цикл после исключения. WP10 ранее не перехватывал исключение SendControlWithIdAsync(); сбой публикации мог оборвать весь оставшийся список действий.
+
+Исправлено: каждый вызов публикации обёрнут в try/catch; ошибка записывается в диагностику, цикл продолжает следующие действия. Поведение соответствует Android.
+
+Commit b379dc242b84735515aa4be81e2e0086e27b97f5.
+Проверка по Android ScenarioActionExecutor.executeNow() и WP10 ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
