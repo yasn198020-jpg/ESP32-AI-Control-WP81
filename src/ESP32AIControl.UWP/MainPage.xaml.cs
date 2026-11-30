@@ -3621,13 +3621,64 @@ namespace ESP32AIControl.UWP
             connector.SelectedIndex = 0;
             var conditionsPanel = new StackPanel();
             var conditions = new List<AutomationCondition>();
-            Action renderConditions = () =>
+            Action renderConditions = null;
+            renderConditions = () =>
             {
                 conditionsPanel.Children.Clear();
-                foreach (var c in conditions)
+                foreach (var condition in conditions.ToList())
                 {
-                    var found = conditionWidgets.FirstOrDefault(x => x.Widget.Id == c.WidgetId);
-                    conditionsPanel.Children.Add(new TextBlock { Text = (c.Connector == "OR" ? "ИЛИ " : "") + (found == null ? c.WidgetId : found.Widget.Title) + " " + c.Operator + " " + c.Threshold.ToString(CultureInfo.InvariantCulture) });
+                    int conditionIndex = conditions.IndexOf(condition);
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
+                    var widgetPicker = new ComboBox { Width = 190 };
+                    foreach (var item in conditionWidgets)
+                        widgetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Widget.Id });
+                    int widgetIndex = conditionWidgets.FindIndex(x => String.Equals(x.Widget.Id, condition.WidgetId, StringComparison.Ordinal));
+                    if (widgetIndex >= 0) widgetPicker.SelectedIndex = widgetIndex;
+                    widgetPicker.SelectionChanged += (sender, args) =>
+                    {
+                        var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
+                        if (selectedWidget != null) condition.WidgetId = Convert.ToString(selectedWidget.Tag);
+                    };
+                    var conditionOperator = new ComboBox { Width = 72 };
+                    foreach (var op in new[] { ">", ">=", "<", "<=", "=" })
+                        conditionOperator.Items.Add(new ComboBoxItem { Content = op, Tag = op });
+                    int operatorIndex = Array.IndexOf(new[] { ">", ">=", "<", "<=", "=" }, condition.Operator);
+                    conditionOperator.SelectedIndex = operatorIndex < 0 ? 0 : operatorIndex;
+                    conditionOperator.SelectionChanged += (sender, args) =>
+                    {
+                        var selectedOperator = conditionOperator.SelectedItem as ComboBoxItem;
+                        if (selectedOperator != null) condition.Operator = Convert.ToString(selectedOperator.Tag);
+                    };
+                    var conditionThreshold = new TextBox { Width = 86, Text = condition.Threshold.ToString(CultureInfo.InvariantCulture) };
+                    conditionThreshold.TextChanged += (sender, args) =>
+                    {
+                        double parsed;
+                        if (Double.TryParse((conditionThreshold.Text ?? "").Replace(',', '.'), NumberStyles.Any,
+                            CultureInfo.InvariantCulture, out parsed) && !Double.IsNaN(parsed) && !Double.IsInfinity(parsed))
+                            condition.Threshold = parsed;
+                    };
+                    row.Children.Add(widgetPicker);
+                    row.Children.Add(conditionOperator);
+                    row.Children.Add(conditionThreshold);
+                    if (conditionIndex > 0)
+                    {
+                        var joinButton = new Button { Content = condition.Connector == "OR" ? "ИЛИ" : "И", Margin = new Thickness(3, 0, 0, 0) };
+                        joinButton.Click += (sender, args) =>
+                        {
+                            condition.Connector = condition.Connector == "OR" ? "AND" : "OR";
+                            renderConditions();
+                        };
+                        row.Children.Add(joinButton);
+                    }
+                    var removeCondition = new Button { Content = "×", Margin = new Thickness(3, 0, 0, 0) };
+                    removeCondition.Click += (sender, args) =>
+                    {
+                        conditions.Remove(condition);
+                        if (conditions.Count > 0) conditions[0].Connector = "AND";
+                        renderConditions();
+                    };
+                    row.Children.Add(removeCondition);
+                    conditionsPanel.Children.Add(row);
                 }
             };
             var addCondition = new Button { Content = "Добавить условие" };
