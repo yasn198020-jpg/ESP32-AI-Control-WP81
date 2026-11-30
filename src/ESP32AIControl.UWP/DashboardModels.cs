@@ -1631,9 +1631,9 @@ namespace ESP32AIControl.UWP
                             stateChanged = true;
                         }
                         long durationMs = (long)Math.Max(1.0, condition.Threshold * 60000.0);
-                        bool actionReady = !String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) ||
-                            (mqttAvailable && (scenario.Actions != null && scenario.Actions.Count > 0 && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId))));
-                        if (!_durationFired.Contains(scenario.Id) && actionReady && now - started >= durationMs)
+                        // Android triggers the scenario independently of MQTT
+                        // availability; action dispatch reports publish failure later.
+                        if (!_durationFired.Contains(scenario.Id) && now - started >= durationMs)
                         {
                             var durationTrigger = Clone(scenario);
                             durationTrigger.TriggerWidgetId = condition.WidgetId;
@@ -1691,9 +1691,6 @@ namespace ESP32AIControl.UWP
                         continue;
                     }
 
-                    if (String.Equals(scenario.ActionType, "MQTT_CONTROL", StringComparison.OrdinalIgnoreCase) &&
-                        (!mqttAvailable || !(scenario.Actions != null && scenario.Actions.Count > 0 && scenario.Actions.All(a => onlineDeviceIds.Contains(a.DeviceId)))))
-                        continue;
 
                     if (_awaitingTrueUpdates.Contains(scenario.Id))
                     {
