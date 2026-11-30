@@ -2129,3 +2129,18 @@ Commit bd473ccd17be597f088c20706ebe8e22cef6be28.
 
 Commit 4836036b01e9b04637bd7f3e9d0a4b9e36c64e86.
 Проверка по Android ScenarioEngine.onValue() и WP10 ExecuteScenariosAsync(). Компиляция и MQTT-тесты не выполнялись.
+
+
+### Уточнение после блока 305
+
+Метод ExecuteScenariosAsync отформатирован целиком без изменения логики; timeout parse использует отдельную parsedTimeout-переменную для однозначного definite assignment в C#.
+Commits: 0fa7f2d44bd1d7ebffee567974d685fd83f7dd5a, b9061fb22966d4d5ce90b15e8c7d3d413bf0c711.
+
+## Блок 306 — загрузка MQTT-сценария без действий
+
+Android ScenarioStore.parseRaw() допускает MQTT_CONTROL с пустым actions; ScenarioActionExecutor.executeNow() пишет NO ACTIONS и возвращается, но сценарий и уведомление остаются активными. WP10 ParseDefinitions() ранее отклонял весь файл, если у MQTT-сценария после миграции не осталось действий.
+
+Исправлено: ParseDefinitions больше не запрещает пустой список MQTT-действий; ExecuteScenariosAsync безопасно проходит пустой список, сохраняя уведомление и verify.
+
+Commit 2e7c0e146b21df072bed55e4e0ccfe675d99a0d7.
+Проверка по Android ScenarioStore.parseRaw()/ScenarioActionExecutor и WP10 ParseDefinitions()/ExecuteScenariosAsync(). Компиляция и тесты не запускались.
