@@ -586,7 +586,7 @@ namespace ESP32AIControl.UWP.Core.Marfa
                             ? "Не нашла переключатель автомата. Уточните, какой автомат должен выключаться по времени."
                             : "Нашла несколько автоматов. Уточните нужный или скажите «обе», чтобы создать отдельные правила для каждого.");
                 }
-                return CreateDurationRuleResult(chosen.Device, chosen.Widget, action, minutes);
+                return CreateDurationRuleResult(chosen.Device, chosen.Widget, durationAction, minutes);
             }
 
             var upperMatch = Regex.Match(text,
