@@ -3930,7 +3930,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(verifyEnabled); root.Children.Add(verifyTarget);
             root.Children.Add(verifyTimeout); root.Children.Add(verifyValue);
             root.Children.Add(verifySuccess); root.Children.Add(verifyFailure);
-            root.Children.Add(new TextBlock { Text = "Шаблоны: {value}, {threshold}, {device}, {widget}. Проверка завершается при следующем обновлении целевого виджета.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+            root.Children.Add(new TextBlock { Text = "Шаблоны: {value}, {threshold}, {device}, {widget}. Проверка завершается при следующем обновлении целевого виджета.", TextWrapping = TextWrapping.Wrap, FontSize = 13 });
             var save = new Button { Content = "Сохранить сценарий", Margin = new Thickness(0, 10, 0, 0) };
             save.Click += (s, e) =>
             {
@@ -4176,7 +4176,7 @@ namespace ESP32AIControl.UWP
                 cardBody.Children.Add(new TextBlock { Text = item.Title, FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
                 cardBody.Children.Add(new TextBlock { Text = "ID: " + item.SensorIds.Count + " · Правил: " +
                     IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? "")).Rules.Count +
-                    " · " + (item.Enabled ? "Контроль включён" : "Контроль выключен"), FontSize = 12 });
+                    " · " + (item.Enabled ? "Контроль включён" : "Контроль выключен"), FontSize = 13 });
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
                 var open = new Button { Content = "Открыть / проверить", Tag = item.Id };
                 open.Click += (s, e) => ShowMarfaScenarioDetails(Convert.ToString(((Button)s).Tag));
@@ -4254,7 +4254,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.Tree(model, labels), TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
 
             root.Children.Add(new TextBlock { Text = "Проверка команды Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
-            root.Children.Add(new TextBlock { Text = "Проверка только строит план. MQTT-команды не отправляются.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            root.Children.Add(new TextBlock { Text = "Проверка только строит план. MQTT-команды не отправляются.", FontSize = 13, TextWrapping = TextWrapping.Wrap });
             var command = new TextBox { Header = "Например: открой форточку через 20 минут", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
             var preview = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             var check = new Button { Content = "Проверить команду", MinHeight = 44 };
@@ -4383,11 +4383,11 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock {
                 Text = voices.Count == 0 ? "Системные голоса не найдены." :
                     "Установлено голосов Windows: " + voices.Count + ". Для русского языка нужен установленный пакет речи ru-RU.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 10, 0, 0)
+                TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 10, 0, 0)
             });
 
             root.Children.Add(new TextBlock { Text = "Проверка команд Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
-            root.Children.Add(new TextBlock { Text = "Локальный разбор и план сценария. Проверка не отправляет MQTT-команды и не меняет состояние ESP32.", TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+            root.Children.Add(new TextBlock { Text = "Локальный разбор и план сценария. Проверка не отправляет MQTT-команды и не меняет состояние ESP32.", TextWrapping = TextWrapping.Wrap, FontSize = 13 });
             var diagnosticCommand = new TextBox { Header = "Команда", Text = "Выключи автомат управления", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
             var diagnosticFollowUp = new TextBox { Header = "Ответ на уточнение (необязательно)", PlaceholderText = "Например: теплица", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40 };
             var diagnosticOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
@@ -4652,7 +4652,7 @@ namespace ESP32AIControl.UWP
             }
             list.Children.Add(new TextBlock {
                 Text = "Диагностика: " + _udpDiagnostic, TextWrapping = TextWrapping.Wrap,
-                FontSize = 12, Margin = new Thickness(0, 10, 0, 8),
+                FontSize = 13, Margin = new Thickness(0, 10, 0, 8),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 172, 184))
             });
             DashboardHost.Children.Add(list);
@@ -4750,9 +4750,9 @@ namespace ESP32AIControl.UWP
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
                 ApplyTextScaleToTree(this);
             };
-            panel.Children.Add(new TextBlock { Text = "Мелкий", FontSize = 12 });
+            panel.Children.Add(new TextBlock { Text = "Мелкий", FontSize = 13 });
             panel.Children.Add(slider);
-            panel.Children.Add(new TextBlock { Text = "Крупный", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right });
+            panel.Children.Add(new TextBlock { Text = "Крупный", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right });
             panel.Children.Add(valueText);
 
             var reset = new Button {
@@ -4764,7 +4764,7 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
                 Text = "Диапазон: 80–150%. По умолчанию — 100%.",
-                FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
             DashboardHost.Children.Add(panel);
