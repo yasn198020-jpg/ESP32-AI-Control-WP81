@@ -2905,7 +2905,7 @@ namespace ESP32AIControl.UWP
                 {
                     var device = devices.FirstOrDefault(x => x.Id == config.DeviceId);
                     var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 4, 0, 4), Spacing = 2 };
                     row.Children.Add(new TextBlock {
                         Text = (widget == null ? config.WidgetId : widget.Title) + " • " +
                             (config.Mode == "change" ? "изменение" : config.Mode == "interval" ? "интервал" : "изменение + интервал") +
@@ -3735,7 +3735,7 @@ namespace ESP32AIControl.UWP
                 foreach (var condition in conditions.ToList())
                 {
                     int conditionIndex = conditions.IndexOf(condition);
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6), Spacing = 3 };
                     var widgetPicker = new ComboBox { Width = 190 };
                     foreach (var item in conditionWidgets)
                         widgetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Widget.Id });
@@ -3847,7 +3847,7 @@ namespace ESP32AIControl.UWP
                 foreach (var action in actions.ToList())
                 {
                     int actionIndex = actions.IndexOf(action);
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6), Spacing = 3 };
                     var targetPicker = new ComboBox { Width = 205 };
                     foreach (var item in controls)
                         targetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Device.Id + "|" + item.Widget.Id });
