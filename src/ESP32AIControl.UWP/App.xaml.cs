@@ -155,11 +155,20 @@ namespace ESP32AIControl.UWP
         {
             try
             {
-                ApplicationData.Current.LocalSettings.Values[StartupErrorKey] =
-                    DateTimeOffset.Now.ToString("O") + Environment.NewLine +
-                    (exception == null ? "Unknown exception" : exception.ToString());
+                // LocalSettings limits a single value to roughly 8 KB.
+                // Keep the diagnostic comfortably below that limit (UTF-16).
+                string details = exception == null ? "Unknown exception" : exception.ToString();
+                const int maxDetailsLength = 2800;
+                if (details.Length > maxDetailsLength)
+                    details = details.Substring(0, maxDetailsLength) + Environment.NewLine +
+                        "[Остальная часть стека обрезана: ограничение размера LocalSettings]";
+                string value = DateTimeOffset.Now.ToString("O") + Environment.NewLine + details;
+                ApplicationData.Current.LocalSettings.Values[StartupErrorKey] = value;
             }
-            catch { }
+            catch
+            {
+                // Diagnostics must never cause a second exception during crash handling.
+            }
         }
 
         private static async System.Threading.Tasks.Task ShowStartupErrorAsync(string title, string details)
