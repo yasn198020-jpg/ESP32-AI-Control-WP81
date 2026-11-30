@@ -203,7 +203,7 @@ namespace ESP32AIControl.UWP
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
                     var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
                     details.Children.Add(Text(widget.Title, 17, Primary, true));
-                    details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Accent, false));
+                    details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Accent, true));
                     Grid.SetColumn(details, 1);
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
@@ -214,13 +214,13 @@ namespace ESP32AIControl.UWP
                 }
                 else
                 {
-                    body.Children.Add(Text(widget.Title, 15, Primary, false));
+                    body.Children.Add(Text(widget.Title, 15, Primary, true));
                     var config = widget.ReadConfig();
                     double numericValue;
                     var suffix = String.IsNullOrWhiteSpace(widget.Unit) ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "") : widget.Unit;
                     var valueBrush = Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out numericValue)
                         ? WidgetValueBrush(config, numericValue) : Accent;
-                    body.Children.Add(Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 21, valueBrush, false));
+                    body.Children.Add(Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 21, valueBrush, true));
                 }
 
                 if (_showLastUpdated && widget.LastUpdatedUnixMs > 0)
