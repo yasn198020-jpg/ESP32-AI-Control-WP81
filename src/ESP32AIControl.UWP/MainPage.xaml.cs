@@ -190,6 +190,7 @@ namespace ESP32AIControl.UWP
         {
             if (_isSuspended) return;
             _isSuspended = true;
+            CancelAllScenarioVerifications();
             System.Threading.Interlocked.Increment(ref _commandSequenceGeneration);
             _marfaAwaitingVoiceConfirmation = false;
             _marfaVoiceConfirmation = false;
@@ -409,6 +410,13 @@ namespace ESP32AIControl.UWP
                     CompleteScenarioVerification(saved, false, "");
                 });
             }, TaskScheduler.Default).Unwrap();
+        }
+
+        private void CancelAllScenarioVerifications()
+        {
+            string[] ids;
+            lock (_scenarioVerificationTasks) ids = _scenarioVerificationTasks.Keys.ToArray();
+            foreach (var id in ids) CancelScenarioVerification(id);
         }
 
         private void CancelScenarioVerification(string scenarioId)
