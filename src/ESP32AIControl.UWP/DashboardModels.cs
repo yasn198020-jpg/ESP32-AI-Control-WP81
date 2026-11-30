@@ -2389,6 +2389,7 @@ namespace ESP32AIControl.UWP
         private Windows.Storage.StorageFile _file;
         private bool _loaded;
         private bool _disposed;
+        private int _sampleTickRunning;
         private int _samplePeriodMs = 10000;
         private int _retentionDays = 30;
         private long _displayPeriodMs = 86400000;
@@ -2629,39 +2630,57 @@ namespace ESP32AIControl.UWP
 
         private async void SampleTick(object state)
         {
-            if (_disposed) return;
+            if (_disposed || System.Threading.Interlocked.Exchange(ref _sampleTickRunning, 1) != 0)
+                return;
             try
             {
-                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                System.Collections.Generic.List<HistoryPoint> points;
-                lock (_sync)
+                await SampleTickAsync();
+            }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("History sampler failed: " + ex.Message);
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _sampleTickRunning, 0);
+            }
+        }
+
+        private async Task SampleTickAsync()
+        {
+            if (_disposed) return;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            System.Collections.Generic.List<HistoryPoint> points;
+            lock (_sync)
+            {
+                points = _latest.Values.Select(p => new HistoryPoint {
+                    Timestamp = now, DeviceId = p.DeviceId, WidgetId = p.WidgetId,
+                    RawValue = p.RawValue, Value = p.Value
+                }).ToList();
+                foreach (var config in _graphConfigs.Where(x => x.Mode == "interval" || x.Mode == "change" || x.Mode == "change_interval"))
                 {
-                    points = _latest.Values.Select(p => new HistoryPoint {
-                        Timestamp = now, DeviceId = p.DeviceId, WidgetId = p.WidgetId,
-                        RawValue = p.RawValue, Value = p.Value
-                    }).ToList();
-                    foreach (var config in _graphConfigs.Where(x => x.Mode == "interval" || x.Mode == "change" || x.Mode == "change_interval"))
+                    HistoryPoint current;
+                    if (!_latest.TryGetValue(config.DeviceId + "/" + config.WidgetId, out current)) continue;
+                    long last;
+                    if (!_configuredLastRecorded.TryGetValue(config.DeviceId + "/" + config.WidgetId, out last) || now - last >= config.IntervalMs)
                     {
-                        HistoryPoint current;
-                        if (!_latest.TryGetValue(config.DeviceId + "/" + config.WidgetId, out current)) continue;
-                        long last;
-                        if (!_configuredLastRecorded.TryGetValue(config.DeviceId + "/" + config.WidgetId, out last) || now - last >= config.IntervalMs)
-                        {
-                            points.Add(new HistoryPoint { Timestamp = now, DeviceId = current.DeviceId, WidgetId = current.WidgetId, RawValue = current.RawValue, Value = current.Value });
-                            _configuredLastRecorded[config.DeviceId + "/" + config.WidgetId] = now;
-                            _configuredLastValue[config.DeviceId + "/" + config.WidgetId] = current.Value;
-                        }
+                        points.Add(new HistoryPoint { Timestamp = now, DeviceId = current.DeviceId, WidgetId = current.WidgetId, RawValue = current.RawValue, Value = current.Value });
+                        _configuredLastRecorded[config.DeviceId + "/" + config.WidgetId] = now;
+                        _configuredLastValue[config.DeviceId + "/" + config.WidgetId] = current.Value;
                     }
                 }
-                if (points.Count == 0) return;
-                foreach (var point in points) await AppendPointAsync(point);
-                if (RetentionDays > 0 && now - _lastCompactAt > 21600000L)
-                {
-                    _lastCompactAt = now;
-                    var compactTask = CompactArchiveAsync();
-                }
             }
-            catch { }
+            if (points.Count == 0) return;
+            foreach (var point in points)
+            {
+                if (_disposed) return;
+                await AppendPointAsync(point);
+            }
+            if (RetentionDays > 0 && now - _lastCompactAt > 21600000L)
+            {
+                _lastCompactAt = now;
+                await CompactArchiveAsync();
+            }
         }
 
         private async Task AppendPointAsync(HistoryPoint point)
