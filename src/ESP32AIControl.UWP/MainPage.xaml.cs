@@ -3827,7 +3827,24 @@ namespace ESP32AIControl.UWP
             var save = new Button { Content = "Сохранить сценарий", Margin = new Thickness(0, 10, 0, 0) };
             save.Click += (s, e) =>
             {
-                if (String.IsNullOrWhiteSpace(title.Text) || conditions.Count == 0) { StatusText.Text = "Укажите название и добавьте условие."; return; }
+                if (String.IsNullOrWhiteSpace(title.Text) || conditions.Count == 0)
+                {
+                    StatusText.Text = "Укажите название и добавьте условие.";
+                    return;
+                }
+                bool invalidConditionThreshold = conditionsPanel.Children.OfType<StackPanel>().Any(row =>
+                {
+                    var editor = row.Children.OfType<TextBox>().FirstOrDefault();
+                    double parsed;
+                    return editor == null ||
+                        !Double.TryParse((editor.Text ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out parsed) ||
+                        Double.IsNaN(parsed) || Double.IsInfinity(parsed);
+                });
+                if (invalidConditionThreshold)
+                {
+                    StatusText.Text = "Проверьте числовые пороги всех условий.";
+                    return;
+                }
                 var kindItem = actionType.SelectedItem as ComboBoxItem;
                 string kind = kindItem == null ? "NOTIFICATION" : Convert.ToString(kindItem.Tag);
                 if (kind == "MQTT_CONTROL" && actions.Count == 0) { StatusText.Text = "Добавьте хотя бы одно действие."; return; }
