@@ -11,6 +11,30 @@
             <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFF1F0F7"/>
             <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FFACADB8"/>
             <SolidColorBrush x:Key="DividerBrush" Color="#FF41434D"/>
+
+            <!-- Consistent dark Material-inspired controls across dynamically built pages. -->
+            <Style TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="12,7"/>
+                <Setter Property="MinHeight" Value="40"/>
+            </Style>
+            <Style TargetType="TextBox">
+                <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
+                <Setter Property="SelectionHighlightColor" Value="{StaticResource AccentBrush}"/>
+                <Setter Property="Padding" Value="10,7"/>
+                <Setter Property="MinHeight" Value="40"/>
+            </Style>
+            <Style TargetType="ComboBox">
+                <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
+                <Setter Property="MinHeight" Value="40"/>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
