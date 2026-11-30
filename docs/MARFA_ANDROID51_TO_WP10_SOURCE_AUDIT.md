@@ -2174,3 +2174,16 @@ Android ScenarioEngine записывает widgetOnSinceAt только при 
 
 Commit bdae59d8f6fede0673aab6b67cd677ea1d0ff813.
 Проверка по Android ScenarioEngine.onValue() и WP10 ScenarioAutomationStore. Компиляция и тесты не запускались.
+
+
+## Блок 310 — ON_FOR_GT как UNKNOWN внутри составного выражения
+
+Android conditionMatches() возвращает null для ON_FOR_GT; duration-оператор поддерживается только когда он является единственным условием сценария. В составном AND/OR выражении он оставляет результат UNKNOWN, а не FALSE. WP10 Compare() возвращал false для ON_FOR_GT, поэтому смешанный сценарий мог ошибочно сработать через OR или сбросить edge.
+
+Исправлено:
+- EvaluateConditions() возвращает null, если ON_FOR_GT входит в составное условие;
+- per-condition runtime state не записывает для ON_FOR_GT ложное значение;
+- baseline maps пропускают этот оператор; отдельный single-condition duration path остаётся без изменений.
+
+Commit a8d0b4f2b67a4b3da62c1712748a2cadba486330.
+Проверка по Android ScenarioEngine.conditionMatches()/expressionMatches() и WP10 EvaluateConditions()/runtime state. Компиляция и тесты не запускались.
