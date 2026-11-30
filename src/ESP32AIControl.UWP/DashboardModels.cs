@@ -1589,7 +1589,7 @@ namespace ESP32AIControl.UWP
                     // Android records widgetOnSinceAt only for the binary 0/1
                     // convention. A positive analogue value (e.g. 24°C) must
                     // not become the start time of a later duration rule.
-                    if (Math.Abs(binaryValue - 1.0) < 0.000001)
+                    if (binaryValue == 1.0)
                     {
                         if (!_widgetOnSinceAt.ContainsKey(pair.Key))
                         {
@@ -1597,7 +1597,7 @@ namespace ESP32AIControl.UWP
                             stateChanged = true;
                         }
                     }
-                    else if (Math.Abs(binaryValue) < 0.000001 &&
+                    else if (binaryValue == 0.0 &&
                         _widgetOnSinceAt.Remove(pair.Key)) stateChanged = true;
                 }
 
@@ -2187,7 +2187,7 @@ namespace ESP32AIControl.UWP
             string normalized = (value ?? "").Trim().Replace(',', '.');
             return Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
                 !Double.IsNaN(number) && !Double.IsInfinity(number) &&
-                Math.Abs(number - 1.0) < 0.000001;
+                number == 1.0;
         }
 
         private static AutomationScenario Clone(AutomationScenario item)
