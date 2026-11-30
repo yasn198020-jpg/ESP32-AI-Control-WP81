@@ -3510,6 +3510,22 @@ namespace ESP32AIControl.UWP
                 };
                 var edit = new Button { Content = "Изменить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
                 edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag)));
+                var copy = new Button { Content = "Копировать", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
+                copy.Click += (s, e) =>
+                {
+                    var source = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag));
+                    if (source == null) return;
+                    var duplicate = JsonConvert.DeserializeObject<AutomationScenario>(JsonConvert.SerializeObject(source));
+                    duplicate.Id = Guid.NewGuid().ToString("N");
+                    duplicate.Title = source.Title + " (копия)";
+                    duplicate.Enabled = false;
+                    if (!_scenarioStore.Save(duplicate))
+                    {
+                        StatusText.Text = "Не удалось скопировать сценарий. Предыдущие данные сохранены.";
+                        return;
+                    }
+                    ShowScenarios();
+                };
                 var remove = new Button { Content = "Удалить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
                 remove.Click += async (s, e) =>
                 {
@@ -3525,7 +3541,7 @@ namespace ESP32AIControl.UWP
                         ShowScenarios();
                     }
                 };
-                buttons.Children.Add(toggle); buttons.Children.Add(edit); buttons.Children.Add(remove);
+                buttons.Children.Add(toggle); buttons.Children.Add(edit); buttons.Children.Add(copy); buttons.Children.Add(remove);
                 body.Children.Add(buttons); root.Children.Add(card);
             }
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
