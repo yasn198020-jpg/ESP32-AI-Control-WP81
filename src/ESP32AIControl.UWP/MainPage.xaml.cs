@@ -2920,6 +2920,7 @@ namespace ESP32AIControl.UWP
                     row.Children.Add(removeConfig);
                     graphConfigsPanel.Children.Add(row);
                 }
+                ApplyTextScaleToTree(graphConfigsPanel);
             };
 
             Action refreshWidgets = () =>
@@ -3812,6 +3813,7 @@ namespace ESP32AIControl.UWP
                     row.Children.Add(moveConditionDown);
                     conditionsPanel.Children.Add(row);
                 }
+                ApplyTextScaleToTree(conditionsPanel);
             };
             var addCondition = new Button { Content = "Добавить условие" };
             addCondition.Click += (s, e) =>
@@ -3891,6 +3893,7 @@ namespace ESP32AIControl.UWP
                     row.Children.Add(up); row.Children.Add(copyAction); row.Children.Add(down); row.Children.Add(removeAction);
                     actionsPanel.Children.Add(row);
                 }
+                ApplyTextScaleToTree(actionsPanel);
             };
             var addAction = new Button { Content = "Добавить действие" };
             addAction.Click += (s, e) =>
