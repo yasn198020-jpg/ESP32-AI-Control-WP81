@@ -2375,3 +2375,28 @@ WP10 до исправления:
 - Не обнаружено подтверждённой потери/зависания follow-up state в проверенных переходах; код не изменён. Сборка и voice runtime тесты не проводились.
 
 **Статус:** пункт 8 завершён статически.
+
+
+## Блок 369 — шум, повторные, пустые и некорректные результаты распознавания
+
+**Пункт 9 проверен по Android LegacyVoskSpeechEngine.kt (app-kitkat), MarfaVoiceService.kt и WP10 MainPage.xaml.cs.** Проверены partial/final hypotheses, endpoint, пустые результаты, ошибки аудиозахвата, конкурирующие callbacks и stale recognizer.
+
+**Android 5.1.1**
+- JSON extraction защищён try/catch; отсутствующее поле/битый JSON превращается в пустую строку, не роняя audio worker.
+- В WAKE_WORD принимается только распознанная форма wake word; partial-кандидат подтверждается минимум 200 ms и ждёт endpoint. Если final пустой/ошибочный, подтверждённый partial используется как fallback. Остальная речь игнорируется.
+- В COMMAND/MANUAL endpoint переводит режим в STOPPED; пустой final вызывает onNoCommand, непустой — onCommandRecognized после нормализации. Командный timeout также выдаёт onNoCommand.
+- Ошибка чтения/потеря микрофона сообщает unavailable; для WAKE_WORD есть отложенная попытка восстановления, для командного режима — onNoCommand. Audio worker в finally закрывает recorder/recognizer и при captureDesired пересоздаёт сессию.
+- Partial шумовые фразы сами по себе не отправляются как команда; в command режиме решение принимается по final endpoint.
+
+**WP10**
+- ResultGenerated игнорирует null/empty/whitespace text, TTS-active, suspend и callback от неактуального экземпляра recognizer.
+- Все непустые final results сериализуются через _marfaResultSemaphore; callback дополнительно проверяет identity recognizer перед передачей в dialogue handler. _marfaProcessing блокирует повторную обработку во время выполнения команды; во время подтверждения допускается только ответ/уточнение, STOP обрабатывается отдельно.
+- UWP continuous session имеет Completed recovery с четырьмя попытками StartAsync; после неудачи очищает/Dispose экземпляр, чтобы разрешить новый запуск. StartAsync и обработка результатов сериализованы отдельными gates.
+- В отличие от Vosk, UWP API не предоставляет в текущем коде отдельный partial hypothesis pipeline для команд. Система отдаёт final dictation result; это ожидаемое различие backend.
+
+**Найденное различие / оценка**
+- Пустой final result в Android COMMAND/MANUAL явно завершает текущий capture через onNoCommand; UWP пустой result просто игнорируется, continuous session остаётся активной, а follow-up deadline ограничивает приём дальнейших фраз. В UWP нет отдельного одноразового command capture в этом continuous пути. Это различие обработки пустого endpoint, но не подтверждённая потеря команды или зависание: окно всё равно закрывается по deadline, а session продолжает слушать wake word.
+- В проверенном коде не найдено подтверждённого повторного исполнения одного и того же непустого результата: UWP сериализует callbacks, проверяет активный recognizer и флаг обработки; Android завершает режим до callback. Фильтра confidence/шумового порога в обоих путях не обнаружено; не добавлялся, поскольку порог без данных устройства может отбрасывать тихую речь.
+- Код не изменён. Сборка, компиляция и тесты с реальным шумом/микрофоном не выполнялись.
+
+**Статус:** пункт 9 завершён статической сверкой.
