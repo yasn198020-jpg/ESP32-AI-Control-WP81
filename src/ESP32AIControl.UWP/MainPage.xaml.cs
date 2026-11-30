@@ -3598,11 +3598,11 @@ namespace ESP32AIControl.UWP
             var conditionWidgets = _dashboardSnapshot.Devices
                 .SelectMany(d => d.Widgets.Where(w => w.Type == "VALUE" || w.Type == "STATUS" || w.Type == "TOGGLE" || w.Type == "BUTTON")
                     .Select(w => new { Device = d, Widget = w }))
-                .GroupBy(x => x.Widget.Id, StringComparer.Ordinal)
-                .Select(group => group.First())
                 .OrderBy(x => String.IsNullOrWhiteSpace(x.Widget.Page) ? "Основная" : x.Widget.Page, StringComparer.Ordinal)
                 .ThenBy(x => x.Widget.Order).ThenBy(x => x.Widget.Title, StringComparer.Ordinal)
-                .ThenBy(x => x.Device.Id, StringComparer.Ordinal).ToList();
+                .ThenBy(x => x.Device.Id, StringComparer.Ordinal)
+                .GroupBy(x => x.Widget.Id, StringComparer.Ordinal)
+                .Select(group => group.First()).ToList();
             var controls = conditionWidgets
                 .Where(x => x.Widget.Type == "TOGGLE" || x.Widget.Type == "BUTTON")
                 .ToList();
