@@ -258,6 +258,9 @@ namespace ESP32AIControl.UWP
                             : "ESP32 не подтвердила команду с панели управления.");
                 }
             };
+            App.SetStartupStage("Восстановление последнего снимка панели устройств");
+            await System.Threading.Tasks.Task.Yield();
+            SetDeviceSnapshot(_mqtt.GetSnapshot(), false);
             App.SetStartupStage("Построение главной панели устройств");
             await System.Threading.Tasks.Task.Yield();
             ShowDashboard();
@@ -461,20 +464,30 @@ namespace ESP32AIControl.UWP
         // Receives the live device snapshot from the shared MQTT runtime.
         public void SetDeviceSnapshot(IEnumerable<DeviceModel> devices)
         {
+            SetDeviceSnapshot(devices, true);
+        }
+
+        private void SetDeviceSnapshot(IEnumerable<DeviceModel> devices, bool evaluateLiveState)
+        {
             _dashboardSnapshot.Devices.Clear();
             if (devices != null)
                 foreach (var device in devices)
                 {
+                    if (device == null) continue;
                     _dashboardSnapshot.Devices.Add(device);
-                    foreach (var widget in device.Widgets)
-                        if (widget.Type == "VALUE" || widget.Type == "STATUS")
-                            _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
+                    if (evaluateLiveState)
+                        foreach (var widget in device.Widgets)
+                            if (widget.Type == "VALUE" || widget.Type == "STATUS")
+                                _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
                 }
-            CheckScenarioVerifications(_dashboardSnapshot.Devices);
-            var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
-            if (triggered.Count > 0) _ = ExecuteScenariosAsync(triggered);
-            var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
-            if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
+            if (evaluateLiveState)
+            {
+                CheckScenarioVerifications(_dashboardSnapshot.Devices);
+                var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
+                if (triggered.Count > 0) _ = ExecuteScenariosAsync(triggered);
+                var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
+                if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
+            }
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost);
         }
