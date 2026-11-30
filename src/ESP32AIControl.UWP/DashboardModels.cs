@@ -2043,7 +2043,7 @@ namespace ESP32AIControl.UWP
                 if (String.IsNullOrWhiteSpace(item.VerifyOperator)) item.VerifyOperator = "=";
                 if (item.VerifyOperator != ">" && item.VerifyOperator != ">=" &&
                     item.VerifyOperator != "<" && item.VerifyOperator != "<=" && item.VerifyOperator != "=")
-                    throw new InvalidDataException("Unknown verification operator: " + item.VerifyOperator);
+                    item.VerifyOperator = ">";
                 if (Double.IsNaN(item.VerifyValue) || Double.IsInfinity(item.VerifyValue))
                     item.VerifyValue = 1.0;
                 if (item.VerifyDeviceId == null) item.VerifyDeviceId = "";
@@ -2057,7 +2057,7 @@ namespace ESP32AIControl.UWP
                     if (condition.Operator != ">" && condition.Operator != ">=" &&
                         condition.Operator != "<" && condition.Operator != "<=" &&
                         condition.Operator != "=" && condition.Operator != "ON_FOR_GT")
-                        throw new InvalidDataException("Unknown automation operator: " + condition.Operator);
+                        condition.Operator = ">";
                     condition.Connector = String.Equals(condition.Connector, "OR", StringComparison.OrdinalIgnoreCase)
                         ? "OR" : "AND";
                 }
