@@ -830,7 +830,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 4 };
+            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             root.Children.Add(new TextBlock { Text = "Марфа", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
             root.Children.Add(new TextBlock {
                 Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. При сворачивании Windows приостанавливает микрофон; при возвращении в приложение Марфа запускается снова.",
@@ -2905,7 +2905,7 @@ namespace ESP32AIControl.UWP
                 {
                     var device = devices.FirstOrDefault(x => x.Id == config.DeviceId);
                     var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
-                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 4, 0, 4), Spacing = 2 };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 4, 0, 4) };
                     row.Children.Add(new TextBlock {
                         Text = (widget == null ? config.WidgetId : widget.Title) + " • " +
                             (config.Mode == "change" ? "изменение" : config.Mode == "interval" ? "интервал" : "изменение + интервал") +
@@ -3749,7 +3749,7 @@ namespace ESP32AIControl.UWP
                 foreach (var condition in conditions.ToList())
                 {
                     int conditionIndex = conditions.IndexOf(condition);
-                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6), Spacing = 3 };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6) };
                     var widgetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                     foreach (var item in conditionWidgets)
                         widgetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Widget.Id });
@@ -3862,7 +3862,7 @@ namespace ESP32AIControl.UWP
                 foreach (var action in actions.ToList())
                 {
                     int actionIndex = actions.IndexOf(action);
-                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6), Spacing = 3 };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6) };
                     var targetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                     foreach (var item in controls)
                         targetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Device.Id + "|" + item.Widget.Id });
@@ -4330,7 +4330,7 @@ namespace ESP32AIControl.UWP
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_preset", out value))
                 _marfaVoicePreset = Convert.ToString(value) ?? "custom";
 
-            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
+            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock { Text = "Выберите установленный голос Windows и настройте звучание ответов.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
             var voice = new ComboBox { Header = "Голос Windows", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -4494,7 +4494,7 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "Журнал") return;
             var old = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault(x => Convert.ToString(x.Tag) == "journal-list");
             if (old != null) DashboardHost.Children.Remove(old);
-            var list = new StackPanel { Tag = "journal-list", Spacing = 3 };
+            var list = new StackPanel { Tag = "journal-list" };
             var entries = _diagnostics.GetAll();
             if (entries.Count == 0) list.Children.Add(new TextBlock { Text = "Записей пока нет.", Margin = new Thickness(0, 8, 0, 8) });
             foreach (var entry in entries)
@@ -4522,7 +4522,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
+            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "192.168.1.10", Text = ReadMqttSetting("host", "") };
             var port = new TextBox { Header = "Порт", Text = ReadMqttSetting("port", "1883") };
             var prefix = new TextBox { Header = "MQTT prefix", Text = ReadMqttSetting("prefix", "IoTManager") };
@@ -4638,7 +4638,7 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "UDP") return;
             var old = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault(x => Convert.ToString(x.Tag) == "udp-device-list");
             if (old != null) DashboardHost.Children.Remove(old);
-            var list = new StackPanel { Tag = "udp-device-list", Margin = new Thickness(0, 4, 0, 0), Spacing = 3 };
+            var list = new StackPanel { Tag = "udp-device-list", Margin = new Thickness(0, 4, 0, 0) };
             if (devices == null || devices.Count == 0)
             {
                 list.Children.Add(new TextBlock {
@@ -4681,7 +4681,7 @@ namespace ESP32AIControl.UWP
             SetSection("Настройки", "Служебные настройки", "Состояние приложения, разрешения и управление локальными данными.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 6 };
+            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             var lastUpdated = new CheckBox { Content = "Показывать время последнего обновления виджетов", IsChecked = _dashboardRenderer.ShowLastUpdated };
             lastUpdated.Checked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = true; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = true; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost); };
@@ -4758,7 +4758,7 @@ namespace ESP32AIControl.UWP
                 Minimum = 0.8, Maximum = 1.5, StepFrequency = 0.05,
                 Value = _textScale, HorizontalAlignment = HorizontalAlignment.Stretch
             };
-            slider.ValueChanged += (sender, args) =>
+            slider.ValueChanged += (sliderSender, args) =>
             {
                 _textScale = Math.Max(0.8, Math.Min(1.5, args.NewValue));
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
@@ -4776,7 +4776,7 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            reset.Click += (sender, args) => slider.Value = 1.0;
+            reset.Click += (resetSender, args) => slider.Value = 1.0;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
                 Text = "Диапазон: 80–150%. По умолчанию — 100%.",
