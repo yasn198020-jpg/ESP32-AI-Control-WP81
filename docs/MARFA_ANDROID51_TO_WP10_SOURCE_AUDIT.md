@@ -2079,3 +2079,13 @@ Commit 7e70947bfb45658a998037487eb908358b91a066.
 
 Commit 490edc7e58359a7f980245b6f851354a9dd0857d.
 Проверка по Android ScenarioEngine.onValue()/primeFromStoredValues() и WP10 ScenarioAutomationStore.Evaluate(). Компиляция и MQTT-тесты не выполнялись.
+
+
+## Блок 301 — триггер сценария не зависит от MQTT-доступности
+
+Android ScenarioEngine формирует trigger по условию независимо от состояния MQTT/устройства. ScenarioActionExecutor затем вызывает sender; если MQTT не подключён или устройство недоступно, публикация возвращает false/ошибку, но сам сценарий и уведомление всё равно срабатывают. WP10 Evaluate ранее блокировал добавление MQTT_CONTROL сценария в triggered, пока MQTT не подключён и все устройства действий не online; аналогичный gate был и для ON_FOR_GT. Это подавляло уведомление и verify вместе с действием.
+
+Исправлено: оба actionReady-gate удалены. Условие/таймер запускает сценарий независимо от транспорта; ExecuteScenariosAsync отдельно фиксирует неудачную публикацию и продолжает оставшиеся действия.
+
+Commit 9dad70e282b706b247ea65eb8b96f09ad49956ca.
+Проверка по Android ScenarioEngine.onValue()/updateDurationRule()/ScenarioActionExecutor и WP10 ScenarioAutomationStore.Evaluate(). Компиляция и MQTT-тесты не выполнялись.
