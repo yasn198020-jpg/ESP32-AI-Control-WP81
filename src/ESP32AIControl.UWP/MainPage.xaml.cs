@@ -924,7 +924,7 @@ namespace ESP32AIControl.UWP
             var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 40, Margin = new Thickness(0, 8, 0, 4) };
             scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
             root.Children.Add(scenarioEditor);
-            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 70, 70, 78)) });
+            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)) });
             root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var commands = _trainedCommandStore.Load();
             if (commands.Count == 0)
@@ -3204,7 +3204,7 @@ namespace ESP32AIControl.UWP
             foreach (var command in commands)
             {
                 var cardContent = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 6, 0, 10), Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = cardContent };
+                var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = cardContent };
                 long remaining = Math.Max(0, command.ExecuteAtUnixMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 string when = DateTimeOffset.FromUnixTimeMilliseconds(command.ExecuteAtUnixMs).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
                 string executionState = command.ExecutionState ?? "";
@@ -3599,7 +3599,7 @@ namespace ESP32AIControl.UWP
             foreach (var scenario in scenarios)
             {
                 var body = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 8, 0, 8), Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = body };
+                var card = new Border { Margin = new Thickness(0, 5, 0, 5), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = body };
                 body.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
                 foreach (var condition in scenario.Conditions)
                 {
@@ -4206,7 +4206,9 @@ namespace ESP32AIControl.UWP
                 cardBody.Children.Add(buttons);
                 root.Children.Add(new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
-                    Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 5), Child = cardBody
+                    CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                    Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
                 });
             }
             DashboardHost.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -4466,7 +4468,7 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "Журнал") return;
             var old = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault(x => Convert.ToString(x.Tag) == "journal-list");
             if (old != null) DashboardHost.Children.Remove(old);
-            var list = new StackPanel { Tag = "journal-list" };
+            var list = new StackPanel { Tag = "journal-list", Spacing = 3 };
             var entries = _diagnostics.GetAll();
             if (entries.Count == 0) list.Children.Add(new TextBlock { Text = "Записей пока нет.", Margin = new Thickness(0, 8, 0, 8) });
             foreach (var entry in entries)
