@@ -828,7 +828,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 4 };
             root.Children.Add(new TextBlock { Text = "Марфа", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock {
                 Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. При сворачивании Windows приостанавливает микрофон; при возвращении в приложение Марфа запускается снова.",
@@ -2876,7 +2876,7 @@ namespace ESP32AIControl.UWP
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
             var chart = new Canvas { Width = Math.Max(320, ActualWidth - 70), Height = 220, Background = new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) };
-            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = 230 };
+            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = 230, Margin = new Thickness(0, 4, 0, 8) };
             var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
             var export = new Button { Content = "Экспортировать CSV", HorizontalAlignment = HorizontalAlignment.Stretch };
             var clear = new Button { Content = "Очистить историю", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -4292,7 +4292,7 @@ namespace ESP32AIControl.UWP
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_preset", out value))
                 _marfaVoicePreset = Convert.ToString(value) ?? "custom";
 
-            var root = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 5 };
             root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             root.Children.Add(new TextBlock { Text = "Выберите установленный голос Windows и настройте звучание ответов.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
             var voice = new ComboBox { Header = "Голос Windows", MinWidth = 250 };
@@ -4637,7 +4637,7 @@ namespace ESP32AIControl.UWP
             SetSection("Настройки", "Служебные настройки", "Состояние приложения, разрешения и управление локальными данными.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Spacing = 6 };
             var lastUpdated = new CheckBox { Content = "Показывать время последнего обновления виджетов", IsChecked = _dashboardRenderer.ShowLastUpdated };
             lastUpdated.Checked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = true; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = true; if (PageTitle.Text == "Главная") _dashboardRenderer.Render(); };
             lastUpdated.Unchecked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = false; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = false; if (PageTitle.Text == "Главная") _dashboardRenderer.Render(); };
