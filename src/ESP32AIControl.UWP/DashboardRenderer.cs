@@ -221,9 +221,9 @@ namespace ESP32AIControl.UWP
                 {
                     var age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
                     string ageText = age < 60 ? age + " сек назад" : age < 3600 ? (age/60) + " мин назад" : age < 86400 ? (age/3600) + " ч назад" : (age/86400) + " дн назад";
-                    body.Children.Add(Text("обновлено " + ageText, 10, Muted, false));
+                    body.Children.Add(Text("обновлено " + ageText, 11, Muted, false));
                 }
-                if (!entry.Device.Online) body.Children.Add(Text("Офлайн", 12, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true));
+                if (!entry.Device.Online) body.Children.Add(Text("Офлайн", 13, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true));
                 if (!String.IsNullOrWhiteSpace(widget.CommandState))
                 {
                     string state = widget.CommandState.ToUpperInvariant();
@@ -231,7 +231,7 @@ namespace ESP32AIControl.UWP
                         state == "CONFIRMED" ? "ESP32 подтвердил выполнение" :
                         state == "TIMED_OUT" ? "Ответ ESP32 не получен" :
                         state == "SEND_FAILED" ? "Команда не отправлена" : "";
-                    if (message.Length > 0) body.Children.Add(Text(message, 12, Muted, true));
+                    if (message.Length > 0) body.Children.Add(Text(message, 13, Muted, true));
                 }
                 _host.Children.Add(card);
             }
