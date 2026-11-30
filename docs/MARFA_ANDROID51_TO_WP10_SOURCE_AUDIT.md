@@ -1811,3 +1811,15 @@ Android ScenarioEngine.setRuntimeActive(false) отменяет все ожид�
 
 Commit 687cfe332619364b3cc84da1420cf5df0cba0e66.
 Проверка по Android ScenarioEngine.setRuntimeActive() и WP10 OnAppSuspendingAsync(). Компиляция и тесты не выполнялись.
+
+
+## Блок 259 — последовательная отправка действий сценария без ожидания /status
+
+Android ScenarioActionExecutor.executeNow() вызывает commandSender для каждого действия последовательно. AppRuntime.sendWidgetCommand() документирует Boolean как результат принятия MQTT PUBLISH; фактическое /status подтверждение отслеживается отдельно. Отправка следующего действия не блокируется ожиданием ACK предыдущего, а неуспешная публикация одного действия не останавливает цикл остальных.
+
+WP10 ExecuteScenariosAsync() ранее ожидал WaitForWidgetCommandConfirmationAsync(..., 10500) после каждого действия и прерывал сценарий при отсутствии /status или отказе публикации. Это меняло семантику составных сценариев и могло не отправить все последующие действия.
+
+Исправлено: WP10 теперь ожидает только результат публикации; отказ записывается в диагностику, после чего обработка продолжает следующие действия. Состояние /status по-прежнему ведёт MqttDeviceService самостоятельно.
+
+Commit 017094114dc13e400e2532a7165353e118667b42.
+Проверка по Android ScenarioActionExecutor/AppRuntime.sendWidgetCommand() и WP10 ExecuteScenariosAsync()/MqttDeviceService. Компиляция и MQTT-тесты не выполнялись.
