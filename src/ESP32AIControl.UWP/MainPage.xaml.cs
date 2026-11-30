@@ -4025,7 +4025,7 @@ namespace ESP32AIControl.UWP
             back.Click += (s, e) => ShowScenarios();
             root.Children.Add(back);
             root.Children.Add(new TextBlock {
-                Text = "Сценарии ESP32 / IoTManager", FontSize = 16,
+                Text = "Сценарии ESP32 / IoTManager", FontSize = 18,
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Margin = new Thickness(0, 12, 0, 4)
             });
@@ -4054,7 +4054,7 @@ namespace ESP32AIControl.UWP
                 ids.Text = String.Join("\n", editingScenario.SensorIds ?? new List<string>());
             }
             var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var import = new Button { Content = "Загрузить JSON IoTManager", MinHeight = 40 };
+            var import = new Button { Content = "Загрузить JSON IoTManager", MinHeight = 44 };
             import.Click += async (s, e) =>
             {
                 try
@@ -4107,7 +4107,7 @@ namespace ESP32AIControl.UWP
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(source.Text ?? ""));
                 message.Text = DeviceScenarioModelFormatter.Summary(model);
             };
-            var save = new Button { Content = "Сохранить логику устройства", MinHeight = 40 };
+            var save = new Button { Content = "Сохранить логику устройства", MinHeight = 44 };
             save.Click += (s, e) =>
             {
                 var sensorIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
@@ -4248,16 +4248,16 @@ namespace ESP32AIControl.UWP
             var labels = devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
                 .GroupBy(w => w.Id, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.Ordinal);
-            root.Children.Add(new TextBlock { Text = "Действия устройства", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Действия устройства", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
             root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.ActionOverview(model, labels), TextWrapping = TextWrapping.Wrap });
-            root.Children.Add(new TextBlock { Text = "Дерево логики устройства", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Дерево логики устройства", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
             root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.Tree(model, labels), TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
 
-            root.Children.Add(new TextBlock { Text = "Проверка команды Marfa", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+            root.Children.Add(new TextBlock { Text = "Проверка команды Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             root.Children.Add(new TextBlock { Text = "Проверка только строит план. MQTT-команды не отправляются.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
             var command = new TextBox { Header = "Например: открой форточку через 20 минут", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
             var preview = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var check = new Button { Content = "Проверить команду", MinHeight = 40 };
+            var check = new Button { Content = "Проверить команду", MinHeight = 44 };
             check.Click += (s, e) =>
             {
                 var previewEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
