@@ -1427,7 +1427,7 @@ namespace ESP32AIControl.UWP
         public void PrimeScenarioFromDevices(string scenarioId, IEnumerable<DeviceModel> devices)
         {
             if (String.IsNullOrWhiteSpace(scenarioId)) return;
-            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var values = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (var device in devices ?? Enumerable.Empty<DeviceModel>())
             {
                 foreach (var widget in device.Widgets ?? new ObservableCollection<WidgetModel>())
@@ -1509,15 +1509,15 @@ namespace ESP32AIControl.UWP
 
         public IList<AutomationScenario> Evaluate(IEnumerable<DeviceModel> devices, bool mqttAvailable = true)
         {
-            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            var rawValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var onlineDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var widgetTimestamps = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            var values = new Dictionary<string, double>(StringComparer.Ordinal);
+            var rawValues = new Dictionary<string, string>(StringComparer.Ordinal);
+            var onlineDeviceIds = new HashSet<string>(StringComparer.Ordinal);
+            var widgetTimestamps = new Dictionary<string, long>(StringComparer.Ordinal);
             var deviceList = (devices ?? Enumerable.Empty<DeviceModel>()).ToList();
             var widgetCounts = deviceList.SelectMany(d => d.Widgets ?? new ObservableCollection<WidgetModel>())
                 .Where(w => w != null && !String.IsNullOrWhiteSpace(w.Id))
-                .GroupBy(w => w.Id, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+                .GroupBy(w => w.Id, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
             foreach (var device in deviceList)
             {
                 if (device.Online) onlineDeviceIds.Add(device.Id);
@@ -1558,7 +1558,7 @@ namespace ESP32AIControl.UWP
 
                 // DevicesChanged also fires for local command-state snapshots. A widget
                 // is considered updated only when its MQTT value timestamp advances.
-                var updatedWidgetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var updatedWidgetIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var pair in widgetTimestamps)
                 {
                     long previous;
