@@ -100,7 +100,7 @@ namespace ESP32AIControl.UWP
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
                 var card = new Border { Background = Card, CornerRadius = new CornerRadius(8), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
-                    BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 7), Padding = new Thickness(12, 8, 12, 8) };
+                    BorderThickness = new Thickness(1), Margin = new Thickness(5, 0, 5, 7), Padding = new Thickness(9, 6, 9, 6) };
                 var body = new StackPanel();
                 card.Child = body;
                 if (definition == "toggle")
