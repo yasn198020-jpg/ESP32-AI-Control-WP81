@@ -4687,36 +4687,67 @@ namespace ESP32AIControl.UWP
             report.AppendLine("Русские голоса синтеза (это НЕ распознавание): " +
                 (russianVoices.Count == 0 ? "не найдены" : String.Join(", ", russianVoices)));
             report.AppendLine();
-            report.AppendLine("Проверка создания SpeechRecognizer и компиляции Dictation для ru-RU:");
-
-            try
-            {
-                using (var recognizer = new SpeechRecognizer(new Windows.Globalization.Language("ru-RU")))
-                {
-                    recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(
-                        SpeechRecognitionScenario.Dictation, "marfa_ru_diagnostic"));
-                    var compile = await recognizer.CompileConstraintsAsync();
-                    report.AppendLine("Создание SpeechRecognizer: УСПЕШНО");
-                    report.AppendLine("CompileConstraintsAsync: " + compile.Status);
-                    report.AppendLine("Распознавание ru-RU: " +
-                        (compile.Status == SpeechRecognitionResultStatus.Success
-                            ? "движок принял языковую конфигурацию"
-                            : "движок не подготовил распознавание"));
-                }
-            }
-            catch (Exception ex)
-            {
-                report.AppendLine("Создание/компиляция: ОШИБКА");
-                report.AppendLine("Тип: " + ex.GetType().FullName);
-                report.AppendLine("HRESULT: 0x" + unchecked((uint)ex.HResult).ToString("X8", CultureInfo.InvariantCulture));
-                report.AppendLine("Сообщение: " + ex.Message);
-            }
+            report.AppendLine("ПОЭТАПНАЯ ПРОВЕРКА ДВИЖКА (без включения микрофона):");
+            await AppendSpeechProbeAsync(report, null, false, "Системный распознаватель");
+            await AppendSpeechProbeAsync(report, "ru-RU", false, "Русский распознаватель");
+            await AppendSpeechProbeAsync(report, "ru-RU", true, "Русская локальная грамматика");
 
             report.AppendLine();
             report.AppendLine("Важно: наличие русского голоса синтеза не означает наличие русского распознавания. Эта проверка не запускает запись с микрофона и не меняет настройки телефона.");
             output.Text = report.ToString();
             MarfaCoreDiagnostics.Log("MARFA speech engine diagnostic completed: " +
                 report.ToString().Replace(Environment.NewLine, " | "));
+        }
+
+        private async Task AppendSpeechProbeAsync(StringBuilder report, string languageTag, bool useLocalGrammar, string title)
+        {
+            report.AppendLine();
+            report.AppendLine(title + ":");
+            SpeechRecognizer recognizer = null;
+            try
+            {
+                // Keep constructor and constraint compilation as separate stages:
+                // 0x800455BC must not be misreported as a compilation failure.
+                recognizer = String.IsNullOrEmpty(languageTag)
+                    ? new SpeechRecognizer()
+                    : new SpeechRecognizer(new Windows.Globalization.Language(languageTag));
+                report.AppendLine("  Создание: УСПЕШНО");
+                report.AppendLine("  Фактический язык: " +
+                    (recognizer.CurrentLanguage == null ? "не определён" : recognizer.CurrentLanguage.LanguageTag));
+
+                if (useLocalGrammar)
+                {
+                    recognizer.Constraints.Add(new SpeechRecognitionListConstraint(
+                        new[] { "марфа", "включи свет", "выключи свет" }, "marfa_ru_local_diagnostic"));
+                }
+                else
+                {
+                    recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(
+                        SpeechRecognitionScenario.Dictation, "marfa_speech_diagnostic"));
+                }
+
+                report.AppendLine("  Добавление ограничения: УСПЕШНО");
+                var compile = await recognizer.CompileConstraintsAsync();
+                report.AppendLine("  Компиляция: " + compile.Status);
+                if (compile.Status == SpeechRecognitionResultStatus.Success)
+                    report.AppendLine("  Результат: движок принял эту конфигурацию.");
+                else
+                    report.AppendLine("  Результат: движок не подготовил эту конфигурацию.");
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("  Этап ошибки: " +
+                    (recognizer == null ? "создание SpeechRecognizer" : "добавление ограничения/компиляция"));
+                report.AppendLine("  Тип: " + ex.GetType().FullName);
+                report.AppendLine("  HRESULT: 0x" +
+                    unchecked((uint)ex.HResult).ToString("X8", CultureInfo.InvariantCulture));
+                report.AppendLine("  Сообщение: " + ex.Message);
+            }
+            finally
+            {
+                if (recognizer != null)
+                    recognizer.Dispose();
+            }
         }
 
         private void SaveMarfaVoiceSettings()
