@@ -1032,7 +1032,8 @@ namespace ESP32AIControl.UWP
                 Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 8),
                 Child = recognized
             });
-            root.Children.Add(_marfaAudio);
+            // MarfaAudio is declared once in MainPage.xaml and remains hosted there.
+            // Do not reparent it into this dynamically rebuilt section.
             var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 40, Margin = new Thickness(0, 8, 0, 4) };
             scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
             root.Children.Add(scenarioEditor);
