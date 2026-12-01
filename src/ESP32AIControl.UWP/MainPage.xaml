@@ -95,11 +95,11 @@
                         <TextBlock x:Name="SectionHeading" Text="ESP32-AI-Control"
                                    FontSize="22" FontWeight="SemiBold"
                                    Foreground="{StaticResource PrimaryTextBrush}"/>
-                        <TextBlock x:Name="SectionDescription"
+                        <TextBlock x:Name="SectionDescription" Visibility="Collapsed"
                                    Text="Основное приложение ESP32-AI-Control"
                                    FontSize="14" Foreground="{StaticResource SecondaryTextBrush}"
                                    TextWrapping="Wrap"/>
-                        <TextBlock x:Name="StatusText" Text="Ожидание конфигурации устройств."
+                        <TextBlock x:Name="StatusText" Visibility="Collapsed" Text="Ожидание конфигурации устройств."
                                    Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,4"/>
                         <ProgressBar x:Name="UpdateProgressBar" Minimum="0" Maximum="100" Value="0" Height="6" Visibility="Collapsed" Margin="0,8,0,2"/>
                         <TextBlock x:Name="UpdateProgressText" Text="" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed"/>
