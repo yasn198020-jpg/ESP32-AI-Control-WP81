@@ -73,7 +73,7 @@ namespace ESP32AIControl.UWP
                     var displayPage = page.Replace("⚙️", "").Replace("⚙︎", "").Replace("⚙", "").Trim();
                     var button = new Button { Content = (hasGear ? "⚙  " : "") + (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage),
                         Background = selected ? Accent : Panel,
-                        Foreground = selected ? new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) : Primary,
+                        Foreground = selected ? new SolidColorBrush(Color.FromArgb(255, 55, 51, 65)) : new SolidColorBrush(Color.FromArgb(255, 190, 178, 215)),
                         Padding = new Thickness(Scaled(12), Scaled(4), Scaled(12), Scaled(4)),
                         BorderBrush = selected ? Accent : new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
                         BorderThickness = new Thickness(1), MinWidth = 0 };
