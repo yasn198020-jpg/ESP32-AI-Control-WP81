@@ -74,7 +74,7 @@ namespace ESP32AIControl.UWP
                     var button = new Button { Content = (hasGear ? "⚙  " : "") + (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage),
                         Background = selected ? Accent : Panel,
                         Foreground = selected ? new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) : Primary,
-                        Padding = new Thickness(12, 7, 12, 7),
+                        Padding = new Thickness(Scaled(12), Scaled(4), Scaled(12), Scaled(4)),
                         BorderBrush = selected ? Accent : new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
                         BorderThickness = new Thickness(1), MinWidth = 0 };
                     var pageCopy = page;
@@ -130,7 +130,7 @@ namespace ESP32AIControl.UWP
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, true);
-                    var rangeHeader = new StackPanel { };
+                    var rangeHeader = new StackPanel { Margin = new Thickness(0, Scaled(1), 0, Scaled(1)) };
                     rangeHeader.Children.Add(Text(widget.Title, 15, Primary, true));
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
@@ -154,7 +154,7 @@ namespace ESP32AIControl.UWP
                 }
                 else if (definition == "inputdate" || definition == "inputtm")
                 {
-                    var row = new StackPanel { Orientation = Orientation.Vertical };
+                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
                     if (definition == "inputdate")
                     {
                         var picker = new DatePicker { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 150 };
@@ -200,11 +200,11 @@ namespace ESP32AIControl.UWP
                     double value;
                     Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
                     var max = definition == "fillgauge" ? 100 : Math.Max(0.0001, widget.ConfigNumber("max", 100));
-                    var gauge = new Grid { Margin = new Thickness(0, 5, 0, 5) };
+                    var gauge = new Grid { Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
                     gauge.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
                     gauge.ColumnDefinitions.Add(new ColumnDefinition());
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
-                    var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+                    var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Scaled(10), 0, 0, 0) };
                     details.Children.Add(Text(widget.Title, 17, Primary, true));
                     details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Accent, true));
                     Grid.SetColumn(details, 1);
@@ -263,9 +263,9 @@ namespace ESP32AIControl.UWP
         }
 
 
-        private static Grid TwoColumnRow(string title)
+        private Grid TwoColumnRow(string title)
         {
-            var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            var grid = new Grid { Margin = new Thickness(0, Scaled(1), 0, Scaled(1)) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.Children.Add(Text(title, 17, Primary, true));
@@ -463,10 +463,10 @@ namespace ESP32AIControl.UWP
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
-        private static Button ActionButton(string caption)
+        private Button ActionButton(string caption)
         {
             return new Button { Content = caption, Background = Accent, Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)),
-                Padding = new Thickness(14, 7, 14, 7), BorderThickness = new Thickness(0), MinWidth = 0 };
+                Padding = new Thickness(Scaled(14), Scaled(4), Scaled(14), Scaled(4)), BorderThickness = new Thickness(0), MinWidth = 0 };
         }
 
         private static bool IsOn(string value)
