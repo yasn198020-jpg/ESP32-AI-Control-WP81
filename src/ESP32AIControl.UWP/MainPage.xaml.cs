@@ -437,6 +437,8 @@ namespace ESP32AIControl.UWP
             PageTitle.Text = title;
             SectionHeading.Text = heading;
             SectionDescription.Text = description;
+            SectionDescription.Visibility = Visibility.Visible;
+            StatusText.Visibility = Visibility.Visible;
             StatusText.Text = "Раздел приложения";
             DashboardHost.Visibility = Visibility.Collapsed;
             _menuOpen = false;
@@ -460,6 +462,8 @@ namespace ESP32AIControl.UWP
             PageTitle.Text = "Главная";
             SectionHeading.Text = "Устройства";
             SectionDescription.Text = "Устройства ESP32 и элементы управления";
+            SectionDescription.Visibility = Visibility.Collapsed;
+            StatusText.Visibility = Visibility.Collapsed;
             StatusText.Text = _dashboardSnapshot.Devices.Count > 0
                 ? "Восстановлены сохранённые данные: " + _dashboardSnapshot.Devices.Count +
                     " устройств. Статус OFFLINE до получения свежих данных MQTT."
