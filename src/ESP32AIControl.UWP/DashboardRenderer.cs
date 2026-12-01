@@ -214,13 +214,28 @@ namespace ESP32AIControl.UWP
                 }
                 else
                 {
-                    body.Children.Add(Text(widget.Title, 15, Primary, true));
+                    // Sensor cards: keep the name on the left and a readable,
+                    // high-contrast value aligned to the right.
                     var config = widget.ReadConfig();
                     double numericValue;
                     var suffix = String.IsNullOrWhiteSpace(widget.Unit) ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "") : widget.Unit;
                     var valueBrush = Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out numericValue)
                         ? WidgetValueBrush(config, numericValue) : Accent;
-                    body.Children.Add(Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 21, valueBrush, true));
+                    var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    var sensorName = Text(widget.Title, 15, Primary, true);
+                    sensorName.VerticalAlignment = VerticalAlignment.Center;
+                    sensorName.Margin = new Thickness(0, 3, 8, 3);
+                    var sensorValue = Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 24, valueBrush, false);
+                    sensorValue.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
+                    sensorValue.TextAlignment = TextAlignment.Right;
+                    sensorValue.VerticalAlignment = VerticalAlignment.Center;
+                    sensorValue.Margin = new Thickness(4, 3, 0, 3);
+                    Grid.SetColumn(sensorValue, 1);
+                    sensorRow.Children.Add(sensorName);
+                    sensorRow.Children.Add(sensorValue);
+                    body.Children.Add(sensorRow);
                 }
 
                 if (_showLastUpdated && widget.LastUpdatedUnixMs > 0)
