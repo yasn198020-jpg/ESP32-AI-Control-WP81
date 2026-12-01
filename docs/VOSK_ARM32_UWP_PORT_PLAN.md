@@ -64,6 +64,21 @@ The largest uncertainty is not the C API wrapper: it is whether the Kaldi/Vosk d
 - Preserve existing wake/follow-up, cancellation, lifecycle and confirmation behavior.
 - Add a setting/feature switch so Vosk can be disabled without affecting the rest of the app.
 
+
+## Existing Marfa integration points inspected
+
+The current UWP branch already has a clear separation between speech recognition callbacks and command interpretation:
+
+- `MainPage.xaml.cs` owns the current Windows `SpeechRecognizer` instance and its microphone/session lifecycle.
+- `StartMarfaContinuousAsync` creates a `SpeechRecognizer(new Language("ru-RU"))`, compiles dictation constraints, and handles `ResultGenerated`.
+- The result callback dispatches recognized text to `HandleMarfaRecognizedTextAsync`.
+- `HandleMarfaRecognizedTextAsync` routes text into the existing Marfa command/confirmation pipeline.
+- `MarfaCommandEngine` and the scenario stores are separate core classes and should not be coupled to Vosk.
+- The manual one-shot command path and continuous path currently share Windows speech APIs; a Vosk adapter must support both modes or intentionally route one-shot PCM through the same streaming recognizer.
+- The app manifest already declares `DeviceCapability Name="microphone"`.
+
+Integration rule: replace only the speech input implementation behind a narrow adapter. Do not rewrite `HandleMarfaRecognizedTextAsync`, the command engine, confirmation handling, speech synthesis, MQTT or scenario execution. The existing wake-word logic currently operates on text returned by continuous dictation; Vosk integration must preserve the timing/cancellation semantics and must not silently change the wake/follow-up state machine.
+
 ## Acceptance gates
 
 - [ ] Native binary is PE ARM (not x86, ARM64, ELF or desktop-only).
