@@ -103,7 +103,7 @@ namespace ESP32AIControl.UWP
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
                 var card = new Border { Background = Card, CornerRadius = new CornerRadius(8), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
-                    BorderThickness = new Thickness(1), Margin = new Thickness(Scaled(5), 0, Scaled(5), Scaled(7)), Padding = new Thickness(Scaled(9), Scaled(6), Scaled(9), Scaled(6)) };
+                    BorderThickness = new Thickness(1), Margin = new Thickness(Scaled(5), 0, Scaled(5), Scaled(7)), Padding = new Thickness(Scaled(9), Scaled(3), Scaled(9), Scaled(3)) };
                 var body = new StackPanel();
                 card.Child = body;
                 if (definition == "toggle")
@@ -225,17 +225,17 @@ namespace ESP32AIControl.UWP
                     // Use a consistently bright sensor-value color on the dark card.
                     // Configuration threshold colors can be too dim on this background.
                     var valueBrush = new SolidColorBrush(Color.FromArgb(255, 112, 224, 255));
-                    var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
+                    var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Scaled(1), 0, Scaled(1)) };
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     var sensorName = Text(widget.Title, 15, Primary, true);
                     sensorName.VerticalAlignment = VerticalAlignment.Center;
-                    sensorName.Margin = new Thickness(0, Scaled(3), Scaled(8), Scaled(3));
+                    sensorName.Margin = new Thickness(0, Scaled(1), Scaled(8), Scaled(1));
                     var sensorValue = Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 24, valueBrush, false);
                     sensorValue.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
                     sensorValue.TextAlignment = TextAlignment.Right;
                     sensorValue.VerticalAlignment = VerticalAlignment.Center;
-                    sensorValue.Margin = new Thickness(Scaled(4), Scaled(3), 0, Scaled(3));
+                    sensorValue.Margin = new Thickness(Scaled(4), Scaled(1), 0, Scaled(1));
                     Grid.SetColumn(sensorValue, 1);
                     sensorRow.Children.Add(sensorName);
                     sensorRow.Children.Add(sensorValue);
@@ -460,7 +460,7 @@ namespace ESP32AIControl.UWP
         private static TextBlock Text(string value, double size, Brush brush, bool wrap)
         {
             return new TextBlock { Text = value, FontSize = size, Foreground = brush,
-                TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 3, 0, 3) };
+                TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
         private static Button ActionButton(string caption)
