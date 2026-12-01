@@ -10,7 +10,7 @@ Write-Host "Target: Windows 10 Mobile UWP / ARM32 / SDK $SdkVersion"
 Write-Host ""
 
 $vswhereCandidates = @(
-    "$env:ProgramFiles(x86)\Microsoft Visual Studio\Installer\vswhere.exe",
+    "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe",
     "$env:ProgramFiles\Microsoft Visual Studio\Installer\vswhere.exe"
 )
 $vswhere = $vswhereCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -44,7 +44,7 @@ if ($armCompilers.Count -gt 0) {
     $armCompilers | ForEach-Object { Write-Host "  $_" }
 } else { Write-Warning "No MSVC ARM32 compiler (cl.exe) found. Install VS2017 C++ ARM/UWP build tools." }
 
-$sdkRoots = @("$env:ProgramFiles(x86)\Windows Kits\10", "$env:ProgramFiles\Windows Kits\10") | Where-Object { Test-Path $_ }
+$sdkRoots = @("${env:ProgramFiles(x86)}\Windows Kits\10", "$env:ProgramFiles\Windows Kits\10") | Where-Object { Test-Path $_ }
 $sdkFound = $false
 foreach ($sdkRoot in $sdkRoots) {
     $include = Join-Path $sdkRoot "Include\$SdkVersion"
