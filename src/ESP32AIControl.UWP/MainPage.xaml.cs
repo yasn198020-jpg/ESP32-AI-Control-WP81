@@ -437,6 +437,7 @@ namespace ESP32AIControl.UWP
         {
             PageTitle.Text = title;
             SectionHeading.Text = heading;
+            SectionHeading.Visibility = Visibility.Visible;
             SectionDescription.Text = description;
             SectionDescription.Visibility = Visibility.Visible;
             StatusText.Visibility = Visibility.Visible;
@@ -462,6 +463,7 @@ namespace ESP32AIControl.UWP
         {
             PageTitle.Text = "Главная";
             SectionHeading.Text = "";
+            SectionHeading.Visibility = Visibility.Collapsed;
             SectionDescription.Text = "Устройства ESP32 и элементы управления";
             SectionDescription.Visibility = Visibility.Collapsed;
             StatusText.Visibility = Visibility.Collapsed;
