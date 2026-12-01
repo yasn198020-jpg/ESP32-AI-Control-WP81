@@ -460,7 +460,7 @@ namespace ESP32AIControl.UWP
         private void ShowDashboard()
         {
             PageTitle.Text = "Главная";
-            SectionHeading.Text = "Устройства";
+            SectionHeading.Text = "";
             SectionDescription.Text = "Устройства ESP32 и элементы управления";
             SectionDescription.Visibility = Visibility.Collapsed;
             StatusText.Visibility = Visibility.Collapsed;
