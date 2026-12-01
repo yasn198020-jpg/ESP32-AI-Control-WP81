@@ -4546,6 +4546,33 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 10, 0, 0)
             });
 
+            root.Children.Add(new TextBlock { Text = "Диагностика системного распознавания", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
+            root.Children.Add(new TextBlock {
+                Text = "Проверка покажет языки, поддерживаемые системным движком Windows, установленный системный язык речи и результат подготовки русского распознавания. Микрофон не включается.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 0, 0, 6)
+            });
+            var speechDiagnosticOutput = new TextBlock {
+                Text = "Диагностика ещё не запускалась.", TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 10)
+            };
+            var speechDiagnosticButton = new Button {
+                Content = "Проверить системный русский (ru-RU)", MinHeight = 44
+            };
+            speechDiagnosticButton.Click += async (s, args) =>
+            {
+                speechDiagnosticButton.IsEnabled = false;
+                speechDiagnosticButton.Content = "Проверка…";
+                speechDiagnosticOutput.Text = "Проверяю системный речевой движок Windows…";
+                try { await RunSpeechEngineDiagnosticsAsync(speechDiagnosticOutput); }
+                finally
+                {
+                    speechDiagnosticButton.IsEnabled = true;
+                    speechDiagnosticButton.Content = "Проверить системный русский (ru-RU)";
+                }
+            };
+            root.Children.Add(speechDiagnosticButton);
+            root.Children.Add(speechDiagnosticOutput);
+
             root.Children.Add(new TextBlock { Text = "Проверка команд Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
             root.Children.Add(new TextBlock { Text = "Локальный разбор и план сценария. Проверка не отправляет MQTT-команды и не меняет состояние ESP32.", TextWrapping = TextWrapping.Wrap, FontSize = 13 });
             var diagnosticCommand = new TextBox { Header = "Команда", Text = "Выключи автомат управления", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
@@ -4602,6 +4629,94 @@ namespace ESP32AIControl.UWP
             root.Children.Add(languageTest);
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
+        }
+
+        private async Task RunSpeechEngineDiagnosticsAsync(TextBlock output)
+        {
+            var report = new StringBuilder();
+            report.AppendLine("ДИАГНОСТИКА РЕЧЕВОГО ДВИЖКА WINDOWS");
+            report.AppendLine("Время: " + DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+            report.AppendLine();
+
+            try
+            {
+                var systemLanguage = SpeechRecognizer.SystemSpeechLanguage;
+                report.AppendLine("Системный язык распознавания: " +
+                    (systemLanguage == null ? "НЕ УСТАНОВЛЕН (null)" : systemLanguage.LanguageTag));
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("Системный язык распознавания: ошибка чтения — " +
+                    ex.GetType().Name + ": " + ex.Message);
+            }
+
+            List<string> topicLanguages = new List<string>();
+            try
+            {
+                topicLanguages = SpeechRecognizer.SupportedTopicLanguages
+                    .Select(language => language.LanguageTag).OrderBy(tag => tag).ToList();
+                report.AppendLine("Языки тематического/диктовочного распознавания: " +
+                    (topicLanguages.Count == 0 ? "список пуст" : String.Join(", ", topicLanguages)));
+                report.AppendLine("ru-RU в списке Topic: " +
+                    (topicLanguages.Any(tag => String.Equals(tag, "ru-RU", StringComparison.OrdinalIgnoreCase)) ? "ДА" : "НЕТ"));
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("Список Topic: ошибка чтения — " +
+                    ex.GetType().Name + ": " + ex.Message);
+            }
+
+            try
+            {
+                var grammarLanguages = SpeechRecognizer.SupportedGrammarLanguages
+                    .Select(language => language.LanguageTag).OrderBy(tag => tag).ToList();
+                report.AppendLine("Языки локальной грамматики: " +
+                    (grammarLanguages.Count == 0 ? "список пуст" : String.Join(", ", grammarLanguages)));
+                report.AppendLine("ru-RU в списке Grammar: " +
+                    (grammarLanguages.Any(tag => String.Equals(tag, "ru-RU", StringComparison.OrdinalIgnoreCase)) ? "ДА" : "НЕТ"));
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("Список Grammar: ошибка чтения — " +
+                    ex.GetType().Name + ": " + ex.Message);
+            }
+
+            var russianVoices = SpeechSynthesizer.AllVoices
+                .Where(voice => voice.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase))
+                .Select(voice => voice.DisplayName + " (" + voice.Language + ")").ToList();
+            report.AppendLine("Русские голоса синтеза (это НЕ распознавание): " +
+                (russianVoices.Count == 0 ? "не найдены" : String.Join(", ", russianVoices)));
+            report.AppendLine();
+            report.AppendLine("Проверка создания SpeechRecognizer и компиляции Dictation для ru-RU:");
+
+            try
+            {
+                using (var recognizer = new SpeechRecognizer(new Windows.Globalization.Language("ru-RU")))
+                {
+                    recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(
+                        SpeechRecognitionScenario.Dictation, "marfa_ru_diagnostic"));
+                    var compile = await recognizer.CompileConstraintsAsync();
+                    report.AppendLine("Создание SpeechRecognizer: УСПЕШНО");
+                    report.AppendLine("CompileConstraintsAsync: " + compile.Status);
+                    report.AppendLine("Распознавание ru-RU: " +
+                        (compile.Status == SpeechRecognitionResultStatus.Success
+                            ? "движок принял языковую конфигурацию"
+                            : "движок не подготовил распознавание"));
+                }
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("Создание/компиляция: ОШИБКА");
+                report.AppendLine("Тип: " + ex.GetType().FullName);
+                report.AppendLine("HRESULT: 0x" + unchecked((uint)ex.HResult).ToString("X8", CultureInfo.InvariantCulture));
+                report.AppendLine("Сообщение: " + ex.Message);
+            }
+
+            report.AppendLine();
+            report.AppendLine("Важно: наличие русского голоса синтеза не означает наличие русского распознавания. Эта проверка не запускает запись с микрофона и не меняет настройки телефона.");
+            output.Text = report.ToString();
+            MarfaCoreDiagnostics.Log("MARFA speech engine diagnostic completed: " +
+                report.ToString().Replace(Environment.NewLine, " | "));
         }
 
         private void SaveMarfaVoiceSettings()
