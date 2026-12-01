@@ -171,10 +171,10 @@ namespace ESP32AIControl.UWP
             App.SetStartupStage("Создание отрисовщика панели устройств");
             await System.Threading.Tasks.Task.Yield();
             _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
-                { TextScale = _textScale };
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
-                    new DeviceCommandRequestedEventArgs(device, widget, value)));
+                    new DeviceCommandRequestedEventArgs(device, widget, value)))
+                { TextScale = _textScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
