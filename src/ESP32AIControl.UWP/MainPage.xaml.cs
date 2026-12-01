@@ -171,6 +171,7 @@ namespace ESP32AIControl.UWP
             App.SetStartupStage("Создание отрисовщика панели устройств");
             await System.Threading.Tasks.Task.Yield();
             _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
+                { TextScale = _textScale };
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)));
@@ -4929,6 +4930,7 @@ namespace ESP32AIControl.UWP
             slider.ValueChanged += (sliderSender, args) =>
             {
                 _textScale = Math.Max(0.8, Math.Min(1.5, args.NewValue));
+                _dashboardRenderer.TextScale = _textScale;
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
