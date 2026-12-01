@@ -222,8 +222,9 @@ namespace ESP32AIControl.UWP
                     var config = widget.ReadConfig();
                     double numericValue;
                     var suffix = String.IsNullOrWhiteSpace(widget.Unit) ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "") : widget.Unit;
-                    var valueBrush = Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out numericValue)
-                        ? WidgetValueBrush(config, numericValue) : Accent;
+                    // Use a consistently bright sensor-value color on the dark card.
+                    // Configuration threshold colors can be too dim on this background.
+                    var valueBrush = new SolidColorBrush(Color.FromArgb(255, 112, 224, 255));
                     var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
