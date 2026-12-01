@@ -25,6 +25,9 @@ namespace ESP32AIControl.UWP
         private bool _showLastUpdated;
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
+        // Dashboard spacing follows the same user text scale as the font sizes.
+        public double TextScale { get; set; } = 1.0;
+        private double Scaled(double value) { return value * Math.Max(0.8, Math.Min(1.5, TextScale)); }
 
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 241, 240, 247));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 172, 173, 184));
@@ -100,7 +103,7 @@ namespace ESP32AIControl.UWP
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
                 var card = new Border { Background = Card, CornerRadius = new CornerRadius(8), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
-                    BorderThickness = new Thickness(1), Margin = new Thickness(5, 0, 5, 7), Padding = new Thickness(9, 6, 9, 6) };
+                    BorderThickness = new Thickness(1), Margin = new Thickness(Scaled(5), 0, Scaled(5), Scaled(7)), Padding = new Thickness(Scaled(9), Scaled(6), Scaled(9), Scaled(6)) };
                 var body = new StackPanel();
                 card.Child = body;
                 if (definition == "toggle")
@@ -221,17 +224,17 @@ namespace ESP32AIControl.UWP
                     var suffix = String.IsNullOrWhiteSpace(widget.Unit) ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "") : widget.Unit;
                     var valueBrush = Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out numericValue)
                         ? WidgetValueBrush(config, numericValue) : Accent;
-                    var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
+                    var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     var sensorName = Text(widget.Title, 15, Primary, true);
                     sensorName.VerticalAlignment = VerticalAlignment.Center;
-                    sensorName.Margin = new Thickness(0, 3, 8, 3);
+                    sensorName.Margin = new Thickness(0, Scaled(3), Scaled(8), Scaled(3));
                     var sensorValue = Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 24, valueBrush, false);
                     sensorValue.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
                     sensorValue.TextAlignment = TextAlignment.Right;
                     sensorValue.VerticalAlignment = VerticalAlignment.Center;
-                    sensorValue.Margin = new Thickness(4, 3, 0, 3);
+                    sensorValue.Margin = new Thickness(Scaled(4), Scaled(3), 0, Scaled(3));
                     Grid.SetColumn(sensorValue, 1);
                     sensorRow.Children.Add(sensorName);
                     sensorRow.Children.Add(sensorValue);
