@@ -246,7 +246,7 @@ namespace ESP32AIControl.UWP
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)),
                 (device, widget) => ShowTrainCommandDialog(device, widget))
-                { TextScale = _textScale, AvailableWidth = DashboardHost.ActualWidth };
+                { TextScale = _textScale, AvailableWidth = DashboardHost.ActualWidth, LayoutScale = _responsiveScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
@@ -477,6 +477,7 @@ namespace ESP32AIControl.UWP
             if (_dashboardRenderer == null || e.NewSize.Width <= 0) return;
             if (Math.Abs(_dashboardRenderer.AvailableWidth - e.NewSize.Width) < 1.0) return;
             _dashboardRenderer.AvailableWidth = e.NewSize.Width;
+            _dashboardRenderer.LayoutScale = _responsiveScale;
             if (PageTitle.Text == "Главная")
             {
                 _dashboardRenderer.Render();
@@ -524,7 +525,10 @@ namespace ESP32AIControl.UWP
             // orientation helper returns final view-pixel values for this viewport.
             SideMenu.Width = Math.Min(280 * _responsiveScale, e.NewSize.Width * 0.86);
             if (_historyChart != null)
+            {
                 _historyChart.Height = dimensions.ChartHeight;
+                _historyChart.Width = Math.Max(1, e.NewSize.Width - 70 * _responsiveScale);
+            }
             if (_historyChartScroll != null)
                 _historyChartScroll.Height = dimensions.ChartHeight + 10 * _responsiveScale;
         }
@@ -3302,7 +3306,7 @@ namespace ESP32AIControl.UWP
             var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(320 * _responsiveScale, ActualWidth - 70 * _responsiveScale), Height = _androidDimensions != null ? _androidDimensions.ChartHeightDp : 220, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
+            var chart = new Canvas { Width = Math.Max(1, ActualWidth - 70 * _responsiveScale), Height = _androidDimensions != null ? _androidDimensions.ChartHeightDp : 220, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
             var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + 10, Margin = new Thickness(0, 4 * _responsiveScale, 0, 8 * _responsiveScale) };
             _historyChart = chart;
             _historyChartScroll = chartScroll;
