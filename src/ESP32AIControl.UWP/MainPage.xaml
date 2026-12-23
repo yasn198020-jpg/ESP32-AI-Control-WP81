@@ -136,36 +136,56 @@
                 <Button x:Name="HomeNav" Grid.Column="0" Style="{StaticResource NavButtonStyle}"
                         Click="Home_Click" ToolTipService.ToolTip="Главная">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Главная" FontSize="11" HorizontalAlignment="Center"/>
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Главная" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
                         Click="Marfa_Click" ToolTipService.ToolTip="Марфа">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Марфа" FontSize="11" HorizontalAlignment="Center"/>
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Марфа" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
                         Click="Commands_Click" ToolTipService.ToolTip="Команды">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Фразы" FontSize="11" HorizontalAlignment="Center"/>
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Фразы" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
                         Click="History_Click" ToolTipService.ToolTip="История">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="История" FontSize="11" HorizontalAlignment="Center"/>
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="История" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
                         Click="Pending_Click" ToolTipService.ToolTip="Отложенные">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Отложенные" FontSize="11" HorizontalAlignment="Center"/>
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Отложенные" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
