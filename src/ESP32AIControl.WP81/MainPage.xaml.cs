@@ -58,6 +58,8 @@ namespace ESP32AIControl.WP81
         public MainPage()
         {
             InitializeComponent();
+            UpdatePageTitle();
+            UpdateBottomNavigation();
 
             _settingsStore = new AppSettingsStore();
             _appSettings = new AppSettings();
