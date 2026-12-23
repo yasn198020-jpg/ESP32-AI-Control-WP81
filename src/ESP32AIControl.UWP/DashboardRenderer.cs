@@ -29,11 +29,11 @@ namespace ESP32AIControl.UWP
         public double TextScale { get; set; } = 1.0;
         private double Scaled(double value) { return value * Math.Max(0.8, Math.Min(1.5, TextScale)); }
 
-        private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 241, 240, 247));
-        private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 172, 173, 184));
-        private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
-        private static readonly Brush Card = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60));
-        private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 43, 45, 53));
+        private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+        private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153));
+        private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
+        private static readonly Brush Card = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0));
+        private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31));
 
         public DashboardRenderer(StackPanel host, DashboardSnapshot snapshot,
             Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send)
@@ -102,7 +102,7 @@ namespace ESP32AIControl.UWP
             {
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
-                var card = new Border { Background = Card, CornerRadius = new CornerRadius(8), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                var card = new Border { Background = Card, CornerRadius = new CornerRadius(0), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
                     BorderThickness = new Thickness(1), Margin = new Thickness(Scaled(5), 0, Scaled(5), Scaled(7)), Padding = new Thickness(Scaled(9), Scaled(3), Scaled(9), Scaled(3)) };
                 var body = new StackPanel();
                 card.Child = body;
