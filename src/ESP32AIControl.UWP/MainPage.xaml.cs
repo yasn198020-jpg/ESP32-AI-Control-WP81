@@ -4394,18 +4394,19 @@ namespace ESP32AIControl.UWP
             SetSection("Сценарии", "Автоматизация и правила устройств", "");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+
+            var root = new StackPanel { Margin = new Thickness(12, 4, 12, 8) };
             var tabs = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             tabs.ColumnDefinitions.Add(new ColumnDefinition());
             tabs.ColumnDefinitions.Add(new ColumnDefinition());
             var deviceTab = new Button {
-                Content = "Логика устройств", MinHeight = 44,
+                Content = "Логика устройств", MinHeight = 42,
                 Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
                 BorderThickness = new Thickness(0)
             };
             var rulesTab = new Button {
-                Content = "Мои правила", MinHeight = 44,
+                Content = "Мои правила", MinHeight = 42,
                 Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
                 BorderThickness = new Thickness(0)
@@ -4415,41 +4416,80 @@ namespace ESP32AIControl.UWP
             tabs.Children.Add(deviceTab);
             tabs.Children.Add(rulesTab);
             root.Children.Add(tabs);
+
             root.Children.Add(new TextBlock {
-                Text = "Логика устройств", FontSize = 18,
-                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(0, 2, 0, 4)
+                Text = "Сценарии ESP32 / IoTManager", FontSize = 21,
+                FontWeight = Windows.UI.Text.FontWeights.Bold
             });
             root.Children.Add(new TextBlock {
-                Text = "Загрузите экспорт IoTManager: JSON-конфигурация и блок scenario=> в одном файле. Сценарий продолжает выполняться на ESP32; Marfa использует его для понимания связей, подготовки режимов и проверки отклонений.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13
+                Text = "Загрузите экспорт IoTManager в JSON. ESP32 продолжает выполнять свой локальный сценарий.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                Margin = new Thickness(0, 4, 0, 10)
             });
 
-            var title = new TextBox { Header = "Название сценария", Text = "" };
+            var contextTitle = new TextBlock {
+                Text = "Источник сценария", FontSize = 15,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(0, 4, 0, 4)
+            };
+            root.Children.Add(contextTitle);
+
+            var title = new TextBox {
+                Header = "Название", Text = "",
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
             var source = new TextBox {
-                Header = "Блок scenario=>",
-                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-                MinHeight = 150, MaxHeight = 260,
+                Header = "Исходный scenario=>", AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap, MinHeight = 110,
+                Visibility = Visibility.Collapsed
             };
             var ids = new TextBox {
-                Header = "ID датчиков и виджетов (по одному на строку)",
-                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-                MinHeight = 75
+                Header = "ID датчиков/виджетов", AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap, MinHeight = 50,
+                Visibility = Visibility.Collapsed
             };
             var editingScenario = String.IsNullOrWhiteSpace(_editingMarfaScenarioId) ? null :
                 _marfaScenarioStore.GetAll().FirstOrDefault(x => x.Id == _editingMarfaScenarioId);
-            if (editingScenario != null)
-            {
+            if (editingScenario != null) {
                 title.Text = editingScenario.Title;
                 source.Text = editingScenario.Source;
                 ids.Text = String.Join("\n", editingScenario.SensorIds ?? new List<string>());
             }
-            var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var import = new Button { Content = "Загрузить JSON IoTManager", MinHeight = 44 };
-            import.Click += async (s, e) =>
-            {
-                try
-                {
+
+            var uploadInfo = new StackPanel();
+            var uploadCard = new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12), Margin = new Thickness(0, 8, 0, 0),
+                Child = uploadInfo,
+                Visibility = String.IsNullOrWhiteSpace(source.Text) ? Visibility.Collapsed : Visibility.Visible
+            };
+            Action refreshUploadCard = () => {
+                uploadInfo.Children.Clear();
+                uploadInfo.Children.Add(new TextBlock {
+                    Text = "Файл сценария загружен",
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold, FontSize = 15
+                });
+                var sensorIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
+                    StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+                uploadInfo.Children.Add(new TextBlock {
+                    Text = "Привязка по ID датчиков/виджетов: " + sensorIds.Count,
+                    FontSize = 13, Margin = new Thickness(0, 4, 0, 0)
+                });
+                uploadInfo.Children.Add(new TextBlock {
+                    Text = String.Join(", ", sensorIds.Take(12)) + (sensorIds.Count > 12 ? " …" : ""),
+                    FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                    Margin = new Thickness(0, 3, 0, 0)
+                });
+            };
+            if (!String.IsNullOrWhiteSpace(source.Text)) refreshUploadCard();
+
+            var import = new Button { Content = "Загрузить JSON с телефона", MinHeight = 44 };
+            import.Click += async (s, e) => {
+                try {
                     var picker = new Windows.Storage.Pickers.FileOpenPicker();
                     picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary;
                     picker.FileTypeFilter.Add(".json");
@@ -4458,161 +4498,229 @@ namespace ESP32AIControl.UWP
                     if (file == null) return;
                     string raw = await Windows.Storage.FileIO.ReadTextAsync(file);
                     var imported = IoTManagerJsonImporter.Parse(file.Name, raw);
-                    if (editingScenario != null &&
-                        !IoTManagerJsonImporter.SameScenarioSource(source.Text, imported.Source))
-                    {
-                        message.Text = "Сейчас редактируется другой сценарий. Сначала сохраните его или вернитесь к списку, затем импортируйте новый файл.";
+                    if (editingScenario != null && !IoTManagerJsonImporter.SameScenarioSource(source.Text, imported.Source)) {
+                        await new ContentDialog {
+                            Title = "Другой сценарий",
+                            Content = "Сейчас редактируется другой сценарий. Сначала сохраните его или очистите форму.",
+                            CloseButtonText = "Понятно"
+                        }.ShowAsync();
                         return;
                     }
-
                     var matching = editingScenario ?? _marfaScenarioStore.FindBySource(imported.Source);
                     var currentIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
-                        StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim())
-                        .Where(x => x.Length > 0);
-                    var preservedIds = matching == null
-                        ? currentIds
-                        : (matching.SensorIds ?? new List<string>()).Concat(currentIds);
-                    var mergedIds = preservedIds.Concat(imported.SensorIds)
-                        .Where(x => !String.IsNullOrWhiteSpace(x))
-                        .Select(x => x.Trim())
-                        .Distinct(StringComparer.Ordinal).ToList();
-
+                        StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0);
+                    var mergedIds = (matching == null ? currentIds : (matching.SensorIds ?? new List<string>()).Concat(currentIds))
+                        .Concat(imported.SensorIds).Where(x => !String.IsNullOrWhiteSpace(x))
+                        .Select(x => x.Trim()).Distinct(StringComparer.Ordinal).ToList();
                     editingScenario = matching;
                     _editingMarfaScenarioId = matching == null ? null : matching.Id;
                     title.Text = String.IsNullOrWhiteSpace(title.Text) ?
                         (matching == null ? imported.Title : matching.Title) : title.Text;
                     source.Text = imported.Source;
                     ids.Text = String.Join("\n", mergedIds);
+                    uploadCard.Visibility = Visibility.Visible;
+                    refreshUploadCard();
                     var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(imported.Source));
-                    message.Text = "Файл: " + file.Name + "\nЭлементов config: " + imported.ConfigCount +
-                        "\nУникальных ID в файле: " + imported.SensorIds.Count +
-                        (matching == null ? "\nНовый сценарий. Сохраните после проверки." :
-                            "\nНайден существующий сценарий: «" + matching.Title + "». ID и состояние включения сохранены; список датчиков объединён.") +
-                        "\n" + DeviceScenarioModelFormatter.Summary(model);
+                    message.Text = "Файл загружен: " + file.Name + "\nID из config: " + imported.SensorIds.Count +
+                        "\nПравил после разбора: " + model.Rules.Count;
+                    messageCard.Visibility = Visibility.Visible;
                 }
-                catch (Exception ex) { message.Text = "Ошибка импорта: " + ex.Message; }
+                catch (Exception ex) {
+                    message.Text = "Ошибка импорта: " + ex.Message;
+                    messageCard.Visibility = Visibility.Visible;
+                }
             };
-            var validate = new Button { Content = "Проверить сценарий" };
-            validate.Click += (s, e) =>
-            {
+            root.Children.Add(import);
+            root.Children.Add(uploadCard);
+            root.Children.Add(title);
+            root.Children.Add(source);
+            root.Children.Add(ids);
+
+            var actions = new Grid { Margin = new Thickness(0, 8, 0, 8) };
+            actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
+            actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.85, GridUnitType.Star) });
+            var validate = new Button { Content = "Проверить", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+            validate.Click += (s, e) => {
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(source.Text ?? ""));
                 message.Text = DeviceScenarioModelFormatter.Summary(model);
+                messageCard.Visibility = Visibility.Visible;
             };
-            var save = new Button { Content = "Сохранить логику устройства", MinHeight = 44 };
-            save.Click += (s, e) =>
-            {
+            var save = new Button { Content = "Сохранить сценарий", MinHeight = 42, Margin = new Thickness(4, 0, 4, 0) };
+            save.Click += (s, e) => {
                 var sensorIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
                     StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim())
                     .Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList();
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(source.Text ?? ""));
-                if (String.IsNullOrWhiteSpace(title.Text) || sensorIds.Count == 0 || !model.Valid)
-                {
-                    message.Text = "Нужно название, хотя бы один ID и корректный сценарий.\n" +
-                        DeviceScenarioModelFormatter.Summary(model);
+                if (String.IsNullOrWhiteSpace(title.Text) || sensorIds.Count == 0 || !model.Valid) {
+                    message.Text = "Нужно название, хотя бы один ID и корректный сценарий.\n" + DeviceScenarioModelFormatter.Summary(model);
+                    messageCard.Visibility = Visibility.Visible;
                     return;
                 }
                 var duplicate = _marfaScenarioStore.FindBySource(source.Text);
-                if (duplicate != null && (editingScenario == null || duplicate.Id != editingScenario.Id))
-                {
-                    message.Text = "Такой сценарий уже сохранён: «" + duplicate.Title +
-                        "». Откройте его для изменения, чтобы не создавать дубликат.";
+                if (duplicate != null && (editingScenario == null || duplicate.Id != editingScenario.Id)) {
+                    message.Text = "Такой сценарий уже сохранён: «" + duplicate.Title + "». Откройте его для изменения, чтобы не создавать дубликат.";
+                    messageCard.Visibility = Visibility.Visible;
                     return;
                 }
-                bool marfaScenarioSaved = _marfaScenarioStore.Save(new StoredDeviceScenario {
+                if (!_marfaScenarioStore.Save(new StoredDeviceScenario {
                     Id = editingScenario == null ? Guid.NewGuid().ToString("N") : editingScenario.Id,
-                    Title = title.Text.Trim(), Source = source.Text.Trim(),
-                    SensorIds = sensorIds, Enabled = editingScenario == null || editingScenario.Enabled
-                });
-                if (!marfaScenarioSaved)
-                {
+                    Title = title.Text.Trim(), Source = source.Text.Trim(), SensorIds = sensorIds,
+                    Enabled = editingScenario == null || editingScenario.Enabled
+                })) {
                     message.Text = "Не удалось сохранить сценарий на диск. Старые данные сохранены.";
+                    messageCard.Visibility = Visibility.Visible;
                     return;
                 }
                 _editingMarfaScenarioId = null;
-                message.Text = "Сценарий сохранён. Правил: " + model.Rules.Count +
-                    ". ID: " + sensorIds.Count + ". Контроль отклонений включён.";
+                StatusText.Text = "Сценарий сохранён.";
                 ShowMarfaDeviceScenarios();
-                StatusText.Text = "Логика устройства сохранена.";
             };
-
-            root.Children.Add(import);
-            root.Children.Add(title);
-            root.Children.Add(source);
-            root.Children.Add(ids);
-            var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 160, ItemHeight = 48, Margin = new Thickness(0, 8, 0, 0) };
-            actions.Children.Add(validate);
-            actions.Children.Add(save);
+            var clear = new Button { Content = "Очистить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+            clear.Click += (s, e) => {
+                title.Text = ""; source.Text = ""; ids.Text = "";
+                editingScenario = null; _editingMarfaScenarioId = null;
+                uploadInfo.Children.Clear(); uploadCard.Visibility = Visibility.Collapsed;
+                message.Text = ""; messageCard.Visibility = Visibility.Collapsed;
+            };
+            Grid.SetColumn(validate, 0); Grid.SetColumn(save, 1); Grid.SetColumn(clear, 2);
+            actions.Children.Add(validate); actions.Children.Add(save); actions.Children.Add(clear);
             root.Children.Add(actions);
-            root.Children.Add(message);
+
+            var message = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+            var messageCard = new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8),
+                Child = message, Visibility = Visibility.Collapsed
+            };
+            root.Children.Add(messageCard);
 
             var deviations = _marfaScenarioMonitor.Snapshot();
-            if (deviations.Count > 0)
-            {
-                root.Children.Add(new TextBlock { Text = "Текущие отклонения", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
-                foreach (var deviation in deviations)
+            if (deviations.Count > 0) {
+                root.Children.Add(new TextBlock {
+                    Text = "Текущие отклонения", FontSize = 18,
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, 10, 0, 4)
+                });
+                foreach (var deviation in deviations) {
+                    var deviationText = new StackPanel();
+                    deviationText.Children.Add(new TextBlock { Text = deviation.Message, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                    deviationText.Children.Add(new TextBlock { Text = "Условие: " + deviation.Condition, FontSize = 13, TextWrapping = TextWrapping.Wrap });
                     root.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 75, 43, 48)),
-                        Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4),
-                        Child = new TextBlock { Text = deviation.Message + "\nУсловие: " + deviation.Condition, TextWrapping = TextWrapping.Wrap }
+                        CornerRadius = new CornerRadius(12), Padding = new Thickness(10),
+                        Margin = new Thickness(0, 4, 0, 4), Child = deviationText
                     });
+                }
             }
 
-            root.Children.Add(new TextBlock { Text = "Сохранённые сценарии", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             var saved = _marfaScenarioStore.GetAll();
-            if (saved.Count == 0)
-                root.Children.Add(new TextBlock { Text = "Сценариев IoTManager пока нет.", Margin = new Thickness(0, 4, 0, 8) });
-            foreach (var item in saved)
-            {
-                var cardBody = new StackPanel();
-                cardBody.Children.Add(new TextBlock { Text = item.Title, FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-                cardBody.Children.Add(new TextBlock { Text = "ID: " + item.SensorIds.Count + " · Правил: " +
-                    IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? "")).Rules.Count +
-                    " · " + (item.Enabled ? "Контроль включён" : "Контроль выключен"), FontSize = 13 });
-                var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48, Margin = new Thickness(0, 6, 0, 0) };
-                var open = new Button { Content = "Открыть / проверить", Tag = item.Id };
-                open.Click += (s, e) => ShowMarfaScenarioDetails(Convert.ToString(((Button)s).Tag));
-                var edit = new Button { Content = "Изменить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
-                edit.Click += (s, e) =>
-                {
-                    _editingMarfaScenarioId = Convert.ToString(((Button)s).Tag);
-                    ShowMarfaDeviceScenarios();
-                };
-                var toggle = new Button { Content = item.Enabled ? "Выключить" : "Включить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
-                toggle.Click += (s, e) =>
-                {
-                    var current = _marfaScenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag));
-                    if (current != null && !_marfaScenarioStore.SetEnabled(current.Id, !current.Enabled))
-                    {
-                        StatusText.Text = "Не удалось сохранить состояние сценария на диск.";
-                        return;
-                    }
-                    ShowMarfaDeviceScenarios();
-                };
-                var remove = new Button { Content = "Удалить", Tag = item.Id, Margin = new Thickness(6, 0, 0, 0) };
-                remove.Click += async (s, e) =>
-                {
-                    var dialog = new ContentDialog { Title = "Удалить сценарий?", Content = item.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
-                    if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-                    {
-                        if (!_marfaScenarioStore.Delete(item.Id))
-                        {
-                            StatusText.Text = "Не удалось удалить сценарий из хранилища.";
-                            return;
-                        }
-                        ShowMarfaDeviceScenarios();
-                    }
-                };
-                buttons.Children.Add(open); buttons.Children.Add(edit); buttons.Children.Add(toggle); buttons.Children.Add(remove);
-                cardBody.Children.Add(buttons);
-                root.Children.Add(new Border {
-                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
-                    CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
-                    Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
-                });
-            }
+            var savedHeader = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+            savedHeader.ColumnDefinitions.Add(new ColumnDefinition());
+            savedHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            savedHeader.Children.Add(new TextBlock {
+                Text = "Сохранённые сценарии", FontSize = 18,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var openSaved = new Button { Content = "Открыть список", MinHeight = 40 };
+            openSaved.Click += (s, e) => ShowMarfaSavedScenarios();
+            Grid.SetColumn(openSaved, 1); savedHeader.Children.Add(openSaved);
+            root.Children.Add(savedHeader);
+            root.Children.Add(new TextBlock {
+                Text = saved.Count == 0 ? "Пока нет сохранённых сценариев." : "Сохранено: " + saved.Count,
+                FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
+        }
+
+        private void ShowMarfaSavedScenarios()
+        {
+            var dialog = new ContentDialog {
+                Title = "Сохранённые сценарии",
+                FullSizeDesired = true,
+                CloseButtonText = "Закрыть"
+            };
+            var root = new StackPanel { Margin = new Thickness(8) };
+            root.Children.Add(new TextBlock {
+                Text = "Все сохранённые scenario.txt для устройств.",
+                FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            var list = new StackPanel();
+            var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            Action refresh = () => {
+                list.Children.Clear();
+                var items = _marfaScenarioStore.GetAll();
+                if (items.Count == 0) {
+                    list.Children.Add(new TextBlock {
+                        Text = "Сохранённых сценариев пока нет.",
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 28, 0, 0)
+                    });
+                    return;
+                }
+                foreach (var item in items) {
+                    var body = new StackPanel();
+                    body.Children.Add(new TextBlock { Text = item.Title, FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                    body.Children.Add(new TextBlock { Text = "ID датчиков/виджетов: " + item.SensorIds.Count, FontSize = 13 });
+                    body.Children.Add(new TextBlock {
+                        Text = String.Join(", ", item.SensorIds.Take(8)) + (item.SensorIds.Count > 8 ? " …" : ""),
+                        FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200))
+                    });
+                    var stateRow = new Grid { Margin = new Thickness(0, 8, 0, 4) };
+                    stateRow.ColumnDefinitions.Add(new ColumnDefinition());
+                    stateRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    stateRow.Children.Add(new TextBlock {
+                        Text = item.Enabled ? "Контроль включён" : "Контроль выключен",
+                        FontSize = 13, VerticalAlignment = VerticalAlignment.Center
+                    });
+                    var toggle = new ToggleSwitch { IsOn = item.Enabled, OnContent = "Вкл", OffContent = "Выкл" };
+                    toggle.Toggled += (s, e) => {
+                        if (!_marfaScenarioStore.SetEnabled(item.Id, toggle.IsOn)) {
+                            StatusText.Text = "Не удалось сохранить состояние сценария.";
+                            toggle.IsOn = item.Enabled;
+                            return;
+                        }
+                        refresh();
+                    };
+                    Grid.SetColumn(toggle, 1); stateRow.Children.Add(toggle); body.Children.Add(stateRow);
+
+                    var buttons = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+                    buttons.ColumnDefinitions.Add(new ColumnDefinition());
+                    buttons.ColumnDefinitions.Add(new ColumnDefinition());
+                    var open = new Button { Content = "Открыть сценарий", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+                    open.Click += (s, e) => { dialog.Hide(); ShowMarfaScenarioDetails(item.Id); };
+                    var remove = new Button { Content = "Удалить сценарий", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+                    remove.Click += async (s, e) => {
+                        dialog.Hide();
+                        var confirm = new ContentDialog {
+                            Title = "Удалить сценарий?",
+                            Content = item.Title,
+                            PrimaryButtonText = "Удалить",
+                            CloseButtonText = "Отмена"
+                        };
+                        if (await confirm.ShowAsync() == ContentDialogResult.Primary) {
+                            if (!_marfaScenarioStore.Delete(item.Id))
+                                StatusText.Text = "Не удалось удалить сценарий из хранилища.";
+                        }
+                        ShowMarfaSavedScenarios();
+                    };
+                    Grid.SetColumn(remove, 1); buttons.Children.Add(open); buttons.Children.Add(remove);
+                    body.Children.Add(buttons);
+                    list.Children.Add(ScenarioCard(body, 14, 14, 14, 14));
+                }
+            };
+            refresh();
+            root.Children.Add(scroll);
+            dialog.Content = root;
+            dialog.ShowAsync();
         }
 
         private void ShowMarfaScenarioDetails(string scenarioId)
