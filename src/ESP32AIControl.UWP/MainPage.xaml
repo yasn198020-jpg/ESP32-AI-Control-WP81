@@ -30,9 +30,9 @@
 
     <Grid Background="{StaticResource AppBackgroundBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="56"/>
+            <RowDefinition x:Name="AppBarRow" Height="56"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="64"/>
+            <RowDefinition x:Name="BottomNavigationRow" Height="64"/>
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0" Background="{StaticResource AppBarBrush}">
