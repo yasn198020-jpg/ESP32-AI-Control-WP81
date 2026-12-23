@@ -383,7 +383,7 @@ namespace ESP32AIControl.UWP
         {
             var canvas = new Canvas { Width = 86, Height = 86 };
             var ringKey = fill ? "circleColor" : "color";
-            object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 208, 188, 255));
+            object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 0, 120, 215));
             var track = new Ellipse { Width = 72, Height = 72, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20) };
             Canvas.SetLeft(track, 7); Canvas.SetTop(track, 7); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
@@ -470,7 +470,7 @@ namespace ESP32AIControl.UWP
 
         private Button ActionButton(string caption)
         {
-            return new Button { Content = caption, Background = Accent, Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)),
+            return new Button { Content = caption, Background = Accent, Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
                 Padding = new Thickness(Scaled(14), Scaled(4), Scaled(14), Scaled(4)), BorderThickness = new Thickness(0), MinWidth = 0 };
         }
 
