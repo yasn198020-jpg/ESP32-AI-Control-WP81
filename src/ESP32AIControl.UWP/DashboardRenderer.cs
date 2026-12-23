@@ -119,7 +119,7 @@ namespace ESP32AIControl.UWP
                 var definition = widget.EffectiveDefinition;
                 // Android dashboard uses flat widget rows separated by a thin divider,
                 // not elevated cards. Keep the same full-width rhythm on the WP10 screen.
-                var card = new Border { Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), CornerRadius = new CornerRadius(0),
+                var card = new Border { IsHoldingEnabled = true, Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), CornerRadius = new CornerRadius(0),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                     BorderThickness = new Thickness(0, 0, 0, 1),
                     Margin = new Thickness(0, 0, 0, 1),
