@@ -40,12 +40,15 @@
         </Grid>
         <Pivot x:Name="MainPivot" Grid.Row="1" SelectionChanged="MainPivot_SelectionChanged">
             <PivotItem Header="Управление">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16,8,16,12">
-                    <StackPanel>
-                        <Pivot x:Name="WidgetPages" Height="560"/>
-
-                    </StackPanel>
-                </ScrollViewer>
+                <StackPanel Margin="8,4,8,8">
+                    <ScrollViewer x:Name="WidgetPageTabsScroll" HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled" Height="56">
+                        <StackPanel x:Name="WidgetPageTabs" Orientation="Horizontal" Padding="0,4,0,4"/>
+                    </ScrollViewer>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="6,4,6,0">
+                        <Grid x:Name="WidgetPageHost"/>
+                    </ScrollViewer>
+                </StackPanel>
             </PivotItem>
 
             <PivotItem Header="Графики">
