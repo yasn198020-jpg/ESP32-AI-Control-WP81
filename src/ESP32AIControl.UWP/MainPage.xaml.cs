@@ -175,7 +175,8 @@ namespace ESP32AIControl.UWP
             _dashboardRenderer = new DashboardRenderer(DashboardTabsHost, DashboardHost, _dashboardSnapshot,
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
-                    new DeviceCommandRequestedEventArgs(device, widget, value)))
+                    new DeviceCommandRequestedEventArgs(device, widget, value)),
+                (device, widget) => ShowTrainCommandDialog(device, widget))
                 { TextScale = _textScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
@@ -2790,6 +2791,126 @@ namespace ESP32AIControl.UWP
         }
 
         private readonly TrainedVoiceCommandStore _trainedCommandStore = new TrainedVoiceCommandStore();
+
+        private async void ShowTrainCommandDialog(DeviceModel device, WidgetModel widget)
+        {
+            if (device == null || widget == null) return;
+            string type = (widget.Type ?? "").Trim().ToUpperInvariant();
+            if (type != "TOGGLE" && type != "BUTTON" && type != "INPUT" && type != "VALUE" && type != "STATUS")
+            {
+                StatusText.Text = "Этот тип виджета нельзя обучить голосовой команде.";
+                return;
+            }
+
+            var existingPhrases = _trainedCommandStore.Load()
+                .Select(x => (x.Phrase ?? "").Trim())
+                .Where(x => x.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+
+            var phrase = new TextBox { PlaceholderText = "Фраза, например: открой форточку", MinHeight = 42 };
+            var attachExisting = new CheckBox {
+                Content = "Добавить действие к существующей команде",
+                IsEnabled = existingPhrases.Count > 0,
+                Margin = new Thickness(0, 8, 0, 4)
+            };
+            var existing = new ComboBox {
+                ItemsSource = existingPhrases,
+                Visibility = Visibility.Collapsed,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MinWidth = 240
+            };
+            if (existingPhrases.Count > 0) existing.SelectedIndex = 0;
+            var voice = new Button { Content = "🎤 Произнести фразу", MinHeight = 40, Margin = new Thickness(0, 4, 0, 8) };
+            voice.Click += async (s, e) =>
+            {
+                voice.IsEnabled = false;
+                try
+                {
+                    string spoken = await RecognizeMarfaOnceAsync();
+                    if (!String.IsNullOrWhiteSpace(spoken)) phrase.Text = spoken.Trim();
+                    else StatusText.Text = "Фраза не распознана.";
+                }
+                catch (Exception ex) { StatusText.Text = "Ошибка голосового ввода: " + ex.Message; }
+                finally { voice.IsEnabled = true; }
+            };
+            attachExisting.Checked += (s, e) =>
+            {
+                phrase.Visibility = Visibility.Collapsed;
+                voice.Visibility = Visibility.Collapsed;
+                existing.Visibility = Visibility.Visible;
+            };
+            attachExisting.Unchecked += (s, e) =>
+            {
+                phrase.Visibility = Visibility.Visible;
+                voice.Visibility = Visibility.Visible;
+                existing.Visibility = Visibility.Collapsed;
+            };
+
+            var actionOptions = type == "VALUE" || type == "STATUS"
+                ? new List<string> { "Произнести текущее значение" }
+                : type == "INPUT"
+                    ? new List<string> { "Отправить значение в поле" }
+                    : new List<string> { "Включить / открыть", "Выключить / закрыть" };
+            var action = new ComboBox {
+                ItemsSource = actionOptions, SelectedIndex = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MinWidth = 240, Margin = new Thickness(0, 4, 0, 8)
+            };
+            var inputValue = new TextBox {
+                PlaceholderText = "Значение для поля ввода",
+                MinHeight = 42,
+                Visibility = type == "INPUT" ? Visibility.Visible : Visibility.Collapsed
+            };
+            var form = new StackPanel { Spacing = 6 };
+            form.Children.Add(new TextBlock { Text = "Виджет: " + widget.Title, TextWrapping = TextWrapping.Wrap, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            form.Children.Add(phrase);
+            form.Children.Add(voice);
+            form.Children.Add(attachExisting);
+            form.Children.Add(existing);
+            form.Children.Add(new TextBlock { Text = "Действие для этого виджета" });
+            form.Children.Add(action);
+            form.Children.Add(inputValue);
+
+            var dialog = new ContentDialog {
+                Title = "Обучить Марфу",
+                Content = new ScrollViewer { Content = form, MaxHeight = 520 },
+                PrimaryButtonText = "Сохранить",
+                CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Primary
+            };
+            var result = await dialog.ShowAsync();
+            if (result != ContentDialogResult.Primary) return;
+
+            bool attach = attachExisting.IsChecked == true;
+            string cleanPhrase = attach
+                ? Convert.ToString(existing.SelectedItem ?? "").Trim()
+                : (phrase.Text ?? "").Trim();
+            if (cleanPhrase.Length == 0 || (attach && existingPhrases.Count == 0))
+            {
+                StatusText.Text = attach ? "Сначала создайте обученную команду." : "Введите или произнесите фразу.";
+                return;
+            }
+            string value;
+            if (type == "VALUE" || type == "STATUS") value = ESP32AIControl.UWP.Core.Marfa.TrainedCommandConstants.ReadValue;
+            else if (type == "INPUT") value = (inputValue.Text ?? "").Trim();
+            else value = action.SelectedIndex == 0 ? "1" : "0";
+            if (String.IsNullOrWhiteSpace(value))
+            {
+                StatusText.Text = "Введите значение, которое нужно отправлять в поле.";
+                return;
+            }
+
+            _trainedCommandStore.Add(new TrainedVoiceCommand {
+                Phrase = cleanPhrase,
+                DeviceId = device.Id,
+                WidgetId = widget.Id,
+                Value = value,
+                Variants = new List<string> { cleanPhrase }
+            });
+            StatusText.Text = (attach ? "Действие добавлено к команде: " : "Команда обучена: ") + cleanPhrase;
+            if (PageTitle.Text == "Команды") ShowCommands();
+        }
 
         private void Commands_Click(object sender, RoutedEventArgs e)
         {
