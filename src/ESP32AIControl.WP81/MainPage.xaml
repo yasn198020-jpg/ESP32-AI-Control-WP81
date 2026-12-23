@@ -27,7 +27,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="84"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="62"/>
+            <RowDefinition Height="80"/>
         </Grid.RowDefinitions>
         <Grid Grid.Row="0" Background="#FF24252A">
             <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
