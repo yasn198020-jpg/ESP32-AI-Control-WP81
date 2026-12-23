@@ -279,7 +279,7 @@ namespace ESP32AIControl.UWP
                         iconName == "water" ? "💧" : iconName == "walk" ? "🚶" :
                         iconName == "body" ? "◉" : iconName == "speedometer" ? "◌" :
                         iconName == "sunny" ? "☀" : "•";
-                    var valueBrush = hasNumber ? WidgetValueBrush(config, numericValue) : Accent;
+                    var valueBrush = WidgetValueBrush(config, hasNumber ? numericValue : Double.NaN);
                     var sensorRow = new Grid {
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7))
