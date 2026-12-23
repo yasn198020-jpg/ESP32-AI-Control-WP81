@@ -18,6 +18,7 @@ namespace ESP32AIControl.UWP
     public sealed class DashboardRenderer
     {
         private readonly StackPanel _host;
+        private readonly StackPanel _tabsHost;
         private readonly DashboardSnapshot _snapshot;
         private readonly Action<string> _selectPage;
         private readonly Action<DeviceModel, WidgetModel, string> _send;
@@ -35,10 +36,10 @@ namespace ESP32AIControl.UWP
         private static readonly Brush Card = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
         private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
 
-        public DashboardRenderer(StackPanel host, DashboardSnapshot snapshot,
+        public DashboardRenderer(StackPanel tabsHost, StackPanel host, DashboardSnapshot snapshot,
             Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send)
         {
-            _host = host; _snapshot = snapshot; _selectPage = selectPage; _send = send;
+            _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage; _send = send;
         }
 
         public string ActivePage { get { return _activePage; } set { _activePage = value; } }
@@ -46,6 +47,7 @@ namespace ESP32AIControl.UWP
         public void Render()
         {
             _host.Children.Clear();
+            _tabsHost.Children.Clear();
             var devices = _snapshot.Devices.ToList();
             if (devices.Count == 0)
             {
@@ -99,7 +101,7 @@ namespace ESP32AIControl.UWP
                     row.Children.Add(button);
                 }
                 tabs.Content = row;
-                _host.Children.Add(tabs);
+                _tabsHost.Children.Add(tabs);
             }
 
             var entries = devices.SelectMany(d => d.Widgets.Select(w => new { Device = d, Widget = w }))
