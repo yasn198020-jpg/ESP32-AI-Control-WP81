@@ -72,25 +72,50 @@
                     Background="{StaticResource PanelBrush}" Canvas.ZIndex="10"
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
                     Visibility="Collapsed">
-                <ScrollViewer>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
+                        <Border Background="#FF202127" Padding="20,22,16,20">
+                            <StackPanel>
+                                <TextBlock Text="ESP32-AI-Control" Foreground="{StaticResource PrimaryTextBrush}"
+                                           FontSize="20" FontWeight="SemiBold"/>
+                                <TextBlock Text="УПРАВЛЕНИЕ УСТРОЙСТВАМИ" Foreground="{StaticResource SecondaryTextBrush}"
+                                           FontSize="11" Margin="0,5,0,0"/>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="УПРАВЛЕНИЕ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
+                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
+                        <Button Content="Марфа" Style="{StaticResource MenuItemButtonStyle}" Click="MenuMarfa_Click"/>
                         <Button Content="Сценарии" Style="{StaticResource MenuItemButtonStyle}" Click="Scenarios_Click"/>
-                        <Button Content="Голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
-                        <TextBlock Text="ДАННЫЕ И ЖУРНАЛЫ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
-                        <Button Content="История и графики" Style="{StaticResource MenuItemButtonStyle}" Click="History_Click"/>
-                        <Button Content="Журнал событий" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
+                        <Button Content="Обученные фразы" Style="{StaticResource MenuItemButtonStyle}" Click="Commands_Click"/>
+                        <Button Content="Отложенные команды" Style="{StaticResource MenuItemButtonStyle}" Click="Pending_Click"/>
+
                         <TextBlock Text="ПОДКЛЮЧЕНИЯ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
+                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
                         <Button Content="MQTT-брокеры и фоновая работа" Style="{StaticResource MenuItemButtonStyle}" Click="MqttSettings_Click"/>
                         <Button Content="UDP-устройства" Style="{StaticResource MenuItemButtonStyle}" Click="UdpSettings_Click"/>
+
+                        <TextBlock Text="ДАННЫЕ И ЖУРНАЛЫ" Foreground="{StaticResource SecondaryTextBrush}"
+                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
+                        <Button Content="История и графики" Style="{StaticResource MenuItemButtonStyle}" Click="History_Click"/>
+                        <Button Content="Журнал событий" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
+
                         <TextBlock Text="НАСТРОЙКИ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
-                        <Button Content="Настройки приложения" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
+                        <Button Content="Распознавание речи и голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
                         <Button Content="Размер текста" Style="{StaticResource MenuItemButtonStyle}" Click="TextSize_Click"/>
-                        <Button Content="Обновление приложения" Style="{StaticResource MenuItemButtonStyle}" Click="Update_Click"/>
+                        <Button Content="Рабочий стол и разрешения" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+
+                        <TextBlock Text="ОБСЛУЖИВАНИЕ" Foreground="{StaticResource SecondaryTextBrush}"
+                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
+                        <Button Content="Очистка приложения" Style="{StaticResource MenuItemButtonStyle}" Click="Cleanup_Click"/>
+                        <Button Content="Очистить журналы" Style="{StaticResource MenuItemButtonStyle}" Click="ClearLogs_Click"/>
+
+                        <TextBlock Text="О ПРИЛОЖЕНИИ" Foreground="{StaticResource SecondaryTextBrush}"
+                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
+                        <Button Content="Проверить обновление" Style="{StaticResource MenuItemButtonStyle}" Click="Update_Click"/>
+                        <Button Content="Информация о приложении" Style="{StaticResource MenuItemButtonStyle}" Click="InfoButton_Click"/>
+                        <Border Height="14" Background="Transparent"/>
                     </StackPanel>
                 </ScrollViewer>
             </Border>
