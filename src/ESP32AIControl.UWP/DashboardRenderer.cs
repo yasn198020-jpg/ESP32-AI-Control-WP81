@@ -446,6 +446,7 @@ namespace ESP32AIControl.UWP
                 var status = root["status"] as JArray;
                 int maxCount = Math.Max(20, Math.Min(600, (int)widget.ConfigNumber("maxCount", 240)));
                 var series = new List<List<double>>();
+                var pointTimes = new List<long>();
                 if (status != null)
                 {
                     // Parse only the visible tail. The previous implementation parsed
@@ -453,6 +454,7 @@ namespace ESP32AIControl.UWP
                     // last maxCount points afterwards, wasting CPU and allocations.
                     foreach (var point in status.OfType<JObject>().Skip(Math.Max(0, status.Count - maxCount)))
                     {
+                        bool hasPointValue = false;
                         for (int n = 1; n <= 3; n++)
                         {
                             var token = point["y" + n];
@@ -461,8 +463,10 @@ namespace ESP32AIControl.UWP
                             {
                                 while (series.Count < n) series.Add(new List<double>());
                                 series[n - 1].Add(number);
+                                hasPointValue = true;
                             }
                         }
+                        if (hasPointValue) pointTimes.Add((long?)point["x"] ?? long.MinValue);
                     }
                 }
                 series = series.Select(values => values.Skip(Math.Max(0, values.Count - maxCount)).ToList()).Where(v => v.Count > 0).ToList();
@@ -473,10 +477,47 @@ namespace ESP32AIControl.UWP
                 }
                 var isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""), "bar", StringComparison.OrdinalIgnoreCase)
                     || widget.EffectiveDefinition == "chart3" || widget.EffectiveDefinition == "chart4";
-                var canvas = new Canvas { Height = 190, MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch };
+                var canvas = new Canvas { Height = 150, MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch };
                 canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0);
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0);
+                var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
+                selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
+                canvas.IsHitTestVisible = true;
+                canvas.PointerPressed += (sender, args) =>
+                {
+                    int pointCount = series.Max(values => values.Count);
+                    if (pointCount <= 0) return;
+                    double plotWidth = Math.Max(1, canvas.ActualWidth - 16);
+                    double relative = Math.Max(0, Math.Min(1, (args.GetCurrentPoint(canvas).Position.X - 8) / plotWidth));
+                    int selectedIndex = Math.Max(0, Math.Min(pointCount - 1,
+                        (int)Math.Round(relative * Math.Max(0, pointCount - 1))));
+                    string timeText = "Время неизвестно";
+                    if (selectedIndex < pointTimes.Count && pointTimes[selectedIndex] > 0 &&
+                        pointTimes[selectedIndex] != Int64.MinValue)
+                    {
+                        try
+                        {
+                            long stamp = pointTimes[selectedIndex];
+                            var time = stamp > 100000000000L
+                                ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
+                                : DateTimeOffset.FromUnixTimeSeconds(stamp);
+                            timeText = time.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+                        }
+                        catch { }
+                    }
+                    var valuesText = new List<string>();
+                    for (int seriesIndex = 0; seriesIndex < series.Count; seriesIndex++)
+                    {
+                        var values = series[seriesIndex];
+                        if (values.Count == 0) continue;
+                        int valueIndex = pointCount <= 1 ? 0 :
+                            (int)Math.Round(selectedIndex * (values.Count - 1.0) / (pointCount - 1.0));
+                        valuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[valueIndex]));
+                    }
+                    selectedPointInfo.Text = timeText + "   •   " + String.Join("   ", valuesText);
+                };
                 panel.Children.Add(canvas);
+                panel.Children.Add(selectedPointInfo);
                 object namesRaw;
                 if (config.TryGetValue("series", out namesRaw))
                 {
