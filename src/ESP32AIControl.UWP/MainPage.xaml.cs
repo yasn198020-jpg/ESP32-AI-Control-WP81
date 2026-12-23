@@ -36,6 +36,11 @@ namespace ESP32AIControl.UWP
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
             new ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline>();
+        private readonly ConditionalWeakTable<FrameworkElement, object> _androidStyledElements =
+            new ConditionalWeakTable<FrameworkElement, object>();
+        private DependencyObject _lastThemedDashboardRoot;
+        private int _lastThemedDashboardChildCount = -1;
+        private bool _applyingDashboardTheme;
         private readonly ConditionalWeakTable<RowDefinition, GridLengthBaseline> _rowLengthBaselines =
             new ConditionalWeakTable<RowDefinition, GridLengthBaseline>();
         private readonly ConditionalWeakTable<ColumnDefinition, GridLengthBaseline> _columnLengthBaselines =
@@ -180,6 +185,7 @@ namespace ESP32AIControl.UWP
             InitializeComponent();
             SizeChanged += MainPage_SizeChanged;
             DashboardHost.SizeChanged += DashboardHost_SizeChanged;
+            DashboardHost.LayoutUpdated += DashboardHost_LayoutUpdated;
             Loaded += async (sender, args) =>
             {
                 // Loaded may be raised again when the page is reattached. Do not
@@ -6201,6 +6207,122 @@ namespace ESP32AIControl.UWP
                 value.Right * scale, value.Bottom * scale);
         }
 
+        private void DashboardHost_LayoutUpdated(object sender, object e)
+        {
+            if (_applyingDashboardTheme || DashboardHost == null) return;
+
+            int childCount = VisualTreeHelper.GetChildrenCount(DashboardHost);
+            DependencyObject firstChild = childCount > 0
+                ? VisualTreeHelper.GetChild(DashboardHost, 0)
+                : null;
+            if (childCount == _lastThemedDashboardChildCount &&
+                Object.ReferenceEquals(firstChild, _lastThemedDashboardRoot))
+                return;
+
+            _lastThemedDashboardChildCount = childCount;
+            _lastThemedDashboardRoot = firstChild;
+            _applyingDashboardTheme = true;
+            try
+            {
+                // Every screen is built dynamically inside this host. Theme its
+                // newly-created visual tree as soon as the new screen is laid out.
+                ApplyTextScaleToTree(DashboardHost);
+            }
+            finally
+            {
+                _applyingDashboardTheme = false;
+            }
+        }
+
+        private void ApplyAndroidControlStyle(FrameworkElement element)
+        {
+            if (element == null || _androidStyledElements.TryGetValue(element, out _))
+                return;
+
+            _androidStyledElements.Add(element, new object());
+            var androidFont = new FontFamily("Segoe UI");
+            var textBlock = element as TextBlock;
+            if (textBlock != null)
+                textBlock.FontFamily = androidFont;
+
+            var control = element as Control;
+            if (control != null)
+                control.FontFamily = androidFont;
+
+            var button = element as Button;
+            if (button != null)
+            {
+                button.Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
+                if (button.Background == null)
+                    button.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                if (button.BorderBrush == null)
+                    button.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
+                if (button.BorderThickness.Left == 0 && button.BorderThickness.Top == 0 &&
+                    button.BorderThickness.Right == 0 && button.BorderThickness.Bottom == 0)
+                    button.BorderThickness = new Thickness(1);
+                button.Padding = new Thickness(14, 8, 14, 8);
+                button.MinHeight = Math.Max(button.MinHeight, 40);
+            }
+
+            var textBox = element as TextBox;
+            if (textBox != null)
+            {
+                textBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
+                textBox.BorderThickness = new Thickness(1);
+                textBox.Padding = new Thickness(12, 8, 12, 8);
+                textBox.MinHeight = Math.Max(textBox.MinHeight, 44);
+            }
+
+            var comboBox = element as ComboBox;
+            if (comboBox != null)
+            {
+                comboBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                comboBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                comboBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
+                comboBox.BorderThickness = new Thickness(1);
+                comboBox.Padding = new Thickness(12, 8, 12, 8);
+                comboBox.MinHeight = Math.Max(comboBox.MinHeight, 44);
+            }
+
+            var checkBox = element as CheckBox;
+            if (checkBox != null)
+            {
+                checkBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                checkBox.MinHeight = Math.Max(checkBox.MinHeight, 48);
+            }
+
+            var radioButton = element as RadioButton;
+            if (radioButton != null)
+            {
+                radioButton.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                radioButton.MinHeight = Math.Max(radioButton.MinHeight, 48);
+            }
+
+            var border = element as Border;
+            if (border != null && border.Child != null)
+            {
+                bool hasCardPadding = border.Padding.Left > 0 || border.Padding.Top > 0 ||
+                    border.Padding.Right > 0 || border.Padding.Bottom > 0;
+                bool hasCardRadius = border.CornerRadius.TopLeft > 0 ||
+                    border.CornerRadius.TopRight > 0 || border.CornerRadius.BottomLeft > 0 ||
+                    border.CornerRadius.BottomRight > 0;
+                if (hasCardPadding || hasCardRadius)
+                {
+                    if (border.Background == null)
+                        border.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                    if (border.BorderBrush == null)
+                        border.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77));
+                    if (border.BorderThickness.Left == 0 && border.BorderThickness.Top == 0 &&
+                        border.BorderThickness.Right == 0 && border.BorderThickness.Bottom == 0)
+                        border.BorderThickness = new Thickness(1);
+                    if (!hasCardRadius)
+                        border.CornerRadius = new CornerRadius(12);
+                }
+            }
+        }
+
         private void ApplyTextScaleToTree(DependencyObject root)
         {
             if (root == null) return;
@@ -6224,6 +6346,7 @@ namespace ESP32AIControl.UWP
                 {
                     try
                     {
+                        ApplyAndroidControlStyle(element);
                         ResponsiveLayoutBaseline layout;
                         if (!_responsiveBaselines.TryGetValue(element, out layout))
                         {
