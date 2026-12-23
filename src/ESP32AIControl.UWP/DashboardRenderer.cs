@@ -30,10 +30,10 @@ namespace ESP32AIControl.UWP
         private double Scaled(double value) { return value * Math.Max(0.8, Math.Min(1.5, TextScale)); }
 
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-        private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153));
-        private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
-        private static readonly Brush Card = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0));
-        private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31));
+        private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
+        private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 33, 150, 243));
+        private static readonly Brush Card = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+        private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
 
         public DashboardRenderer(StackPanel host, DashboardSnapshot snapshot,
             Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send)
