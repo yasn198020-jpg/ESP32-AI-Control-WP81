@@ -22,6 +22,7 @@ namespace ESP32AIControl.UWP
         private readonly DashboardSnapshot _snapshot;
         private readonly Action<string> _selectPage;
         private readonly Action<DeviceModel, WidgetModel, string> _send;
+        private readonly Action<DeviceModel, WidgetModel> _train;
         private string _activePage;
         private bool _showLastUpdated;
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
@@ -37,9 +38,10 @@ namespace ESP32AIControl.UWP
         private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
 
         public DashboardRenderer(StackPanel tabsHost, StackPanel host, DashboardSnapshot snapshot,
-            Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send)
+            Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send,
+            Action<DeviceModel, WidgetModel> train = null)
         {
-            _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage; _send = send;
+            _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage; _send = send; _train = train;
         }
 
         public string ActivePage { get { return _activePage; } set { _activePage = value; } }
@@ -124,6 +126,27 @@ namespace ESP32AIControl.UWP
                     Padding = new Thickness(0) };
                 var body = new StackPanel();
                 card.Child = body;
+                bool trainable = String.Equals(widget.Type, "TOGGLE", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(widget.Type, "BUTTON", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(widget.Type, "INPUT", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(widget.Type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(widget.Type, "STATUS", StringComparison.OrdinalIgnoreCase);
+                if (trainable && _train != null)
+                {
+                    card.Holding += (sender, args) =>
+                    {
+                        if (args.HoldingState == Windows.UI.Input.HoldingState.Started)
+                        {
+                            args.Handled = true;
+                            _train(entry.Device, widget);
+                        }
+                    };
+                    card.RightTapped += (sender, args) =>
+                    {
+                        args.Handled = true;
+                        _train(entry.Device, widget);
+                    };
+                }
                 if (definition == "toggle")
                 {
                     var row = WidgetControlRow(widget.Title);
