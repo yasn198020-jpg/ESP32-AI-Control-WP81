@@ -2862,7 +2862,7 @@ namespace ESP32AIControl.UWP
                 MinHeight = 42,
                 Visibility = type == "INPUT" ? Visibility.Visible : Visibility.Collapsed
             };
-            var form = new StackPanel { Spacing = 6 };
+            var form = new StackPanel();
             form.Children.Add(new TextBlock { Text = "Виджет: " + widget.Title, TextWrapping = TextWrapping.Wrap, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             form.Children.Add(phrase);
             form.Children.Add(voice);
