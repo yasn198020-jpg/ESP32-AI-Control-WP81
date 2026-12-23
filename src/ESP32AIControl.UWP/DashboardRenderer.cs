@@ -637,7 +637,7 @@ namespace ESP32AIControl.UWP
             object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 208, 188, 255));
             var inset = fill ? 7.0 : 5.0;
             var trackSize = side - inset * 2;
-            var track = new Ellipse { Width = trackSize * scale, Height = trackSize * scale, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = (fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20)) * scale };
+            var track = new Ellipse { Width = trackSize, Height = trackSize, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = (fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20)) * scale };
             Canvas.SetLeft(track, inset * scale); Canvas.SetTop(track, inset * scale); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
             double angle = fraction * 359.9;
@@ -654,7 +654,7 @@ namespace ESP32AIControl.UWP
             var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
             canvas.Children.Add(arc);
             var valueText = Text(Format(value), 18, Primary, false);
-            valueText.Width = side * scale; valueText.TextAlignment = TextAlignment.Center;
+            valueText.Width = side; valueText.TextAlignment = TextAlignment.Center;
             Canvas.SetTop(valueText, side * 0.39 * scale); canvas.Children.Add(valueText);
             return canvas;
         }
