@@ -4385,17 +4385,29 @@ namespace ESP32AIControl.UWP
 
         private void ShowMarfaDeviceScenarios()
         {
-            SetSection("Сценарии", "Логика устройств Marfa", "Импорт IoTManager, просмотр дерева сценария и проверка команд без отправки MQTT.");
+            SetSection("Сценарии", "Автоматизация и правила устройств", "");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var back = new Button { Content = "← Назад к сценариям" };
-            back.Click += (s, e) => ShowScenarios();
-            root.Children.Add(back);
+            var tabs = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            tabs.ColumnDefinitions.Add(new ColumnDefinition());
+            tabs.ColumnDefinitions.Add(new ColumnDefinition());
+            var deviceTab = new Button {
+                Content = "Логика устройств", MinHeight = 44,
+                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
+                BorderThickness = new Thickness(0)
+            };
+            var rulesTab = new Button { Content = "Мои правила", MinHeight = 44 };
+            rulesTab.Click += (s, e) => { _scenarioHubMode = 1; ShowScenarios(); };
+            Grid.SetColumn(rulesTab, 1);
+            tabs.Children.Add(deviceTab);
+            tabs.Children.Add(rulesTab);
+            root.Children.Add(tabs);
             root.Children.Add(new TextBlock {
-                Text = "Сценарии ESP32 / IoTManager", FontSize = 18,
+                Text = "Логика устройств", FontSize = 18,
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(0, 12, 0, 4)
+                Margin = new Thickness(0, 2, 0, 4)
             });
             root.Children.Add(new TextBlock {
                 Text = "Загрузите экспорт IoTManager: JSON-конфигурация и блок scenario=> в одном файле. Сценарий продолжает выполняться на ESP32; Marfa использует его для понимания связей, подготовки режимов и проверки отклонений.",
