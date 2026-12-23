@@ -48,6 +48,7 @@ namespace ESP32AIControl.UWP
         private string _editingMarfaScenarioId;
         private readonly DashboardSnapshot _dashboardSnapshot = new DashboardSnapshot();
         private DashboardRenderer _dashboardRenderer;
+        private Button _selectedNavigation;
         private UpdateManifest _pendingUpdateManifest;
         private readonly MqttDeviceService _mqtt = new MqttDeviceService();
         private readonly UdpDiscoveryService _udpDiscovery = new UdpDiscoveryService();
@@ -456,10 +457,14 @@ namespace ESP32AIControl.UWP
 
         private void UpdateNavigation(Button selected)
         {
+            if (selected != null && !Object.ReferenceEquals(selected, MarfaNav))
+                _selectedNavigation = selected;
+            if (_selectedNavigation == null) _selectedNavigation = HomeNav;
             Button[] buttons = { HomeNav, MarfaNav, CommandsNav, HistoryNav, PendingNav };
             foreach (var button in buttons)
             {
-                bool isSelected = Object.ReferenceEquals(button, selected);
+                bool isSelected = Object.ReferenceEquals(button, _selectedNavigation);
+                bool marfaActive = Object.ReferenceEquals(button, MarfaNav) && _marfaRecognizer != null;
                 var content = button.Content as StackPanel;
                 if (content == null) continue;
                 button.Background = new SolidColorBrush(Color.FromArgb(255, 36, 37, 42));
@@ -467,19 +472,22 @@ namespace ESP32AIControl.UWP
                 var indicator = content.Children.OfType<Border>().FirstOrDefault();
                 if (indicator != null)
                 {
-                    indicator.Background = new SolidColorBrush(isSelected
-                        ? Color.FromArgb(255, 74, 68, 88)
+                    indicator.Background = new SolidColorBrush(marfaActive
+                        ? Color.FromArgb(255, 23, 77, 53)
+                        : isSelected ? Color.FromArgb(255, 74, 68, 88)
                         : Color.FromArgb(0, 0, 0, 0));
                     var glyph = indicator.Child as TextBlock;
                     if (glyph != null)
-                        glyph.Foreground = new SolidColorBrush(isSelected
-                            ? Color.FromArgb(255, 232, 222, 248)
+                        glyph.Foreground = new SolidColorBrush(marfaActive
+                            ? Color.FromArgb(255, 105, 240, 174)
+                            : isSelected ? Color.FromArgb(255, 232, 222, 248)
                             : Color.FromArgb(255, 202, 196, 208));
                 }
                 var label = content.Children.OfType<TextBlock>().FirstOrDefault();
                 if (label != null)
-                    label.Foreground = new SolidColorBrush(isSelected
-                        ? Color.FromArgb(255, 230, 225, 229)
+                    label.Foreground = new SolidColorBrush(marfaActive
+                        ? Color.FromArgb(255, 105, 240, 174)
+                        : isSelected ? Color.FromArgb(255, 230, 225, 229)
                         : Color.FromArgb(255, 202, 196, 208));
             }
         }
@@ -950,10 +958,22 @@ namespace ESP32AIControl.UWP
             UpdateNavigation(HomeNav);
         }
 
-        private void Marfa_Click(object sender, RoutedEventArgs e)
+        private async void Marfa_Click(object sender, RoutedEventArgs e)
         {
-            ShowMarfa();
-            UpdateNavigation(MarfaNav);
+            // Android's center navigation item toggles continuous Marfa listening
+            // without leaving the current dashboard/history screen.
+            if (_marfaRecognizer != null)
+            {
+                await StopMarfaContinuousAsync();
+                if (_marfaOutput != null) _marfaOutput.Text = "Прослушивание выключено.";
+            }
+            else
+            {
+                if (_marfaOutput == null) _marfaOutput = new TextBlock();
+                try { await StartMarfaContinuousAsync(_marfaOutput); }
+                catch (Exception ex) { _marfaOutput.Text = "Не удалось запустить Марфу: " + ex.Message; }
+            }
+            UpdateNavigation(_selectedNavigation ?? HomeNav);
         }
 
         private void ShowMarfa()
