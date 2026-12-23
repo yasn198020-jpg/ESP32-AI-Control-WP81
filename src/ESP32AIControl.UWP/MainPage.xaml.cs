@@ -28,13 +28,32 @@ namespace ESP32AIControl.UWP
         private bool _menuOpen;
         private bool _initializationStarted;
         private double _textScale = 1.0;
+        private double _responsiveScale = 1.0;
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
+        private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
+            new ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline>();
 
         private sealed class FontSizeBaseline
         {
             public double Value;
             public FontSizeBaseline(double value) { Value = value; }
+        }
+
+        private sealed class ResponsiveLayoutBaseline
+        {
+            public Thickness Margin;
+            public Thickness? Padding;
+            public double Width, Height, MinWidth, MinHeight, MaxWidth, MaxHeight;
+            public ResponsiveLayoutBaseline(FrameworkElement element)
+            {
+                Margin = element.Margin;
+                var control = element as Control;
+                if (control != null) Padding = control.Padding;
+                Width = element.Width; Height = element.Height;
+                MinWidth = element.MinWidth; MinHeight = element.MinHeight;
+                MaxWidth = element.MaxWidth; MaxHeight = element.MaxHeight;
+            }
         }
 
         private sealed class MqttProfileModel
@@ -452,10 +471,15 @@ namespace ESP32AIControl.UWP
         {
             // Phones keep the full-width content and show the navigation as an overlay.
             // A permanent navigation rail is reserved for genuinely wide layouts.
+            // Use the effective UWP viewport (the OS has already applied display
+            // density). Scale compact UI metrics as a whole, not only text.
+            double widthScale = e.NewSize.Width / 400.0;
+            double heightScale = e.NewSize.Height / 760.0;
+            _responsiveScale = Math.Max(0.82, Math.Min(1.12, Math.Min(widthScale, heightScale)));
             bool wide = e.NewSize.Width >= 720;
             if (wide)
             {
-                MenuColumn.Width = new GridLength(280);
+                MenuColumn.Width = new GridLength(Math.Max(240, 280 * _responsiveScale));
                 SideMenu.Visibility = Visibility.Visible;
                 BottomNavigation.Visibility = Visibility.Collapsed;
                 _menuOpen = true;
@@ -466,6 +490,10 @@ namespace ESP32AIControl.UWP
                 SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
                 BottomNavigation.Visibility = Visibility.Visible;
             }
+
+            // Re-apply from captured design baselines so repeated resizes never
+            // compound the scale. This covers every dynamically built page and dialog.
+            ApplyTextScaleToTree(this);
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -6119,17 +6147,33 @@ namespace ESP32AIControl.UWP
             StatusText.Text = "Размер текста: " + Math.Round(_textScale * 100) + "%.";
         }
 
+        private static bool IsFiniteLayoutValue(double value)
+        {
+            return !Double.IsNaN(value) && !Double.IsInfinity(value) && value >= 0;
+        }
+
+        private static double ScaleLayoutValue(double value, double scale)
+        {
+            return IsFiniteLayoutValue(value) ? value * scale : value;
+        }
+
+        private static Thickness ScaleThickness(Thickness value, double scale)
+        {
+            return new Thickness(value.Left * scale, value.Top * scale,
+                value.Right * scale, value.Bottom * scale);
+        }
+
         private void ApplyTextScaleToTree(DependencyObject root)
         {
             if (root == null) return;
 
-            // Use an iterative, bounded walk instead of recursive visual-tree
-            // traversal. Dynamic UWP templates can be deep and may change while
-            // controls are being measured; recursion here could terminate the app.
+            // Iterative bounded walk: dynamic UWP templates can be deep and may
+            // change while measured. Baselines prevent cumulative scaling on resize.
             var pending = new Stack<DependencyObject>();
             var visited = new HashSet<DependencyObject>();
             pending.Push(root);
             int visitedCount = 0;
+            double layoutScale = Math.Max(0.82, Math.Min(1.12, _responsiveScale));
 
             while (pending.Count > 0 && visitedCount < 5000)
             {
@@ -6142,8 +6186,26 @@ namespace ESP32AIControl.UWP
                 {
                     try
                     {
-                        double currentSize = 0;
+                        ResponsiveLayoutBaseline layout;
+                        if (!_responsiveBaselines.TryGetValue(element, out layout))
+                        {
+                            layout = new ResponsiveLayoutBaseline(element);
+                            _responsiveBaselines.Add(element, layout);
+                        }
+
+                        element.Margin = ScaleThickness(layout.Margin, layoutScale);
+                        element.Width = ScaleLayoutValue(layout.Width, layoutScale);
+                        element.Height = ScaleLayoutValue(layout.Height, layoutScale);
+                        element.MinWidth = ScaleLayoutValue(layout.MinWidth, layoutScale);
+                        element.MinHeight = ScaleLayoutValue(layout.MinHeight, layoutScale);
+                        element.MaxWidth = ScaleLayoutValue(layout.MaxWidth, layoutScale);
+                        element.MaxHeight = ScaleLayoutValue(layout.MaxHeight, layoutScale);
+
                         var control = element as Control;
+                        if (control != null && layout.Padding.HasValue)
+                            control.Padding = ScaleThickness(layout.Padding.Value, layoutScale);
+
+                        double currentSize = 0;
                         var textBlock = element as TextBlock;
                         if (control != null) currentSize = control.FontSize;
                         else if (textBlock != null) currentSize = textBlock.FontSize;
@@ -6157,7 +6219,7 @@ namespace ESP32AIControl.UWP
                                 _textSizeBaselines.Add(element, baseline);
                             }
 
-                            double scaled = baseline.Value * _textScale;
+                            double scaled = baseline.Value * _textScale * layoutScale;
                             if (Math.Abs(currentSize - scaled) > 0.01)
                             {
                                 if (control != null) control.FontSize = scaled;
