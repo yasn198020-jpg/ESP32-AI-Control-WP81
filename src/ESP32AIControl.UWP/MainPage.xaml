@@ -77,6 +77,9 @@
                                    Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
                         <Button Content="Сценарии" Style="{StaticResource MenuItemButtonStyle}" Click="Scenarios_Click"/>
                         <Button Content="Голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
+                        <TextBlock Text="ДАННЫЕ И ЖУРНАЛЫ" Foreground="{StaticResource SecondaryTextBrush}"
+                                   Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
+                        <Button Content="История и графики" Style="{StaticResource MenuItemButtonStyle}" Click="History_Click"/>
                         <Button Content="Журнал событий" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
                         <TextBlock Text="ПОДКЛЮЧЕНИЯ" Foreground="{StaticResource SecondaryTextBrush}"
                                    Margin="18,22,0,12" FontSize="12" FontWeight="SemiBold"/>
