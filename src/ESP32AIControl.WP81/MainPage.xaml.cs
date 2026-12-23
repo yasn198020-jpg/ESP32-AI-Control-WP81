@@ -160,12 +160,12 @@ namespace ESP32AIControl.WP81
             if (PageTitle == null || MainPivot == null) return;
             switch (MainPivot.SelectedIndex)
             {
-                case 0: PageTitle.Text = "Главная"; break;
+                case 0: PageTitle.Text = "Dashboard"; break;
                 case 1: PageTitle.Text = "История и графики"; break;
-                case 2: PageTitle.Text = "Отложенные команды"; break;
-                case 3: PageTitle.Text = "Настройки"; break;
+                case 2: PageTitle.Text = "Отложенные"; break;
+                case 3: PageTitle.Text = "MQTT"; break;
                 case 4: PageTitle.Text = "Журнал"; break;
-                default: PageTitle.Text = "ESP32 AI Control"; break;
+                default: PageTitle.Text = "Dashboard"; break;
             }
         }
 
