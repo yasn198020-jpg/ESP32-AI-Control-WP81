@@ -102,7 +102,7 @@ namespace ESP32AIControl.UWP
                             Child = new TextBlock {
                                 Text = pageLabel,
                                 Foreground = Primary,
-                                FontSize = Scaled(14),
+                                FontSize = 14,
                                 VerticalAlignment = VerticalAlignment.Center
                             }
                         },
@@ -374,7 +374,7 @@ namespace ESP32AIControl.UWP
                     if (!String.IsNullOrWhiteSpace(suffix)) valueText += " " + suffix;
                     var sensorValue = new TextBlock {
                         Text = valueText,
-                        FontSize = Scaled(20),
+                        FontSize = 20,
                         Foreground = valueBrush,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextAlignment = TextAlignment.Right,
