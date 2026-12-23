@@ -3826,7 +3826,7 @@ namespace ESP32AIControl.UWP
 
             var tabs = new Grid {
                 Background = new SolidColorBrush(Color.FromArgb(255, 37, 35, 42)),
-                Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 12)
             };
             tabs.ColumnDefinitions.Add(new ColumnDefinition());
             tabs.ColumnDefinitions.Add(new ColumnDefinition());
@@ -3882,8 +3882,8 @@ namespace ESP32AIControl.UWP
             root.Children.Add(top);
 
             var scenarios = _scenarioStore.GetAll();
-            var devices = _dashboardSnapshot.Devices ?? new List<DeviceSnapshot>();
-            var widgetTitles = devices.SelectMany(d => d.Widgets ?? new List<WidgetSnapshot>())
+            var devices = _dashboardSnapshot.Devices;
+            var widgetTitles = devices.SelectMany(d => d.Widgets)
                 .GroupBy(w => w.Id, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.Ordinal);
             Func<string, string> widgetName = id => widgetTitles.ContainsKey(id ?? "") ? widgetTitles[id] : "Элемент " + id;
