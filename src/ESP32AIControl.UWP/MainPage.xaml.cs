@@ -2661,51 +2661,56 @@ namespace ESP32AIControl.UWP
             }
 
             var resolved = new List<Tuple<ESP32AIControl.UWP.Core.Marfa.TrainedVoiceCommand, DeviceModel, WidgetModel>>();
+            int skipped = 0;
             foreach (var match in matches)
             {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == match.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == match.WidgetId);
                 if (device == null || widget == null)
                 {
-                    output.Text += "\nУстройство или виджет команды «" + match.Phrase + "» сейчас не найден.";
-                    return;
+                    skipped++;
+                    MarfaCoreDiagnostics.Log("Trained command target is missing: " + match.DeviceId + "/" + match.WidgetId);
+                    continue;
                 }
                 resolved.Add(Tuple.Create(match, device, widget));
             }
 
-            bool reads = resolved.All(x => x.Item1.Value == TrainedCommandConstants.ReadValue);
-            bool controls = resolved.All(x => x.Item1.Value != TrainedCommandConstants.ReadValue);
-            if (!reads && !controls)
+            var spokenValues = new List<string>();
+            foreach (var item in resolved.Where(x => x.Item1.Value == TrainedCommandConstants.ReadValue))
             {
-                output.Text += "\nВ одной обученной фразе смешаны чтение датчика и управление. Разделите её на две команды.";
-                return;
-            }
-            if (reads)
-            {
-                bool answered = false;
-                foreach (var item in resolved)
+                var widget = item.Item3;
+                string widgetType = (widget.Type ?? "").Trim();
+                if (!String.Equals(widgetType, "VALUE", StringComparison.OrdinalIgnoreCase) &&
+                    !String.Equals(widgetType, "STATUS", StringComparison.OrdinalIgnoreCase))
                 {
-                    var widget = item.Item3;
-                    string widgetType = (widget.Type ?? "").Trim();
-                    if (!String.Equals(widgetType, "VALUE", StringComparison.OrdinalIgnoreCase) &&
-                        !String.Equals(widgetType, "STATUS", StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    string title = widget.Title ?? item.Item1.WidgetId;
-                    string rawValue = (widget.Value ?? "").Trim();
-                    string spokenValue = String.IsNullOrWhiteSpace(rawValue) || rawValue == "—"
-                        ? title + ": значение пока неизвестно"
-                        : title + ": " + MarfaSpeechTextFormatter.FormatTemperatureForSpeech(
-                            rawValue, widget.Unit, title);
-                    output.Text += "\n" + spokenValue;
-                    answered = true;
+                    skipped++;
+                    continue;
                 }
-                if (!answered)
-                    output.Text += "\nСохранённая команда найдена, но значение датчика пока не получено";
+                string title = String.IsNullOrWhiteSpace(widget.Title) ? item.Item1.WidgetId : widget.Title;
+                string rawValue = (widget.Value ?? "").Trim();
+                spokenValues.Add(String.IsNullOrWhiteSpace(rawValue) || rawValue == "—"
+                    ? title + ": значение пока неизвестно"
+                    : title + ": " + MarfaSpeechTextFormatter.FormatTemperatureForSpeech(rawValue, widget.Unit, title));
+            }
+
+            var controlTargets = resolved.Where(x => x.Item1.Value != TrainedCommandConstants.ReadValue).ToList();
+            controlTargets = controlTargets.Where(x =>
+            {
+                string widgetType = (x.Item3.Type ?? "").Trim().ToUpperInvariant();
+                bool supported = widgetType == "TOGGLE" || widgetType == "BUTTON" || widgetType == "INPUT";
+                if (!supported) skipped++;
+                return supported;
+            }).ToList();
+
+            if (controlTargets.Count == 0)
+            {
+                if (spokenValues.Count > 0) output.Text += "\n" + String.Join(". ", spokenValues);
+                else output.Text += "\nСохранённая команда найдена, но подходящих действий нет.";
+                if (skipped > 0) output.Text += " Пропущено действий: " + skipped + ".";
                 return;
             }
 
-            var trainedActions = resolved.Select(x => new LocalCommandActionItem {
+            var trainedActions = controlTargets.Select(x => new LocalCommandActionItem {
                 DeviceId = x.Item1.DeviceId, WidgetId = x.Item1.WidgetId, Value = x.Item1.Value
             }).ToList();
             var scenarioPlan = IoTScenarioCommandPlanner.Plan(trainedActions, BuildMarfaDeviceSnapshot(), _marfaScenarioStore.GetAll());
@@ -2788,6 +2793,8 @@ namespace ESP32AIControl.UWP
                 ? "\nПодготовительная последовательность остановлена. Подтверждено " + sent + " из " + scenarioPlan.Actions.Count + " действий."
                 : "\nПодтверждено обученных действий: " + sent + " из " + scenarioPlan.Actions.Count +
                     (failedCount > 0 ? "; не подтверждено: " + failedCount + "." : ".");
+            if (spokenValues.Count > 0) output.Text += "\n" + String.Join(". ", spokenValues);
+            if (skipped > 0) output.Text += "\nПропущено действий: " + skipped + ".";
         }
 
         private readonly TrainedVoiceCommandStore _trainedCommandStore = new TrainedVoiceCommandStore();
