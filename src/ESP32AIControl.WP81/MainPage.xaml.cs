@@ -841,6 +841,36 @@ namespace ESP32AIControl.WP81
 
         private void ApplyValueToVisual(WidgetVisual visual, string value)
         {
+            var slider = visual.Control as Slider;
+            if (slider != null)
+            {
+                var type = NormalizeType(visual.State == null ? string.Empty : visual.State.WidgetType);
+                var range = ReadWidgetRange(
+                    visual.State == null ? string.Empty : visual.State.ConfigJson,
+                    type == "rangeservo");
+                slider.Minimum = range.Minimum;
+                slider.Maximum = range.Maximum;
+
+                double number;
+                if (double.TryParse((value ?? string.Empty).Replace(',', '.'),
+                    NumberStyles.Float, CultureInfo.InvariantCulture, out number))
+                {
+                    var displayed = ClampRange(number * range.Multiplier, slider.Minimum, slider.Maximum);
+                    slider.Value = displayed;
+                    if (visual.ValueText != null)
+                    {
+                        var formatted = FormatRangeNumber(displayed);
+                        var unit = visual.State == null ? string.Empty : visual.State.Unit;
+                        visual.ValueText.Text = formatted + (string.IsNullOrWhiteSpace(unit) ? string.Empty : " " + unit);
+                    }
+                }
+                else if (visual.ValueText != null)
+                {
+                    visual.ValueText.Text = "—";
+                }
+                return;
+            }
+
             if (visual.ValueText != null)
                 visual.ValueText.Text = string.IsNullOrEmpty(value) ? "—" : value;
 
