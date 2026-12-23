@@ -164,6 +164,7 @@ namespace ESP32AIControl.UWP
         {
             App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
+            SizeChanged += MainPage_SizeChanged;
             DashboardHost.SizeChanged += DashboardHost_SizeChanged;
             Loaded += async (sender, args) =>
             {
@@ -351,7 +352,6 @@ namespace ESP32AIControl.UWP
                     var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => StatusText.Text = "UDP: " + error);
                 }
             });
-            SizeChanged += MainPage_SizeChanged;
             App.SetStartupStage("Завершение создания главного экрана");
             await System.Threading.Tasks.Task.Yield();
         }
