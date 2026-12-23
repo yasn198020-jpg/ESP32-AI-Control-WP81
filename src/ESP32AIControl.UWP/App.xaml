@@ -4,14 +4,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <ResourceDictionary>
-            <!-- Windows 10 Mobile dark system palette -->
-            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FF000000"/>
-            <SolidColorBrush x:Key="PanelBrush" Color="#FF1F1F1F"/>
-            <SolidColorBrush x:Key="CardBrush" Color="#FF000000"/>
-            <SolidColorBrush x:Key="AccentBrush" Color="#FF0078D7"/>
-            <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FF999999"/>
-            <SolidColorBrush x:Key="DividerBrush" Color="#FF333333"/>
+            <!-- Shared palette mirrors the Android 5.1.1 app surface. -->
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FF202020"/>
+            <SolidColorBrush x:Key="AppBarBrush" Color="#FF24252A"/>
+            <SolidColorBrush x:Key="PanelBrush" Color="#FF2B2B2B"/>
+            <SolidColorBrush x:Key="CardBrush" Color="#FF2B2B2B"/>
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF2196F3"/>
+            <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFF4F4F4"/>
+            <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FFB0B0B0"/>
+            <SolidColorBrush x:Key="DividerBrush" Color="#FF3A3A3A"/>
 
             <Style TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -32,7 +33,7 @@
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="FontSize" Value="16"/>
                 <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
-                <Setter Property="Background" Value="#FF1F1F1F"/>
+                <Setter Property="Background" Value="#FF2B2B2B"/>
                 <Setter Property="BorderBrush" Value="#FF666666"/>
                 <Setter Property="BorderThickness" Value="1"/>
             </Style>
