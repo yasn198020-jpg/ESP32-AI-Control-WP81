@@ -3833,13 +3833,13 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Left
             };
             deviceTab.Click += (s, e) => { _scenarioHubMode = 0; ShowScenarios(); };
-                        var rulesTab = new Button {
+            var rulesTab = new Button {
                 Content = "Мои правила", MinHeight = 44,
                 Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
                 BorderThickness = new Thickness(0)
             };
-                        tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
+            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
             tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = rulesTab });
             root.Children.Add(tabs);
 
@@ -4402,7 +4402,8 @@ namespace ESP32AIControl.UWP
                 Content = "Мои правила", MinHeight = 42,
                 Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
-                BorderThickness = new Thickness(0)
+                BorderThickness = new Thickness(0), Padding = new Thickness(14, 4, 14, 4),
+                HorizontalAlignment = HorizontalAlignment.Left
             };
             rulesTab.Click += (s, e) => { _scenarioHubMode = 1; ShowScenarios(); };
                         tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
