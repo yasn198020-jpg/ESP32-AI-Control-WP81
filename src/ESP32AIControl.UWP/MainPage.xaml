@@ -56,7 +56,8 @@
                         Foreground="{StaticResource PrimaryTextBrush}" Padding="0"/>
                 <TextBlock x:Name="ConnectionIndicator" Grid.Column="3" Text="☁"
                            Foreground="#FFF05A5A" FontSize="21"
-                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                           VerticalAlignment="Center" HorizontalAlignment="Center"
+                           IsHitTestVisible="True" Tapped="ConnectionIndicator_Tapped"/>
             </Grid>
         </Border>
 
