@@ -861,7 +861,8 @@ namespace ESP32AIControl.WP81
                     {
                         var formatted = FormatRangeNumber(displayed);
                         var unit = visual.State == null ? string.Empty : visual.State.Unit;
-                        visual.ValueText.Text = formatted + (string.IsNullOrWhiteSpace(unit) ? string.Empty : " " + unit);
+                        visual.ValueText.Text = formatted +
+                            (string.IsNullOrWhiteSpace(unit) ? string.Empty : " " + unit);
                     }
                 }
                 else if (visual.ValueText != null)
@@ -876,29 +877,7 @@ namespace ESP32AIControl.WP81
 
             var toggle = visual.Control as ToggleSwitch;
             if (toggle != null)
-            {
                 toggle.IsOn = ParseBoolean(value);
-                return;
-            }
-
-            var slider = visual.Control as Slider;
-            if (slider != null)
-            {
-                var type = NormalizeType(visual.State == null ? string.Empty : visual.State.WidgetType);
-                var range = ReadWidgetRange(
-                    visual.State == null ? string.Empty : visual.State.ConfigJson,
-                    type == "rangeservo");
-                slider.Minimum = range.Minimum;
-                slider.Maximum = range.Maximum;
-
-                double number;
-                if (double.TryParse((value ?? string.Empty).Replace(',', '.'),
-                    NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                {
-                    var displayed = number * range.Multiplier;
-                    slider.Value = ClampRange(displayed, slider.Minimum, slider.Maximum);
-                }
-            }
         }
 
         private static bool ParseBoolean(string value)
