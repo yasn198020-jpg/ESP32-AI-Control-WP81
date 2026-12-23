@@ -455,8 +455,8 @@ namespace ESP32AIControl.UWP
         {
             Button[] buttons = { HomeNav, MarfaNav, CommandsNav, HistoryNav, PendingNav };
             foreach (var button in buttons)
-                button.Foreground = new SolidColorBrush(Color.FromArgb(255, 172, 173, 184));
-            selected.Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
+                button.Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153));
+            selected.Foreground = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
         }
 
         private void ShowDashboard()
@@ -1026,8 +1026,8 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(manualCommand);
             root.Children.Add(new Border {
-                Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 8),
                 Child = recognized
@@ -1037,7 +1037,7 @@ namespace ESP32AIControl.UWP
             var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 40, Margin = new Thickness(0, 8, 0, 4) };
             scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
             root.Children.Add(scenarioEditor);
-            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)) });
+            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)) });
             root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var commands = _trainedCommandStore.Load();
             if (commands.Count == 0)
@@ -1071,7 +1071,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock {
                 Text = available.Count == 0 ? "Устройства пока не подключены." : String.Join("\n", available),
                 TextWrapping = TextWrapping.Wrap, FontSize = 14,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)),
                 Margin = new Thickness(0, 4, 0, 12)
             });
             root.Children.Add(new TextBlock { Text = "Новый сценарий", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
@@ -1157,7 +1157,7 @@ namespace ESP32AIControl.UWP
                 row.Children.Add(enabled);
                 row.Children.Add(new TextBlock {
                     Text = scenario.Source, TextWrapping = TextWrapping.Wrap, FontSize = 13,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153))
                 });
                 var scenarioParse = IoTScenarioParser.Parse(scenario.Source ?? "");
                 var scenarioModel = IoTScenarioSemanticAnalyzer.Analyze(scenarioParse);
@@ -1168,7 +1168,7 @@ namespace ESP32AIControl.UWP
                 row.Children.Add(new TextBlock {
                     Text = IoTScenarioSemanticAnalyzer.Tree(scenarioModel),
                     TextWrapping = TextWrapping.Wrap, FontSize = 13,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 178, 190))
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153))
                 });
                 var edit = new Button { Content = "Изменить", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 6, 0) };
                 edit.Click += (sender, args) =>
@@ -1194,9 +1194,9 @@ namespace ESP32AIControl.UWP
                 };
                 row.Children.Add(remove);
                 root.Children.Add(new Border {
-                    Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
+                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
                     CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                     Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = row
                 });
             }
@@ -2869,7 +2869,7 @@ namespace ESP32AIControl.UWP
                 StatusText.Text = "Команда сохранена на этом устройстве.";
             };
             root.Children.Add(add);
-            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8), Background = new SolidColorBrush(Color.FromArgb(255, 70, 70, 78)) });
+            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)) });
             // Preserve every editor control; only the generated command cards are refreshed.
             root.Tag = root.Children.Count;
             RenderTrainedCommands(root);
@@ -2890,7 +2890,7 @@ namespace ESP32AIControl.UWP
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
                 var cardContent = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 4, 0, 6), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = cardContent };
+                var card = new Border { Margin = new Thickness(0, 4, 0, 6), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)), Child = cardContent };
                 cardContent.Children.Add(new TextBlock { Text = "«" + command.Phrase + "»", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = (device == null ? command.DeviceId : device.Name) + " • " + (widget == null ? command.WidgetId : widget.Title), TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = command.Value == "__READ_VALUE__" ? "ПРОИЗНЕСТИ ЗНАЧЕНИЕ" : command.Value == "1" ? "ВКЛ / ОТКРЫТЬ" : "ВЫКЛ / ЗАКРЫТЬ" });
@@ -2999,7 +2999,7 @@ namespace ESP32AIControl.UWP
             var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(320, ActualWidth - 70), Height = 220, Background = new SolidColorBrush(Color.FromArgb(255, 32, 33, 38)) };
+            var chart = new Canvas { Width = Math.Max(320, ActualWidth - 70), Height = 220, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
             var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = 230, Margin = new Thickness(0, 4, 0, 8) };
             var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
             var export = new Button { Content = "Экспортировать CSV", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -3079,10 +3079,10 @@ namespace ESP32AIControl.UWP
                 {
                     double y = top + (bottom - top) * i / 4.0;
                     chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = 1 });
-                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
+                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
                     Canvas.SetLeft(label, 2); Canvas.SetTop(label, y - 8); chart.Children.Add(label);
                 }
-                var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 117, 190, 255));
+                var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
                 if (points.Count == 1)
                 {
                     var dot = new Ellipse { Width = 8, Height = 8, Fill = seriesBrush };
@@ -3101,8 +3101,8 @@ namespace ESP32AIControl.UWP
                 }
                 var firstTime = DateTimeOffset.FromUnixTimeMilliseconds(points[0].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
                 var lastTime = DateTimeOffset.FromUnixTimeMilliseconds(points[points.Count - 1].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var startLabel = new TextBlock { Text = firstTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
-                var endLabel = new TextBlock { Text = lastTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 200)) };
+                var startLabel = new TextBlock { Text = firstTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                var endLabel = new TextBlock { Text = lastTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
                 Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5);
                 Canvas.SetLeft(endLabel, Math.Max(left, right - 90)); Canvas.SetTop(endLabel, bottom + 5);
                 chart.Children.Add(startLabel); chart.Children.Add(endLabel);
@@ -3244,7 +3244,7 @@ namespace ESP32AIControl.UWP
             var widgetPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
             var valueBox = new TextBox { Header = "Значение команды", PlaceholderText = "Например: 1, 0 или 23.5" };
             var delayBox = new TextBox { Header = "Выполнить через (минут)", Text = "5" };
-            var info = new TextBlock { Text = "Важно: команда отправляется в назначенное время, только если приложение активно и MQTT подключён. Если Windows приостановит приложение, отправка произойдёт после возвращения в приложение и восстановления MQTT.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 175, 190)), Margin = new Thickness(0, 8, 0, 0) };
+            var info = new TextBlock { Text = "Важно: команда отправляется в назначенное время, только если приложение активно и MQTT подключён. Если Windows приостановит приложение, отправка произойдёт после возвращения в приложение и восстановления MQTT.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)), Margin = new Thickness(0, 8, 0, 0) };
             var listPanel = new StackPanel();
             var addButton = new Button { Content = "Запланировать команду", HorizontalAlignment = HorizontalAlignment.Stretch };
             var devices = _dashboardSnapshot.Devices.ToList();
@@ -3338,7 +3338,7 @@ namespace ESP32AIControl.UWP
             foreach (var command in commands)
             {
                 var cardContent = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = cardContent };
+                var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)), Child = cardContent };
                 long remaining = Math.Max(0, command.ExecuteAtUnixMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 string when = DateTimeOffset.FromUnixTimeMilliseconds(command.ExecuteAtUnixMs).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
                 string executionState = command.ExecutionState ?? "";
@@ -3350,7 +3350,7 @@ namespace ESP32AIControl.UWP
                         : "Осталось: " + TimeSpan.FromMilliseconds(remaining).ToString(@"d\.hh\:mm\:ss");
                 cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value, FontSize = 15, TextWrapping = TextWrapping.Wrap });
                 cardContent.Children.Add(new TextBlock { Text = "Выполнение: " + when });
-                cardContent.Children.Add(new TextBlock { Text = executionLabel, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 205)), TextWrapping = TextWrapping.Wrap });
+                cardContent.Children.Add(new TextBlock { Text = executionLabel, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)), TextWrapping = TextWrapping.Wrap });
                 var commandGroup = String.IsNullOrWhiteSpace(command.CommandGroupId)
                     ? new List<DelayedDeviceCommand> { command }
                     : commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
@@ -3734,7 +3734,7 @@ namespace ESP32AIControl.UWP
             foreach (var scenario in scenarios)
             {
                 var body = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 5, 0, 5), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)), Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)), Child = body };
+                var card = new Border { Margin = new Thickness(0, 5, 0, 5), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)), Child = body };
                 body.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
                 foreach (var condition in scenario.Conditions)
                 {
@@ -4342,9 +4342,9 @@ namespace ESP32AIControl.UWP
                 buttons.Children.Add(open); buttons.Children.Add(edit); buttons.Children.Add(toggle); buttons.Children.Add(remove);
                 cardBody.Children.Add(buttons);
                 root.Children.Add(new Border {
-                    Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
+                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
                     CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                     Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
                 });
             }
@@ -4794,13 +4794,13 @@ namespace ESP32AIControl.UWP
             foreach (var entry in entries)
             {
                 list.Children.Add(new Border {
-                    Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
+                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
                     CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                     Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 3, 0, 3),
                     Child = new StackPanel {
                         Children = {
-                            new TextBlock { Text = entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " + entry.Source, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 180, 194)) },
+                            new TextBlock { Text = entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " + entry.Source, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) },
                             new TextBlock { Text = entry.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) }
                         }
                     }
@@ -4943,7 +4943,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Add(actions);
             DashboardHost.Children.Add(new TextBlock {
                 Text = "Порт UDP 4210 · broadcast 255.255.255.255 · срок актуальности устройства 5 минут",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 172, 184)),
+                TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)),
                 Margin = new Thickness(0, 0, 0, 8)
             });
             RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
@@ -4977,9 +4977,9 @@ namespace ESP32AIControl.UWP
                     cardBody.Children.Add(new TextBlock { Text = "WG: " + device.Wg + "    Статус: " + device.Status, TextWrapping = TextWrapping.Wrap });
                     cardBody.Children.Add(new TextBlock { Text = "Прошивка: " + device.FirmwareVersion + "    Последний пакет: " + device.LastSeenAt.ToLocalTime().ToString("HH:mm:ss"), TextWrapping = TextWrapping.Wrap });
                     list.Children.Add(new Border {
-                        Background = new SolidColorBrush(Color.FromArgb(255, 48, 51, 60)),
+                        Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
                         CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                         Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
                     });
                 }
@@ -4987,7 +4987,7 @@ namespace ESP32AIControl.UWP
             list.Children.Add(new TextBlock {
                 Text = "Диагностика: " + _udpDiagnostic, TextWrapping = TextWrapping.Wrap,
                 FontSize = 13, Margin = new Thickness(0, 10, 0, 8),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 172, 184))
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153))
             });
             DashboardHost.Children.Add(list);
             ApplyTextScaleToTree(list);
