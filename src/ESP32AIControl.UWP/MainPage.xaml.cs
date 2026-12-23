@@ -170,7 +170,7 @@ namespace ESP32AIControl.UWP
             _marfaCommandEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
             App.SetStartupStage("Создание отрисовщика панели устройств");
             await System.Threading.Tasks.Task.Yield();
-            _dashboardRenderer = new DashboardRenderer(DashboardHost, _dashboardSnapshot,
+            _dashboardRenderer = new DashboardRenderer(DashboardTabsHost, DashboardHost, _dashboardSnapshot,
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)))
@@ -436,6 +436,7 @@ namespace ESP32AIControl.UWP
         private void SetSection(string title, string heading, string description)
         {
             PageTitle.Text = title;
+            DashboardTabsHost.Visibility = Visibility.Collapsed;
             // Android keeps the current page name in the compact app bar and
             // starts the page content immediately below it (without a second title).
             SectionHeading.Text = heading;
@@ -477,6 +478,7 @@ namespace ESP32AIControl.UWP
         private void ShowDashboard()
         {
             PageTitle.Text = "Главная";
+            DashboardTabsHost.Visibility = Visibility.Visible;
             SectionHeading.Text = "";
             SectionHeading.Visibility = Visibility.Collapsed;
             SectionDescription.Text = "Устройства ESP32 и элементы управления";
