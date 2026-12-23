@@ -257,7 +257,9 @@ namespace ESP32AIControl.UWP
                 }
                 else if (definition.StartsWith("chart"))
                 {
-                    body.Children.Add(RenderChart(widget));
+                    var chart = RenderChart(widget);
+                    chart.Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8));
+                    body.Children.Add(chart);
                 }
                 else if (definition.StartsWith("anydata") ||
                     String.Equals(widget.Type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
@@ -336,9 +338,16 @@ namespace ESP32AIControl.UWP
                 {
                     var age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
                     string ageText = age < 60 ? age + " сек назад" : age < 3600 ? (age/60) + " мин назад" : age < 86400 ? (age/3600) + " ч назад" : (age/86400) + " дн назад";
-                    body.Children.Add(Text("обновлено " + ageText, 12, Muted, false));
+                    var ageLabel = Text("обновлено " + ageText, 12, Muted, false);
+                    ageLabel.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(2));
+                    body.Children.Add(ageLabel);
                 }
-                if (!entry.Device.Online) body.Children.Add(Text("Офлайн", 13, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true));
+                if (!entry.Device.Online)
+                {
+                    var offline = Text("Офлайн", 13, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true);
+                    offline.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(3));
+                    body.Children.Add(offline);
+                }
                 if (!String.IsNullOrWhiteSpace(widget.CommandState))
                 {
                     string state = widget.CommandState.ToUpperInvariant();
@@ -346,7 +355,17 @@ namespace ESP32AIControl.UWP
                         state == "CONFIRMED" ? "ESP32 подтвердил выполнение" :
                         state == "TIMED_OUT" ? "Ответ ESP32 не получен" :
                         state == "SEND_FAILED" ? "Команда не отправлена" : "";
-                    if (message.Length > 0) body.Children.Add(Text(message, 13, Muted, true));
+                    if (message.Length > 0)
+                    {
+                        var stateColor = state == "CONFIRMED"
+                            ? new SolidColorBrush(Color.FromArgb(255, 129, 199, 132))
+                            : state == "PENDING"
+                                ? new SolidColorBrush(Color.FromArgb(255, 255, 204, 128))
+                                : new SolidColorBrush(Color.FromArgb(255, 255, 138, 128));
+                        var stateLabel = Text(message, 12, stateColor, true);
+                        stateLabel.Margin = new Thickness(Scaled(16), Scaled(2), Scaled(16), Scaled(5));
+                        body.Children.Add(stateLabel);
+                    }
                 }
                 _host.Children.Add(card);
             }
@@ -372,7 +391,7 @@ namespace ESP32AIControl.UWP
             return grid;
         }
 
-        private static UIElement RenderChart(WidgetModel widget)
+        private UIElement RenderChart(WidgetModel widget)
         {
             var panel = new StackPanel();
             var config = widget.ReadConfig();
@@ -410,7 +429,7 @@ namespace ESP32AIControl.UWP
                 }
                 var isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""), "bar", StringComparison.OrdinalIgnoreCase)
                     || widget.EffectiveDefinition == "chart3" || widget.EffectiveDefinition == "chart4";
-                var canvas = new Canvas { Height = 150, MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch };
+                var canvas = new Canvas { Height = 190, MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch };
                 canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0);
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0);
                 panel.Children.Add(canvas);
