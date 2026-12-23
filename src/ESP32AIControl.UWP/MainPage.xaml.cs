@@ -4694,12 +4694,6 @@ namespace ESP32AIControl.UWP
                         }
                         refresh();
                     };
-                        if (await confirm.ShowAsync() == ContentDialogResult.Primary) {
-                            if (!_marfaScenarioStore.Delete(item.Id))
-                                StatusText.Text = "Не удалось удалить сценарий из хранилища.";
-                        }
-                        ShowMarfaSavedScenarios();
-                    };
                     Grid.SetColumn(remove, 1); buttons.Children.Add(open); buttons.Children.Add(remove);
                     body.Children.Add(buttons);
                     list.Children.Add(ScenarioCard(body, 14, 14, 14, 14));
@@ -4878,14 +4872,6 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Не удалось удалить сценарий из хранилища.";
                 else
                     StatusText.Text = "Сценарий удалён.";
-                ShowMarfaDeviceScenarios();
-            };
-                if (await confirm.ShowAsync() == ContentDialogResult.Primary) {
-                    if (!_marfaScenarioStore.Delete(item.Id))
-                        StatusText.Text = "Не удалось удалить сценарий из хранилища.";
-                    else
-                        StatusText.Text = "Сценарий удалён.";
-                }
                 ShowMarfaDeviceScenarios();
             };
             root.Children.Add(removeScenario);
