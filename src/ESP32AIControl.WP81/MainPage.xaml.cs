@@ -506,19 +506,20 @@ namespace ESP32AIControl.WP81
 
             if (isSwitch)
             {
-                var check = new CheckBox
+                var toggle = new ToggleSwitch
                 {
-                    Content = "Вкл.",
-                    Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 209, 213, 219)),
+                    OnContent = string.Empty,
+                    OffContent = string.Empty,
+                    MinWidth = 52,
+                    Width = 52,
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    MinWidth = 82
+                    Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 202, 196, 208))
                 };
-                check.Checked += delegate { PublishSwitchValue(visual, true); };
-                check.Unchecked += delegate { PublishSwitchValue(visual, false); };
-                visual.Control = check;
-                Grid.SetColumn(check, 2);
-                row.Children.Add(check);
+                toggle.Toggled += delegate { PublishSwitchValue(visual, toggle.IsOn); };
+                visual.Control = toggle;
+                Grid.SetColumn(toggle, 2);
+                row.Children.Add(toggle);
                 visual.ValueText.Visibility = Visibility.Collapsed;
             }
             else
@@ -544,7 +545,12 @@ namespace ESP32AIControl.WP81
                 var button = new Button
                 {
                     Content = "Нажать",
-                    MinWidth = 130,
+                    MinWidth = 104,
+                    MinHeight = 40,
+                    Padding = new Thickness(18, 8, 18, 8),
+                    Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 74, 68, 88)),
+                    Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 232, 222, 248)),
+                    BorderThickness = new Thickness(0),
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Margin = new Thickness(0, 5, 0, 0)
                 };
@@ -559,9 +565,8 @@ namespace ESP32AIControl.WP81
                     Minimum = 0,
                     Maximum = 100,
                     StepFrequency = 1,
-                    Width = 280,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Margin = new Thickness(34, 2, 0, 0)
+                    Margin = new Thickness(50, 2, 8, 0)
                 };
                 slider.ValueChanged += async delegate(object s, RangeBaseValueChangedEventArgs ev)
                 {
@@ -756,10 +761,10 @@ namespace ESP32AIControl.WP81
             if (visual.ValueText != null)
                 visual.ValueText.Text = string.IsNullOrEmpty(value) ? "—" : value;
 
-            var check = visual.Control as CheckBox;
-            if (check != null)
+            var toggle = visual.Control as ToggleSwitch;
+            if (toggle != null)
             {
-                check.IsChecked = ParseBoolean(value);
+                toggle.IsOn = ParseBoolean(value);
                 return;
             }
 
