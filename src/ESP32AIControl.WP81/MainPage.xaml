@@ -37,7 +37,6 @@
                 <TextBlock Text="ⓘ" FontSize="21" Foreground="#FFE0E0E0" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <TextBlock x:Name="ConnectionIndicator" Text="☁" Foreground="#FFF44336" FontSize="25" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock Grid.Column="2" Text="●" Foreground="#FF9E9E9E" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
         </Grid>
         <Pivot x:Name="MainPivot" Grid.Row="1" SelectionChanged="MainPivot_SelectionChanged">
             <PivotItem Header="Управление">
@@ -179,9 +178,7 @@
                 <Button Content="Команды и задачи" Click="NavigateTasks_Click" HorizontalAlignment="Stretch"/>
                 <Button Content="Настройки" Click="NavigateSettings_Click" HorizontalAlignment="Stretch"/>
                 <Border Height="1" Background="#FF41434B" Margin="4,10"/>
-                <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#FFB0B3BC" FontSize="12" Margin="8,4,0,8"/>
-                <Button Content="Подключить MQTT" Click="ConnectButton_Click" HorizontalAlignment="Stretch"/>
-                <Button Content="Отключить MQTT" Click="DisconnectButton_Click" HorizontalAlignment="Stretch"/>
+                <Button Content="MQTT подключение" Click="NavigateSettings_Click" HorizontalAlignment="Stretch"/>
             </StackPanel>
         </Border>
         <Grid Grid.Row="2" Background="#FF24252A">
