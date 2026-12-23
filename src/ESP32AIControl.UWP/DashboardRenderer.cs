@@ -32,7 +32,7 @@ namespace ESP32AIControl.UWP
 
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
-        private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 33, 150, 243));
+        private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
         private static readonly Brush Card = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
         private static readonly Brush Panel = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
 
@@ -669,8 +669,26 @@ namespace ESP32AIControl.UWP
 
         private Button ActionButton(string caption)
         {
-            return new Button { Content = caption, Background = Accent, Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
-                Padding = new Thickness(Scaled(14), Scaled(4), Scaled(14), Scaled(4)), BorderThickness = new Thickness(0), MinWidth = 0 };
+            var content = new Border {
+                CornerRadius = new CornerRadius(20),
+                Background = Accent,
+                Padding = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8)),
+                Child = new TextBlock {
+                    Text = caption,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)),
+                    FontSize = Scaled(14),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                }
+            };
+            return new Button {
+                Content = content,
+                Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                Padding = new Thickness(0),
+                BorderThickness = new Thickness(0),
+                MinHeight = Scaled(40),
+                MinWidth = 0
+            };
         }
 
         private static bool IsOn(string value)
