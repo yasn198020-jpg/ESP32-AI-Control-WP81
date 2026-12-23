@@ -27,7 +27,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="84"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="80"/>
+            <RowDefinition Height="68"/>
         </Grid.RowDefinitions>
         <Grid Grid.Row="0" Background="#FF24252A">
             <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -180,8 +180,8 @@
             </Grid.ColumnDefinitions>
             <Button x:Name="NavHomeButton" Grid.Column="0" Content="▲&#10;Главная" Click="NavigateHome_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
             <Button Grid.Column="1" Content="🎙&#10;Марфа" Click="VoiceButton_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button x:Name="NavTasksButton" Grid.Column="2" Content="🎤&#10;Команды" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button x:Name="NavHistoryButton" Grid.Column="3" Content="📊&#10;История" Click="NavigateGraphs_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavTasksButton" Grid.Column="2" Content="🎤&#10;Фразы" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavHistoryButton" Grid.Column="3" Content="▥&#10;История" Click="NavigateGraphs_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
             <Button x:Name="NavSettingsButton" Grid.Column="4" Content="⏱&#10;Отложенные" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
         </Grid>
     </Grid>
