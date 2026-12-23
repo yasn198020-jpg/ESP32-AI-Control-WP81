@@ -6158,7 +6158,6 @@ namespace ESP32AIControl.UWP
             slider.ValueChanged += (sliderSender, args) =>
             {
                 _textScale = Math.Max(0.70, Math.Min(1.10, args.NewValue));
-                _dashboardRenderer.TextScale = _textScale;
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
