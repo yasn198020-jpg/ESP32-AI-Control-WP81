@@ -460,18 +460,27 @@ namespace ESP32AIControl.UWP
             foreach (var button in buttons)
             {
                 bool isSelected = Object.ReferenceEquals(button, selected);
-                button.Foreground = new SolidColorBrush(isSelected
-                    ? Color.FromArgb(255, 244, 244, 244)
-                    : Color.FromArgb(255, 176, 176, 176));
-                button.Background = new SolidColorBrush(isSelected
-                    ? Color.FromArgb(255, 55, 62, 74)
-                    : Color.FromArgb(255, 36, 37, 42));
                 var content = button.Content as StackPanel;
-                if (content != null)
-                    foreach (var child in content.Children.OfType<TextBlock>())
-                        child.Foreground = new SolidColorBrush(isSelected
-                            ? Color.FromArgb(255, 244, 244, 244)
-                            : Color.FromArgb(255, 176, 176, 176));
+                if (content == null) continue;
+                button.Background = new SolidColorBrush(Color.FromArgb(255, 36, 37, 42));
+                button.Foreground = new SolidColorBrush(Color.FromArgb(255, 202, 196, 208));
+                var indicator = content.Children.OfType<Border>().FirstOrDefault();
+                if (indicator != null)
+                {
+                    indicator.Background = new SolidColorBrush(isSelected
+                        ? Color.FromArgb(255, 74, 68, 88)
+                        : Color.FromArgb(0, 0, 0, 0));
+                    var glyph = indicator.Child as TextBlock;
+                    if (glyph != null)
+                        glyph.Foreground = new SolidColorBrush(isSelected
+                            ? Color.FromArgb(255, 232, 222, 248)
+                            : Color.FromArgb(255, 202, 196, 208));
+                }
+                var label = content.Children.OfType<TextBlock>().FirstOrDefault();
+                if (label != null)
+                    label.Foreground = new SolidColorBrush(isSelected
+                        ? Color.FromArgb(255, 230, 225, 229)
+                        : Color.FromArgb(255, 202, 196, 208));
             }
         }
 
