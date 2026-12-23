@@ -3645,7 +3645,6 @@ namespace ESP32AIControl.UWP
             }
             foreach (var command in commands) {
                 var cardContent = new StackPanel();
-                foreach (var child in cardContent.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 5); }
                 var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(14, 12, 14, 12),
                     CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(90, 112, 96, 132)),
@@ -3689,6 +3688,7 @@ namespace ESP32AIControl.UWP
                     RefreshPendingCommandList(panel);
                 };
                 cardContent.Children.Add(cancel);
+                foreach (var child in cardContent.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 5); }
                 panel.Children.Add(card);
             }
             ApplyTextScaleToTree(panel);
