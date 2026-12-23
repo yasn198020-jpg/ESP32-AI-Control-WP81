@@ -1,32 +1,34 @@
-# Карта переноса интерфейса Android → WP8.1
+# Visual parity plan — Android functionality, Windows 10 Mobile presentation
 
-Эталон Android: `app/src/main/java/com/yasn198020/aicontrol/MainActivity.kt` и `IoTManagerWidgetRenderer.kt`.
-Целевая ветка: `ui/lumia830-dashboard-test`. `main` не изменяется.
+Target branch: feature/windows10-mobile-android-ui-port.
+Target application: src/ESP32AIControl.UWP.
+Reference device: Lumia 830, 720 × 1280.
 
-## Что уже перенесено в интерфейсе
+## Non-negotiable visual direction
 
-| Область | Реализация WP8.1 | Состояние |
-|---|---|---|
-| Общая тема | Глубокий тёмный фон, светлый текст, фиолетовый акцент Android | Оформлено |
-| Верхняя панель | Меню, заголовок текущего раздела, информация и индикатор MQTT | Реализовано |
-| Нижняя навигация | Постоянная панель с пятью действиями, активный раздел выделяется | Реализовано |
-| Страницы виджетов | Компактные вкладки-карточки по страницам из MQTT-конфигурации | Реализовано |
-| Строки виджетов | Карточки с закруглёнными углами, компактными отступами и акцентным значением | Оформлено |
-| Переключатели и действия | Существующие ToggleSwitch и кнопки сохранены; оформление кнопок приведено к теме | Сохранено |
-| Ползунки | Существующий Slider и MQTT-отправка сохранены | Сохранено |
-| Графики и история | Существующий раздел, выбор датчика, период, график и экспорт | Сохранено |
-| Отложенные команды | Существующий экран расписания и операции с задачами | Сохранено |
-| Настройки | MQTT, сценарий IoTManager, голосовые команды, хранение, экспорт и журнал | Оформлено без смены логики |
+This is a Windows 10 Mobile interface, not a Material/Android reskin and not Windows Phone 8.1:
+- Black/dark Windows system surfaces.
+- Segoe UI and Segoe MDL2 Assets glyphs.
+- Windows blue accent.
+- Flat buttons and controls, square geometry, thin separators.
+- Large Windows-style page titles and hamburger navigation.
+- Pivot-like horizontal page switching and compact command/navigation controls.
 
-## Границы изменений
+## Functional parity
 
-- Визуальные правки: `MainPage.xaml` и стили навигации/виджетов в `MainPage.xaml.cs`.
-- Не менять MQTT-клиент, сценарный исполнитель, парсер голосовых команд, расписание, запуск задач и выполнение команд.
-- Не переносить изменения в `main`.
-- Не считать экран готовым до проверки настоящей сборки на Lumia 830.
+Android remains the reference for MQTT and widget behavior only. The Windows 10 Mobile client must preserve:
+- MQTT connection and ESP32 configuration parsing.
+- Dynamic device pages and widget ordering.
+- Toggle, button, range, input, progress, chart and read-only values.
+- History, graphs, export, scheduling, scenarios, voice and diagnostics.
 
-## Отличия, которые нельзя скрывать
+## Visual implementation
 
-В WP8.1 пока нет отдельных экранов Android для обученных команд, полного центра сценариев, аудита разрешений и очистки приложения. Не добавлять фиктивные пункты навигации: переносить эти функции отдельно только при согласовании и без изменения существующей логики команд.
+- App-wide palette and common control styles: src/ESP32AIControl.UWP/App.xaml.
+- Main navigation and application shell: src/ESP32AIControl.UWP/MainPage.xaml.
+- Dynamically rendered device widgets: src/ESP32AIControl.UWP/DashboardRenderer.cs.
+- Programmatically constructed secondary screens: src/ESP32AIControl.UWP/MainPage.xaml.cs.
 
-Финальная подгонка размеров шрифтов, высоты строк, переключателей и нижней панели требует визуальной проверки на Lumia 830 (720 × 1280).
+## Verification
+
+Visual work is not complete until every primary screen has been reviewed at the Lumia 830 resolution. No build or deployment is implied by these source edits.
