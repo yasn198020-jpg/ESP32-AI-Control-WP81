@@ -29,6 +29,9 @@ namespace ESP32AIControl.UWP
         private bool _initializationStarted;
         private double _textScale = 1.0;
         private double _responsiveScale = 1.0;
+        private AndroidLikeDimensions _androidDimensions;
+        private Canvas _historyChart;
+        private ScrollViewer _historyChartScroll;
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
@@ -478,6 +481,7 @@ namespace ESP32AIControl.UWP
             _responsiveScale = AndroidLikeDimensions.DpToViewScale;
             var dimensions = AndroidLikeDimensions.Calculate(
                 e.NewSize.Width, e.NewSize.Height, _responsiveScale);
+            _androidDimensions = dimensions;
 
             AppBarRow.Height = new GridLength(dimensions.HeaderHeight);
             BottomNavigationRow.Height = new GridLength(dimensions.NavigationBarHeight);
@@ -497,6 +501,11 @@ namespace ESP32AIControl.UWP
                 SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
                 BottomNavigation.Visibility = Visibility.Visible;
             }
+
+            if (_historyChart != null)
+                _historyChart.Height = dimensions.ChartHeight;
+            if (_historyChartScroll != null)
+                _historyChartScroll.Height = dimensions.ChartHeight + 10 * _responsiveScale;
 
             // Apply the same dp-to-view-pixel conversion to every XAML and
             // dynamically-created page/control from immutable baseline dimensions.
@@ -3276,8 +3285,10 @@ namespace ESP32AIControl.UWP
             var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(320, ActualWidth - 70), Height = 220, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
-            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = 230, Margin = new Thickness(0, 4, 0, 8) };
+            var chart = new Canvas { Width = Math.Max(320 * _responsiveScale, ActualWidth - 70 * _responsiveScale), Height = _androidDimensions != null ? _androidDimensions.ChartHeight : 220 * _responsiveScale, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
+            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + 10 * _responsiveScale, Margin = new Thickness(0, 4 * _responsiveScale, 0, 8 * _responsiveScale) };
+            _historyChart = chart;
+            _historyChartScroll = chartScroll;
             var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
             var export = new Button { Content = "Экспортировать CSV", HorizontalAlignment = HorizontalAlignment.Stretch };
             var clear = new Button { Content = "Очистить историю", HorizontalAlignment = HorizontalAlignment.Stretch };
