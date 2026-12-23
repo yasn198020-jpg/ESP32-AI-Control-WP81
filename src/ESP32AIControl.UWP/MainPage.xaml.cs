@@ -36,6 +36,10 @@ namespace ESP32AIControl.UWP
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
             new ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline>();
+        private readonly ConditionalWeakTable<RowDefinition, GridLengthBaseline> _rowLengthBaselines =
+            new ConditionalWeakTable<RowDefinition, GridLengthBaseline>();
+        private readonly ConditionalWeakTable<ColumnDefinition, GridLengthBaseline> _columnLengthBaselines =
+            new ConditionalWeakTable<ColumnDefinition, GridLengthBaseline>();
 
         private sealed class FontSizeBaseline
         {
@@ -43,16 +47,26 @@ namespace ESP32AIControl.UWP
             public FontSizeBaseline(double value) { Value = value; }
         }
 
+        private sealed class GridLengthBaseline
+        {
+            public GridLength Value;
+            public GridLengthBaseline(GridLength value) { Value = value; }
+        }
+
         private sealed class ResponsiveLayoutBaseline
         {
             public Thickness Margin;
             public Thickness? Padding;
+            public Thickness? BorderThickness;
+            public CornerRadius? CornerRadius;
             public double Width, Height, MinWidth, MinHeight, MaxWidth, MaxHeight;
             public ResponsiveLayoutBaseline(FrameworkElement element)
             {
                 Margin = element.Margin;
                 var control = element as Control;
                 if (control != null) Padding = control.Padding;
+                var border = element as Border;
+                if (border != null) { BorderThickness = border.BorderThickness; CornerRadius = border.CornerRadius; }
                 Width = element.Width; Height = element.Height;
                 MinWidth = element.MinWidth; MinHeight = element.MinHeight;
                 MaxWidth = element.MaxWidth; MaxHeight = element.MaxHeight;
@@ -6225,6 +6239,19 @@ namespace ESP32AIControl.UWP
                         var control = element as Control;
                         if (control != null && layout.Padding.HasValue)
                             control.Padding = ScaleThickness(layout.Padding.Value, layoutScale);
+                        var border = element as Border;
+                        if (border != null)
+                        {
+                            if (layout.BorderThickness.HasValue)
+                                border.BorderThickness = ScaleThickness(layout.BorderThickness.Value, layoutScale);
+                            if (layout.CornerRadius.HasValue)
+                            {
+                                var radius = layout.CornerRadius.Value;
+                                border.CornerRadius = new CornerRadius(
+                                    radius.TopLeft * layoutScale, radius.TopRight * layoutScale,
+                                    radius.BottomRight * layoutScale, radius.BottomLeft * layoutScale);
+                            }
+                        }
 
                         double currentSize = 0;
                         var textBlock = element as TextBlock;
@@ -6252,6 +6279,31 @@ namespace ESP32AIControl.UWP
                     {
                         // A templated control may become unavailable while the
                         // page is rebuilding. Skip that element, not the page.
+                    }
+                }
+
+                var grid = current as Grid;
+                if (grid != null)
+                {
+                    foreach (var row in grid.RowDefinitions)
+                    {
+                        GridLengthBaseline baseline;
+                        if (!_rowLengthBaselines.TryGetValue(row, out baseline))
+                        {
+                            baseline = new GridLengthBaseline(row.Height);
+                            _rowLengthBaselines.Add(row, baseline);
+                        }
+                        row.Height = ScaleGridLength(baseline.Value, layoutScale);
+                    }
+                    foreach (var column in grid.ColumnDefinitions)
+                    {
+                        GridLengthBaseline baseline;
+                        if (!_columnLengthBaselines.TryGetValue(column, out baseline))
+                        {
+                            baseline = new GridLengthBaseline(column.Width);
+                            _columnLengthBaselines.Add(column, baseline);
+                        }
+                        column.Width = ScaleGridLength(baseline.Value, layoutScale);
                     }
                 }
 
