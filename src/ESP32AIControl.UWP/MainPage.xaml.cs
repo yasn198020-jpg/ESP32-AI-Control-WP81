@@ -2717,6 +2717,8 @@ namespace ESP32AIControl.UWP
             if (!String.IsNullOrWhiteSpace(scenarioPlan.BlockedReason))
             {
                 output.Text += "\nОбученная команда остановлена сценарием: " + scenarioPlan.BlockedReason;
+                if (spokenValues.Count > 0) output.Text += "\n" + String.Join(". ", spokenValues);
+                if (skipped > 0) output.Text += "\nПропущено действий: " + skipped + ".";
                 return;
             }
             var planDescriptions = scenarioPlan.Actions.Select(action =>
@@ -2915,6 +2917,14 @@ namespace ESP32AIControl.UWP
                 Value = value,
                 Variants = new List<string> { cleanPhrase }
             });
+            bool persisted = _trainedCommandStore.Load().Any(x =>
+                String.Equals(x.Phrase, cleanPhrase, StringComparison.OrdinalIgnoreCase) &&
+                x.DeviceId == device.Id && x.WidgetId == widget.Id && x.Value == value);
+            if (!persisted)
+            {
+                StatusText.Text = "Не удалось сохранить обучение: хранилище достигло ограничения размера.";
+                return;
+            }
             StatusText.Text = (attach ? "Действие добавлено к команде: " : "Команда обучена: ") + cleanPhrase;
             if (PageTitle.Text == "Команды") ShowCommands();
         }
