@@ -320,10 +320,10 @@ namespace ESP32AIControl.UWP
                     Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
                     var max = definition == "fillgauge" ? 100 : Math.Max(0.0001, widget.ConfigNumber("max", 100));
                     var gauge = new Grid { Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8)) };
-                    gauge.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+                    gauge.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(definition == "fillgauge" ? 86 : 82) });
                     gauge.ColumnDefinitions.Add(new ColumnDefinition());
-                    gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
-                    var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Scaled(10), 0, 0, 0) };
+                    gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig(), LayoutScale));
+                    var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Scaled(12), 0, 0, 0) };
                     details.Children.Add(Text(widget.Title, 17, Primary, true));
                     details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Primary, true));
                     Grid.SetColumn(details, 1);
@@ -520,9 +520,9 @@ namespace ESP32AIControl.UWP
                 }
                 var isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""), "bar", StringComparison.OrdinalIgnoreCase)
                     || widget.EffectiveDefinition == "chart3" || widget.EffectiveDefinition == "chart4";
-                var canvas = new Canvas { Height = 150, MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch };
-                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0);
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0);
+                var canvas = new Canvas { Height = 190, MinHeight = 180, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
                 var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 canvas.IsHitTestVisible = true;
@@ -530,8 +530,10 @@ namespace ESP32AIControl.UWP
                 {
                     int pointCount = series.Max(values => values.Count);
                     if (pointCount <= 0) return;
-                    double plotWidth = Math.Max(1, canvas.ActualWidth - 16);
-                    double relative = Math.Max(0, Math.Min(1, (args.GetCurrentPoint(canvas).Position.X - 8) / plotWidth));
+                    double scale = LayoutScale > 0 ? LayoutScale : 1.0;
+                    double left = 42 * scale;
+                    double plotWidth = Math.Max(1, canvas.ActualWidth - left - 10 * scale);
+                    double relative = Math.Max(0, Math.Min(1, (args.GetCurrentPoint(canvas).Position.X - left) / plotWidth));
                     int selectedIndex = Math.Max(0, Math.Min(pointCount - 1,
                         (int)Math.Round(relative * Math.Max(0, pointCount - 1))));
                     string timeText = "Время неизвестно";
@@ -574,11 +576,13 @@ namespace ESP32AIControl.UWP
             return panel;
         }
 
-        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints)
+        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale)
         {
             canvas.Children.Clear();
-            double width = Math.Max(240, canvas.ActualWidth);
-            const double height = 150, left = 8, top = 8, bottom = 18;
+            double scale = layoutScale > 0 ? layoutScale : 1.0;
+            double width = Math.Max(1, canvas.ActualWidth);
+            double height = Math.Max(1, canvas.ActualHeight);
+            double left = 42 * scale, rightPadding = 10 * scale, top = 30 * scale, bottom = 27 * scale;
             var all = series.SelectMany(v => v).ToList();
             if (all.Count == 0) return;
             double min = all.Min(), max = all.Max();
@@ -590,21 +594,21 @@ namespace ESP32AIControl.UWP
             {
                 var values = series[s];
                 int count = values.Count;
-                double step = (width - left - 8) / Math.Max(1, count - 1);
+                double step = (width - left - rightPadding) / Math.Max(1, count - 1);
                 if (bars)
                 {
-                    double barWidth = Math.Max(1.5, Math.Min(9, (width - left - 8) / Math.Max(1, count) - 1));
+                    double barWidth = Math.Max(1.5 * scale, Math.Min(9 * scale, (width - left - rightPadding) / Math.Max(1, count) - scale));
                     for (int i = 0; i < count; i++)
                     {
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
                         var bar = new Rectangle { Width = barWidth, Height = Math.Max(1, height - bottom - y), Fill = palette[s % palette.Length], Opacity = 0.85 };
-                        Canvas.SetLeft(bar, left + i * ((width - left - 8) / Math.Max(1, count)) );
+                        Canvas.SetLeft(bar, left + i * ((width - left - rightPadding) / Math.Max(1, count)) );
                         Canvas.SetTop(bar, y); canvas.Children.Add(bar);
                     }
                 }
                 else
                 {
-                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = 2 * scale, StrokeLineJoin = PenLineJoin.Round };
                     for (int i = 0; i < count; i++)
                     {
                         double x = left + i * step;
@@ -612,8 +616,8 @@ namespace ESP32AIControl.UWP
                         line.Points.Add(new Windows.Foundation.Point(x, y));
                         if (showPoints && count <= 80)
                         {
-                            var dot = new Ellipse { Width = 5, Height = 5, Fill = palette[s % palette.Length] };
-                            Canvas.SetLeft(dot, x - 2.5); Canvas.SetTop(dot, y - 2.5); canvas.Children.Add(dot);
+                            var dot = new Ellipse { Width = 5 * scale, Height = 5 * scale, Fill = palette[s % palette.Length] };
+                            Canvas.SetLeft(dot, x - 2.5 * scale); Canvas.SetTop(dot, y - 2.5 * scale); canvas.Children.Add(dot);
                         }
                     }
                     canvas.Children.Add(line);
@@ -621,30 +625,37 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private static UIElement RenderCircularGauge(double value, double max, bool fill, IDictionary<string, object> config)
+        private static UIElement RenderCircularGauge(double value, double max, bool fill, IDictionary<string, object> config, double layoutScale)
         {
-            var canvas = new Canvas { Width = 86, Height = 86 };
+            // Android uses an 86dp fill gauge and an 82dp circular gauge.
+            // Canvas geometry is authored in dp and converted here because the
+            // page-wide scaler cannot transform Canvas.SetLeft/SetTop coordinates.
+            double scale = layoutScale > 0 ? layoutScale : 1.0;
+            var side = fill ? 86.0 : 82.0;
+            var canvas = new Canvas { Width = side, Height = side };
             var ringKey = fill ? "circleColor" : "color";
             object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 208, 188, 255));
-            var track = new Ellipse { Width = 72, Height = 72, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20) };
-            Canvas.SetLeft(track, 7); Canvas.SetTop(track, 7); canvas.Children.Add(track);
+            var inset = fill ? 7.0 : 5.0;
+            var trackSize = side - inset * 2;
+            var track = new Ellipse { Width = trackSize * scale, Height = trackSize * scale, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = (fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20)) * scale };
+            Canvas.SetLeft(track, inset * scale); Canvas.SetTop(track, inset * scale); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
             double angle = fraction * 359.9;
             bool semicircle = !fill && Convert.ToString(config.ContainsKey("semicircle") ? config["semicircle"] : "0") == "1";
             double startAngle = semicircle ? 180.0 : -90.0;
             if (semicircle) angle = fraction * 179.9;
-            double cx = 43, cy = 43, radius = 36;
+            double cx = side / 2.0, cy = side / 2.0, radius = (side - inset * 2) / 2.0;
             double radians = (startAngle + angle) * Math.PI / 180.0;
-            var end = new Windows.Foundation.Point(cx + radius * Math.Cos(radians), cy + radius * Math.Sin(radians));
+            var end = new Windows.Foundation.Point((cx + radius * Math.Cos(radians)) * scale, (cy + radius * Math.Sin(radians)) * scale);
             var startRadians = startAngle * Math.PI / 180.0;
-            var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(cx + radius * Math.Cos(startRadians), cy + radius * Math.Sin(startRadians)), IsClosed = false };
-            figure.Segments.Add(new ArcSegment { Point = end, Size = new Windows.Foundation.Size(radius, radius), IsLargeArc = angle > 180, SweepDirection = semicircle ? SweepDirection.Counterclockwise : SweepDirection.Clockwise });
+            var figure = new PathFigure { StartPoint = new Windows.Foundation.Point((cx + radius * Math.Cos(startRadians)) * scale, (cy + radius * Math.Sin(startRadians)) * scale), IsClosed = false };
+            figure.Segments.Add(new ArcSegment { Point = end, Size = new Windows.Foundation.Size(radius * scale, radius * scale), IsLargeArc = angle > 180, SweepDirection = semicircle ? SweepDirection.Counterclockwise : SweepDirection.Clockwise });
             var geometry = new PathGeometry(); geometry.Figures.Add(figure);
             var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
             canvas.Children.Add(arc);
             var valueText = Text(Format(value), 18, Primary, false);
-            valueText.Width = 86; valueText.TextAlignment = TextAlignment.Center;
-            Canvas.SetTop(valueText, 32); canvas.Children.Add(valueText);
+            valueText.Width = side * scale; valueText.TextAlignment = TextAlignment.Center;
+            Canvas.SetTop(valueText, side * 0.39 * scale); canvas.Children.Add(valueText);
             return canvas;
         }
 
