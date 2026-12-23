@@ -72,13 +72,15 @@ namespace ESP32AIControl.UWP
                     var hasGear = page.Contains("⚙") || page.Contains("⚙️") || page.Contains("⚙︎");
                     var displayPage = page.Replace("⚙️", "").Replace("⚙︎", "").Replace("⚙", "").Trim();
                     var button = new Button { Content = (hasGear ? "⚙  " : "") + (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage),
-                        Background = selected ? Accent : Panel,
-                        Foreground = selected ? new SolidColorBrush(Color.FromArgb(255, 55, 51, 65)) : new SolidColorBrush(Color.FromArgb(255, 190, 178, 215)),
-                        Padding = new Thickness(Scaled(12), Scaled(4), Scaled(12), Scaled(4)),
-                        BorderBrush = selected ? Accent : new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
-                        BorderThickness = new Thickness(1), MinWidth = 0 };
+                        Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                        Foreground = selected ? Accent : Muted,
+                        FontSize = 16,
+                        Padding = new Thickness(Scaled(14), Scaled(7), Scaled(14), Scaled(7)),
+                        BorderBrush = Accent,
+                        BorderThickness = selected ? new Thickness(0, 0, 0, 2) : new Thickness(0),
+                        MinHeight = 42, MinWidth = 0 };
                     var pageCopy = page;
-                    button.Margin = new Thickness(0, 0, 5, 0);
+                    button.Margin = new Thickness(0, 0, 14, 0);
                     button.Click += (s, e) => { _activePage = pageCopy; _selectPage(pageCopy); Render(); };
                     row.Children.Add(button);
                 }
@@ -102,8 +104,11 @@ namespace ESP32AIControl.UWP
             {
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
-                var card = new Border { Background = Card, CornerRadius = new CornerRadius(0), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 65, 67, 77)),
-                    BorderThickness = new Thickness(1), Margin = new Thickness(Scaled(5), 0, Scaled(5), Scaled(7)), Padding = new Thickness(Scaled(9), Scaled(3), Scaled(9), Scaled(3)) };
+                var card = new Border { Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), CornerRadius = new CornerRadius(0),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
+                    BorderThickness = new Thickness(0, 0, 0, 1),
+                    Margin = new Thickness(0, 0, 0, 2),
+                    Padding = new Thickness(Scaled(2), Scaled(9), Scaled(2), Scaled(9)) };
                 var body = new StackPanel();
                 card.Child = body;
                 if (definition == "toggle")
