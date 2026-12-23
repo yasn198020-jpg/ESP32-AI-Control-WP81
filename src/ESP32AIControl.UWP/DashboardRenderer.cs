@@ -29,7 +29,20 @@ namespace ESP32AIControl.UWP
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
         // Dashboard spacing follows the same user text scale as the font sizes.
         public double TextScale { get; set; } = 1.0;
+        // UWP layout dimensions are already effective pixels (the OS applies display
+        // scaling). Keep this width in the same coordinate system as Android dp.
+        public double AvailableWidth { get; set; }
         private double Scaled(double value) { return value * Math.Max(0.8, Math.Min(1.5, TextScale)); }
+        private double ResponsiveValueWidth
+        {
+            get
+            {
+                double width = AvailableWidth > 0 ? AvailableWidth : 400;
+                // Reserve enough room for the title while allowing long dates and
+                // text values to wrap naturally instead of squeezing the title.
+                return Math.Max(104, Math.Min(240, width * 0.48));
+            }
+        }
 
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
@@ -344,8 +357,8 @@ namespace ESP32AIControl.UWP
                         Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7))
                     };
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     var icon = Text(iconGlyph, 21, Primary, false);
                     icon.VerticalAlignment = VerticalAlignment.Center;
                     sensorRow.Children.Add(icon);
@@ -363,13 +376,13 @@ namespace ESP32AIControl.UWP
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextAlignment = TextAlignment.Right,
                         TextWrapping = TextWrapping.Wrap,
-                        MaxWidth = Scaled(150),
+                        MaxWidth = ResponsiveValueWidth,
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     var sensorValuePill = new Border {
                         CornerRadius = new CornerRadius(14),
                         Padding = new Thickness(Scaled(10), Scaled(7), Scaled(10), Scaled(7)),
-                        MaxWidth = Scaled(160),
+                        MaxWidth = ResponsiveValueWidth + Scaled(20),
                         HorizontalAlignment = HorizontalAlignment.Right,
                         Background = new SolidColorBrush(Color.FromArgb(46,
                             ((SolidColorBrush)valueBrush).Color.R,
@@ -388,8 +401,8 @@ namespace ESP32AIControl.UWP
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition());
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     genericRow.Children.Add(Text("•", 21, Primary, false));
                     var genericTitle = Text(widget.Title, 17, Primary, true);
                     Grid.SetColumn(genericTitle, 1);
@@ -398,7 +411,7 @@ namespace ESP32AIControl.UWP
                         (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit), 16, Primary, false);
                     genericValue.TextWrapping = TextWrapping.Wrap;
                     genericValue.TextAlignment = TextAlignment.Right;
-                    genericValue.MaxWidth = Scaled(150);
+                    genericValue.MaxWidth = ResponsiveValueWidth;
                     genericValue.HorizontalAlignment = HorizontalAlignment.Right;
                     Grid.SetColumn(genericValue, 2);
                     genericRow.Children.Add(genericValue);
