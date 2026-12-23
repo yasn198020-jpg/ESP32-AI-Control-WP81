@@ -42,26 +42,7 @@
             <PivotItem Header="Управление">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16,8,16,12">
                     <StackPanel>
-                        <TextBlock Text="Устройства" FontSize="22" FontWeight="SemiBold" Margin="0,2,0,6"/>
-                        
-                        <Border Background="#FF2B2B2B" BorderBrush="#FF414141" BorderThickness="1"
-                                CornerRadius="12" Padding="12" Margin="0,0,0,10">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="VoiceButton" Grid.Column="0" Content="🎙 Голос"
-                                        Click="VoiceButton_Click" Margin="0,0,12,0"/>
-                                <TextBlock x:Name="VoiceResultText" Grid.Column="1"
-                                           Text="Скажите: «Марфа, открой теплицу через 20 минут»"
-                                           VerticalAlignment="Center" TextWrapping="Wrap"
-                                           Foreground="#FFE0E0E0"/>
-                            </Grid>
-                        </Border>
-
-                        <TextBlock Text="Виджеты ESP32" FontSize="22" Margin="0,4,0,8"/>
-                        <Pivot x:Name="WidgetPages" Height="430"/>
+                        <Pivot x:Name="WidgetPages" Height="560"/>
 
                     </StackPanel>
                 </ScrollViewer>
@@ -181,25 +162,27 @@
         </Pivot>
         <Border x:Name="MenuPanel" Grid.Row="1" Visibility="Collapsed" Background="#FF292B31" BorderBrush="#FF41434B" BorderThickness="0,0,1,1" HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="270" Padding="10">
             <StackPanel>
-                <TextBlock Text="НАВИГАЦИЯ" Foreground="#FFB0B3BC" FontSize="12" Margin="8,4,0,8"/>
-                <Button Content="Главная" Click="NavigateHome_Click" HorizontalAlignment="Stretch"/>
+                <TextBlock Text="ОБСЛУЖИВАНИЕ" Foreground="#FFB0B3BC" FontSize="12" FontWeight="Bold" Margin="8,4,0,8"/>
+                <Button Content="Сценарии" Click="NavigateHome_Click" HorizontalAlignment="Stretch"/>
                 <Button Content="История и графики" Click="NavigateGraphs_Click" HorizontalAlignment="Stretch"/>
                 <Button Content="Журнал" Click="NavigateLog_Click" HorizontalAlignment="Stretch"/>
-                <Button Content="Команды и задачи" Click="NavigateTasks_Click" HorizontalAlignment="Stretch"/>
-                <Button Content="Настройки" Click="NavigateSettings_Click" HorizontalAlignment="Stretch"/>
+                <Button Content="Отложенные команды" Click="NavigateTasks_Click" HorizontalAlignment="Stretch"/>
                 <Border Height="1" Background="#FF41434B" Margin="4,10"/>
+                <TextBlock Text="НАСТРОЙКИ" Foreground="#FFB0B3BC" FontSize="12" FontWeight="Bold" Margin="8,4,0,8"/>
                 <Button Content="MQTT подключение" Click="NavigateSettings_Click" HorizontalAlignment="Stretch"/>
+                <Button Content="Голос" Click="NavigateSettings_Click" HorizontalAlignment="Stretch"/>
+                
             </StackPanel>
         </Border>
         <Grid Grid.Row="2" Background="#FF24252A">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Button x:Name="NavHomeButton" Grid.Column="0" Content="⌂&#10;Главная" Click="NavigateHome_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button Grid.Column="1" Content="●&#10;Марфа" Click="VoiceButton_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button x:Name="NavTasksButton" Grid.Column="2" Content="☷&#10;Команды" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button x:Name="NavHistoryButton" Grid.Column="3" Content="▥&#10;История" Click="NavigateGraphs_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button x:Name="NavSettingsButton" Grid.Column="4" Content="⚙&#10;Настройки" Click="NavigateSettings_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavHomeButton" Grid.Column="0" Content="▲&#10;Главная" Click="NavigateHome_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button Grid.Column="1" Content="🎙&#10;Марфа" Click="VoiceButton_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavTasksButton" Grid.Column="2" Content="🎤&#10;Команды" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavHistoryButton" Grid.Column="3" Content="📊&#10;История" Click="NavigateGraphs_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavSettingsButton" Grid.Column="4" Content="⏱&#10;Отложенные" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
         </Grid>
     </Grid>
 </Page>
