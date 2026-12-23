@@ -27,7 +27,7 @@ namespace ESP32AIControl.UWP
     {
         private bool _menuOpen;
         private bool _initializationStarted;
-        private double _textScale = 1.0;
+        private double _textScale = 0.85;
         private double _responsiveScale = 1.0;
         private AndroidLikeDimensions _androidDimensions;
         private Canvas _historyChart;
@@ -224,7 +224,7 @@ namespace ESP32AIControl.UWP
                 double parsedTextScale;
                 if (Double.TryParse(Convert.ToString(savedTextScale, CultureInfo.InvariantCulture),
                     NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
-                    _textScale = Math.Max(0.8, Math.Min(1.5, parsedTextScale));
+                    _textScale = Math.Max(0.70, Math.Min(1.10, parsedTextScale));
             }
             App.SetStartupStage("Подготовка аудиосистемы Марфы");
             await System.Threading.Tasks.Task.Yield();
@@ -1186,7 +1186,7 @@ namespace ESP32AIControl.UWP
                         Content = "Напишите, что нужно сделать, или воспользуйтесь голосовым вводом.",
                         CloseButtonText = "Понятно"
                     };
-                    await emptyDialog.ShowAsync();
+                    await ShowAndroidDialogAsync(emptyDialog);
                     return;
                 }
                 send.IsEnabled = false;
@@ -1904,7 +1904,7 @@ namespace ESP32AIControl.UWP
                 if (_isSuspended) return false;
                 // Android's MANUAL confirmation capture is bounded to 30 seconds.
                 // Keep the UWP dialog from waiting forever when no answer arrives.
-                var dialogTask = dialog.ShowAsync().AsTask();
+                var dialogTask = ShowAndroidDialogAsync(dialog);
                 var completed = await Task.WhenAny(dialogTask, Task.Delay(TimeSpan.FromSeconds(30)));
                 if (completed != dialogTask)
                 {
@@ -2998,7 +2998,7 @@ namespace ESP32AIControl.UWP
                 CloseButtonText = "Отмена",
                 DefaultButton = ContentDialogButton.Primary
             };
-            var result = await dialog.ShowAsync();
+            var result = await ShowAndroidDialogAsync(dialog);
             if (result != ContentDialogResult.Primary) return;
 
             bool attach = attachExisting.IsChecked == true;
@@ -3086,7 +3086,7 @@ namespace ESP32AIControl.UWP
                         PrimaryButtonText = "Удалить всё",
                         CloseButtonText = "Отмена"
                     };
-                    if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                    if (await ShowAndroidDialogAsync(confirm) == ContentDialogResult.Primary)
                     {
                         _trainedCommandStore.Clear();
                         ShowCommands();
@@ -3197,7 +3197,7 @@ namespace ESP32AIControl.UWP
                             ShowCommands();
                             StatusText.Text = "Вариант добавлен к команде: " + command.Phrase;
                         };
-                        await dialog.ShowAsync();
+                        await ShowAndroidDialogAsync(dialog);
                     };
                     var remove = new Button {
                         Content = "Удалить", MinHeight = 38,
@@ -3496,7 +3496,7 @@ namespace ESP32AIControl.UWP
             clear.Click += async (s, a) =>
             {
                 var dialog = new ContentDialog { Title = "Очистить историю?", Content = "Все сохранённые измерения будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
                 {
                     await _historyStore.ClearAsync();
                     await loadGraph();
@@ -3594,9 +3594,9 @@ namespace ESP32AIControl.UWP
                 .Select(widget => new { Device = device, Widget = widget })).ToList();
             if (eligible.Count == 0)
             {
-                await new ContentDialog { Title = "Нет доступных элементов",
+                await ShowAndroidDialogAsync(new ContentDialog { Title = "Нет доступных элементов",
                     Content = "Не найдены кнопки, переключатели или поля ввода. Подключитесь к MQTT и дождитесь CONFIG.",
-                    CloseButtonText = "Понятно" }.ShowAsync();
+                    CloseButtonText = "Понятно" });
                 return;
             }
 
@@ -3705,7 +3705,7 @@ namespace ESP32AIControl.UWP
                 dialog.Hide();
                 ShowPendingCommands();
             };
-            await dialog.ShowAsync();
+            await ShowAndroidDialogAsync(dialog);
         }
 
         private void RefreshPendingCommandList(Panel panel)
@@ -4665,7 +4665,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(save); root.Children.Add(cancel);
             editorDialog.Content = root;
             ApplyTextScaleToTree(root);
-            editorDialog.ShowAsync();
+            _ = ShowAndroidDialogAsync(editorDialog);
         }
 
         private void ShowMarfaDeviceScenarios()
@@ -4785,11 +4785,11 @@ namespace ESP32AIControl.UWP
                     string raw = await Windows.Storage.FileIO.ReadTextAsync(file);
                     var imported = IoTManagerJsonImporter.Parse(file.Name, raw);
                     if (editingScenario != null && !IoTManagerJsonImporter.SameScenarioSource(source.Text, imported.Source)) {
-                        await new ContentDialog {
+                        await ShowAndroidDialogAsync(new ContentDialog {
                             Title = "Другой сценарий",
                             Content = "Сейчас редактируется другой сценарий. Сначала сохраните его или очистите форму.",
                             CloseButtonText = "Понятно"
-                        }.ShowAsync();
+                        });
                         return;
                     }
                     var matching = editingScenario ?? _marfaScenarioStore.FindBySource(imported.Source);
@@ -4992,7 +4992,7 @@ namespace ESP32AIControl.UWP
             refresh();
             root.Children.Add(scroll);
             dialog.Content = root;
-            dialog.ShowAsync();
+            _ = ShowAndroidDialogAsync(dialog);
         }
 
         private void ShowMarfaScenarioDetails(string scenarioId)
@@ -5172,7 +5172,7 @@ namespace ESP32AIControl.UWP
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
             ApplyTextScaleToTree(root);
-            dialog.ShowAsync();
+            _ = ShowAndroidDialogAsync(dialog);
         }
 
         private void ShowSectionFailure(string section, Exception exception)
@@ -5523,7 +5523,7 @@ namespace ESP32AIControl.UWP
             clear.Click += async (sender, args) =>
             {
                 var dialog = new ContentDialog { Title = "Очистить журнал?", Content = "Все диагностические записи будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary) { _diagnostics.Clear(); RenderJournalEntries(); }
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary) { _diagnostics.Clear(); RenderJournalEntries(); }
             };
             actions.Children.Add(refresh); actions.Children.Add(clear);
             DashboardHost.Children.Add(actions);
@@ -5660,8 +5660,8 @@ namespace ESP32AIControl.UWP
             remove.Click += async (sender, args) =>
             {
                 if (profiles.Count <= 1) {
-                    await new ContentDialog { Title = "Нельзя удалить профиль",
-                        Content = "В приложении должен остаться хотя бы один профиль MQTT.", CloseButtonText = "Понятно" }.ShowAsync();
+                    await ShowAndroidDialogAsync(new ContentDialog { Title = "Нельзя удалить профиль",
+                        Content = "В приложении должен остаться хотя бы один профиль MQTT.", CloseButtonText = "Понятно" });
                     return;
                 }
                 var profile = profiles.FirstOrDefault(item => item.Id == selectedId) ?? profiles[0];
@@ -5669,7 +5669,7 @@ namespace ESP32AIControl.UWP
                     Content = "Профиль «" + profile.Name + "» будет удалён из списка.",
                     PrimaryButtonText = "Удалить", SecondaryButtonText = "Отмена",
                     DefaultButton = ContentDialogButton.Secondary };
-                if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+                if (await ShowAndroidDialogAsync(confirm) != ContentDialogResult.Primary) return;
                 if (String.Equals(ReadMqttSetting(ActiveMqttProfileKey, ""), profile.Id, StringComparison.Ordinal))
                 {
                     _mqtt.Stop();
@@ -5822,7 +5822,7 @@ namespace ESP32AIControl.UWP
                 }
                 catch (Exception ex) { args.Cancel = true; StatusText.Text = "Не удалось сохранить профиль: " + ex.Message; }
             };
-            await dialog.ShowAsync();
+            await ShowAndroidDialogAsync(dialog);
         }
 
         private List<MqttProfileModel> LoadMqttProfiles()
@@ -6058,7 +6058,7 @@ namespace ESP32AIControl.UWP
                 PrimaryButtonText = "Очистить",
                 CloseButtonText = "Отмена"
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
             _diagnostics.Clear();
             StatusText.Text = "Журнал событий приложения очищен.";
@@ -6119,7 +6119,7 @@ namespace ESP32AIControl.UWP
                 Content = "Будут удалены история телеметрии, отложенные команды, сценарии автоматизации и сценарии Марфы. Настройки MQTT и голосовые команды останутся.",
                 PrimaryButtonText = "Очистить", CloseButtonText = "Отмена"
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
             try
             {
                 await _historyStore.ClearAsync();
@@ -6152,12 +6152,12 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 8)
             };
             var slider = new Slider {
-                Minimum = 0.8, Maximum = 1.5, StepFrequency = 0.05,
+                Minimum = 0.70, Maximum = 1.10, StepFrequency = 0.05,
                 Value = _textScale, HorizontalAlignment = HorizontalAlignment.Stretch
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
-                _textScale = Math.Max(0.8, Math.Min(1.5, args.NewValue));
+                _textScale = Math.Max(0.70, Math.Min(1.10, args.NewValue));
                 _dashboardRenderer.TextScale = _textScale;
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
@@ -6174,10 +6174,10 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            reset.Click += (resetSender, args) => slider.Value = 1.0;
+            reset.Click += (resetSender, args) => slider.Value = 0.85;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Диапазон: 80–150%. По умолчанию — 100%.",
+                Text = "Диапазон Android: 70–110%. По умолчанию — 85%.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
@@ -6334,6 +6334,15 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private async Task<ContentDialogResult> ShowAndroidDialogAsync(ContentDialog dialog)
+        {
+            if (dialog == null) return ContentDialogResult.None;
+            // ContentDialogs live in a separate popup tree, not under MainPage.
+            // Apply the same Android dp and text metrics when their visual tree opens.
+            dialog.Opened += (sender, args) => ApplyTextScaleToTree(dialog);
+            return await dialog.ShowAsync();
+        }
+
         private async void ConnectionIndicator_Tapped(object sender, TappedRoutedEventArgs e)
         {
             bool sent = await _mqtt.SendHelloAsync();
@@ -6360,7 +6369,7 @@ namespace ESP32AIControl.UWP
                 Content = "ESP32-AI-Control для Windows 10 Mobile. Перенос основных разделов выполняется поэтапно.",
                 PrimaryButtonText = "Закрыть"
             };
-            await dialog.ShowAsync();
+            await ShowAndroidDialogAsync(dialog);
         }
     }
 }
