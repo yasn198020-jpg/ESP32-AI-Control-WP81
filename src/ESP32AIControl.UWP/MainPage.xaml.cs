@@ -246,7 +246,7 @@ namespace ESP32AIControl.UWP
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)),
                 (device, widget) => ShowTrainCommandDialog(device, widget))
-                { TextScale = _textScale, AvailableWidth = DashboardHost.ActualWidth, LayoutScale = _responsiveScale };
+                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = _responsiveScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
