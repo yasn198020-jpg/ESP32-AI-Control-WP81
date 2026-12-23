@@ -185,11 +185,11 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Button Grid.Column="0" Content="⌂&#10;Главная" Click="NavigateHome_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavHomeButton" Grid.Column="0" Content="⌂&#10;Главная" Click="NavigateHome_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
             <Button Grid.Column="1" Content="●&#10;Марфа" Click="VoiceButton_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button Grid.Column="2" Content="☷&#10;Команды" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button Grid.Column="3" Content="▥&#10;История" Click="NavigateGraphs_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
-            <Button Grid.Column="4" Content="⚙&#10;Настройки" Click="NavigateSettings_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavTasksButton" Grid.Column="2" Content="☷&#10;Команды" Click="NavigateTasks_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavHistoryButton" Grid.Column="3" Content="▥&#10;История" Click="NavigateGraphs_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
+            <Button x:Name="NavSettingsButton" Grid.Column="4" Content="⚙&#10;Настройки" Click="NavigateSettings_Click" Background="Transparent" BorderThickness="0" Foreground="#FFE6E6E6" FontSize="12" Padding="0"/>
         </Grid>
     </Grid>
 </Page>
