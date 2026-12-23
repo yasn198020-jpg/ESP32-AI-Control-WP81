@@ -118,27 +118,30 @@ namespace ESP32AIControl.UWP
             {
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
+                // Android dashboard uses flat widget rows separated by a thin divider,
+                // not elevated cards. Keep the same full-width rhythm on the WP10 screen.
                 var card = new Border { Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), CornerRadius = new CornerRadius(0),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
                     BorderThickness = new Thickness(0, 0, 0, 1),
-                    Margin = new Thickness(0, 0, 0, 2),
-                    Padding = new Thickness(Scaled(2), Scaled(9), Scaled(2), Scaled(9)) };
+                    Margin = new Thickness(0, 0, 0, 1),
+                    Padding = new Thickness(0) };
                 var body = new StackPanel();
                 card.Child = body;
                 if (definition == "toggle")
                 {
-                    var row = TwoColumnRow(widget.Title);
-                    var toggle = new ToggleSwitch { IsOn = IsOn(widget.Value), OnContent = "", OffContent = "", MinWidth = 60 };
-                    Grid.SetColumn(toggle, 1);
+                    var row = WidgetControlRow(widget.Title);
+                    var toggle = new ToggleSwitch { IsOn = IsOn(widget.Value), OnContent = "", OffContent = "", MinWidth = 60,
+                        VerticalAlignment = VerticalAlignment.Center };
+                    Grid.SetColumn(toggle, 2);
                     toggle.Toggled += (s, e) => _send(entry.Device, widget, toggle.IsOn ? "1" : "0");
                     row.Children.Add(toggle); body.Children.Add(row);
                 }
                 else if (definition == "button" || definition == "vbtn" || definition == "btn")
                 {
-                    var row = TwoColumnRow(widget.Title);
+                    var row = WidgetControlRow(widget.Title);
                     var button = ActionButton("Нажать");
                     button.Click += (s, e) => _send(entry.Device, widget, "1");
-                    Grid.SetColumn(button, 1); row.Children.Add(button); body.Children.Add(row);
+                    Grid.SetColumn(button, 2); row.Children.Add(button); body.Children.Add(row);
                 }
                 else if (definition == "range" || definition == "rangeservo")
                 {
@@ -149,27 +152,35 @@ namespace ESP32AIControl.UWP
                     double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, true);
-                    var rangeHeader = new StackPanel { Margin = new Thickness(0, Scaled(1), 0, Scaled(1)) };
-                    rangeHeader.Children.Add(Text(widget.Title, 15, Primary, true));
+                    var rangeHeader = new Grid { Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), 0) };
+                    rangeHeader.ColumnDefinitions.Add(new ColumnDefinition());
+                    rangeHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    rangeHeader.Children.Add(Text(widget.Title, 17, Primary, true));
+                    Grid.SetColumn(valueText, 1);
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
                     var slider = new Slider { Minimum = min, Maximum = max, Value = initial, StepFrequency = Math.Max((max-min)/100.0, 0.1) };
                     slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
                     slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
+                    slider.Margin = new Thickness(Scaled(16), 0, Scaled(16), 0);
                     body.Children.Add(slider);
-                    var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 13, Muted, false);
+                    var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 12, Muted, false);
+                    rangeText.Margin = new Thickness(Scaled(16), 0, Scaled(16), Scaled(8));
                     body.Children.Add(rangeText);
                 }
                 else if (definition == "select")
                 {
-                    body.Children.Add(Text(widget.Title, 15, Primary, true));
+                    var selectColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
+                    selectColumn.Children.Add(Text(widget.Title, 17, Primary, true));
                     var config = widget.ReadConfig();
                     var options = ReadOptions(config);
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
                     int selected; if (!Int32.TryParse(widget.Value, out selected)) selected = (int)widget.ConfigNumber("status", 0);
                     var combo = new ComboBox { ItemsSource = options, SelectedIndex = Math.Max(0, Math.Min(options.Count - 1, selected)), HorizontalAlignment = HorizontalAlignment.Stretch };
                     combo.SelectionChanged += (s, e) => { if (combo.SelectedIndex >= 0) _send(entry.Device, widget, combo.SelectedIndex.ToString(CultureInfo.InvariantCulture)); };
-                    body.Children.Add(combo);
+                    combo.Margin = new Thickness(0, Scaled(4), 0, 0);
+                    selectColumn.Children.Add(combo);
+                    body.Children.Add(selectColumn);
                 }
                 else if (definition == "inputdate" || definition == "inputtm")
                 {
@@ -188,8 +199,10 @@ namespace ESP32AIControl.UWP
                         send.Click += (s, e) => _send(entry.Device, widget, picker.Time.ToString(@"hh\\:mm", CultureInfo.InvariantCulture));
                         row.Children.Add(picker); row.Children.Add(send);
                     }
-                    body.Children.Add(Text(widget.Title, 17, Primary, true));
-                    body.Children.Add(row);
+                    var inputColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
+                    inputColumn.Children.Add(Text(widget.Title, 17, Primary, true));
+                    inputColumn.Children.Add(row);
+                    body.Children.Add(inputColumn);
                 }
                 else if (definition == "input" || definition == "inputtxt" || definition == "inputdgt")
                 {
@@ -202,6 +215,7 @@ namespace ESP32AIControl.UWP
                     var input = new TextBox { PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""), MinWidth = 80 };
                     input.TextChanged += (s, e) => _inputDrafts[draftKey] = input.Text;
                     if (definition == "inputdgt") input.InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } };
+                    row.Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7));
                     row.Children.Add(input);
                     var send = ActionButton("Отправить");
                     send.Click += (s, e) => { if (String.IsNullOrWhiteSpace(input.Text)) input.PlaceholderText = "Введите значение"; else { _send(entry.Device, widget, input.Text.Trim()); } };
@@ -211,15 +225,24 @@ namespace ESP32AIControl.UWP
                 {
                     double value; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
                     var max = Math.Max(0.0001, widget.ConfigNumber("max", 100));
-                    body.Children.Add(Text(widget.Title + "   " + Format(value) + " / " + Format(max), 16, Primary, true));
-                    body.Children.Add(new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, Math.Min(max, value)), Height = Math.Max(2, widget.ConfigNumber("stroke", 10)) });
+                    var progressColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8)) };
+                    var progressHeader = new Grid();
+                    progressHeader.ColumnDefinitions.Add(new ColumnDefinition());
+                    progressHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    progressHeader.Children.Add(Text(widget.Title, 17, Primary, true));
+                    var progressValue = Text(Format(value) + " / " + Format(max), 16, Primary, false);
+                    Grid.SetColumn(progressValue, 1);
+                    progressHeader.Children.Add(progressValue);
+                    progressColumn.Children.Add(progressHeader);
+                    progressColumn.Children.Add(new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, Math.Min(max, value)), Height = Math.Max(2, widget.ConfigNumber("stroke", 10)), Margin = new Thickness(0, Scaled(6), 0, 0) });
+                    body.Children.Add(progressColumn);
                 }
                 else if (definition == "progressround" || definition == "progress-round" || definition == "fillgauge")
                 {
                     double value;
                     Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
                     var max = definition == "fillgauge" ? 100 : Math.Max(0.0001, widget.ConfigNumber("max", 100));
-                    var gauge = new Grid { Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
+                    var gauge = new Grid { Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8)) };
                     gauge.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
                     gauge.ColumnDefinitions.Add(new ColumnDefinition());
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
@@ -234,31 +257,77 @@ namespace ESP32AIControl.UWP
                 {
                     body.Children.Add(RenderChart(widget));
                 }
-                else
+                else if (definition.StartsWith("anydata") ||
+                    String.Equals(widget.Type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(widget.Type, "STATUS", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Sensor cards: keep the name on the left and a readable,
-                    // high-contrast value aligned to the right.
+                    // Mirror Android's anydata/status row: icon, title and a colored
+                    // value pill. Threshold colors come from this widget's own config.
                     var config = widget.ReadConfig();
                     double numericValue;
-                    var suffix = String.IsNullOrWhiteSpace(widget.Unit) ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "") : widget.Unit;
-                    // Use a consistently bright sensor-value color on the dark card.
-                    // Configuration threshold colors can be too dim on this background.
-                    var valueBrush = new SolidColorBrush(Color.FromArgb(255, 112, 224, 255));
-                    var sensorRow = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Scaled(1), 0, Scaled(1)) };
+                    bool hasNumber = Double.TryParse((widget.Value ?? "").Trim().Replace(',', '.'),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out numericValue);
+                    var suffix = String.IsNullOrWhiteSpace(widget.Unit)
+                        ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "")
+                        : widget.Unit;
+                    string iconName = Convert.ToString(config.ContainsKey("icon") ? config["icon"] : "").Trim().ToLowerInvariant();
+                    string iconGlyph = iconName == "thermometer" ? "🌡" :
+                        iconName == "water" ? "💧" : iconName == "walk" ? "🚶" :
+                        iconName == "body" ? "◉" : iconName == "speedometer" ? "◌" :
+                        iconName == "sunny" ? "☀" : "•";
+                    var valueBrush = hasNumber ? WidgetValueBrush(config, numericValue) : Accent;
+                    var sensorRow = new Grid {
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7))
+                    };
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var sensorName = Text(widget.Title, 15, Primary, true);
+                    var icon = Text(iconGlyph, 21, Primary, false);
+                    icon.VerticalAlignment = VerticalAlignment.Center;
+                    sensorRow.Children.Add(icon);
+                    var sensorName = Text(widget.Title, 17, Primary, true);
                     sensorName.VerticalAlignment = VerticalAlignment.Center;
-                    sensorName.Margin = new Thickness(0, Scaled(1), Scaled(8), Scaled(1));
-                    var sensorValue = Text(String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value + (String.IsNullOrWhiteSpace(suffix) ? "" : " " + suffix), 24, valueBrush, false);
-                    sensorValue.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
-                    sensorValue.TextAlignment = TextAlignment.Right;
-                    sensorValue.VerticalAlignment = VerticalAlignment.Center;
-                    sensorValue.Margin = new Thickness(Scaled(4), Scaled(1), 0, Scaled(1));
-                    Grid.SetColumn(sensorValue, 1);
+                    sensorName.Margin = new Thickness(0, 0, Scaled(6), 0);
+                    Grid.SetColumn(sensorName, 1);
                     sensorRow.Children.Add(sensorName);
+                    var valueText = String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value;
+                    if (!String.IsNullOrWhiteSpace(suffix)) valueText += " " + suffix;
+                    var sensorValue = new TextBlock {
+                        Text = valueText,
+                        FontSize = Scaled(20),
+                        Foreground = valueBrush,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        TextAlignment = TextAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Padding = new Thickness(Scaled(12), Scaled(8), Scaled(12), Scaled(8)),
+                        Background = new SolidColorBrush(Color.FromArgb(46,
+                            ((SolidColorBrush)valueBrush).Color.R,
+                            ((SolidColorBrush)valueBrush).Color.G,
+                            ((SolidColorBrush)valueBrush).Color.B))
+                    };
+                    Grid.SetColumn(sensorValue, 2);
                     sensorRow.Children.Add(sensorValue);
                     body.Children.Add(sensorRow);
+                }
+                else
+                {
+                    var genericRow = new Grid {
+                        Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition());
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    genericRow.Children.Add(Text("•", 21, Primary, false));
+                    var genericTitle = Text(widget.Title, 17, Primary, true);
+                    Grid.SetColumn(genericTitle, 1);
+                    genericRow.Children.Add(genericTitle);
+                    var genericValue = Text((String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value) +
+                        (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit), 18, Primary, false);
+                    Grid.SetColumn(genericValue, 2);
+                    genericRow.Children.Add(genericValue);
+                    body.Children.Add(genericRow);
                 }
 
                 if (_showLastUpdated && widget.LastUpdatedUnixMs > 0)
@@ -282,12 +351,22 @@ namespace ESP32AIControl.UWP
         }
 
 
-        private Grid TwoColumnRow(string title)
+        private Grid WidgetControlRow(string title)
         {
-            var grid = new Grid { Margin = new Thickness(0, Scaled(1), 0, Scaled(1)) };
+            var grid = new Grid {
+                Margin = new Thickness(Scaled(16), Scaled(6), Scaled(16), Scaled(6)),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(Text(title, 17, Primary, true));
+            var icon = Text("◉", 22, new SolidColorBrush(Color.FromArgb(255, 128, 101, 232)), false);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            grid.Children.Add(icon);
+            var label = Text(title, 18, Primary, true);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(label, 1);
+            grid.Children.Add(label);
             return grid;
         }
 
