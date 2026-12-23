@@ -344,8 +344,8 @@ namespace ESP32AIControl.UWP
                         Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7))
                     };
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
-                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
                     var icon = Text(iconGlyph, 21, Primary, false);
                     icon.VerticalAlignment = VerticalAlignment.Center;
                     sensorRow.Children.Add(icon);
@@ -361,12 +361,16 @@ namespace ESP32AIControl.UWP
                         FontSize = Scaled(20),
                         Foreground = valueBrush,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                        TextAlignment = TextAlignment.Center,
+                        TextAlignment = TextAlignment.Right,
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxWidth = Scaled(150),
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     var sensorValuePill = new Border {
                         CornerRadius = new CornerRadius(14),
-                        Padding = new Thickness(Scaled(12), Scaled(8), Scaled(12), Scaled(8)),
+                        Padding = new Thickness(Scaled(10), Scaled(7), Scaled(10), Scaled(7)),
+                        MaxWidth = Scaled(160),
+                        HorizontalAlignment = HorizontalAlignment.Right,
                         Background = new SolidColorBrush(Color.FromArgb(46,
                             ((SolidColorBrush)valueBrush).Color.R,
                             ((SolidColorBrush)valueBrush).Color.G,
@@ -384,14 +388,18 @@ namespace ESP32AIControl.UWP
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                    genericRow.ColumnDefinitions.Add(new ColumnDefinition());
-                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
                     genericRow.Children.Add(Text("•", 21, Primary, false));
                     var genericTitle = Text(widget.Title, 17, Primary, true);
                     Grid.SetColumn(genericTitle, 1);
                     genericRow.Children.Add(genericTitle);
                     var genericValue = Text((String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value) +
-                        (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit), 18, Primary, false);
+                        (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit), 16, Primary, false);
+                    genericValue.TextWrapping = TextWrapping.Wrap;
+                    genericValue.TextAlignment = TextAlignment.Right;
+                    genericValue.MaxWidth = Scaled(150);
+                    genericValue.HorizontalAlignment = HorizontalAlignment.Right;
                     Grid.SetColumn(genericValue, 2);
                     genericRow.Children.Add(genericValue);
                     body.Children.Add(genericRow);
