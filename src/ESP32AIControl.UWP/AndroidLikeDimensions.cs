@@ -12,6 +12,7 @@ namespace ESP32AIControl.UWP
         public double HeaderHeight { get; private set; }
         public double NavigationBarHeight { get; private set; }
         public double ChartHeight { get; private set; }
+        public double ChartHeightDp { get; private set; }
         public double AvailableHeightDp { get; private set; }
         public bool IsLandscape { get; private set; }
 
@@ -70,6 +71,7 @@ namespace ESP32AIControl.UWP
                 IsLandscape = landscape,
                 HeaderHeight = headerDp * scale,
                 NavigationBarHeight = navigationDp * scale,
+                ChartHeightDp = chartDp,
                 ChartHeight = chartDp * scale
             };
         }
