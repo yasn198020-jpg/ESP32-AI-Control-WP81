@@ -5102,9 +5102,7 @@ namespace ESP32AIControl.UWP
         }
         private void MenuMarfa_Click(object sender, RoutedEventArgs e)
         {
-            // The Android drawer's Marfa entry starts/stops listening without
-            // navigating away from the current page.
-            Marfa_Click(sender, e);
+            ShowMarfa();
             _menuOpen = false;
             if (ActualWidth < 720)
             {
