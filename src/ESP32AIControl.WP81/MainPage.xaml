@@ -169,7 +169,7 @@
                 </ScrollViewer>
             </PivotItem>
         </Pivot>
-        <Border x:Name="MenuPanel" Grid.Row="1" Visibility="Collapsed" Background="#FF292B31" BorderBrush="#FF41434B" BorderThickness="0,0,1,1" HorizontalAlignment="Left" VerticalAlignment="Top" Width="270" Padding="10">
+        <Border x:Name="MenuPanel" Grid.Row="1" Visibility="Collapsed" Background="#FF292B31" BorderBrush="#FF41434B" BorderThickness="0,0,1,1" HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="270" Padding="10">
             <StackPanel>
                 <TextBlock Text="НАВИГАЦИЯ" Foreground="#FFB0B3BC" FontSize="12" Margin="8,4,0,8"/>
                 <Button Content="Главная" Click="NavigateHome_Click" HorizontalAlignment="Stretch"/>
