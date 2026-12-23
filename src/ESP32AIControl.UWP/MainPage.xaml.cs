@@ -3437,154 +3437,226 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var devicePicker = new ComboBox { Header = "Устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var widgetPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var valueBox = new TextBox { Header = "Значение команды", PlaceholderText = "Например: 1, 0 или 23.5" };
-            var delayBox = new TextBox { Header = "Выполнить через (минут)", Text = "5" };
-            var info = new TextBlock { Text = "Важно: команда отправляется в назначенное время, только если приложение активно и MQTT подключён. Если Windows приостановит приложение, отправка произойдёт после возвращения в приложение и восстановления MQTT.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)), Margin = new Thickness(0, 8, 0, 0) };
-            var listPanel = new StackPanel();
-            var addButton = new Button { Content = "Запланировать команду", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var devices = _dashboardSnapshot.Devices.ToList();
-            foreach (var device in devices)
-                devicePicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name, Tag = device.Id });
-            Action refreshWidgets = () =>
-            {
-                widgetPicker.Items.Clear();
-                var selectedDevice = devicePicker.SelectedItem as ComboBoxItem;
-                var device = selectedDevice == null ? null : devices.FirstOrDefault(x => x.Id == Convert.ToString(selectedDevice.Tag));
-                if (device == null) return;
-                foreach (var widget in device.Widgets.Where(x => x.Type == "TOGGLE" || x.Type == "BUTTON" || x.Type == "INPUT"))
-                    widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title, Tag = widget.Id });
-                if (widgetPicker.Items.Count > 0) widgetPicker.SelectedIndex = 0;
+            var intro = new Border {
+                Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(16),
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 42, 57)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(100, 95, 84, 116)), BorderThickness = new Thickness(1)
             };
-            devicePicker.SelectionChanged += (s, e) => refreshWidgets();
-            if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
-            refreshWidgets();
-            addButton.Click += (s, e) =>
-            {
-                var selectedDevice = devicePicker.SelectedItem as ComboBoxItem;
-                var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
-                int minutes;
-                if (selectedDevice == null || selectedWidget == null)
-                {
-                    info.Text = "Сначала выберите устройство и элемент управления.";
-                    return;
-                }
-                if (!Int32.TryParse(delayBox.Text, out minutes) || minutes < 1 || minutes > 525600)
-                {
-                    info.Text = "Укажите задержку от 1 минуты до 365 дней.";
-                    return;
-                }
-                if (String.IsNullOrWhiteSpace(valueBox.Text))
-                {
-                    info.Text = "Введите значение, которое нужно отправить устройству.";
-                    return;
-                }
-                string deviceId = Convert.ToString(selectedDevice.Tag);
-                string widgetId = Convert.ToString(selectedWidget.Tag);
-                var device = devices.First(x => x.Id == deviceId);
-                var widget = device.Widgets.First(x => x.Id == widgetId);
-                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                bool saved = _delayedCommandStore.Add(new DelayedDeviceCommand {
-                    Id = Guid.NewGuid().ToString("N"), DeviceId = deviceId,
-                    DeviceName = device.Name, WidgetId = widgetId, WidgetName = widget.Title,
-                    Value = valueBox.Text.Trim(), CreatedAtUnixMs = now,
-                    ExecuteAtUnixMs = now + (long)minutes * 60L * 1000L
-                });
-                if (!saved)
-                {
-                    info.Text = "Не удалось сохранить команду. Проверьте доступность локального хранилища; очередь не изменена.";
-                    return;
-                }
-                valueBox.Text = "";
-                info.Text = "Команда сохранена. Она будет отправлена в назначенное время, когда приложение активно и MQTT подключён.";
-                RefreshPendingCommandList(listPanel);
-            };
-            root.Children.Add(new TextBlock { Text = "Создание отложенной команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-            root.Children.Add(devicePicker);
-            root.Children.Add(widgetPicker);
-            root.Children.Add(valueBox);
-            root.Children.Add(delayBox);
+            var introContent = new StackPanel();
+            introContent.Children.Add(new TextBlock { Text = "Отложенные голосовые команды", FontSize = 20,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250)) });
+            introContent.Children.Add(new TextBlock { Text = "Здесь отображаются команды, которые Марфа уже приняла и ожидает к выполнению.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)), Margin = new Thickness(0, 5, 0, 10) });
+            introContent.Children.Add(new TextBlock { Text = "Отправка выполняется, когда приложение активно и MQTT подключён. Если Windows приостановит приложение, очередь будет обработана после возвращения и восстановления MQTT.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)) });
+            intro.Child = introContent;
+            root.Children.Add(intro);
+            var addButton = new Button { Content = "＋  Добавить команду вручную", HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44, Margin = new Thickness(0, 10, 0, 12) };
+            addButton.Click += async (sender, args) => await ShowAddPendingCommandDialogAsync();
             root.Children.Add(addButton);
-            root.Children.Add(info);
-            root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 18, Margin = new Thickness(0, 18, 0, 4), FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, 5) });
+            var listPanel = new StackPanel();
             root.Children.Add(listPanel);
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
             RefreshPendingCommandList(listPanel);
         }
 
+        private async Task ShowAddPendingCommandDialogAsync()
+        {
+            var devices = _dashboardSnapshot.Devices.ToList();
+            var eligible = devices.SelectMany(device => device.Widgets
+                .Where(widget => widget.Type == "TOGGLE" || widget.Type == "BUTTON" || widget.Type == "INPUT")
+                .Select(widget => new { Device = device, Widget = widget })).ToList();
+            if (eligible.Count == 0)
+            {
+                await new ContentDialog { Title = "Нет доступных элементов",
+                    Content = "Не найдены кнопки, переключатели или поля ввода. Подключитесь к MQTT и дождитесь CONFIG.",
+                    CloseButtonText = "Понятно" }.ShowAsync();
+                return;
+            }
+
+            var devicePicker = new ComboBox { Header = "Устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
+            foreach (var device in devices.Where(d => eligible.Any(x => x.Device.Id == d.Id)))
+                devicePicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name, Tag = device.Id });
+            if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
+            var widgetPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
+            Action refreshWidgets = () =>
+            {
+                widgetPicker.Items.Clear();
+                var selected = devicePicker.SelectedItem as ComboBoxItem;
+                string deviceId = selected == null ? "" : Convert.ToString(selected.Tag);
+                foreach (var item in eligible.Where(x => x.Device.Id == deviceId))
+                    widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(item.Widget.Title) ? item.Widget.Id : item.Widget.Title, Tag = item.Widget.Id });
+                if (widgetPicker.Items.Count > 0) widgetPicker.SelectedIndex = 0;
+            };
+            devicePicker.SelectionChanged += (sender, args) => refreshWidgets();
+            refreshWidgets();
+
+            var actionPicker = new ComboBox { Header = "Действие", HorizontalAlignment = HorizontalAlignment.Stretch };
+            var valueBox = new TextBox { Header = "Значение поля", PlaceholderText = "Введите значение" };
+            Action refreshAction = () =>
+            {
+                actionPicker.Items.Clear();
+                var d = devicePicker.SelectedItem as ComboBoxItem;
+                var w = widgetPicker.SelectedItem as ComboBoxItem;
+                var item = d == null || w == null ? null : eligible.FirstOrDefault(x => x.Device.Id == Convert.ToString(d.Tag) && x.Widget.Id == Convert.ToString(w.Tag));
+                valueBox.Visibility = item != null && item.Widget.Type == "INPUT" ? Visibility.Visible : Visibility.Collapsed;
+                if (item == null) return;
+                if (item.Widget.Type == "BUTTON") actionPicker.Items.Add(new ComboBoxItem { Content = "Нажать", Tag = "1" });
+                else if (item.Widget.Type == "INPUT") actionPicker.Items.Add(new ComboBoxItem { Content = "Отправить значение", Tag = "INPUT" });
+                else {
+                    actionPicker.Items.Add(new ComboBoxItem { Content = "Включить", Tag = "1" });
+                    actionPicker.Items.Add(new ComboBoxItem { Content = "Выключить", Tag = "0" });
+                }
+                actionPicker.SelectedIndex = 0;
+            };
+            widgetPicker.SelectionChanged += (sender, args) => refreshAction();
+            refreshAction();
+
+            var modePicker = new ComboBox { Header = "Когда выполнить", HorizontalAlignment = HorizontalAlignment.Stretch };
+            modePicker.Items.Add(new ComboBoxItem { Content = "Через промежуток времени", Tag = "relative" });
+            modePicker.Items.Add(new ComboBoxItem { Content = "В конкретное время", Tag = "absolute" });
+            modePicker.SelectedIndex = 0;
+            var delayBox = new TextBox { Header = "Через сколько", Text = "10", PlaceholderText = "Например, 10" };
+            var unitPicker = new ComboBox { Header = "Единица времени" };
+            unitPicker.Items.Add(new ComboBoxItem { Content = "Минут", Tag = 60000L });
+            unitPicker.Items.Add(new ComboBoxItem { Content = "Часов", Tag = 3600000L });
+            unitPicker.Items.Add(new ComboBoxItem { Content = "Дней", Tag = 86400000L });
+            unitPicker.SelectedIndex = 0;
+            var scheduledDate = new DatePicker { Header = "Дата выполнения", Date = DateTimeOffset.Now.AddMinutes(10) };
+            var scheduledTime = new TimePicker { Header = "Время выполнения", Time = DateTimeOffset.Now.AddMinutes(10).TimeOfDay };
+            var absolutePanel = new StackPanel();
+            absolutePanel.Children.Add(scheduledDate);
+            absolutePanel.Children.Add(scheduledTime);
+            modePicker.SelectionChanged += (sender, args) =>
+            {
+                bool relative = modePicker.SelectedIndex == 0;
+                delayBox.Visibility = relative ? Visibility.Visible : Visibility.Collapsed;
+                unitPicker.Visibility = relative ? Visibility.Visible : Visibility.Collapsed;
+                absolutePanel.Visibility = relative ? Visibility.Collapsed : Visibility.Visible;
+            };
+            absolutePanel.Visibility = Visibility.Collapsed;
+            var form = new StackPanel { Spacing = 8 };
+            form.Children.Add(devicePicker); form.Children.Add(widgetPicker); form.Children.Add(actionPicker); form.Children.Add(valueBox);
+            form.Children.Add(modePicker); form.Children.Add(delayBox); form.Children.Add(unitPicker); form.Children.Add(absolutePanel);
+            var dialog = new ContentDialog { Title = "Добавить отложенную команду",
+                Content = new ScrollViewer { Content = form, MaxHeight = 520 },
+                PrimaryButtonText = "Добавить", SecondaryButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary };
+            dialog.PrimaryButtonClick += (sender, args) =>
+            {
+                var d = devicePicker.SelectedItem as ComboBoxItem;
+                var w = widgetPicker.SelectedItem as ComboBoxItem;
+                var a = actionPicker.SelectedItem as ComboBoxItem;
+                var item = d == null || w == null ? null : eligible.FirstOrDefault(x => x.Device.Id == Convert.ToString(d.Tag) && x.Widget.Id == Convert.ToString(w.Tag));
+                if (item == null || a == null) { args.Cancel = true; StatusText.Text = "Выберите устройство, элемент и действие."; return; }
+                string value = Convert.ToString(a.Tag);
+                if (item.Widget.Type == "INPUT") {
+                    value = (valueBox.Text ?? "").Trim();
+                    if (value.Length == 0) { args.Cancel = true; valueBox.Header = "Значение поля (обязательно)"; return; }
+                }
+                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                long executeAt;
+                if (modePicker.SelectedIndex == 0) {
+                    long amount; var unit = unitPicker.SelectedItem as ComboBoxItem;
+                    if (!Int64.TryParse(delayBox.Text, out amount) || amount <= 0 || unit == null) {
+                        args.Cancel = true; delayBox.Header = "Укажите положительный интервал"; return;
+                    }
+                    long multiplier = Convert.ToInt64(unit.Tag);
+                    if (amount > (Int64.MaxValue - now) / multiplier) { args.Cancel = true; delayBox.Header = "Слишком большой интервал"; return; }
+                    executeAt = now + amount * multiplier;
+                } else {
+                    var date = scheduledDate.Date.Date;
+                    var local = new DateTime(date.Year, date.Month, date.Day).Add(scheduledTime.Time);
+                    executeAt = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUnixTimeMilliseconds();
+                    if (executeAt <= now) { args.Cancel = true; StatusText.Text = "Выберите время в будущем."; return; }
+                }
+                bool saved = _delayedCommandStore.Add(new DelayedDeviceCommand {
+                    Id = Guid.NewGuid().ToString("N"), DeviceId = item.Device.Id, DeviceName = item.Device.Name,
+                    WidgetId = item.Widget.Id, WidgetName = item.Widget.Title, Value = value,
+                    CreatedAtUnixMs = now, ExecuteAtUnixMs = executeAt
+                });
+                if (!saved) { args.Cancel = true; StatusText.Text = "Не удалось сохранить команду. Очередь не изменена."; return; }
+                dialog.Hide();
+                ShowPendingCommands();
+            };
+            await dialog.ShowAsync();
+        }
+
         private void RefreshPendingCommandList(Panel panel)
         {
             panel.Children.Clear();
             IList<DelayedDeviceCommand> commands;
-            try { commands = _delayedCommandStore.GetAll(); }
-            catch (Exception ex)
-            {
-                panel.Children.Add(new TextBlock {
-                    Text = "Не удалось прочитать сохранённую очередь. Запись и отмена заблокированы во избежание потери команд. " + ex.Message,
-                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8)
-                });
+            try { commands = _delayedCommandStore.GetAll().OrderBy(item => item.ExecuteAtUnixMs).ToList(); }
+            catch (Exception ex) {
+                panel.Children.Add(new TextBlock { Text = "Не удалось прочитать очередь. Запись и отмена заблокированы во избежание потери команд. " + ex.Message,
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) });
                 return;
             }
-            if (commands.Count == 0)
-            {
-                panel.Children.Add(new TextBlock { Text = "Отложенных команд пока нет.", Margin = new Thickness(0, 8, 0, 8) });
+            if (commands.Count == 0) {
+                panel.Children.Add(new TextBlock { Text = "Сейчас отложенных команд нет.", FontSize = 14, Margin = new Thickness(2, 8, 2, 8),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 180, 193)) });
                 return;
             }
-            foreach (var command in commands)
-            {
-                var cardContent = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)), Child = cardContent };
+            foreach (var command in commands) {
+                var cardContent = new StackPanel { Spacing = 5 };
+                var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(14, 12, 14, 12),
+                    CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(90, 112, 96, 132)),
+                    Background = new SolidColorBrush(Color.FromArgb(255, 42, 38, 48)), Child = cardContent };
                 long remaining = Math.Max(0, command.ExecuteAtUnixMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 string when = DateTimeOffset.FromUnixTimeMilliseconds(command.ExecuteAtUnixMs).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
-                string executionState = command.ExecutionState ?? "";
-                string executionLabel = String.Equals(executionState, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase)
-                    ? "Требует проверки: приложение прервалось во время отправки. Автоматический повтор заблокирован."
-                    : String.Equals(executionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase)
+                string state = command.ExecutionState ?? "";
+                string executionLabel = String.Equals(state, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase)
+                    ? "Требует проверки: отправка была прервана. Автоматический повтор заблокирован."
+                    : String.Equals(state, "DISPATCHING", StringComparison.OrdinalIgnoreCase)
                         ? "Отправка начата; ожидается подтверждение."
-                        : remaining <= 0 ? "Ожидает отправки"
-                        : "Осталось: " + TimeSpan.FromMilliseconds(remaining).ToString(@"d\.hh\:mm\:ss");
-                cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value, FontSize = 15, TextWrapping = TextWrapping.Wrap });
-                cardContent.Children.Add(new TextBlock { Text = "Выполнение: " + when });
-                cardContent.Children.Add(new TextBlock { Text = executionLabel, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)), TextWrapping = TextWrapping.Wrap });
-                var commandGroup = String.IsNullOrWhiteSpace(command.CommandGroupId)
-                    ? new List<DelayedDeviceCommand> { command }
-                    : commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
-                bool groupInFlight = commandGroup.Any(item => _delayedCommandsInFlight.Contains(item.Id));
-                var cancel = new Button {
-                    Content = commandGroup.Count > 1 ? "Отменить оставшиеся части (" + commandGroup.Count + ")" : "Отменить",
-                    Tag = command.Id, HorizontalAlignment = HorizontalAlignment.Left,
-                    IsEnabled = !groupInFlight
-                };
-                if (groupInFlight) cancel.Content = "Группа уже выполняется";
-                cancel.Click += (s, e) =>
-                {
-                    string commandId = Convert.ToString(((Button)s).Tag);
+                        : remaining <= 0 ? "Ожидает отправки" : "Осталось: " + FormatPendingRemaining(remaining);
+                cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value,
+                    FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250)) });
+                cardContent.Children.Add(new TextBlock { Text = "Выполнение: " + when, FontSize = 13,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)) });
+                cardContent.Children.Add(new TextBlock { Text = executionLabel, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)) });
+                var group = String.IsNullOrWhiteSpace(command.CommandGroupId) ? new List<DelayedDeviceCommand> { command } :
+                    commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
+                bool inFlight = group.Any(item => _delayedCommandsInFlight.Contains(item.Id));
+                var cancel = new Button { Content = inFlight ? "Группа уже выполняется" :
+                    group.Count > 1 ? "Отменить оставшиеся части (" + group.Count + ")" : "Удалить",
+                    Tag = command.Id, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !inFlight,
+                    MinWidth = 112, Margin = new Thickness(0, 5, 0, 0) };
+                cancel.Click += (sender, args) => {
+                    string id = Convert.ToString(((Button)sender).Tag);
                     IList<DelayedDeviceCommand> current;
                     try { current = _delayedCommandStore.GetAll(); }
                     catch (Exception ex) { StatusText.Text = "Не удалось прочитать очередь: " + ex.Message; return; }
-                    var selected = current.FirstOrDefault(item => String.Equals(item.Id, commandId, StringComparison.Ordinal));
+                    var selected = current.FirstOrDefault(item => String.Equals(item.Id, id, StringComparison.Ordinal));
                     if (selected == null) { RefreshPendingCommandList(panel); return; }
-                    var currentGroup = String.IsNullOrWhiteSpace(selected.CommandGroupId)
-                        ? new List<DelayedDeviceCommand> { selected }
-                        : current.Where(item => String.Equals(item.CommandGroupId, selected.CommandGroupId, StringComparison.Ordinal)).ToList();
-                    if (currentGroup.Any(item => _delayedCommandsInFlight.Contains(item.Id)))
-                    {
-                        StatusText.Text = "Часть этой группы уже отправляется устройству; отменить группу нельзя.";
-                        return;
+                    var currentGroup = String.IsNullOrWhiteSpace(selected.CommandGroupId) ? new List<DelayedDeviceCommand> { selected } :
+                        current.Where(item => String.Equals(item.CommandGroupId, selected.CommandGroupId, StringComparison.Ordinal)).ToList();
+                    if (currentGroup.Any(item => _delayedCommandsInFlight.Contains(item.Id))) {
+                        StatusText.Text = "Часть этой группы уже отправляется устройству; отменить её нельзя."; return;
                     }
                     bool removed = _delayedCommandStore.RemoveGroup(selected.CommandGroupId, selected.Id);
-                    if (!removed) StatusText.Text = "Не удалось сохранить отмену группы. Очередь не изменена.";
-                    else StatusText.Text = currentGroup.Count > 1
-                        ? "Оставшиеся части составной команды отменены: " + currentGroup.Count + "."
-                        : "Отложенная команда отменена.";
+                    if (!removed) StatusText.Text = "Не удалось сохранить отмену. Очередь не изменена.";
                     RefreshPendingCommandList(panel);
                 };
                 cardContent.Children.Add(cancel);
                 panel.Children.Add(card);
             }
             ApplyTextScaleToTree(panel);
+        }
+
+        private static string FormatPendingRemaining(long remainingMs)
+        {
+            long seconds = Math.Max(0, remainingMs) / 1000L;
+            long days = seconds / 86400L, hours = (seconds % 86400L) / 3600L;
+            long minutes = (seconds % 3600L) / 60L, rest = seconds % 60L;
+            if (days > 0) return "через " + days + " д " + hours + " ч";
+            if (hours > 0) return "через " + hours + " ч " + minutes + " мин";
+            if (minutes > 0) return "через " + minutes + " мин " + rest + " сек";
+            return "через " + rest + " сек";
         }
 
         private void BlockDelayedCommandGroupInSession(DelayedDeviceCommand command)
