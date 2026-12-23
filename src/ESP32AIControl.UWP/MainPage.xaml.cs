@@ -436,10 +436,12 @@ namespace ESP32AIControl.UWP
         private void SetSection(string title, string heading, string description)
         {
             PageTitle.Text = title;
+            // Android keeps the current page name in the compact app bar and
+            // starts the page content immediately below it (without a second title).
             SectionHeading.Text = heading;
-            SectionHeading.Visibility = Visibility.Visible;
+            SectionHeading.Visibility = Visibility.Collapsed;
             SectionDescription.Text = description;
-            SectionDescription.Visibility = Visibility.Visible;
+            SectionDescription.Visibility = Visibility.Collapsed;
             StatusText.Visibility = Visibility.Visible;
             StatusText.Text = "Раздел приложения";
             DashboardHost.Visibility = Visibility.Collapsed;
