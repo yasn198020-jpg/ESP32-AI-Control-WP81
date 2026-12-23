@@ -146,8 +146,8 @@ namespace ESP32AIControl.WP81
 
         private void UpdateBottomNavigation()
         {
-            var active = Windows.UI.Color.FromArgb(255, 187, 134, 252);
-            var inactive = Windows.UI.Color.FromArgb(255, 230, 230, 230);
+            var active = Windows.UI.Color.FromArgb(255, 232, 222, 248);
+            var inactive = Windows.UI.Color.FromArgb(255, 202, 196, 208);
             if (NavHomeButton == null) return;
             NavHomeButton.Foreground = new SolidColorBrush(MainPivot.SelectedIndex == 0 ? active : inactive);
             NavTasksButton.Foreground = new SolidColorBrush(MainPivot.SelectedIndex == 2 ? active : inactive);
@@ -160,12 +160,12 @@ namespace ESP32AIControl.WP81
             if (PageTitle == null || MainPivot == null) return;
             switch (MainPivot.SelectedIndex)
             {
-                case 0: PageTitle.Text = "Dashboard"; break;
+                case 0: PageTitle.Text = "Главная"; break;
                 case 1: PageTitle.Text = "История и графики"; break;
                 case 2: PageTitle.Text = "Отложенные"; break;
                 case 3: PageTitle.Text = "MQTT"; break;
                 case 4: PageTitle.Text = "Журнал"; break;
-                default: PageTitle.Text = "Dashboard"; break;
+                default: PageTitle.Text = "Главная"; break;
             }
         }
 
