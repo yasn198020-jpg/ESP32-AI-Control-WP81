@@ -476,6 +476,9 @@ namespace ESP32AIControl.UWP
             double widthScale = e.NewSize.Width / 400.0;
             double heightScale = e.NewSize.Height / 760.0;
             _responsiveScale = Math.Max(0.82, Math.Min(1.12, Math.Min(widthScale, heightScale)));
+            AppBarRow.Height = new GridLength(56 * _responsiveScale);
+            BottomNavigationRow.Height = new GridLength(64 * _responsiveScale);
+            SideMenu.Width = Math.Min(280 * _responsiveScale, Math.Max(240, e.NewSize.Width * 0.86));
             bool wide = e.NewSize.Width >= 720;
             if (wide)
             {
