@@ -5605,10 +5605,15 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(2, 0, 2, 10) });
 
             var selectedProfile = profiles.FirstOrDefault(item => item.Id == selectedId) ?? profiles[0];
+            string activeProfileId = ReadMqttSetting(ActiveMqttProfileKey, "");
+            bool selectedProfileConnected = _mqtt.IsConnected &&
+                String.Equals(activeProfileId, selectedProfile.Id, StringComparison.Ordinal);
             var connectionState = new TextBlock {
-                Text = _mqtt.IsConnected ? "●  MQTT: есть подключение" : "○  MQTT: нет соединения",
+                Text = selectedProfileConnected ? "●  MQTT: выбранный профиль подключён" :
+                    _mqtt.IsConnected ? "◌  MQTT: подключён другой профиль" : "○  MQTT: нет соединения",
                 FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(_mqtt.IsConnected ? Color.FromArgb(255, 105, 240, 174) : Color.FromArgb(255, 180, 174, 190)),
+                Foreground = new SolidColorBrush(selectedProfileConnected ? Color.FromArgb(255, 105, 240, 174) :
+                    Color.FromArgb(255, 180, 174, 190)),
                 Margin = new Thickness(2, 8, 2, 3)
             };
             panel.Children.Add(connectionState);
@@ -5657,7 +5662,7 @@ namespace ESP32AIControl.UWP
                 _mqtt.Stop(); SaveMqttSetting(ActiveMqttProfileKey, "");
                 StatusText.Text = "MQTT отключён вручную."; ShowMqttSettings();
             };
-            var hello = new Button { Content = "HELLO", MinHeight = 42 };
+            var hello = new Button { Content = "HELLO", MinHeight = 42, IsEnabled = selectedProfileConnected };
             hello.Click += async (sender, args) => {
                 bool sent = await _mqtt.SendHelloAsync();
                 StatusText.Text = sent ? "HELLO отправлен." : "HELLO не отправлен: нет соединения.";
