@@ -4727,16 +4727,22 @@ namespace ESP32AIControl.UWP
         {
             var item = _marfaScenarioStore.GetAll().FirstOrDefault(x => x.Id == scenarioId);
             if (item == null) { ShowMarfaDeviceScenarios(); return; }
-            SetSection("Сценарии", item.Title, "Дерево логики, действия и проверка команды без отправки на ESP32.");
-            DashboardHost.Children.Clear();
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var back = new Button { Content = "← К списку сценариев" };
-            back.Click += (s, e) => ShowMarfaDeviceScenarios();
-            root.Children.Add(back);
-            var editScenario = new Button { Content = "Редактировать сценарий", Margin = new Thickness(0, 6, 0, 0) };
-            editScenario.Click += (s, e) =>
-            {
+            var dialog = new ContentDialog {
+                Title = item.Title,
+                FullSizeDesired = true,
+                CloseButtonText = "Закрыть"
+            };
+            var root = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
+            root.Children.Add(new TextBlock {
+                Text = "ID датчиков/виджетов: " + item.SensorIds.Count + "\n" +
+                    String.Join(", ", item.SensorIds.Take(12)) + (item.SensorIds.Count > 12 ? " …" : ""),
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200))
+            });
+            var editScenario = new Button { Content = "Редактировать сценарий", MinHeight = 42, Margin = new Thickness(0, 8, 0, 0) };
+            editScenario.Click += (s, e) => {
                 _editingMarfaScenarioId = item.Id;
+                dialog.Hide();
                 ShowMarfaDeviceScenarios();
             };
             root.Children.Add(editScenario);
@@ -4794,8 +4800,35 @@ namespace ESP32AIControl.UWP
             root.Children.Add(command); root.Children.Add(check); root.Children.Add(preview);
             root.Children.Add(new TextBlock { Text = "Исходный scenario=>", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
             root.Children.Add(new TextBlock { Text = item.Source, TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
-            DashboardHost.Children.Add(root);
+            var removeScenario = new Button {
+                Content = "Удалить сценарий", MinHeight = 44,
+                Margin = new Thickness(0, 14, 0, 0)
+            };
+            removeScenario.Click += async (s, e) => {
+                dialog.Hide();
+                var confirm = new ContentDialog {
+                    Title = "Удалить сценарий?",
+                    Content = item.Title,
+                    PrimaryButtonText = "Удалить",
+                    CloseButtonText = "Отмена"
+                };
+                if (await confirm.ShowAsync() == ContentDialogResult.Primary) {
+                    if (!_marfaScenarioStore.Delete(item.Id))
+                        StatusText.Text = "Не удалось удалить сценарий из хранилища.";
+                    else
+                        StatusText.Text = "Сценарий удалён.";
+                }
+                ShowMarfaDeviceScenarios();
+            };
+            root.Children.Add(removeScenario);
+            var scroll = new ScrollViewer {
+                Content = root,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            dialog.Content = scroll;
             ApplyTextScaleToTree(root);
+            dialog.ShowAsync();
         }
 
         private void ShowSectionFailure(string section, Exception exception)
