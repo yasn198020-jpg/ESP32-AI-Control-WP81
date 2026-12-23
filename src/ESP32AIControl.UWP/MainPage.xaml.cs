@@ -485,12 +485,12 @@ namespace ESP32AIControl.UWP
 
             AppBarRow.Height = new GridLength(dimensions.HeaderHeight);
             BottomNavigationRow.Height = new GridLength(dimensions.NavigationBarHeight);
-            SideMenu.Width = Math.Min(280 * _responsiveScale, e.NewSize.Width * 0.86);
+            SideMenu.Width = 280;
 
             bool wide = e.NewSize.Width >= 720 * _responsiveScale;
             if (wide)
             {
-                MenuColumn.Width = new GridLength(Math.Max(240 * _responsiveScale, SideMenu.Width));
+                MenuColumn.Width = new GridLength(280 * _responsiveScale);
                 SideMenu.Visibility = Visibility.Visible;
                 BottomNavigation.Visibility = Visibility.Collapsed;
                 _menuOpen = true;
@@ -502,14 +502,17 @@ namespace ESP32AIControl.UWP
                 BottomNavigation.Visibility = Visibility.Visible;
             }
 
+            // Apply the same dp-to-view-pixel conversion to every XAML and
+            // dynamically-created page/control from immutable baseline dimensions.
+            ApplyTextScaleToTree(this);
+
+            // These are updated after the baseline pass because the Android
+            // orientation helper returns final view-pixel values for this viewport.
+            SideMenu.Width = Math.Min(280 * _responsiveScale, e.NewSize.Width * 0.86);
             if (_historyChart != null)
                 _historyChart.Height = dimensions.ChartHeight;
             if (_historyChartScroll != null)
                 _historyChartScroll.Height = dimensions.ChartHeight + 10 * _responsiveScale;
-
-            // Apply the same dp-to-view-pixel conversion to every XAML and
-            // dynamically-created page/control from immutable baseline dimensions.
-            ApplyTextScaleToTree(this);
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -3285,8 +3288,8 @@ namespace ESP32AIControl.UWP
             var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(320 * _responsiveScale, ActualWidth - 70 * _responsiveScale), Height = _androidDimensions != null ? _androidDimensions.ChartHeight : 220 * _responsiveScale, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
-            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + 10 * _responsiveScale, Margin = new Thickness(0, 4 * _responsiveScale, 0, 8 * _responsiveScale) };
+            var chart = new Canvas { Width = Math.Max(320 * _responsiveScale, ActualWidth - 70 * _responsiveScale), Height = _androidDimensions != null ? _androidDimensions.ChartHeightDp : 220, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
+            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + 10, Margin = new Thickness(0, 4 * _responsiveScale, 0, 8 * _responsiveScale) };
             _historyChart = chart;
             _historyChartScroll = chartScroll;
             var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
