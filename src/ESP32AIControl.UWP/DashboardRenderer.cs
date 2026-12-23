@@ -52,7 +52,6 @@ namespace ESP32AIControl.UWP
             if (devices.Count == 0)
             {
                 _host.Children.Add(Text("Нет конфигурации. Подключитесь к MQTT и нажмите HELLO.", 16, Primary, true));
-                _host.Children.Add(Text("После получения конфигурации устройства и его элементы появятся здесь.", 13, Muted, true));
                 return;
             }
 
@@ -110,11 +109,7 @@ namespace ESP32AIControl.UWP
                 .OrderBy(x => x.Widget.Order).ThenBy(x => x.Widget.Title).ThenBy(x => x.Device.Id)
                 .ToList();
 
-            if (entries.Count == 0)
-            {
-                _host.Children.Add(Text("На этой странице пока нет элементов.", 14, Muted, true));
-                return;
-            }
+            if (entries.Count == 0) return;
 
             foreach (var entry in entries)
             {
