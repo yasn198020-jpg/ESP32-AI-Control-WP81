@@ -142,6 +142,7 @@ namespace ESP32AIControl.UWP
         {
             App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
+            DashboardHost.SizeChanged += DashboardHost_SizeChanged;
             Loaded += async (sender, args) =>
             {
                 // Loaded may be raised again when the page is reattached. Do not
@@ -208,7 +209,7 @@ namespace ESP32AIControl.UWP
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)),
                 (device, widget) => ShowTrainCommandDialog(device, widget))
-                { TextScale = _textScale };
+                { TextScale = _textScale, AvailableWidth = DashboardHost.ActualWidth };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
@@ -433,6 +434,18 @@ namespace ESP32AIControl.UWP
                         () => StatusText.Text = "UDP: " + error);
                 }
             });
+        }
+
+        private void DashboardHost_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_dashboardRenderer == null || e.NewSize.Width <= 0) return;
+            if (Math.Abs(_dashboardRenderer.AvailableWidth - e.NewSize.Width) < 1.0) return;
+            _dashboardRenderer.AvailableWidth = e.NewSize.Width;
+            if (PageTitle.Text == "Главная")
+            {
+                _dashboardRenderer.Render();
+                ApplyTextScaleToTree(DashboardHost);
+            }
         }
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
