@@ -469,20 +469,24 @@ namespace ESP32AIControl.UWP
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            // Phones keep the full-width content and show the navigation as an overlay.
-            // A permanent navigation rail is reserved for genuinely wide layouts.
-            // Use the effective UWP viewport (the OS has already applied display
-            // density). Scale compact UI metrics as a whole, not only text.
-            double widthScale = e.NewSize.Width / 400.0;
-            double heightScale = e.NewSize.Height / 760.0;
-            _responsiveScale = Math.Max(0.82, Math.Min(1.12, Math.Min(widthScale, heightScale)));
-            AppBarRow.Height = new GridLength(56 * _responsiveScale);
-            BottomNavigationRow.Height = new GridLength(64 * _responsiveScale);
-            SideMenu.Width = Math.Min(280 * _responsiveScale, Math.Max(160, e.NewSize.Width * 0.86));
-            bool wide = e.NewSize.Width >= 720;
+            if (e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+
+            // All authored UWP dimensions in this project mirror Android dp values.
+            // Convert those dp values to the current UWP view-pixel coordinate space
+            // using the display's physical DPI and view-pixel scale. Do not use an
+            // arbitrary 400x760 reference viewport or clamp the result.
+            _responsiveScale = AndroidLikeDimensions.DpToViewScale;
+            var dimensions = AndroidLikeDimensions.Calculate(
+                e.NewSize.Width, e.NewSize.Height, _responsiveScale);
+
+            AppBarRow.Height = new GridLength(dimensions.HeaderHeight);
+            BottomNavigationRow.Height = new GridLength(dimensions.NavigationBarHeight);
+            SideMenu.Width = Math.Min(280 * _responsiveScale, e.NewSize.Width * 0.86);
+
+            bool wide = e.NewSize.Width >= 720 * _responsiveScale;
             if (wide)
             {
-                MenuColumn.Width = new GridLength(Math.Max(240, 280 * _responsiveScale));
+                MenuColumn.Width = new GridLength(Math.Max(240 * _responsiveScale, SideMenu.Width));
                 SideMenu.Visibility = Visibility.Visible;
                 BottomNavigation.Visibility = Visibility.Collapsed;
                 _menuOpen = true;
@@ -494,8 +498,8 @@ namespace ESP32AIControl.UWP
                 BottomNavigation.Visibility = Visibility.Visible;
             }
 
-            // Re-apply from captured design baselines so repeated resizes never
-            // compound the scale. This covers every dynamically built page and dialog.
+            // Apply the same dp-to-view-pixel conversion to every XAML and
+            // dynamically-created page/control from immutable baseline dimensions.
             ApplyTextScaleToTree(this);
         }
 
@@ -6176,7 +6180,7 @@ namespace ESP32AIControl.UWP
             var visited = new HashSet<DependencyObject>();
             pending.Push(root);
             int visitedCount = 0;
-            double layoutScale = Math.Max(0.82, Math.Min(1.12, _responsiveScale));
+            double layoutScale = _responsiveScale > 0 ? _responsiveScale : AndroidLikeDimensions.DpToViewScale;
 
             while (pending.Count > 0 && visitedCount < 5000)
             {
