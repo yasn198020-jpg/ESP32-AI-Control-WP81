@@ -5038,6 +5038,65 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Add(list);
             ApplyTextScaleToTree(list);
         }
+        private void MenuMarfa_Click(object sender, RoutedEventArgs e)
+        {
+            // The Android drawer's Marfa entry starts/stops listening without
+            // navigating away from the current page.
+            Marfa_Click(sender, e);
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void Cleanup_Click(object sender, RoutedEventArgs e)
+        {
+            SetSection("Очистка", "Очистка приложения",
+                "Очистка локальной истории, отложенных команд, сценариев и списка найденных UDP-устройств. Настройки MQTT и обученные голосовые команды сохраняются.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+
+            var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            panel.Children.Add(new TextBlock {
+                Text = "Перед очисткой проверьте состав данных. Операция выполняется только после подтверждения.",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
+                Margin = new Thickness(0, 0, 0, 14)
+            });
+            var clear = new Button {
+                Content = "Очистить локальные данные",
+                MinHeight = 44,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            clear.Click += ClearLocalData_Click;
+            panel.Children.Add(clear);
+            DashboardHost.Children.Add(panel);
+            ApplyTextScaleToTree(panel);
+        }
+
+        private async void ClearLogs_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new ContentDialog {
+                Title = "Очистить журналы?",
+                Content = "Будут удалены записи журнала событий, сохранённые приложением WP10.",
+                PrimaryButtonText = "Очистить",
+                CloseButtonText = "Отмена"
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+            _diagnostics.Clear();
+            StatusText.Text = "Журнал событий приложения очищен.";
+            if (PageTitle.Text == "Журнал") RenderJournalEntries();
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+        }
+
         private void AppSettings_Click(object sender, RoutedEventArgs e) { ShowAppSettings(); }
 
         private void ShowAppSettings()
