@@ -588,7 +588,7 @@ namespace ESP32AIControl.UWP
             double min = all.Min(), max = all.Max();
             if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
             var palette = new[] { Accent, new SolidColorBrush(Color.FromArgb(255, 129, 199, 132)), new SolidColorBrush(Color.FromArgb(255, 255, 183, 77)) };
-            var baseline = new Line { X1 = left, X2 = width - 4, Y1 = height - bottom, Y2 = height - bottom, Stroke = Muted, StrokeThickness = 1, Opacity = 0.55 };
+            var baseline = new Line { X1 = left, X2 = width - 4 * scale, Y1 = height - bottom, Y2 = height - bottom, Stroke = Muted, StrokeThickness = scale, Opacity = 0.55 };
             canvas.Children.Add(baseline);
             for (int s = 0; s < series.Count; s++)
             {
@@ -597,7 +597,7 @@ namespace ESP32AIControl.UWP
                 double step = (width - left - rightPadding) / Math.Max(1, count - 1);
                 if (bars)
                 {
-                    double barWidth = Math.Max(1.5 * scale, Math.Min(9 * scale, (width - left - rightPadding) / Math.Max(1, count) - scale));
+                    double barWidth = Math.Max(1.5, Math.Min(9, (width - left - rightPadding) / Math.Max(1, count) - 1));
                     for (int i = 0; i < count; i++)
                     {
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
@@ -616,8 +616,8 @@ namespace ESP32AIControl.UWP
                         line.Points.Add(new Windows.Foundation.Point(x, y));
                         if (showPoints && count <= 80)
                         {
-                            var dot = new Ellipse { Width = 5 * scale, Height = 5 * scale, Fill = palette[s % palette.Length] };
-                            Canvas.SetLeft(dot, x - 2.5 * scale); Canvas.SetTop(dot, y - 2.5 * scale); canvas.Children.Add(dot);
+                            var dot = new Ellipse { Width = 5, Height = 5, Fill = palette[s % palette.Length] };
+                            Canvas.SetLeft(dot, x - 2.5); Canvas.SetTop(dot, y - 2.5); canvas.Children.Add(dot);
                         }
                     }
                     canvas.Children.Add(line);
