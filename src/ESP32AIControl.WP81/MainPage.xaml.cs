@@ -54,6 +54,7 @@ namespace ESP32AIControl.WP81
         private bool _syncingControls;
         private bool _initializing;
         private bool _autoExportRunning;
+        private string _selectedWidgetPage;
 
         public MainPage()
         {
@@ -669,15 +670,27 @@ namespace ESP32AIControl.WP81
                 Content = new StackPanel { Margin = new Thickness(0, 0, 0, 8) }
             };
 
-            var item = new PivotItem
+            page.Content.Visibility = Visibility.Collapsed;
+            WidgetPageHost.Children.Add(page.Content);
+            page.Tab = new Button
             {
-                Header = pageName,
-                Content = page.Content,
-                Tag = pageName
+                Content = pageName,
+                Tag = pageName,
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 48, 48, 48)),
+                Foreground = new SolidColorBrush(Windows.UI.Colors.White),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(16, 12, 16, 12),
+                Margin = new Thickness(0, 0, 4, 0),
+                FontSize = 14,
+                MinHeight = 0,
+                MinWidth = 0
             };
-            page.Item = item;
+            page.Tab.Click += WidgetPageTab_Click;
             _pages[pageName] = page;
-            WidgetPages.Items.Add(item);
+            WidgetPageTabs.Children.Add(page.Tab);
+            if (string.IsNullOrEmpty(_selectedWidgetPage))
+                _selectedWidgetPage = pageName;
+            UpdateWidgetPageSelection();
             return page;
         }
 
@@ -690,8 +703,35 @@ namespace ESP32AIControl.WP81
             foreach (var name in empty)
             {
                 var page = _pages[name];
-                WidgetPages.Items.Remove(page.Item);
+                WidgetPageHost.Children.Remove(page.Content);
+                WidgetPageTabs.Children.Remove(page.Tab);
                 _pages.Remove(name);
+                if (_selectedWidgetPage == name)
+                    _selectedWidgetPage = _pages.Keys.FirstOrDefault();
+            }
+            UpdateWidgetPageSelection();
+            }
+        }
+
+        private void WidgetPageTab_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var pageName = button == null ? null : button.Tag as string;
+            if (string.IsNullOrEmpty(pageName) || !_pages.ContainsKey(pageName)) return;
+            _selectedWidgetPage = pageName;
+            UpdateWidgetPageSelection();
+        }
+
+        private void UpdateWidgetPageSelection()
+        {
+            foreach (var pair in _pages)
+            {
+                var selected = pair.Key == _selectedWidgetPage;
+                pair.Value.Content.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+                pair.Value.Tab.Background = new SolidColorBrush(
+                    selected
+                        ? Windows.UI.Color.FromArgb(255, 98, 98, 98)
+                        : Windows.UI.Color.FromArgb(255, 48, 48, 48));
             }
         }
 
@@ -1208,7 +1248,7 @@ namespace ESP32AIControl.WP81
         {
             public string Name { get; set; }
             public StackPanel Content { get; set; }
-            public PivotItem Item { get; set; }
+            public Button Tab { get; set; }
         }
     }
 }
