@@ -4210,7 +4210,7 @@ namespace ESP32AIControl.UWP
                 };
                 var edit = new Button { Content = "Изменить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
                 edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id));
-                Grid.SetColumn(edit, 1); primary.Children.Add(toggle); primary.Children.Add(edit);
+                Grid.SetColumn(edit, 2); primary.Children.Add(toggle); primary.Children.Add(edit);
                 body.Children.Add(primary);
 
                 var secondary = new Grid { Margin = new Thickness(0, 6, 0, 0) };
@@ -5531,9 +5531,10 @@ namespace ESP32AIControl.UWP
                 bool selected = String.Equals(profile.Id, selectedId, StringComparison.Ordinal);
                 bool active = selected && _mqtt.IsConnected &&
                     String.Equals(ReadMqttSetting(ActiveMqttProfileKey, ""), profile.Id, StringComparison.Ordinal);
-                var row = new Grid { Margin = new Thickness(0, 3, 0, 3), Padding = new Thickness(10, 9, 10, 9),
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3),
                     Background = new SolidColorBrush(selected ? Color.FromArgb(255, 57, 52, 67) : Color.FromArgb(255, 38, 38, 44)) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var choose = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
                     Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), BorderThickness = new Thickness(0),
@@ -5548,7 +5549,7 @@ namespace ESP32AIControl.UWP
                 choose.Click += (sender, args) => { SaveSelectedMqttProfileId(profile.Id); ShowMqttSettings(); };
                 Grid.SetColumn(choose, 0);
                 row.Children.Add(choose);
-                var edit = new Button { Content = "Изменить", Tag = profile.Id, MinWidth = 82, VerticalAlignment = VerticalAlignment.Center };
+                var edit = new Button { Content = "Изменить", Tag = profile.Id, MinWidth = 82, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) };
                 edit.Click += async (sender, args) => await ShowMqttProfileEditorAsync(profile.Id);
                 Grid.SetColumn(edit, 1);
                 row.Children.Add(edit);
@@ -5741,6 +5742,7 @@ namespace ESP32AIControl.UWP
                     profiles = JsonConvert.DeserializeObject<List<MqttProfileModel>>(System.IO.File.ReadAllText(path, Encoding.UTF8));
                 } catch (Exception ex) {
                     MarfaCoreDiagnostics.Log("MQTT profiles load failed: " + ex.Message);
+                    throw new InvalidOperationException("Файл профилей MQTT повреждён. Старые данные не перезаписаны.", ex);
                 }
             }
             if (profiles == null) profiles = new List<MqttProfileModel>();
@@ -5815,7 +5817,8 @@ namespace ESP32AIControl.UWP
         {
             value = value ?? "";
             int maxLength = key == "host" ? 512 : key == "prefix" ? 128 :
-                key == "username" || key == "password" ? 512 : 16;
+                key == "username" || key == "password" ? 512 :
+                key == ActiveMqttProfileKey || key == SelectedMqttProfileKey ? 64 : 16;
             if (value.Length > maxLength)
             {
                 MarfaCoreDiagnostics.Log("MQTT setting was not saved because it exceeds the safe length: " + key);
