@@ -131,6 +131,13 @@ namespace ESP32AIControl.WP81
         private void ShowSection(int index)
         {
             MainPivot.SelectedIndex = index;
+            if (MenuPanel != null) MenuPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void MenuButton_Click(object sender, RoutedEventArgs e)
+        {
+            MenuPanel.Visibility = MenuPanel.Visibility == Visibility.Visible
+                ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void NavigateHome_Click(object sender, RoutedEventArgs e) { ShowSection(0); }
