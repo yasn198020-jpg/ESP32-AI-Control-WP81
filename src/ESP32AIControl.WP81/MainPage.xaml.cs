@@ -710,7 +710,6 @@ namespace ESP32AIControl.WP81
                     _selectedWidgetPage = _pages.Keys.FirstOrDefault();
             }
             UpdateWidgetPageSelection();
-            }
         }
 
         private void WidgetPageTab_Click(object sender, RoutedEventArgs e)
