@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 using System.Threading.Tasks;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -454,7 +458,7 @@ namespace ESP32AIControl.WP81
             var isSwitch = type == "switch" || type == "toggle" ||
                            type == "checkbox" || type == "vbutton";
             var isAction = type == "button" || type == "action" || type == "buttonout";
-            var isSlider = type == "slider" || type == "range" || type == "inputdgt";
+            var isSlider = type == "slider" || type == "range" || type == "rangeservo";
 
             var shell = new Border
             {
@@ -560,10 +564,11 @@ namespace ESP32AIControl.WP81
             }
             else if (isSlider)
             {
+                var range = ReadWidgetRange(state.ConfigJson, type == "rangeservo");
                 var slider = new Slider
                 {
-                    Minimum = 0,
-                    Maximum = 100,
+                    Minimum = range.Minimum,
+                    Maximum = range.Maximum,
                     StepFrequency = 1,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Margin = new Thickness(50, 2, 8, 0)
@@ -571,10 +576,26 @@ namespace ESP32AIControl.WP81
                 slider.ValueChanged += async delegate(object s, RangeBaseValueChangedEventArgs ev)
                 {
                     if (_syncingControls) return;
-                    await PublishControl(visual, ev.NewValue.ToString(CultureInfo.InvariantCulture));
+                    var rawValue = ev.NewValue / range.Multiplier;
+                    await PublishControl(visual, rawValue.ToString("0.######", CultureInfo.InvariantCulture));
                 };
                 visual.Control = slider;
                 visual.Container.Children.Add(slider);
+                var rangeInfo = new TextBlock
+                {
+                    Text = "Диапазон " + FormatRangeNumber(range.Minimum) + " … " +
+                           FormatRangeNumber(range.Maximum) +
+                           (range.Multiplier != 1.0 ? "  •  коэффициент " +
+                           FormatRangeNumber(range.Multiplier) : string.Empty),
+                    Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 156, 163, 175)),
+                    FontSize = 11,
+                    Margin = new Thickness(50, 0, 8, 0)
+                };
+                visual.Container.Children.Add(rangeInfo);
+                var initialRaw = ParseRangeNumber(state.Value, range.Minimum);
+                _syncingControls = true;
+                slider.Value = ClampRange(initialRaw * range.Multiplier, range.Minimum, range.Maximum);
+                _syncingControls = false;
             }
             else if (!isSwitch)
             {
@@ -590,6 +611,68 @@ namespace ESP32AIControl.WP81
             }
 
             return visual;
+        }
+
+        [DataContract]
+        private sealed class WidgetRangeConfig
+        {
+            [DataMember(Name = "min")] public double? Minimum { get; set; }
+            [DataMember(Name = "max")] public double? Maximum { get; set; }
+            [DataMember(Name = "k")] public double? Multiplier { get; set; }
+        }
+
+        private sealed class WidgetRange
+        {
+            public double Minimum;
+            public double Maximum;
+            public double Multiplier;
+        }
+
+        private static WidgetRange ReadWidgetRange(string json, bool servo)
+        {
+            var result = new WidgetRange
+            {
+                Minimum = 0.0,
+                Maximum = servo ? 180.0 : 100.0,
+                Multiplier = 1.0
+            };
+            try
+            {
+                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json ?? "{}")))
+                {
+                    var serializer = new DataContractJsonSerializer(typeof(WidgetRangeConfig));
+                    var config = (WidgetRangeConfig)serializer.ReadObject(stream);
+                    if (config.Minimum.HasValue) result.Minimum = config.Minimum.Value;
+                    if (config.Maximum.HasValue) result.Maximum = config.Maximum.Value;
+                    if (config.Multiplier.HasValue && config.Multiplier.Value != 0.0)
+                        result.Multiplier = config.Multiplier.Value;
+                }
+            }
+            catch { }
+
+            if (double.IsNaN(result.Minimum) || double.IsInfinity(result.Minimum))
+                result.Minimum = 0.0;
+            if (double.IsNaN(result.Maximum) || double.IsInfinity(result.Maximum) ||
+                result.Maximum <= result.Minimum)
+                result.Maximum = result.Minimum + 1.0;
+            return result;
+        }
+
+        private static double ParseRangeNumber(string value, double fallback)
+        {
+            double parsed;
+            return double.TryParse((value ?? string.Empty).Replace(',', '.'),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+        }
+
+        private static double ClampRange(double value, double minimum, double maximum)
+        {
+            return Math.Max(minimum, Math.Min(maximum, value));
+        }
+
+        private static string FormatRangeNumber(double value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
         private void UpdateWidgetVisual(WidgetState state)
