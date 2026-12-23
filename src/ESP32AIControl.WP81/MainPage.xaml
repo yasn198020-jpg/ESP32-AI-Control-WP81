@@ -62,12 +62,6 @@
                         <TextBlock Text="Виджеты ESP32" FontSize="22" Margin="0,4,0,8"/>
                         <Pivot x:Name="WidgetPages" Height="430"/>
 
-                        <TextBlock Text="Диагностика MQTT" FontSize="19" Margin="0,14,0,6"/>
-                        <Border BorderThickness="1" Padding="6" MinHeight="100">
-                            <ScrollViewer Height="150">
-                                <TextBlock x:Name="LogText" TextWrapping="Wrap" FontSize="13"/>
-                            </ScrollViewer>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </PivotItem>
@@ -164,12 +158,26 @@
                     </StackPanel>
                 </ScrollViewer>
             </PivotItem>
+
+            <PivotItem Header="Журнал">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="14,10,14,12">
+                    <StackPanel>
+                        <TextBlock Text="Журнал событий" FontSize="22" FontWeight="SemiBold" Margin="0,2,0,8"/>
+                        <Border Background="#FF2B2B2B" BorderBrush="#FF414141" BorderThickness="1" Padding="10">
+                            <ScrollViewer Height="520" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="LogText" TextWrapping="Wrap" FontSize="13" Foreground="#FFE0E0E0"/>
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
         </Pivot>
         <Border x:Name="MenuPanel" Grid.Row="1" Visibility="Collapsed" Background="#FF292B31" BorderBrush="#FF41434B" BorderThickness="0,0,1,1" HorizontalAlignment="Left" VerticalAlignment="Top" Width="270" Padding="10">
             <StackPanel>
                 <TextBlock Text="НАВИГАЦИЯ" Foreground="#FFB0B3BC" FontSize="12" Margin="8,4,0,8"/>
                 <Button Content="Главная" Click="NavigateHome_Click" HorizontalAlignment="Stretch"/>
                 <Button Content="История и графики" Click="NavigateGraphs_Click" HorizontalAlignment="Stretch"/>
+                <Button Content="Журнал" Click="NavigateLog_Click" HorizontalAlignment="Stretch"/>
                 <Button Content="Команды и задачи" Click="NavigateTasks_Click" HorizontalAlignment="Stretch"/>
                 <Button Content="Настройки" Click="NavigateSettings_Click" HorizontalAlignment="Stretch"/>
                 <Border Height="1" Background="#FF41434B" Margin="4,10"/>
