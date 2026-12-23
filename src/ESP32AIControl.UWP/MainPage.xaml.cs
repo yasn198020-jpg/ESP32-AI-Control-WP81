@@ -4025,17 +4025,13 @@ namespace ESP32AIControl.UWP
                     ShowScenarios();
                 };
                 var remove = new Button { Content = "Удалить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
-                remove.Click += async (s, e) => {
-                    var dialog = new ContentDialog {
-                        Title = "Удалить правило «" + scenario.Title + "»?",
-                        Content = "Это действие нельзя отменить.",
-                        PrimaryButtonText = "Удалить", CloseButtonText = "Отмена"
-                    };
-                    if (await dialog.ShowAsync() == ContentDialogResult.Primary) {
-                        if (!_scenarioStore.Delete(scenario.Id)) { StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены."; return; }
-                        CancelScenarioVerification(scenario.Id);
-                        ShowScenarios();
+                remove.Click += (s, e) => {
+                    if (!_scenarioStore.Delete(scenario.Id)) {
+                        StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены.";
+                        return;
                     }
+                    CancelScenarioVerification(scenario.Id);
+                    ShowScenarios();
                 };
                 Grid.SetColumn(remove, 1); secondary.Children.Add(copy); secondary.Children.Add(remove);
                 body.Children.Add(secondary);
@@ -4691,14 +4687,13 @@ namespace ESP32AIControl.UWP
                     var open = new Button { Content = "Открыть сценарий", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
                     open.Click += (s, e) => { dialog.Hide(); ShowMarfaScenarioDetails(item.Id); };
                     var remove = new Button { Content = "Удалить сценарий", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
-                    remove.Click += async (s, e) => {
-                        dialog.Hide();
-                        var confirm = new ContentDialog {
-                            Title = "Удалить сценарий?",
-                            Content = item.Title,
-                            PrimaryButtonText = "Удалить",
-                            CloseButtonText = "Отмена"
-                        };
+                    remove.Click += (s, e) => {
+                        if (!_marfaScenarioStore.Delete(item.Id)) {
+                            StatusText.Text = "Не удалось удалить сценарий из хранилища.";
+                            return;
+                        }
+                        refresh();
+                    };
                         if (await confirm.ShowAsync() == ContentDialogResult.Primary) {
                             if (!_marfaScenarioStore.Delete(item.Id))
                                 StatusText.Text = "Не удалось удалить сценарий из хранилища.";
@@ -4877,14 +4872,14 @@ namespace ESP32AIControl.UWP
                 Content = "Удалить сценарий", MinHeight = 44,
                 Margin = new Thickness(0, 14, 0, 0)
             };
-            removeScenario.Click += async (s, e) => {
+            removeScenario.Click += (s, e) => {
                 dialog.Hide();
-                var confirm = new ContentDialog {
-                    Title = "Удалить сценарий?",
-                    Content = item.Title,
-                    PrimaryButtonText = "Удалить",
-                    CloseButtonText = "Отмена"
-                };
+                if (!_marfaScenarioStore.Delete(item.Id))
+                    StatusText.Text = "Не удалось удалить сценарий из хранилища.";
+                else
+                    StatusText.Text = "Сценарий удалён.";
+                ShowMarfaDeviceScenarios();
+            };
                 if (await confirm.ShowAsync() == ContentDialogResult.Primary) {
                     if (!_marfaScenarioStore.Delete(item.Id))
                         StatusText.Text = "Не удалось удалить сценарий из хранилища.";
