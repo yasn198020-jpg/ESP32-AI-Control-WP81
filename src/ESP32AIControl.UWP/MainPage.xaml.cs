@@ -6337,6 +6337,13 @@ namespace ESP32AIControl.UWP
         private async Task<ContentDialogResult> ShowAndroidDialogAsync(ContentDialog dialog)
         {
             if (dialog == null) return ContentDialogResult.None;
+
+            // Android AlertDialogs use a phone-width content column with fixed side gutters.
+            // Set the limit in dp; ApplyTextScaleToTree converts it once to UWP view pixels.
+            double dpScale = _responsiveScale > 0 ? _responsiveScale : AndroidLikeDimensions.DpToViewScale;
+            double availableWidthDp = Window.Current.Bounds.Width / Math.Max(0.01, dpScale);
+            dialog.MaxWidth = Math.Min(560, Math.Max(280, availableWidthDp - 52));
+
             // ContentDialogs live in a separate popup tree, not under MainPage.
             // Apply the same Android dp and text metrics when their visual tree opens.
             dialog.Opened += (sender, args) => ApplyTextScaleToTree(dialog);
