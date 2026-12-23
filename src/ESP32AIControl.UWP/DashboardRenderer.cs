@@ -730,7 +730,7 @@ namespace ESP32AIControl.UWP
                 Child = new TextBlock {
                     Text = caption,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)),
-                    FontSize = Scaled(14),
+                    FontSize = 14,
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Center
                 }
