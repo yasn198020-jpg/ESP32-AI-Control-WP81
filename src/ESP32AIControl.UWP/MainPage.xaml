@@ -118,7 +118,7 @@
                         <Button x:Name="UpdateDownloadButton" Content="Скачать и установить"
                                 Visibility="Collapsed" HorizontalAlignment="Left"
                                 Margin="0,12,0,0" Click="DownloadUpdate_Click"/>
-                        <StackPanel x:Name="DashboardHost"/>
+                        <StackPanel x:Name="DashboardHost" Margin="14,10,14,12"/>
                     </StackPanel>
                 </ScrollViewer>
                 <MediaElement x:Name="MarfaAudio" AutoPlay="False" Volume="1" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"/>
