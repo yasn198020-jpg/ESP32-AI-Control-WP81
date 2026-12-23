@@ -234,7 +234,7 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(progressValue, 1);
                     progressHeader.Children.Add(progressValue);
                     progressColumn.Children.Add(progressHeader);
-                    progressColumn.Children.Add(new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, Math.Min(max, value)), Height = Math.Max(2, widget.ConfigNumber("stroke", 10)), Margin = new Thickness(0, Scaled(6), 0, 0) });
+                    progressColumn.Children.Add(new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, Math.Min(max, value)), Height = Math.Max(2, widget.ConfigNumber("stroke", 10)), Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)), Margin = new Thickness(0, Scaled(6), 0, 0) });
                     body.Children.Add(progressColumn);
                 }
                 else if (definition == "progressround" || definition == "progress-round" || definition == "fillgauge")
@@ -248,7 +248,7 @@ namespace ESP32AIControl.UWP
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig()));
                     var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Scaled(10), 0, 0, 0) };
                     details.Children.Add(Text(widget.Title, 17, Primary, true));
-                    details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Accent, true));
+                    details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Primary, true));
                     Grid.SetColumn(details, 1);
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
@@ -476,7 +476,7 @@ namespace ESP32AIControl.UWP
         {
             var canvas = new Canvas { Width = 86, Height = 86 };
             var ringKey = fill ? "circleColor" : "color";
-            object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 0, 120, 215));
+            object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 208, 188, 255));
             var track = new Ellipse { Width = 72, Height = 72, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20) };
             Canvas.SetLeft(track, 7); Canvas.SetTop(track, 7); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
@@ -552,7 +552,7 @@ namespace ESP32AIControl.UWP
                 }
                 catch { }
             }
-            return Accent;
+            return new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
         }
 
         private static TextBlock Text(string value, double size, Brush brush, bool wrap)
