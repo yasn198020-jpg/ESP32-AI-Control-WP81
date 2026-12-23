@@ -6236,7 +6236,8 @@ namespace ESP32AIControl.UWP
 
         private void ApplyAndroidControlStyle(FrameworkElement element)
         {
-            if (element == null || _androidStyledElements.TryGetValue(element, out _))
+            object existingStyle;
+            if (element == null || _androidStyledElements.TryGetValue(element, out existingStyle))
                 return;
 
             _androidStyledElements.Add(element, new object());
@@ -6252,7 +6253,6 @@ namespace ESP32AIControl.UWP
             var button = element as Button;
             if (button != null)
             {
-                button.Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
                 if (button.Background == null)
                     button.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 if (button.BorderBrush == null)
