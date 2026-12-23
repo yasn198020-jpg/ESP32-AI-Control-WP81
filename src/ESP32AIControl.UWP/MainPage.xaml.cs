@@ -6300,6 +6300,32 @@ namespace ESP32AIControl.UWP
                 radioButton.MinHeight = Math.Max(radioButton.MinHeight, 48);
             }
 
+            var passwordBox = element as PasswordBox;
+            if (passwordBox != null)
+            {
+                passwordBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                passwordBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                passwordBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
+                passwordBox.BorderThickness = new Thickness(1);
+                passwordBox.Padding = new Thickness(12, 8, 12, 8);
+                passwordBox.MinHeight = Math.Max(passwordBox.MinHeight, 44);
+            }
+
+            var toggleSwitch = element as ToggleSwitch;
+            if (toggleSwitch != null)
+            {
+                toggleSwitch.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                toggleSwitch.MinHeight = Math.Max(toggleSwitch.MinHeight, 48);
+            }
+
+            var slider = element as Slider;
+            if (slider != null)
+                slider.Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
+
+            var progressBar = element as ProgressBar;
+            if (progressBar != null)
+                progressBar.Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
+
             var border = element as Border;
             if (border != null && border.Child != null)
             {
@@ -6310,9 +6336,11 @@ namespace ESP32AIControl.UWP
                     border.CornerRadius.BottomRight > 0;
                 if (hasCardPadding || hasCardRadius)
                 {
-                    if (border.Background == null)
+                    var cardBackground = border.Background as SolidColorBrush;
+                    if (border.Background == null || (cardBackground != null && cardBackground.Color.A == 0))
                         border.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
-                    if (border.BorderBrush == null)
+                    var cardBorder = border.BorderBrush as SolidColorBrush;
+                    if (border.BorderBrush == null || (cardBorder != null && cardBorder.Color.A == 0))
                         border.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77));
                     if (border.BorderThickness.Left == 0 && border.BorderThickness.Top == 0 &&
                         border.BorderThickness.Right == 0 && border.BorderThickness.Bottom == 0)
