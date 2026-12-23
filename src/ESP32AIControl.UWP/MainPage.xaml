@@ -166,7 +166,7 @@
                             <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Главная" FontSize="10" MaxWidth="68" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock Text="Главная" FontSize="10" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
@@ -177,7 +177,7 @@
                             <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Марфа" FontSize="10" MaxWidth="68" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock Text="Марфа" FontSize="10" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
@@ -188,7 +188,7 @@
                             <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Фразы" FontSize="10" MaxWidth="68" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock Text="Фразы" FontSize="10" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
@@ -199,7 +199,7 @@
                             <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="История" FontSize="10" MaxWidth="68" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock Text="История" FontSize="10" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
@@ -210,7 +210,7 @@
                             <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Отлож." FontSize="10" MaxWidth="68" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock Text="Отлож." FontSize="10" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
