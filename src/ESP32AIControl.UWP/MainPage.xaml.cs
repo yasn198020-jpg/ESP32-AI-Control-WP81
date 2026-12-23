@@ -3581,9 +3581,10 @@ namespace ESP32AIControl.UWP
                 absolutePanel.Visibility = relative ? Visibility.Collapsed : Visibility.Visible;
             };
             absolutePanel.Visibility = Visibility.Collapsed;
-            var form = new StackPanel { Spacing = 8 };
+            var form = new StackPanel();
             form.Children.Add(devicePicker); form.Children.Add(widgetPicker); form.Children.Add(actionPicker); form.Children.Add(valueBox);
             form.Children.Add(modePicker); form.Children.Add(delayBox); form.Children.Add(unitPicker); form.Children.Add(absolutePanel);
+            foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 8); }
             var dialog = new ContentDialog { Title = "Добавить отложенную команду",
                 Content = new ScrollViewer { Content = form, MaxHeight = 520 },
                 PrimaryButtonText = "Добавить", SecondaryButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary };
@@ -3643,7 +3644,8 @@ namespace ESP32AIControl.UWP
                 return;
             }
             foreach (var command in commands) {
-                var cardContent = new StackPanel { Spacing = 5 };
+                var cardContent = new StackPanel();
+                foreach (var child in cardContent.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 5); }
                 var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(14, 12, 14, 12),
                     CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(90, 112, 96, 132)),
@@ -4141,15 +4143,18 @@ namespace ESP32AIControl.UWP
                 };
                 Grid.SetColumn(dot, 1); heading.Children.Add(name); heading.Children.Add(dot);
                 body.Children.Add(heading);
-                var status = new TextBlock {
-                    Text = scenario.Enabled ? "ПРАВИЛО ВКЛЮЧЕНО" : "ПРАВИЛО ВЫКЛЮЧЕНО",
-                    FontSize = 11, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(scenario.Enabled
-                        ? Color.FromArgb(255, 155, 224, 174) : Color.FromArgb(255, 208, 201, 213)),
+                var status = new Border {
                     Background = new SolidColorBrush(scenario.Enabled
                         ? Color.FromArgb(255, 32, 59, 45) : Color.FromArgb(255, 57, 54, 64)),
                     Padding = new Thickness(10, 6, 10, 6),
-                    Margin = new Thickness(0, 8, 0, 12)
+                    Margin = new Thickness(0, 8, 0, 12),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Child = new TextBlock {
+                        Text = scenario.Enabled ? "ПРАВИЛО ВКЛЮЧЕНО" : "ПРАВИЛО ВЫКЛЮЧЕНО",
+                        FontSize = 11, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(scenario.Enabled
+                            ? Color.FromArgb(255, 155, 224, 174) : Color.FromArgb(255, 208, 201, 213))
+                    }
                 };
                 body.Children.Add(status);
 
@@ -4847,7 +4852,8 @@ namespace ESP32AIControl.UWP
             });
             var list = new StackPanel();
             var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            Action refresh = () => {
+            Action refresh = null;
+            refresh = () => {
                 list.Children.Clear();
                 var items = _marfaScenarioStore.GetAll();
                 if (items.Count == 0) {
@@ -5697,9 +5703,10 @@ namespace ESP32AIControl.UWP
             var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256 };
             var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512 };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = profile.UseTls, Margin = new Thickness(0, 8, 0, 0) };
-            var form = new StackPanel { Spacing = 7 };
+            var form = new StackPanel();
             form.Children.Add(name); form.Children.Add(host); form.Children.Add(port);
             form.Children.Add(prefix); form.Children.Add(username); form.Children.Add(password); form.Children.Add(tls);
+            foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 7); }
             var dialog = new ContentDialog {
                 Title = existing == null ? "Новый MQTT-профиль" : "Настройки MQTT-профиля",
                 Content = new ScrollViewer { Content = form, MaxHeight = 520 },
