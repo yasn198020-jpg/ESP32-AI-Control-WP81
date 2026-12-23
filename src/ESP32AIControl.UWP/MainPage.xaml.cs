@@ -35,6 +35,34 @@ namespace ESP32AIControl.UWP
             public double Value;
             public FontSizeBaseline(double value) { Value = value; }
         }
+
+        private sealed class MqttProfileModel
+        {
+            public string Id { get; set; }
+            public string Name { get; set; }
+            public string Host { get; set; }
+            public string Port { get; set; }
+            public string Prefix { get; set; }
+            public string Username { get; set; }
+            public string Password { get; set; }
+            public bool UseTls { get; set; }
+
+            public MqttProfileModel()
+            {
+                Id = Guid.NewGuid().ToString("N");
+                Name = "Новый профиль";
+                Host = "";
+                Port = "1883";
+                Prefix = "IoTManager";
+                Username = "";
+                Password = "";
+                UseTls = false;
+            }
+        }
+
+        private const string MqttProfilesFileName = "mqtt-profiles.json";
+        private const string SelectedMqttProfileKey = "mqtt_selected_profile_id";
+        private const string ActiveMqttProfileKey = "mqtt_active_profile_id";
         // Marfa runtime state shared by recognition, confirmation and settings flows.
         private TextBlock _marfaOutput;
         private bool _marfaAwaitingVoiceConfirmation;
@@ -5451,65 +5479,329 @@ namespace ESP32AIControl.UWP
 
         private void ShowMqttSettings()
         {
-            SetSection("MQTT", "Подключение MQTT", "Настройки брокера и состояние связи с ESP32.");
+            SetSection("MQTT-брокеры", "Локальная сеть", "Профили подключения и состояние связи с ESP32.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
             var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "192.168.1.10", Text = ReadMqttSetting("host", "") };
-            var port = new TextBox { Header = "Порт", Text = ReadMqttSetting("port", "1883") };
-            var prefix = new TextBox { Header = "MQTT prefix", Text = ReadMqttSetting("prefix", "IoTManager") };
-            var username = new TextBox { Header = "Пользователь", Text = ReadMqttSetting("username", "") };
-            var passwordLabel = new TextBlock { Text = "Пароль", Margin = new Thickness(0, 8, 0, 2) };
-            var password = new PasswordBox { PlaceholderText = "Пароль", Password = ReadMqttSetting("password", "") };
-            var tls = new CheckBox { Content = "Использовать TLS", IsChecked = ReadMqttSetting("tls", "false") == "true" };
-            var buttons = new StackPanel { Orientation = Orientation.Vertical };
-            var connect = new Button { Content = "Подключить", MinWidth = 120 };
-            var disconnect = new Button { Content = "Отключить", MinWidth = 110 };
-            var hello = new Button { Content = "Отправить HELLO", MinWidth = 130 };
-            connect.Click += async (buttonSender, args) =>
+            var backgroundCard = new Border {
+                Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(14),
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 42, 57)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(100, 95, 84, 116)),
+                BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 12)
+            };
+            var backgroundContent = new StackPanel();
+            backgroundContent.Children.Add(new TextBlock {
+                Text = "Работа в фоне", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250))
+            });
+            backgroundContent.Children.Add(new TextBlock {
+                Text = "Windows 10 Mobile приостанавливает UWP-приложение и его сетевые сокеты. Поэтому MQTT и Марфа останавливаются при системной приостановке и автоматически восстанавливаются при возвращении в приложение. Постоянная работа после закрытия свайпом здесь не обещается.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)),
+                Margin = new Thickness(0, 5, 0, 0)
+            });
+            backgroundCard.Child = backgroundContent;
+            panel.Children.Add(backgroundCard);
+
+            var profilesHeader = new TextBlock {
+                Text = "Профили MQTT", FontSize = 19, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(2, 2, 0, 4)
+            };
+            panel.Children.Add(profilesHeader);
+            panel.Children.Add(new TextBlock {
+                Text = "Выбери профиль, чтобы сделать его текущим, или открой редактирование. Состояние облачка относится к текущему подключению.",
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 165, 180)),
+                Margin = new Thickness(2, 0, 2, 8)
+            });
+
+            List<MqttProfileModel> profiles;
+            try { profiles = LoadMqttProfiles(); }
+            catch (Exception ex) {
+                panel.Children.Add(new TextBlock { Text = "Не удалось загрузить профили MQTT: " + ex.Message,
+                    TextWrapping = TextWrapping.Wrap });
+                DashboardHost.Children.Add(panel);
+                return;
+            }
+            string selectedId = GetSelectedMqttProfileId(profiles);
+            var profileList = new StackPanel();
+            foreach (var profile in profiles)
+            {
+                bool selected = String.Equals(profile.Id, selectedId, StringComparison.Ordinal);
+                bool active = selected && _mqtt.IsConnected &&
+                    String.Equals(ReadMqttSetting(ActiveMqttProfileKey, ""), profile.Id, StringComparison.Ordinal);
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3), Padding = new Thickness(10, 9, 10, 9),
+                    Background = new SolidColorBrush(selected ? Color.FromArgb(255, 57, 52, 67) : Color.FromArgb(255, 38, 38, 44)) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var choose = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                    Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), BorderThickness = new Thickness(0),
+                    Padding = new Thickness(2, 4, 8, 4), Tag = profile.Id };
+                var details = new StackPanel();
+                details.Children.Add(new TextBlock { Text = (selected ? "✓  " : "") + profile.Name,
+                    FontSize = 16, FontWeight = selected ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250)) });
+                details.Children.Add(new TextBlock { Text = String.IsNullOrWhiteSpace(profile.Host) ? "Адрес не задан" : profile.Host + ":" + profile.Port,
+                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 174, 190)) });
+                choose.Content = details;
+                choose.Click += (sender, args) => { SaveSelectedMqttProfileId(profile.Id); ShowMqttSettings(); };
+                Grid.SetColumn(choose, 0);
+                row.Children.Add(choose);
+                var edit = new Button { Content = "Изменить", Tag = profile.Id, MinWidth = 82, VerticalAlignment = VerticalAlignment.Center };
+                edit.Click += async (sender, args) => await ShowMqttProfileEditorAsync(profile.Id);
+                Grid.SetColumn(edit, 1);
+                row.Children.Add(edit);
+                var status = new TextBlock {
+                    Text = active ? "●" : selected && _mqtt.IsConnected ? "◌" : "○",
+                    Foreground = new SolidColorBrush(active ? Color.FromArgb(255, 105, 240, 174) :
+                        Color.FromArgb(255, 150, 145, 160)),
+                    FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0)
+                };
+                Grid.SetColumn(status, 1);
+                row.Children.Add(status);
+                profileList.Children.Add(row);
+            }
+            panel.Children.Add(profileList);
+
+            var profileActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 12) };
+            var add = new Button { Content = "＋ Добавить", MinHeight = 42, Margin = new Thickness(0, 0, 6, 0) };
+            add.Click += async (sender, args) => await ShowMqttProfileEditorAsync(null);
+            var remove = new Button { Content = "Удалить выбранный", MinHeight = 42 };
+            remove.Click += async (sender, args) =>
+            {
+                if (profiles.Count <= 1) {
+                    await new ContentDialog { Title = "Нельзя удалить профиль",
+                        Content = "В приложении должен остаться хотя бы один профиль MQTT.", CloseButtonText = "Понятно" }.ShowAsync();
+                    return;
+                }
+                var profile = profiles.FirstOrDefault(item => item.Id == selectedId) ?? profiles[0];
+                var confirm = new ContentDialog { Title = "Удалить профиль?",
+                    Content = "Профиль «" + profile.Name + "» будет удалён из списка.",
+                    PrimaryButtonText = "Удалить", SecondaryButtonText = "Отмена",
+                    DefaultButton = ContentDialogButton.Secondary };
+                if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+                if (String.Equals(ReadMqttSetting(ActiveMqttProfileKey, ""), profile.Id, StringComparison.Ordinal))
+                {
+                    _mqtt.Stop();
+                    SaveMqttSetting(ActiveMqttProfileKey, "");
+                }
+                profiles.RemoveAll(item => String.Equals(item.Id, profile.Id, StringComparison.Ordinal));
+                SaveMqttProfiles(profiles);
+                SaveSelectedMqttProfileId(profiles[0].Id);
+                ShowMqttSettings();
+            };
+            profileActions.Children.Add(add);
+            profileActions.Children.Add(remove);
+            panel.Children.Add(profileActions);
+
+            panel.Children.Add(new TextBlock { Text = "Режим подключения", FontSize = 18,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 5, 0, 4) });
+            panel.Children.Add(new TextBlock { Text = "В этой версии сетевой модуль UWP поддерживает одно активное MQTT-соединение. Переключение между профилями выполняется выбором профиля и кнопкой подключения; одновременный приём со всех брокеров пока не включён.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)),
+                Margin = new Thickness(2, 0, 2, 10) });
+
+            var selectedProfile = profiles.FirstOrDefault(item => item.Id == selectedId) ?? profiles[0];
+            var connectionState = new TextBlock {
+                Text = _mqtt.IsConnected ? "●  MQTT: есть подключение" : "○  MQTT: нет соединения",
+                FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(_mqtt.IsConnected ? Color.FromArgb(255, 105, 240, 174) : Color.FromArgb(255, 180, 174, 190)),
+                Margin = new Thickness(2, 8, 2, 3)
+            };
+            panel.Children.Add(connectionState);
+            panel.Children.Add(new TextBlock {
+                Text = "Выбранный профиль: " + selectedProfile.Name + " · " +
+                    (String.IsNullOrWhiteSpace(selectedProfile.Host) ? "адрес не задан" : selectedProfile.Host + ":" + selectedProfile.Port),
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 165, 180)),
+                Margin = new Thickness(2, 0, 2, 8)
+            });
+
+            var connect = new Button { Content = "Подключить выбранный профиль", MinHeight = 44,
+                HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 3, 0, 6) };
+            connect.Click += async (sender, args) =>
             {
                 int portNumber;
-                if (!Int32.TryParse(port.Text, out portNumber) || portNumber < 1 || portNumber > 65535)
+                if (String.IsNullOrWhiteSpace(selectedProfile.Host) ||
+                    !Int32.TryParse(selectedProfile.Port, out portNumber) || portNumber < 1 || portNumber > 65535 ||
+                    String.IsNullOrWhiteSpace(selectedProfile.Prefix))
                 {
-                    StatusText.Text = "Порт должен быть числом от 1 до 65535.";
+                    StatusText.Text = "Заполни адрес, корректный порт и MQTT prefix в настройках профиля.";
                     return;
                 }
-                if ((host.Text ?? "").Length > 512 || (prefix.Text ?? "").Length > 128 ||
-                    (username.Text ?? "").Length > 256 || (password.Password ?? "").Length > 512)
-                {
-                    StatusText.Text = "Слишком длинные параметры MQTT. Максимум: адрес 512, prefix 128, логин 256, пароль 512 символов.";
-                    return;
-                }
-                SaveMqttSetting("host", host.Text);
+                SaveMqttSetting("host", selectedProfile.Host);
                 SaveMqttSetting("port", portNumber.ToString());
-                SaveMqttSetting("prefix", prefix.Text);
-                SaveMqttSetting("username", username.Text);
-                SaveMqttSetting("password", password.Password);
-                SaveMqttSetting("tls", tls.IsChecked == true ? "true" : "false");
+                SaveMqttSetting("prefix", selectedProfile.Prefix);
+                SaveMqttSetting("username", selectedProfile.Username);
+                SaveMqttSetting("password", selectedProfile.Password);
+                SaveMqttSetting("tls", selectedProfile.UseTls ? "true" : "false");
                 try
                 {
-                    StatusText.Text = "Подключение к MQTT…";
+                    StatusText.Text = "Подключение к MQTT-профилю «" + selectedProfile.Name + "»…";
                     await _mqtt.StartAsync(new MqttConnectionSettings {
-                        Host = host.Text, Port = portNumber, Prefix = prefix.Text,
-                        Username = username.Text, Password = password.Password, UseTls = tls.IsChecked == true
+                        Host = selectedProfile.Host, Port = portNumber, Prefix = selectedProfile.Prefix,
+                        Username = selectedProfile.Username, Password = selectedProfile.Password, UseTls = selectedProfile.UseTls
                     });
+                    SaveMqttSetting(ActiveMqttProfileKey, selectedProfile.Id);
+                    SetDeviceSnapshot(_mqtt.GetSnapshot());
+                    StatusText.Text = "Подключено к профилю «" + selectedProfile.Name + "».";
+                    ShowMqttSettings();
                 }
                 catch (Exception ex) { StatusText.Text = "Ошибка MQTT: " + ex.Message; }
             };
-            disconnect.Click += (buttonSender, args) => { _mqtt.Stop(); StatusText.Text = "MQTT отключён вручную."; };
-            hello.Click += async (buttonSender, args) =>
-            {
+            var disconnect = new Button { Content = "Отключить", MinHeight = 42, Margin = new Thickness(0, 0, 6, 0) };
+            disconnect.Click += (sender, args) => {
+                _mqtt.Stop(); SaveMqttSetting(ActiveMqttProfileKey, "");
+                StatusText.Text = "MQTT отключён вручную."; ShowMqttSettings();
+            };
+            var hello = new Button { Content = "HELLO", MinHeight = 42 };
+            hello.Click += async (sender, args) => {
                 bool sent = await _mqtt.SendHelloAsync();
                 StatusText.Text = sent ? "HELLO отправлен." : "HELLO не отправлен: нет соединения.";
             };
-            connect.Margin = new Thickness(0, 8, 6, 0); disconnect.Margin = new Thickness(0, 8, 6, 0); hello.Margin = new Thickness(0, 8, 0, 0);
-            buttons.Children.Add(connect); buttons.Children.Add(disconnect); buttons.Children.Add(hello);
-            panel.Children.Add(host); panel.Children.Add(port); panel.Children.Add(prefix);
-            panel.Children.Add(username); panel.Children.Add(passwordLabel); panel.Children.Add(password); panel.Children.Add(tls);
-            panel.Children.Add(buttons);
+            var connectionActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 8) };
+            connectionActions.Children.Add(disconnect);
+            connectionActions.Children.Add(hello);
+            panel.Children.Add(connect);
+            panel.Children.Add(connectionActions);
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(DashboardHost);
+            ApplyTextScaleToTree(panel);
+        }
+
+        private async Task ShowMqttProfileEditorAsync(string profileId)
+        {
+            List<MqttProfileModel> profiles;
+            try { profiles = LoadMqttProfiles(); }
+            catch (Exception ex) { StatusText.Text = "Не удалось открыть профили MQTT: " + ex.Message; return; }
+            var existing = String.IsNullOrWhiteSpace(profileId) ? null :
+                profiles.FirstOrDefault(item => String.Equals(item.Id, profileId, StringComparison.Ordinal));
+            var profile = existing == null ? new MqttProfileModel {
+                Name = "Брокер " + (profiles.Count + 1), Host = "", Port = "1883", Prefix = "IoTManager"
+            } : new MqttProfileModel {
+                Id = existing.Id, Name = existing.Name, Host = existing.Host, Port = existing.Port,
+                Prefix = existing.Prefix, Username = existing.Username, Password = existing.Password, UseTls = existing.UseTls
+            };
+            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64 };
+            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512 };
+            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5 };
+            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128 };
+            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256 };
+            var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512 };
+            var tls = new CheckBox { Content = "Использовать TLS", IsChecked = profile.UseTls, Margin = new Thickness(0, 8, 0, 0) };
+            var form = new StackPanel { Spacing = 7 };
+            form.Children.Add(name); form.Children.Add(host); form.Children.Add(port);
+            form.Children.Add(prefix); form.Children.Add(username); form.Children.Add(password); form.Children.Add(tls);
+            var dialog = new ContentDialog {
+                Title = existing == null ? "Новый MQTT-профиль" : "Настройки MQTT-профиля",
+                Content = new ScrollViewer { Content = form, MaxHeight = 520 },
+                PrimaryButtonText = "Сохранить", SecondaryButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Primary
+            };
+            dialog.PrimaryButtonClick += (sender, args) =>
+            {
+                int portNumber;
+                if (String.IsNullOrWhiteSpace(name.Text) || name.Text.Trim().Length > 64 ||
+                    (host.Text ?? "").Length > 512 || !Int32.TryParse(port.Text, out portNumber) ||
+                    portNumber < 1 || portNumber > 65535 || String.IsNullOrWhiteSpace(prefix.Text) ||
+                    prefix.Text.Length > 128 || (username.Text ?? "").Length > 256 || password.Password.Length > 512)
+                {
+                    args.Cancel = true;
+                    StatusText.Text = "Проверь название, адрес, порт (1–65535), prefix, логин и пароль.";
+                    return;
+                }
+                profile.Name = name.Text.Trim(); profile.Host = (host.Text ?? "").Trim();
+                profile.Port = portNumber.ToString(); profile.Prefix = prefix.Text.Trim().Trim('/');
+                profile.Username = username.Text ?? ""; profile.Password = password.Password ?? "";
+                profile.UseTls = tls.IsChecked == true;
+                if (existing == null) profiles.Add(profile);
+                else {
+                    int index = profiles.FindIndex(item => item.Id == profile.Id);
+                    if (index >= 0) profiles[index] = profile;
+                }
+                try {
+                    SaveMqttProfiles(profiles);
+                    SaveSelectedMqttProfileId(profile.Id);
+                    dialog.Hide();
+                    ShowMqttSettings();
+                }
+                catch (Exception ex) { args.Cancel = true; StatusText.Text = "Не удалось сохранить профиль: " + ex.Message; }
+            };
+            await dialog.ShowAsync();
+        }
+
+        private List<MqttProfileModel> LoadMqttProfiles()
+        {
+            string path = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, MqttProfilesFileName);
+            List<MqttProfileModel> profiles = null;
+            if (System.IO.File.Exists(path))
+            {
+                try {
+                    profiles = JsonConvert.DeserializeObject<List<MqttProfileModel>>(System.IO.File.ReadAllText(path, Encoding.UTF8));
+                } catch (Exception ex) {
+                    MarfaCoreDiagnostics.Log("MQTT profiles load failed: " + ex.Message);
+                }
+            }
+            if (profiles == null) profiles = new List<MqttProfileModel>();
+            profiles = profiles.Where(item => item != null && !String.IsNullOrWhiteSpace(item.Id))
+                .Take(8).ToList();
+            if (profiles.Count == 0)
+            {
+                profiles.Add(new MqttProfileModel {
+                    Name = "Основной",
+                    Host = ReadMqttSetting("host", ""),
+                    Port = ReadMqttSetting("port", "1883"),
+                    Prefix = ReadMqttSetting("prefix", "IoTManager"),
+                    Username = ReadMqttSetting("username", ""),
+                    Password = ReadMqttSetting("password", ""),
+                    UseTls = ReadMqttSetting("tls", "false") == "true"
+                });
+                SaveMqttProfiles(profiles);
+            }
+            return profiles;
+        }
+
+        private void SaveMqttProfiles(IList<MqttProfileModel> profiles)
+        {
+            if (profiles == null || profiles.Count == 0 || profiles.Count > 8)
+                throw new InvalidOperationException("Количество MQTT-профилей должно быть от 1 до 8.");
+            foreach (var profile in profiles)
+            {
+                if (profile == null || String.IsNullOrWhiteSpace(profile.Id) ||
+                    String.IsNullOrWhiteSpace(profile.Name) || profile.Name.Length > 64 ||
+                    (profile.Host ?? "").Length > 512 || (profile.Prefix ?? "").Length > 128 ||
+                    (profile.Username ?? "").Length > 256 || (profile.Password ?? "").Length > 512)
+                    throw new InvalidOperationException("Параметры MQTT-профиля не прошли проверку.");
+            }
+            string path = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, MqttProfilesFileName);
+            string temp = path + ".tmp";
+            System.IO.File.WriteAllText(temp, JsonConvert.SerializeObject(profiles), new UTF8Encoding(false));
+            if (System.IO.File.Exists(path)) UwpFileOperations.ReplaceFile(temp, path);
+            else System.IO.File.Move(temp, path);
+        }
+
+        private string GetSelectedMqttProfileId(IList<MqttProfileModel> profiles)
+        {
+            object stored;
+            string id = ApplicationData.Current.LocalSettings.Values.TryGetValue(SelectedMqttProfileKey, out stored)
+                ? Convert.ToString(stored) : "";
+            if (profiles.Any(item => String.Equals(item.Id, id, StringComparison.Ordinal))) return id;
+            id = profiles[0].Id;
+            SaveSelectedMqttProfileId(id);
+            return id;
+        }
+
+        private void SaveSelectedMqttProfileId(string id)
+        {
+            ApplicationData.Current.LocalSettings.Values[SelectedMqttProfileKey] = id ?? "";
+        }
+
+        private MqttProfileModel GetSelectedMqttProfile()
+        {
+            var profiles = LoadMqttProfiles();
+            string id = GetSelectedMqttProfileId(profiles);
+            return profiles.FirstOrDefault(item => String.Equals(item.Id, id, StringComparison.Ordinal)) ?? profiles[0];
         }
 
         private string ReadMqttSetting(string key, string fallback)
@@ -5535,17 +5827,18 @@ namespace ESP32AIControl.UWP
         private async void TryRestoreMqttConnection()
         {
             if (_mqtt.IsConnected) return;
-            string host = ReadMqttSetting("host", "");
-            int port;
-            if (String.IsNullOrWhiteSpace(host) || !Int32.TryParse(ReadMqttSetting("port", "1883"), out port))
-                return;
             try
             {
+                var profile = GetSelectedMqttProfile();
+                int port;
+                if (String.IsNullOrWhiteSpace(profile.Host) || !Int32.TryParse(profile.Port, out port) ||
+                    port < 1 || port > 65535 || String.IsNullOrWhiteSpace(profile.Prefix))
+                    return;
                 await _mqtt.StartAsync(new MqttConnectionSettings {
-                    Host = host, Port = port, Prefix = ReadMqttSetting("prefix", "IoTManager"),
-                    Username = ReadMqttSetting("username", ""), Password = ReadMqttSetting("password", ""),
-                    UseTls = ReadMqttSetting("tls", "false") == "true"
+                    Host = profile.Host, Port = port, Prefix = profile.Prefix,
+                    Username = profile.Username, Password = profile.Password, UseTls = profile.UseTls
                 });
+                SaveMqttSetting(ActiveMqttProfileKey, profile.Id);
             }
             catch (Exception ex) { StatusText.Text = "Не удалось восстановить MQTT: " + ex.Message; }
         }
