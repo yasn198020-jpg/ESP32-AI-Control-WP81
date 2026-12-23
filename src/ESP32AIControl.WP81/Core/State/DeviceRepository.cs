@@ -104,6 +104,11 @@ namespace ESP32AIControl.WP81.Core.State
                     state.Description = message.Description;
                 if (!string.IsNullOrEmpty(message.WidgetType))
                     state.WidgetType = message.WidgetType;
+                if (message.Kind == Esp32MessageKind.Config)
+                {
+                    state.ConfigJson = message.ConfigJson ?? string.Empty;
+                    state.Unit = message.Unit ?? string.Empty;
+                }
                 if (!string.IsNullOrEmpty(message.Page))
                     state.Page = message.Page;
                 if (message.Order != 0)
