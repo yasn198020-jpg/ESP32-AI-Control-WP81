@@ -5193,6 +5193,14 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private async void ConnectionIndicator_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            bool sent = await _mqtt.SendHelloAsync();
+            StatusText.Text = sent
+                ? "HELLO отправлен."
+                : "MQTT не подключено — HELLO не отправлен.";
+        }
+
         private void ToggleLastUpdated_Click(object sender, RoutedEventArgs e)
         {
             _dashboardRenderer.ShowLastUpdated = !_dashboardRenderer.ShowLastUpdated;
