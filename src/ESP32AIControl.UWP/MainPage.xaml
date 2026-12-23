@@ -94,8 +94,15 @@
                 </ScrollViewer>
             </Border>
 
-            <Grid Grid.Column="1" x:Name="ContentHost" Margin="12,10">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid Grid.Column="1" x:Name="ContentHost" Margin="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <!-- Android keeps dashboard page tabs fixed above the scrolling widget list. -->
+                <StackPanel x:Name="DashboardTabsHost" Grid.Row="0"
+                            Margin="8,0,8,2" Background="{StaticResource AppBackgroundBrush}"/>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="ContentStack">
                         <TextBlock x:Name="SectionHeading" Text="ESP32-AI-Control"
                                    FontSize="22" FontWeight="SemiBold"
