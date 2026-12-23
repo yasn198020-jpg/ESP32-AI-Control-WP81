@@ -131,7 +131,27 @@ namespace ESP32AIControl.WP81
         private void ShowSection(int index)
         {
             MainPivot.SelectedIndex = index;
+            UpdatePageTitle();
             if (MenuPanel != null) MenuPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void MainPivot_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdatePageTitle();
+        }
+
+        private void UpdatePageTitle()
+        {
+            if (PageTitle == null || MainPivot == null) return;
+            switch (MainPivot.SelectedIndex)
+            {
+                case 0: PageTitle.Text = "Главная"; break;
+                case 1: PageTitle.Text = "История и графики"; break;
+                case 2: PageTitle.Text = "Отложенные команды"; break;
+                case 3: PageTitle.Text = "Настройки"; break;
+                case 4: PageTitle.Text = "Журнал"; break;
+                default: PageTitle.Text = "ESP32 AI Control"; break;
+            }
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -388,6 +408,13 @@ namespace ESP32AIControl.WP81
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
             {
                 ConnectionText.Text = "MQTT: " + e.State;
+                if (ConnectionIndicator != null)
+                {
+                    ConnectionIndicator.Foreground = new SolidColorBrush(
+                        e.State == MqttConnectionState.Connected
+                            ? Windows.UI.Color.FromArgb(255, 76, 175, 80)
+                            : Windows.UI.Color.FromArgb(255, 244, 67, 54));
+                }
             });
         }
 
@@ -414,10 +441,10 @@ namespace ESP32AIControl.WP81
 
             var shell = new Border
             {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 27, 29, 36)),
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 43, 43, 43)),
                 Padding = new Thickness(10, 9, 10, 9),
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 47, 49, 59))
+                BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 65, 65, 65))
             };
 
             var row = new Grid();
