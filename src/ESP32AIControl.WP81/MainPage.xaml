@@ -43,7 +43,7 @@
                 <StackPanel Margin="8,4,8,8">
                     <ScrollViewer x:Name="WidgetPageTabsScroll" HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled" Height="56">
-                        <StackPanel x:Name="WidgetPageTabs" Orientation="Horizontal" Padding="0,4,0,4"/>
+                        <StackPanel x:Name="WidgetPageTabs" Orientation="Horizontal" Margin="0,4,0,4"/>
                     </ScrollViewer>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="6,4,6,0">
                         <Grid x:Name="WidgetPageHost"/>
