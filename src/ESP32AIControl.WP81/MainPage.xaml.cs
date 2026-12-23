@@ -445,7 +445,7 @@ namespace ESP32AIControl.WP81
 
             visual.Container = new StackPanel
             {
-                Margin = new Thickness(0, 0, 0, 10),
+                Margin = new Thickness(0, 1, 0, 1),
                 Tag = state.Key
             };
 
@@ -457,23 +457,23 @@ namespace ESP32AIControl.WP81
 
             var shell = new Border
             {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 43, 43, 43)),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(14, 12, 14, 12),
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 65, 65, 65))
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 43, 43, 43)),
+                CornerRadius = new CornerRadius(0),
+                Padding = new Thickness(16, 6, 16, 6),
+                BorderThickness = new Thickness(0),
+                BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 65, 65, 65))
             };
 
             var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
 
             var icon = new TextBlock
             {
-                Text = isSwitch ? "◉" : (isAction ? "●" : "◆"),
-                FontSize = 21,
-                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 177, 92, 255)),
+                Text = isSwitch || isAction ? "◉" : "◆",
+                FontSize = 22,
+                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 128, 101, 232)),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Left
             };
@@ -483,7 +483,7 @@ namespace ESP32AIControl.WP81
             visual.Title = new TextBlock
             {
                 Text = GetTitle(state),
-                FontSize = 16,
+                FontSize = 18,
                 Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 243, 244, 246)),
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -495,9 +495,9 @@ namespace ESP32AIControl.WP81
             visual.ValueText = new TextBlock
             {
                 Text = string.IsNullOrEmpty(state.Value) ? "—" : state.Value,
-                FontSize = 18,
-                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Windows.UI.Colors.White),
+                FontSize = 14,
+                FontWeight = Windows.UI.Text.FontWeights.Normal,
+                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 144, 202, 249)),
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -524,10 +524,10 @@ namespace ESP32AIControl.WP81
             {
                 var valueBadge = new Border
                 {
-                    Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 25, 118, 210)),
+                    Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 25, 118, 210)),
                     Child = visual.ValueText,
-                    Padding = new Thickness(5, 5, 5, 5),
-                    MinWidth = 76,
+                    Padding = new Thickness(0),
+                    MinWidth = 0,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -542,7 +542,7 @@ namespace ESP32AIControl.WP81
             {
                 var button = new Button
                 {
-                    Content = "Выполнить",
+                    Content = "Нажать",
                     MinWidth = 130,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Margin = new Thickness(0, 5, 0, 0)
