@@ -164,6 +164,7 @@ namespace ESP32AIControl.WP81
         private void NavigateGraphs_Click(object sender, RoutedEventArgs e) { ShowSection(1); }
         private void NavigateTasks_Click(object sender, RoutedEventArgs e) { ShowSection(2); }
         private void NavigateSettings_Click(object sender, RoutedEventArgs e) { ShowSection(3); }
+        private void NavigateLog_Click(object sender, RoutedEventArgs e) { ShowSection(4); }
 
         private async void ConnectButton_Click(object sender, RoutedEventArgs e)
         {
