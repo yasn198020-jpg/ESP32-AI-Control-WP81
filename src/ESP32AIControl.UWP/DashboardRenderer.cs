@@ -32,15 +32,18 @@ namespace ESP32AIControl.UWP
         // UWP layout dimensions are already effective pixels (the OS applies display
         // scaling). Keep this width in the same coordinate system as Android dp.
         public double AvailableWidth { get; set; }
+        // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
+        public double LayoutScale { get; set; } = 1.0;
         private double Scaled(double value) { return value * Math.Max(0.8, Math.Min(1.5, TextScale)); }
         private double ResponsiveValueWidth
         {
             get
             {
-                double width = AvailableWidth > 0 ? AvailableWidth : 400;
-                // Reserve enough room for the title while allowing long dates and
-                // text values to wrap naturally instead of squeezing the title.
-                return Math.Max(104, Math.Min(240, width * 0.48));
+                double scale = LayoutScale > 0 ? LayoutScale : 1.0;
+                double widthDp = (AvailableWidth > 0 ? AvailableWidth : 400) / scale;
+                // These limits are Android dp values. The shared page scaler converts
+                // them to UWP view pixels after the row has been measured.
+                return Math.Max(104, Math.Min(240, widthDp * 0.48));
             }
         }
 
