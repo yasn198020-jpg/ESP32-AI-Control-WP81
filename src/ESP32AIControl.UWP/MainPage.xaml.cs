@@ -3824,29 +3824,23 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 2, 0, 12)
             });
 
-            var tabs = new Grid {
-                Background = new SolidColorBrush(Color.FromArgb(255, 37, 35, 42)),
-                Margin = new Thickness(0, 0, 0, 12)
-            };
-            tabs.ColumnDefinitions.Add(new ColumnDefinition());
-            tabs.ColumnDefinitions.Add(new ColumnDefinition());
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             var deviceTab = new Button {
                 Content = "Логика устройств", MinHeight = 44,
                 Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
-                BorderThickness = new Thickness(0)
+                BorderThickness = new Thickness(0), Padding = new Thickness(14, 4, 14, 4),
+                HorizontalAlignment = HorizontalAlignment.Left
             };
             deviceTab.Click += (s, e) => { _scenarioHubMode = 0; ShowScenarios(); };
-            Grid.SetColumn(deviceTab, 0);
-            var rulesTab = new Button {
+                        var rulesTab = new Button {
                 Content = "Мои правила", MinHeight = 44,
                 Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
                 BorderThickness = new Thickness(0)
             };
-            Grid.SetColumn(rulesTab, 1);
-            tabs.Children.Add(deviceTab);
-            tabs.Children.Add(rulesTab);
+                        tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
+            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = rulesTab });
             root.Children.Add(tabs);
 
             var top = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -4396,14 +4390,13 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(12, 4, 12, 8) };
-            var tabs = new Grid { Margin = new Thickness(0, 0, 0, 12) };
-            tabs.ColumnDefinitions.Add(new ColumnDefinition());
-            tabs.ColumnDefinitions.Add(new ColumnDefinition());
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
             var deviceTab = new Button {
                 Content = "Логика устройств", MinHeight = 42,
                 Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
-                BorderThickness = new Thickness(0)
+                BorderThickness = new Thickness(0), Padding = new Thickness(14, 4, 14, 4),
+                HorizontalAlignment = HorizontalAlignment.Left
             };
             var rulesTab = new Button {
                 Content = "Мои правила", MinHeight = 42,
@@ -4412,9 +4405,8 @@ namespace ESP32AIControl.UWP
                 BorderThickness = new Thickness(0)
             };
             rulesTab.Click += (s, e) => { _scenarioHubMode = 1; ShowScenarios(); };
-            Grid.SetColumn(rulesTab, 1);
-            tabs.Children.Add(deviceTab);
-            tabs.Children.Add(rulesTab);
+                        tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
+            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = rulesTab });
             root.Children.Add(tabs);
 
             root.Children.Add(new TextBlock {
