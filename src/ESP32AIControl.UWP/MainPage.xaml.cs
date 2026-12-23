@@ -4077,7 +4077,11 @@ namespace ESP32AIControl.UWP
             var controls = conditionWidgets
                 .Where(x => x.Widget.Type == "TOGGLE" || x.Widget.Type == "BUTTON")
                 .ToList();
-            DashboardHost.Children.Clear();
+            var editorDialog = new ContentDialog {
+                Title = existing == null ? "Новый сценарий" : "Редактирование сценария",
+                FullSizeDesired = true,
+                CloseButtonText = "Закрыть"
+            };
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
             var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message };
@@ -4373,14 +4377,16 @@ namespace ESP32AIControl.UWP
                     return;
                 }
                 CancelScenarioVerification(scenario.Id);
+                editorDialog.Hide();
                 ShowScenarios();
                 StatusText.Text = "Сценарий сохранён.";
             };
             var cancel = new Button { Content = "Назад", Margin = new Thickness(0, 6, 0, 0) };
-            cancel.Click += (s, e) => ShowScenarios();
+            cancel.Click += (s, e) => { editorDialog.Hide(); ShowScenarios(); };
             root.Children.Add(save); root.Children.Add(cancel);
-            DashboardHost.Children.Add(root);
+            editorDialog.Content = root;
             ApplyTextScaleToTree(root);
+            editorDialog.ShowAsync();
         }
 
         private void ShowMarfaDeviceScenarios()
