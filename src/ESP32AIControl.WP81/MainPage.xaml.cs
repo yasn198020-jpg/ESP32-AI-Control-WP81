@@ -854,10 +854,20 @@ namespace ESP32AIControl.WP81
             var slider = visual.Control as Slider;
             if (slider != null)
             {
+                var type = NormalizeType(visual.State == null ? string.Empty : visual.State.WidgetType);
+                var range = ReadWidgetRange(
+                    visual.State == null ? string.Empty : visual.State.ConfigJson,
+                    type == "rangeservo");
+                slider.Minimum = range.Minimum;
+                slider.Maximum = range.Maximum;
+
                 double number;
                 if (double.TryParse((value ?? string.Empty).Replace(',', '.'),
                     NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                    slider.Value = Math.Max(slider.Minimum, Math.Min(slider.Maximum, number));
+                {
+                    var displayed = number * range.Multiplier;
+                    slider.Value = ClampRange(displayed, slider.Minimum, slider.Maximum);
+                }
             }
         }
 
