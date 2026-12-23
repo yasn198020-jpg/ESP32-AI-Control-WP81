@@ -89,6 +89,8 @@ namespace ESP32AIControl.UWP
         private Windows.Foundation.IAsyncOperation<SpeechRecognitionResult> _marfaOneShotOperation;
         private TaskCompletionSource<bool> _marfaSpeechPlaybackCompletion;
         private readonly DispatcherTimer _delayedCommandTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private readonly DispatcherTimer _pendingCommandUiTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private bool _pendingCommandUiTimerHooked;
         private bool _delayedCommandTickRunning;
         private readonly HashSet<string> _delayedCommandsInFlight = new HashSet<string>();
         // Prevent a second send in this app session if the device accepted a
@@ -438,6 +440,7 @@ namespace ESP32AIControl.UWP
 
         private void SetSection(string title, string heading, string description)
         {
+            _pendingCommandUiTimer.Stop();
             PageTitle.Text = title;
             DashboardTabsHost.Visibility = Visibility.Collapsed;
             // Android keeps the current page name in the compact app bar and
@@ -3434,6 +3437,18 @@ namespace ESP32AIControl.UWP
 
         private void ShowPendingCommands()
         {
+            if (!_pendingCommandUiTimerHooked)
+            {
+                _pendingCommandUiTimer.Tick += (sender, args) =>
+                {
+                    if (PageTitle.Text != "Отложенные") { _pendingCommandUiTimer.Stop(); return; }
+                    var currentRoot = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault();
+                    var currentList = currentRoot == null ? null : currentRoot.Children.OfType<StackPanel>().LastOrDefault();
+                    if (currentList != null) RefreshPendingCommandList(currentList);
+                };
+                _pendingCommandUiTimerHooked = true;
+            }
+            _pendingCommandUiTimer.Start();
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
