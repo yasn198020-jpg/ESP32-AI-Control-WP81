@@ -978,127 +978,189 @@ namespace ESP32AIControl.UWP
 
         private void ShowMarfa()
         {
-            SetSection("Марфа", "Голосовое управление", "Непрерывное распознавание русской речи с активацией по слову «Марфа».");
+            SetSection("Марфа", "Марфа", "Управление устройствами с помощью текстовых и голосовых команд.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            root.Children.Add(new TextBlock { Text = "Марфа", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-            root.Children.Add(new TextBlock {
-                Text = "Запустите прослушивание. Скажите «Марфа», дождитесь ответа и произнесите команду. Для работы нужен установленный русский речевой пакет Windows. При сворачивании Windows приостанавливает микрофон; при возвращении в приложение Марфа запускается снова.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
-            });
-            root.Children.Add(new TextBlock {
-                Text = "Подтверждение действий можно произносить голосом: «да» — выполнить, «нет» — отменить.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
-            });
-            if (_marfaOutput == null) _marfaOutput = new TextBlock();
-            var recognized = _marfaOutput;
-            recognized.TextWrapping = TextWrapping.Wrap;
-            recognized.Margin = new Thickness(0, 4, 0, 4);
-            if (_marfaRecognizer == null && String.IsNullOrWhiteSpace(recognized.Text))
-                recognized.Text = "Прослушивание выключено.";
-            var listen = new Button {
-                Content = _marfaRecognizer == null ? "🎙 Запустить Марфу" : "Остановить Марфу",
-                HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44
-            };
-            var autoStart = new CheckBox {
-                Content = "Автоматически запускать при открытии приложения (передний план)",
-                IsChecked = IsMarfaAutoStartEnabled(),
-                Margin = new Thickness(0, 8, 0, 8)
-            };
-            autoStart.Checked += async (s, args) =>
+            Func<string, string, StackPanel> addCard = (title, description) =>
             {
-                ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = true;
-                if (_marfaRecognizer == null)
-                {
-                    try { await StartMarfaContinuousAsync(recognized); listen.Content = "Остановить Марфу"; }
-                    catch (Exception ex) { recognized.Text = "Не удалось запустить Марфу: " + ex.Message; }
-                }
+                var card = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+                var frame = new Border {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 55, 55, 62)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(14),
+                    Padding = new Thickness(14, 12, 14, 12),
+                    Child = card
+                };
+                card.Children.Add(new TextBlock {
+                    Text = title, FontSize = 17,
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, 0, 0, 3)
+                });
+                if (!String.IsNullOrWhiteSpace(description))
+                    card.Children.Add(new TextBlock {
+                        Text = description, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                        Margin = new Thickness(0, 0, 0, 8)
+                    });
+                root.Children.Add(frame);
+                return card;
             };
-            autoStart.Unchecked += async (s, args) =>
-            {
-                ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = false;
-                if (_marfaRecognizer != null)
-                {
-                    await StopMarfaContinuousAsync();
-                    listen.Content = "🎙 Запустить Марфу";
-                }
+
+            var header = new TextBlock {
+                Text = "Управление устройствами с помощью текстовых и голосовых команд.",
+                FontSize = 14, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 0, 0, 14)
             };
-            listen.Click += async (s, a) =>
+            root.Children.Add(header);
+
+            var commandCard = addCard("Новая команда",
+                "Введите задачу или продиктуйте её. Перед выполнением Марфа запросит подтверждение, если оно необходимо.");
+            var commandInput = new TextBox {
+                PlaceholderText = "Например: открой форточку через 20 минут",
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                MinHeight = 86, MaxHeight = 140,
+                Margin = new Thickness(0, 6, 0, 8)
+            };
+            commandCard.Children.Add(commandInput);
+
+            var voiceInput = new Button {
+                Content = "🎤 Голосовой ввод",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MinHeight = 42, Margin = new Thickness(0, 0, 0, 7)
+            };
+            voiceInput.Click += async (sender, args) =>
             {
-                listen.IsEnabled = false;
+                voiceInput.IsEnabled = false;
                 try
                 {
-                    if (_marfaRecognizer == null)
-                    {
-                        await StartMarfaContinuousAsync(recognized);
-                        listen.Content = "Остановить Марфу";
-                    }
+                    if (_marfaOutput == null) _marfaOutput = new TextBlock();
+                    _marfaOutput.Text = "Слушаю разовую голосовую команду…";
+                    string spoken = await RecognizeMarfaOnceAsync();
+                    if (String.IsNullOrWhiteSpace(spoken))
+                        _marfaOutput.Text = "Команда не распознана.";
                     else
                     {
-                        await StopMarfaContinuousAsync();
-                        listen.Content = "🎙 Запустить Марфу";
-                        recognized.Text = "Прослушивание выключено.";
+                        commandInput.Text = spoken;
+                        _marfaOutput.Text = "Распознано: «" + spoken + "»";
                     }
                 }
                 catch (Exception ex)
                 {
-                    recognized.Text = "Ошибка голосового движка: " + ex.Message;
-                    await StopMarfaContinuousAsync();
+                    if (_marfaOutput == null) _marfaOutput = new TextBlock();
+                    _marfaOutput.Text = "Ошибка голосового ввода: " + ex.Message;
                 }
-                finally { listen.IsEnabled = true; }
+                finally { voiceInput.IsEnabled = true; }
             };
-            root.Children.Add(listen);
-            root.Children.Add(autoStart);
-            var manualCommand = new Button { Content = "🎤 Сказать команду", MinHeight = 44, Margin = new Thickness(0, 6, 0, 4) };
-            manualCommand.Click += async (sender, args) =>
+            commandCard.Children.Add(voiceInput);
+
+            var send = new Button {
+                Content = "Отправить команду",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MinHeight = 44,
+                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 55, 35, 85))
+            };
+            send.Click += async (sender, args) =>
             {
-                manualCommand.IsEnabled = false;
+                string phrase = (commandInput.Text ?? "").Trim();
+                if (phrase.Length == 0)
+                {
+                    var emptyDialog = new ContentDialog {
+                        Title = "Введите команду",
+                        Content = "Напишите, что нужно сделать, или воспользуйтесь голосовым вводом.",
+                        CloseButtonText = "Понятно"
+                    };
+                    await emptyDialog.ShowAsync();
+                    return;
+                }
+                send.IsEnabled = false;
                 try
                 {
-                    recognized.Text = "Слушаю разовую голосовую команду…";
-                    var spoken = await RecognizeMarfaOnceAsync();
-                    if (String.IsNullOrWhiteSpace(spoken))
-                        recognized.Text = "Команда не распознана.";
-                    else
-                    {
-                        recognized.Text = "Распознано: «" + spoken + "»";
-                        await HandleMarfaRecognizedTextAsync("Марфа " + spoken, recognized);
-                    }
+                    if (_marfaOutput == null) _marfaOutput = new TextBlock();
+                    _marfaOutput.Text = "Марфа обрабатывает команду…";
+                    await HandleMarfaRecognizedTextAsync("Марфа " + phrase, _marfaOutput);
                 }
-                catch (Exception ex) { recognized.Text = "Ошибка разового распознавания: " + ex.Message; }
-                finally { manualCommand.IsEnabled = true; }
+                catch (Exception ex)
+                {
+                    if (_marfaOutput == null) _marfaOutput = new TextBlock();
+                    _marfaOutput.Text = "Не удалось обработать команду: " + ex.Message;
+                }
+                finally { send.IsEnabled = true; }
             };
-            root.Children.Add(manualCommand);
-            root.Children.Add(new Border {
-                Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0),
-                Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 4, 0, 8),
-                Child = recognized
+            commandCard.Children.Add(send);
+
+            var statusCard = addCard("Состояние Марфы", null);
+            if (_marfaOutput == null) _marfaOutput = new TextBlock();
+            _marfaOutput.TextWrapping = TextWrapping.Wrap;
+            _marfaOutput.FontSize = 14;
+            _marfaOutput.Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
+            if (String.IsNullOrWhiteSpace(_marfaOutput.Text))
+                _marfaOutput.Text = "Ожидаю команду.";
+            statusCard.Children.Add(_marfaOutput);
+            statusCard.Children.Add(new TextBlock {
+                Text = _marfaRecognizer != null ? "● Постоянное прослушивание включено" : "○ Постоянное прослушивание выключено",
+                FontSize = 14, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(_marfaRecognizer != null
+                    ? Color.FromArgb(255, 105, 240, 174)
+                    : Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 8, 0, 2)
             });
-            // MarfaAudio is declared once in MainPage.xaml and remains hosted there.
-            // Do not reparent it into this dynamically rebuilt section.
-            var scenarioEditor = new Button { Content = "Сценарии устройств", MinHeight = 40, Margin = new Thickness(0, 8, 0, 4) };
-            scenarioEditor.Click += (sender, args) => ShowMarfaDeviceScenarios();
-            root.Children.Add(scenarioEditor);
-            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)) });
-            root.Children.Add(new TextBlock { Text = "Доступные обученные команды", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-            var commands = _trainedCommandStore.Load();
-            if (commands.Count == 0)
-                root.Children.Add(new TextBlock { Text = "Сначала создайте команды в разделе «Команды».", TextWrapping = TextWrapping.Wrap });
-            foreach (var command in commands)
+            statusCard.Children.Add(new TextBlock {
+                Text = "Постоянное прослушивание включается центральной кнопкой «Марфа» в нижней панели.",
+                FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+            });
+
+            var autoCard = addCard("Автоматический запуск", "Можно запускать Марфу автоматически при открытии приложения.");
+            var autoStart = new CheckBox {
+                Content = "Запускать Марфу при открытии приложения",
+                IsChecked = IsMarfaAutoStartEnabled(),
+                Margin = new Thickness(0, 4, 0, 2)
+            };
+            autoStart.Checked += async (sender, args) =>
+            {
+                ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = true;
+                if (_marfaRecognizer == null)
+                {
+                    try { await StartMarfaContinuousAsync(_marfaOutput); }
+                    catch (Exception ex) { _marfaOutput.Text = "Не удалось запустить Марфу: " + ex.Message; }
+                    ShowMarfa();
+                }
+            };
+            autoStart.Unchecked += async (sender, args) =>
+            {
+                ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = false;
+            };
+            autoCard.Children.Add(autoStart);
+
+            var quickCard = addCard("Быстрый доступ", "Дополнительные инструменты Марфы.");
+            var scenarios = new Button { Content = "Сценарии устройств", MinHeight = 42, HorizontalAlignment = HorizontalAlignment.Stretch };
+            scenarios.Click += (sender, args) => ShowMarfaDeviceScenarios();
+            quickCard.Children.Add(scenarios);
+            var pending = new Button { Content = "Отложенные команды", MinHeight = 42, Margin = new Thickness(0, 7, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+            pending.Click += (sender, args) => { SetSection("Отложенные", "Отложенные команды", "Запланированные действия устройств."); ShowPendingCommands(); };
+            quickCard.Children.Add(pending);
+
+            var trained = _trainedCommandStore.Load();
+            var trainedCard = addCard("Обученные команды", trained.Count == 0
+                ? "Сначала создайте команды в разделе «Обученные фразы»."
+                : "Фразы, которые Марфа распознаёт как сохранённые команды.");
+            foreach (var command in trained)
             {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
-                root.Children.Add(new TextBlock {
+                trainedCard.Children.Add(new TextBlock {
                     Text = "• " + command.Phrase + " — " + (device == null ? command.DeviceId : device.Name) +
                         " / " + (widget == null ? command.WidgetId : widget.Title),
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 5, 0, 5)
+                    TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                    Margin = new Thickness(0, 4, 0, 4)
                 });
             }
+
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
