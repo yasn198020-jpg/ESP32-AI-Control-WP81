@@ -141,11 +141,7 @@ namespace ESP32AIControl.UWP
                             _train(entry.Device, widget);
                         }
                     };
-                    card.RightTapped += (sender, args) =>
-                    {
-                        args.Handled = true;
-                        _train(entry.Device, widget);
-                    };
+
                 }
                 if (definition == "toggle")
                 {
