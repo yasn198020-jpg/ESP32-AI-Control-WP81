@@ -6285,15 +6285,22 @@ namespace ESP32AIControl.UWP
                 var grid = current as Grid;
                 if (grid != null)
                 {
-                    foreach (var row in grid.RowDefinitions)
+                    // The page root's header/content/navigation rows are already
+                    // assigned final Android formula results in MainPage_SizeChanged.
+                    // Other grids contain authored dp tracks and are scaled here.
+                    bool isPageRootGrid = Object.ReferenceEquals(grid, this.Content as Grid);
+                    if (!isPageRootGrid)
                     {
-                        GridLengthBaseline baseline;
-                        if (!_rowLengthBaselines.TryGetValue(row, out baseline))
+                        foreach (var row in grid.RowDefinitions)
                         {
-                            baseline = new GridLengthBaseline(row.Height);
-                            _rowLengthBaselines.Add(row, baseline);
+                            GridLengthBaseline baseline;
+                            if (!_rowLengthBaselines.TryGetValue(row, out baseline))
+                            {
+                                baseline = new GridLengthBaseline(row.Height);
+                                _rowLengthBaselines.Add(row, baseline);
+                            }
+                            row.Height = ScaleGridLength(baseline.Value, layoutScale);
                         }
-                        row.Height = ScaleGridLength(baseline.Value, layoutScale);
                     }
                     foreach (var column in grid.ColumnDefinitions)
                     {
