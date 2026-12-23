@@ -4457,6 +4457,14 @@ namespace ESP32AIControl.UWP
                 ids.Text = String.Join("\n", editingScenario.SensorIds ?? new List<string>());
             }
 
+            var message = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+            var messageCard = new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8),
+                Child = message, Visibility = Visibility.Collapsed
+            };
             var uploadInfo = new StackPanel();
             var uploadCard = new Border {
                 Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
@@ -4587,14 +4595,6 @@ namespace ESP32AIControl.UWP
             actions.Children.Add(validate); actions.Children.Add(save); actions.Children.Add(clear);
             root.Children.Add(actions);
 
-            var message = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
-            var messageCard = new Border {
-                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8),
-                Child = message, Visibility = Visibility.Collapsed
-            };
             root.Children.Add(messageCard);
 
             var deviations = _marfaScenarioMonitor.Snapshot();
