@@ -132,10 +132,53 @@ namespace ESP32AIControl.UWP
                 if (definition == "toggle")
                 {
                     var row = WidgetControlRow(widget.Title);
-                    var toggle = new ToggleSwitch { IsOn = IsOn(widget.Value), OnContent = "", OffContent = "", MinWidth = 60,
-                        VerticalAlignment = VerticalAlignment.Center };
+                    // Draw an Android Material-style switch instead of the native
+                    // Windows toggle track so the dashboard matches app-kitkat.
+                    var toggle = new ToggleButton {
+                        IsChecked = IsOn(widget.Value),
+                        Width = 52, Height = 32,
+                        Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    var toggleVisual = new Grid { Width = 52, Height = 32 };
+                    var toggleTrack = new Border {
+                        Width = 34, Height = 14, CornerRadius = new CornerRadius(8),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    var toggleThumb = new Ellipse {
+                        Width = 20, Height = 20,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Margin = new Thickness(9, 0, 0, 0)
+                    };
+                    Action<bool> paintToggle = isOn => {
+                        toggleTrack.Background = new SolidColorBrush(isOn
+                            ? Color.FromArgb(110, 208, 188, 255)
+                            : Color.FromArgb(255, 75, 78, 88));
+                        toggleThumb.Fill = new SolidColorBrush(isOn
+                            ? Color.FromArgb(255, 208, 188, 255)
+                            : Color.FromArgb(255, 190, 190, 190));
+                        toggleThumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                        toggleThumb.Margin = isOn
+                            ? new Thickness(0, 0, 9, 0)
+                            : new Thickness(9, 0, 0, 0);
+                    };
+                    paintToggle(toggle.IsChecked == true);
+                    toggleVisual.Children.Add(toggleTrack);
+                    toggleVisual.Children.Add(toggleThumb);
+                    toggle.Content = toggleVisual;
+                    toggle.Checked += (s, e) => {
+                        paintToggle(true);
+                        _send(entry.Device, widget, "1");
+                    };
+                    toggle.Unchecked += (s, e) => {
+                        paintToggle(false);
+                        _send(entry.Device, widget, "0");
+                    };
                     Grid.SetColumn(toggle, 2);
-                    toggle.Toggled += (s, e) => _send(entry.Device, widget, toggle.IsOn ? "1" : "0");
                     row.Children.Add(toggle); body.Children.Add(row);
                 }
                 else if (definition == "button" || definition == "vbtn" || definition == "btn")
@@ -161,7 +204,9 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(valueText, 1);
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
-                    var slider = new Slider { Minimum = min, Maximum = max, Value = initial, StepFrequency = Math.Max((max-min)/100.0, 0.1) };
+                    var slider = new Slider { Minimum = min, Maximum = max, Value = initial,
+                        StepFrequency = Math.Max((max-min)/100.0, 0.1),
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)) };
                     slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
                     slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
                     slider.Margin = new Thickness(Scaled(16), 0, Scaled(16), 0);
@@ -303,15 +348,19 @@ namespace ESP32AIControl.UWP
                         Foreground = valueBrush,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextAlignment = TextAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    var sensorValuePill = new Border {
+                        CornerRadius = new CornerRadius(14),
                         Padding = new Thickness(Scaled(12), Scaled(8), Scaled(12), Scaled(8)),
                         Background = new SolidColorBrush(Color.FromArgb(46,
                             ((SolidColorBrush)valueBrush).Color.R,
                             ((SolidColorBrush)valueBrush).Color.G,
-                            ((SolidColorBrush)valueBrush).Color.B))
+                            ((SolidColorBrush)valueBrush).Color.B)),
+                        Child = sensorValue
                     };
-                    Grid.SetColumn(sensorValue, 2);
-                    sensorRow.Children.Add(sensorValue);
+                    Grid.SetColumn(sensorValuePill, 2);
+                    sensorRow.Children.Add(sensorValuePill);
                     body.Children.Add(sensorRow);
                 }
                 else
