@@ -13,7 +13,6 @@ namespace ESP32AIControl.WP81.Core.Protocol
         {
             [DataMember(Name="status")] public object Status { get; set; }
             [DataMember(Name="val")] public object Value { get; set; }
-            [DataMember(Name="after")] public string Unit { get; set; }
         }
 
         [DataContract]
@@ -38,6 +37,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
             [DataMember(Name="page")] public string Page { get; set; }
             [DataMember(Name="order")] public int Order { get; set; }
             [DataMember(Name="val")] public object Value { get; set; }
+            [DataMember(Name="after")] public string Unit { get; set; }
         }
 
         public static Esp32Message Parse(Esp32MessageKind kind, string topic, string payload, Esp32TopicParser topics)
@@ -77,8 +77,6 @@ namespace ESP32AIControl.WP81.Core.Protocol
                 DeviceId = parts.Length >= 1 ? parts[0] : string.Empty,
                 WidgetId = !string.IsNullOrEmpty(dto.Id) ? dto.Id : (parts.Length >= 2 ? parts[parts.Length - 2] : string.Empty),
                 Value = ValueToString(dto.Value),
-                Unit = dto.Unit ?? string.Empty,
-                ConfigJson = payload ?? string.Empty,
                 RawPayload = payload
             };
         }
@@ -99,6 +97,8 @@ namespace ESP32AIControl.WP81.Core.Protocol
                 Page = dto.Page,
                 Order = dto.Order,
                 Value = ValueToString(dto.Value),
+                Unit = dto.Unit ?? string.Empty,
+                ConfigJson = payload ?? string.Empty,
                 RawPayload = payload
             };
         }
