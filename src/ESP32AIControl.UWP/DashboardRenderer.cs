@@ -71,16 +71,30 @@ namespace ESP32AIControl.UWP
                     var selected = page == _activePage;
                     var hasGear = page.Contains("⚙") || page.Contains("⚙️") || page.Contains("⚙︎");
                     var displayPage = page.Replace("⚙️", "").Replace("⚙︎", "").Replace("⚙", "").Trim();
-                    var button = new Button { Content = (hasGear ? "⚙  " : "") + (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage),
+                    var pageLabel = (hasGear ? "⚙  " : "") +
+                        (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage);
+                    var button = new Button {
+                        Content = new Border {
+                            Background = new SolidColorBrush(selected
+                                ? Color.FromArgb(255, 98, 98, 98)
+                                : Color.FromArgb(255, 48, 48, 48)),
+                            CornerRadius = new CornerRadius(10),
+                            Padding = new Thickness(Scaled(16), Scaled(12), Scaled(16), Scaled(12)),
+                            Child = new TextBlock {
+                                Text = pageLabel,
+                                Foreground = Primary,
+                                FontSize = Scaled(14),
+                                VerticalAlignment = VerticalAlignment.Center
+                            }
+                        },
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
-                        Foreground = selected ? Accent : Muted,
-                        FontSize = 16,
-                        Padding = new Thickness(Scaled(14), Scaled(7), Scaled(14), Scaled(7)),
-                        BorderBrush = Accent,
-                        BorderThickness = selected ? new Thickness(0, 0, 0, 2) : new Thickness(0),
-                        MinHeight = 42, MinWidth = 0 };
+                        Foreground = Primary,
+                        Padding = new Thickness(0),
+                        BorderThickness = new Thickness(0),
+                        MinHeight = 0, MinWidth = 0
+                    };
                     var pageCopy = page;
-                    button.Margin = new Thickness(0, 0, 14, 0);
+                    button.Margin = new Thickness(0, 0, Scaled(4), 0);
                     button.Click += (s, e) => { _activePage = pageCopy; _selectPage(pageCopy); Render(); };
                     row.Children.Add(button);
                 }
