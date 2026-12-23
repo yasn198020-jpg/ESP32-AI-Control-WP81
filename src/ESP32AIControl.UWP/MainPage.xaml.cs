@@ -455,8 +455,21 @@ namespace ESP32AIControl.UWP
         {
             Button[] buttons = { HomeNav, MarfaNav, CommandsNav, HistoryNav, PendingNav };
             foreach (var button in buttons)
-                button.Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153));
-            selected.Foreground = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
+            {
+                bool isSelected = Object.ReferenceEquals(button, selected);
+                button.Foreground = new SolidColorBrush(isSelected
+                    ? Color.FromArgb(255, 244, 244, 244)
+                    : Color.FromArgb(255, 176, 176, 176));
+                button.Background = new SolidColorBrush(isSelected
+                    ? Color.FromArgb(255, 55, 62, 74)
+                    : Color.FromArgb(255, 36, 37, 42));
+                var content = button.Content as StackPanel;
+                if (content != null)
+                    foreach (var child in content.Children.OfType<TextBlock>())
+                        child.Foreground = new SolidColorBrush(isSelected
+                            ? Color.FromArgb(255, 244, 244, 244)
+                            : Color.FromArgb(255, 176, 176, 176));
+            }
         }
 
         private void ShowDashboard()
