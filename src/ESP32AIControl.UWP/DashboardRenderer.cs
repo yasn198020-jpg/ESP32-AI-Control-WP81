@@ -27,9 +27,6 @@ namespace ESP32AIControl.UWP
         private bool _showLastUpdated;
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
-        // TextScale is retained for compatibility with MainPage; it affects typography only.
-        // Android's uiFontScale never changes widget padding or control dimensions.
-        public double TextScale { get; set; } = 0.85;
         // UWP layout dimensions are already effective pixels (the OS applies display
         // scaling). Keep this width in the same coordinate system as Android dp.
         public double AvailableWidth { get; set; }
