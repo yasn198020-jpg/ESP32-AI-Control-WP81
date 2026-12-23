@@ -27,14 +27,17 @@ namespace ESP32AIControl.UWP
         private bool _showLastUpdated;
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
-        // Dashboard spacing follows the same user text scale as the font sizes.
-        public double TextScale { get; set; } = 1.0;
+        // TextScale is retained for compatibility with MainPage; it affects typography only.
+        // Android's uiFontScale never changes widget padding or control dimensions.
+        public double TextScale { get; set; } = 0.85;
         // UWP layout dimensions are already effective pixels (the OS applies display
         // scaling). Keep this width in the same coordinate system as Android dp.
         public double AvailableWidth { get; set; }
         // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
         public double LayoutScale { get; set; } = 1.0;
-        private double Scaled(double value) { return value * Math.Max(0.8, Math.Min(1.5, TextScale)); }
+        // Widget dimensions are authored in Android dp and are converted once by MainPage.
+        // A text-size preference must not also enlarge or shrink widget geometry.
+        private double Scaled(double value) { return value; }
         private double ResponsiveValueWidth
         {
             get
