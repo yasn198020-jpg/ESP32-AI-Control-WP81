@@ -391,7 +391,7 @@ namespace ESP32AIControl.UWP
             return grid;
         }
 
-        private UIElement RenderChart(WidgetModel widget)
+        private FrameworkElement RenderChart(WidgetModel widget)
         {
             var panel = new StackPanel();
             var config = widget.ReadConfig();
