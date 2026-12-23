@@ -132,12 +132,25 @@ namespace ESP32AIControl.WP81
         {
             MainPivot.SelectedIndex = index;
             UpdatePageTitle();
+            UpdateBottomNavigation();
             if (MenuPanel != null) MenuPanel.Visibility = Visibility.Collapsed;
         }
 
         private void MainPivot_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdatePageTitle();
+            UpdateBottomNavigation();
+        }
+
+        private void UpdateBottomNavigation()
+        {
+            var active = Windows.UI.Color.FromArgb(255, 187, 134, 252);
+            var inactive = Windows.UI.Color.FromArgb(255, 230, 230, 230);
+            if (NavHomeButton == null) return;
+            NavHomeButton.Foreground = new SolidColorBrush(MainPivot.SelectedIndex == 0 ? active : inactive);
+            NavTasksButton.Foreground = new SolidColorBrush(MainPivot.SelectedIndex == 2 ? active : inactive);
+            NavHistoryButton.Foreground = new SolidColorBrush(MainPivot.SelectedIndex == 1 ? active : inactive);
+            NavSettingsButton.Foreground = new SolidColorBrush(MainPivot.SelectedIndex == 3 ? active : inactive);
         }
 
         private void UpdatePageTitle()
