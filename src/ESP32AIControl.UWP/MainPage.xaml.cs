@@ -59,6 +59,7 @@ namespace ESP32AIControl.UWP
         private readonly HistoryStore _historyStore = new HistoryStore();
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
+        private int _scenarioHubMode = 0;
         private readonly System.Threading.SemaphoreSlim _scenarioExecutionSemaphore = new System.Threading.SemaphoreSlim(1, 1);
         private readonly Dictionary<string, System.Threading.CancellationTokenSource> _scenarioVerificationTasks =
             new Dictionary<string, System.Threading.CancellationTokenSource>(StringComparer.Ordinal);
@@ -3806,130 +3807,261 @@ namespace ESP32AIControl.UWP
         {
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
+            if (_scenarioHubMode == 0)
+            {
+                ShowMarfaDeviceScenarios();
+                return;
+            }
+
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var testNotification = new Button { Content = "🔔 Тест уведомления", MinHeight = 40 };
-            testNotification.Click += (s, e) =>
+            root.Children.Add(new TextBlock {
+                Text = "Сценарии", FontSize = 24,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold
+            });
+            root.Children.Add(new TextBlock {
+                Text = "Автоматизация и правила устройств", FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                Margin = new Thickness(0, 2, 0, 12)
+            });
+
+            var tabs = new Grid {
+                Background = new SolidColorBrush(Color.FromArgb(255, 37, 35, 42)),
+                Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 12)
+            };
+            tabs.ColumnDefinitions.Add(new ColumnDefinition());
+            tabs.ColumnDefinitions.Add(new ColumnDefinition());
+            var deviceTab = new Button {
+                Content = "Логика устройств", MinHeight = 44,
+                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
+                BorderThickness = new Thickness(0)
+            };
+            deviceTab.Click += (s, e) => { _scenarioHubMode = 0; ShowScenarios(); };
+            Grid.SetColumn(deviceTab, 0);
+            var rulesTab = new Button {
+                Content = "Мои правила", MinHeight = 44,
+                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
+                BorderThickness = new Thickness(0)
+            };
+            Grid.SetColumn(rulesTab, 1);
+            tabs.Children.Add(deviceTab);
+            tabs.Children.Add(rulesTab);
+            root.Children.Add(tabs);
+
+            var top = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            top.ColumnDefinitions.Add(new ColumnDefinition());
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var test = new Button { Content = "🔔 Тест", MinHeight = 42, Margin = new Thickness(0, 0, 6, 0) };
+            test.Click += (s, e) =>
             {
                 var sample = _scenarioStore.GetAll().FirstOrDefault();
                 string title = sample == null ? "Тест уведомления" : sample.Title;
-                string message = sample == null
-                    ? "Уведомления работают. Тестовое значение: 25.0°C"
-                    : (sample.Message ?? "Условие выполнено: {value}")
+                string message = sample == null ? "Уведомления работают. Тестовое значение: 25.0°C" :
+                    (sample.Message ?? "Условие выполнено: {value}")
                         .Replace("{value}", "25.0")
                         .Replace("{threshold}", sample.Threshold.ToString("0.################", CultureInfo.InvariantCulture))
                         .Replace("{device}", sample.DeviceId ?? "")
                         .Replace("{widget}", sample.WidgetId ?? "");
-                try
-                {
+                try {
                     var xml = ToastNotificationManager.GetTemplateContent(ToastTemplateType.ToastText02);
                     var nodes = xml.GetElementsByTagName("text");
                     nodes.Item(0).AppendChild(xml.CreateTextNode(title));
                     nodes.Item(1).AppendChild(xml.CreateTextNode(message));
                     ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(xml));
                     StatusText.Text = "Тестовое уведомление отправлено.";
-                }
-                catch (Exception ex) { StatusText.Text = "Не удалось показать тестовое уведомление: " + ex.Message; }
+                } catch (Exception ex) { StatusText.Text = "Не удалось показать тестовое уведомление: " + ex.Message; }
             };
-            root.Children.Add(testNotification);
-            var deviceLogic = new Button { Content = "Логика устройств IoTManager / Marfa", MinHeight = 46 };
-            deviceLogic.Click += (s, e) => ShowMarfaDeviceScenarios();
-            root.Children.Add(deviceLogic);
-            var add = new Button { Content = "+ Добавить сценарий" };
+            Grid.SetColumn(test, 0);
+            var add = new Button { Content = "＋ Добавить", MinHeight = 42 };
             add.Click += (s, e) => ShowScenarioEditor(null);
-            root.Children.Add(add);
+            Grid.SetColumn(add, 2);
+            top.Children.Add(test);
+            top.Children.Add(add);
+            root.Children.Add(top);
+
             var scenarios = _scenarioStore.GetAll();
-            if (scenarios.Count == 0) root.Children.Add(new TextBlock { Text = "Сценариев пока нет. Добавьте условия датчиков и действия устройств.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10) });
-            foreach (var scenario in scenarios)
-            {
+            var devices = _dashboardSnapshot.Devices ?? new List<DeviceSnapshot>();
+            var widgetTitles = devices.SelectMany(d => d.Widgets ?? new List<WidgetSnapshot>())
+                .GroupBy(w => w.Id, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.Ordinal);
+            Func<string, string> widgetName = id => widgetTitles.ContainsKey(id ?? "") ? widgetTitles[id] : "Элемент " + id;
+            Func<string, string> deviceName = id => {
+                var d = devices.FirstOrDefault(x => x.Id == id);
+                return d == null ? "ESP32 " + id : (String.IsNullOrWhiteSpace(d.Name) ? d.Id : d.Name);
+            };
+            Func<AutomationCondition, string> conditionDescription = condition => {
+                string name = widgetName(condition.WidgetId);
+                string value = condition.Threshold.ToString("0.################", CultureInfo.InvariantCulture);
+                switch ((condition.Operator ?? "").ToUpperInvariant()) {
+                    case "ON_FOR_GT": return name + " включён дольше " + value + " мин";
+                    case ">": return name + " выше " + value;
+                    case ">=": return name + " не ниже " + value;
+                    case "<": return name + " ниже " + value;
+                    case "<=": return name + " не выше " + value;
+                    case "=": case "==": return name + " равен " + value;
+                    case "!=": return name + " не равен " + value;
+                    default: return name + " " + condition.Operator + " " + value;
+                }
+            };
+            Func<AutomationAction, string> actionDescription = action => {
+                string raw = (action.Value ?? "").Trim().ToLowerInvariant();
+                string value = raw == "1" || raw == "on" || raw == "true" || raw == "вкл" || raw == "включить"
+                    ? "Включить" : raw == "0" || raw == "off" || raw == "false" || raw == "выкл" || raw == "выключить"
+                    ? "Выключить" : "Отправить: " + action.Value;
+                return deviceName(action.DeviceId) + " · " + widgetName(action.WidgetId) + " — " + value;
+            };
+
+            if (scenarios.Count == 0) {
+                var empty = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+                empty.Children.Add(new TextBlock { Text = "Пока нет правил", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                empty.Children.Add(new TextBlock {
+                    Text = "Создайте правило: выберите датчик, задайте условие и действие.",
+                    TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                    Margin = new Thickness(0, 6, 0, 0)
+                });
+                root.Children.Add(ScenarioCard(empty, 16, 18, 16, 18));
+            }
+
+            foreach (var scenario in scenarios) {
                 var body = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 5, 0, 5), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)), Child = body };
-                body.Children.Add(new TextBlock { Text = scenario.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-                foreach (var condition in scenario.Conditions)
-                {
-                    var widget = _dashboardSnapshot.Devices.SelectMany(x => x.Widgets).FirstOrDefault(x => x.Id == condition.WidgetId);
-                    string conditionLabel = String.Equals(condition.Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase)
-                        ? "включён дольше " + condition.Threshold.ToString("0.##", CultureInfo.InvariantCulture) + " мин"
-                        : condition.Operator + " " + condition.Threshold.ToString(CultureInfo.InvariantCulture);
-                    body.Children.Add(new TextBlock { Text = (condition.Connector == "OR" ? "ИЛИ " : "") + (widget == null ? condition.WidgetId : widget.Title) + " " + conditionLabel, TextWrapping = TextWrapping.Wrap });
+                var heading = new Grid();
+                heading.ColumnDefinitions.Add(new ColumnDefinition());
+                heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var name = new TextBlock {
+                    Text = String.IsNullOrWhiteSpace(scenario.Title) ? "Без названия" : scenario.Title,
+                    FontSize = 19, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
+                };
+                var dot = new TextBlock {
+                    Text = scenario.Enabled ? "●" : "○", FontSize = 22,
+                    Foreground = new SolidColorBrush(scenario.Enabled
+                        ? Color.FromArgb(255, 129, 201, 149) : Color.FromArgb(255, 188, 182, 200)),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(dot, 1); heading.Children.Add(name); heading.Children.Add(dot);
+                body.Children.Add(heading);
+                var status = new TextBlock {
+                    Text = scenario.Enabled ? "ПРАВИЛО ВКЛЮЧЕНО" : "ПРАВИЛО ВЫКЛЮЧЕНО",
+                    FontSize = 11, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(scenario.Enabled
+                        ? Color.FromArgb(255, 155, 224, 174) : Color.FromArgb(255, 208, 201, 213)),
+                    Background = new SolidColorBrush(scenario.Enabled
+                        ? Color.FromArgb(255, 32, 59, 45) : Color.FromArgb(255, 57, 54, 64)),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Margin = new Thickness(0, 8, 0, 12)
+                };
+                body.Children.Add(status);
+
+                Action<string, Color, List<string>> addSection = (sectionTitle, accent, lines) => {
+                    if (lines == null || lines.Count == 0) return;
+                    body.Children.Add(new TextBlock {
+                        Text = sectionTitle, FontSize = 13, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(accent), Margin = new Thickness(0, 5, 0, 5)
+                    });
+                    foreach (var line in lines)
+                        body.Children.Add(new TextBlock {
+                            Text = "•  " + line, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+                            Margin = new Thickness(4, 3, 0, 3)
+                        });
+                };
+                var conditions = (scenario.Conditions ?? new List<AutomationCondition>()).Select((condition, index) =>
+                    (index == 0 ? "" : (condition.Connector == "OR" ? "ИЛИ  " : "И  ")) + conditionDescription(condition)).ToList();
+                addSection("ЕСЛИ ВЫПОЛНЯЕТСЯ", Color.FromArgb(255, 144, 202, 249), conditions);
+                if (!String.IsNullOrWhiteSpace(scenario.Message))
+                    addSection("ТЕКСТ УВЕДОМЛЕНИЯ", Color.FromArgb(255, 255, 209, 128), new List<string> { scenario.Message });
+
+                if (scenario.ActionType == "MQTT_CONTROL") {
+                    var actions = scenario.Actions ?? new List<AutomationAction>();
+                    if (actions.Count == 0 && !String.IsNullOrWhiteSpace(scenario.ActionDeviceId) && !String.IsNullOrWhiteSpace(scenario.ActionWidgetId))
+                        actions = new List<AutomationAction> { new AutomationAction {
+                            DeviceId = scenario.ActionDeviceId, WidgetId = scenario.ActionWidgetId, Value = scenario.ActionValue
+                        }};
+                    addSection("ТОГДА ВЫПОЛНИТЬ", Color.FromArgb(255, 128, 203, 196),
+                        actions.Count == 0 ? new List<string> { "Действие не настроено" } :
+                        actions.Select((action, index) => (index + 1) + ". " + actionDescription(action)).ToList());
+                } else {
+                    addSection("ТОГДА ВЫПОЛНИТЬ", Color.FromArgb(255, 128, 203, 196), new List<string> { "Показать уведомление" });
                 }
-                if (scenario.ActionType == "MQTT_CONTROL")
-                {
-                    var displayActions = scenario.Actions;
-                    if ((displayActions == null || displayActions.Count == 0) &&
-                        !String.IsNullOrWhiteSpace(scenario.ActionDeviceId) &&
-                        !String.IsNullOrWhiteSpace(scenario.ActionWidgetId))
-                        displayActions = new List<AutomationAction> {
-                            new AutomationAction { DeviceId = scenario.ActionDeviceId, WidgetId = scenario.ActionWidgetId,
-                                Value = String.IsNullOrWhiteSpace(scenario.ActionValue) ? "1" : scenario.ActionValue }
-                        };
-                    if (displayActions == null || displayActions.Count == 0)
-                        body.Children.Add(new TextBlock { Text = "Действие: не задано" });
-                    else
-                        for (int actionIndex = 0; actionIndex < displayActions.Count; actionIndex++)
-                        {
-                            var action = displayActions[actionIndex];
-                            body.Children.Add(new TextBlock { Text = "Действие " + (actionIndex + 1) + ": " +
-                                action.DeviceId + "/" + action.WidgetId + " → " +
-                                (String.IsNullOrWhiteSpace(action.Value) ? "1" : action.Value), TextWrapping = TextWrapping.Wrap });
-                        }
+                if (scenario.VerifyEnabled) {
+                    string op = scenario.VerifyOperator == ">" ? "выше" : scenario.VerifyOperator == ">=" ? "не ниже" :
+                        scenario.VerifyOperator == "<" ? "ниже" : scenario.VerifyOperator == "<=" ? "не выше" :
+                        scenario.VerifyOperator == "!=" ? "не равно" : "равно";
+                    addSection("ПРОВЕРКА РЕЗУЛЬТАТА", Color.FromArgb(255, 206, 147, 216),
+                        new List<string> { widgetName(scenario.VerifyWidgetId) + " " + op + " " +
+                            scenario.VerifyValue.ToString("0.################", CultureInfo.InvariantCulture) });
                 }
-                else body.Children.Add(new TextBlock { Text = "Действие: уведомление" });
-                body.Children.Add(new TextBlock { Text = (scenario.Enabled ? "Включён" : "Выключен") +
-                    "  •  " + (scenario.NotificationEnabled ? "уведомления включены" : "без уведомлений") });
-                if (scenario.VerifyEnabled)
-                    body.Children.Add(new TextBlock { Text = "Проверка результата: " + scenario.VerifyWidgetId +
-                        " = " + scenario.VerifyValue.ToString(CultureInfo.InvariantCulture) +
-                        " · тайм-аут " + scenario.VerifyTimeoutSec + " с", TextWrapping = TextWrapping.Wrap });
-                var buttons = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
-                var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", Tag = scenario.Id };
-                toggle.Click += (s, e) =>
-                {
-                    if (!_scenarioStore.SetEnabled(Convert.ToString(((Button)s).Tag), !scenario.Enabled))
-                    {
+                body.Children.Add(new TextBlock {
+                    Text = (scenario.NotificationEnabled ? "🔔  Уведомления включены" : "🔔  Уведомления отключены"),
+                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                    Margin = new Thickness(0, 10, 0, 8)
+                });
+
+                var primary = new Grid();
+                primary.ColumnDefinitions.Add(new ColumnDefinition());
+                primary.ColumnDefinitions.Add(new ColumnDefinition());
+                var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+                toggle.Click += (s, e) => {
+                    if (!_scenarioStore.SetEnabled(scenario.Id, !scenario.Enabled)) {
                         StatusText.Text = "Не удалось сохранить состояние сценария. Предыдущие данные сохранены.";
                         return;
                     }
                     if (scenario.Enabled) CancelScenarioVerification(scenario.Id);
                     ShowScenarios();
                 };
-                var edit = new Button { Content = "Изменить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
-                edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag)));
-                var copy = new Button { Content = "Копировать", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
-                copy.Click += (s, e) =>
-                {
-                    var source = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == Convert.ToString(((Button)s).Tag));
+                var edit = new Button { Content = "Изменить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+                edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id));
+                Grid.SetColumn(edit, 1); primary.Children.Add(toggle); primary.Children.Add(edit);
+                body.Children.Add(primary);
+
+                var secondary = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+                secondary.ColumnDefinitions.Add(new ColumnDefinition());
+                secondary.ColumnDefinitions.Add(new ColumnDefinition());
+                var copy = new Button { Content = "Копировать", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+                copy.Click += (s, e) => {
+                    var source = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id);
                     if (source == null) return;
                     var duplicate = JsonConvert.DeserializeObject<AutomationScenario>(JsonConvert.SerializeObject(source));
                     duplicate.Id = Guid.NewGuid().ToString("N");
                     duplicate.Title = source.Title + " (копия)";
                     duplicate.Enabled = false;
-                    if (!_scenarioStore.Save(duplicate))
-                    {
-                        StatusText.Text = "Не удалось скопировать сценарий. Предыдущие данные сохранены.";
-                        return;
-                    }
+                    if (!_scenarioStore.Save(duplicate)) { StatusText.Text = "Не удалось скопировать сценарий. Предыдущие данные сохранены."; return; }
                     ShowScenarios();
                 };
-                var remove = new Button { Content = "Удалить", Tag = scenario.Id, Margin = new Thickness(6, 0, 0, 0) };
-                remove.Click += async (s, e) =>
-                {
-                    var dialog = new ContentDialog { Title = "Удалить сценарий?", Content = scenario.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
-                    if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-                    {
-                        if (!_scenarioStore.Delete(Convert.ToString(((Button)s).Tag)))
-                        {
-                            StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены.";
-                            return;
-                        }
+                var remove = new Button { Content = "Удалить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+                remove.Click += async (s, e) => {
+                    var dialog = new ContentDialog {
+                        Title = "Удалить правило «" + scenario.Title + "»?",
+                        Content = "Это действие нельзя отменить.",
+                        PrimaryButtonText = "Удалить", CloseButtonText = "Отмена"
+                    };
+                    if (await dialog.ShowAsync() == ContentDialogResult.Primary) {
+                        if (!_scenarioStore.Delete(scenario.Id)) { StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены."; return; }
                         CancelScenarioVerification(scenario.Id);
                         ShowScenarios();
                     }
                 };
-                buttons.Children.Add(toggle); buttons.Children.Add(edit); buttons.Children.Add(copy); buttons.Children.Add(remove);
-                body.Children.Add(buttons); root.Children.Add(card);
+                Grid.SetColumn(remove, 1); secondary.Children.Add(copy); secondary.Children.Add(remove);
+                body.Children.Add(secondary);
+                root.Children.Add(ScenarioCard(body, 16, 16, 16, 16));
             }
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
+        }
+
+        private Border ScenarioCard(Panel content, double left, double top, double right, double bottom)
+        {
+            return new Border {
+                Margin = new Thickness(0, 0, 0, 12),
+                Padding = new Thickness(left, top, right, bottom),
+                CornerRadius = new CornerRadius(18),
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1),
+                Child = content
+            };
         }
 
         private void ShowScenarioEditor(AutomationScenario existing)
