@@ -44,11 +44,21 @@
                     <StackPanel>
                         <TextBlock Text="Устройства" FontSize="22" FontWeight="SemiBold" Margin="0,2,0,6"/>
                         
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Button x:Name="VoiceButton" Content="🎙 Голос" Click="VoiceButton_Click" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="VoiceResultText" Text="Скажите: «Марфа, открой теплицу через 20 минут»"
-                                       VerticalAlignment="Center" TextWrapping="Wrap" Width="420"/>
-                        </StackPanel>
+                        <Border Background="#FF2B2B2B" BorderBrush="#FF414141" BorderThickness="1"
+                                CornerRadius="12" Padding="12" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="VoiceButton" Grid.Column="0" Content="🎙 Голос"
+                                        Click="VoiceButton_Click" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="VoiceResultText" Grid.Column="1"
+                                           Text="Скажите: «Марфа, открой теплицу через 20 минут»"
+                                           VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Foreground="#FFE0E0E0"/>
+                            </Grid>
+                        </Border>
 
                         <TextBlock Text="Виджеты ESP32" FontSize="22" Margin="0,4,0,8"/>
                         <Pivot x:Name="WidgetPages" Height="430"/>
