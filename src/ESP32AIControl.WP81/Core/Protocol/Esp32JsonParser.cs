@@ -13,6 +13,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
         {
             [DataMember(Name="status")] public object Status { get; set; }
             [DataMember(Name="val")] public object Value { get; set; }
+            [DataMember(Name="after")] public string Unit { get; set; }
         }
 
         [DataContract]
@@ -76,6 +77,8 @@ namespace ESP32AIControl.WP81.Core.Protocol
                 DeviceId = parts.Length >= 1 ? parts[0] : string.Empty,
                 WidgetId = !string.IsNullOrEmpty(dto.Id) ? dto.Id : (parts.Length >= 2 ? parts[parts.Length - 2] : string.Empty),
                 Value = ValueToString(dto.Value),
+                Unit = dto.Unit ?? string.Empty,
+                ConfigJson = payload ?? string.Empty,
                 RawPayload = payload
             };
         }
