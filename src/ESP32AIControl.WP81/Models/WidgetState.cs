@@ -11,6 +11,8 @@ namespace ESP32AIControl.WP81.Models
         public string Page { get; set; }
         public int Order { get; set; }
         public string Value { get; set; }
+        public string Unit { get; set; }
+        public string ConfigJson { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
 
         public string Key
@@ -29,6 +31,8 @@ namespace ESP32AIControl.WP81.Models
                 Page = Page,
                 Order = Order,
                 Value = Value,
+                Unit = Unit,
+                ConfigJson = ConfigJson,
                 UpdatedAt = UpdatedAt
             };
         }
