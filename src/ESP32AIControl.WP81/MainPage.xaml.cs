@@ -430,7 +430,7 @@ namespace ESP32AIControl.WP81
 
             visual.Container = new StackPanel
             {
-                Margin = new Thickness(0, 0, 0, 8),
+                Margin = new Thickness(0, 0, 0, 10),
                 Tag = state.Key
             };
 
@@ -443,8 +443,9 @@ namespace ESP32AIControl.WP81
             var shell = new Border
             {
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 43, 43, 43)),
-                Padding = new Thickness(10, 9, 10, 9),
-                BorderThickness = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 12, 14, 12),
+                BorderThickness = new Thickness(1),
                 BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 65, 65, 65))
             };
 
