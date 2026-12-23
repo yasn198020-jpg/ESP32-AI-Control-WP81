@@ -4720,6 +4720,7 @@ namespace ESP32AIControl.UWP
         {
             var item = _marfaScenarioStore.GetAll().FirstOrDefault(x => x.Id == scenarioId);
             if (item == null) { ShowMarfaDeviceScenarios(); return; }
+
             var dialog = new ContentDialog {
                 Title = item.Title,
                 FullSizeDesired = true,
@@ -4732,67 +4733,146 @@ namespace ESP32AIControl.UWP
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200))
             });
-            var editScenario = new Button { Content = "Редактировать сценарий", MinHeight = 42, Margin = new Thickness(0, 8, 0, 0) };
-            editScenario.Click += (s, e) => {
-                _editingMarfaScenarioId = item.Id;
-                dialog.Hide();
-                ShowMarfaDeviceScenarios();
-            };
-            root.Children.Add(editScenario);
 
             var devices = BuildMarfaDeviceSnapshot();
             var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(item.Source ?? ""));
-            root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.Summary(model), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 8) });
             var labels = devices.SelectMany(d => d.Widgets ?? new List<MarfaWidgetState>())
                 .GroupBy(w => w.Id, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.First().Title ?? g.Key, StringComparer.Ordinal);
-            root.Children.Add(new TextBlock { Text = "Действия устройства", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
-            root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.ActionOverview(model, labels), TextWrapping = TextWrapping.Wrap });
-            root.Children.Add(new TextBlock { Text = "Дерево логики устройства", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
-            root.Children.Add(new TextBlock { Text = DeviceScenarioModelFormatter.Tree(model, labels), TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
 
-            root.Children.Add(new TextBlock { Text = "Проверка команды Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
-            root.Children.Add(new TextBlock { Text = "Проверка только строит план. MQTT-команды не отправляются.", FontSize = 13, TextWrapping = TextWrapping.Wrap });
-            var command = new TextBox { Header = "Например: открой форточку через 20 минут", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
-            var preview = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var check = new Button { Content = "Проверить команду", MinHeight = 44 };
-            check.Click += (s, e) =>
-            {
+            root.Children.Add(new TextBlock {
+                Text = "Что будет сделано по конкретной команде", FontSize = 19,
+                FontWeight = Windows.UI.Text.FontWeights.Bold,
+                Margin = new Thickness(0, 14, 0, 0)
+            });
+            root.Children.Add(new TextBlock {
+                Text = "Проверка только показывает план. Команды на устройство не отправляются.",
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            var command = new TextBox {
+                Header = "Например: «открой форточку через 20 минут»",
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 62,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            var preview = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+            var previewCard = new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12), Margin = new Thickness(0, 8, 0, 0),
+                Child = preview, Visibility = Visibility.Collapsed
+            };
+            var check = new Button { Content = "Проверить команду", MinHeight = 44, Margin = new Thickness(0, 8, 0, 0) };
+            check.Click += (s, e) => {
+                if (String.IsNullOrWhiteSpace(command.Text)) {
+                    preview.Text = "Введите команду для проверки.";
+                    previewCard.Visibility = Visibility.Visible;
+                    return;
+                }
                 var previewEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
                 var parsed = previewEngine.Parse(command.Text, devices);
-                if (parsed.Action != LocalCommandAction.CONTROL || parsed.ActionItems == null || parsed.ActionItems.Count == 0)
-                {
+                if (parsed.Action != LocalCommandAction.CONTROL || parsed.ActionItems == null || parsed.ActionItems.Count == 0) {
                     preview.Text = "Марфа: " + parsed.Reply;
+                    previewCard.Visibility = Visibility.Visible;
                     return;
                 }
                 var plan = IoTScenarioCommandPlanner.Plan(parsed.ActionItems, devices, _marfaScenarioStore.GetAll());
-                if (plan.BlockedReason != null)
-                {
+                if (plan.BlockedReason != null) {
                     preview.Text = "НЕ БУДЕТ ВЫПОЛНЕНО:\n" + plan.BlockedReason;
+                    previewCard.Visibility = Visibility.Visible;
                     return;
                 }
                 var lines = new List<string> {
                     "Марфа поняла: " + parsed.Reply,
                     parsed.DelayMs > 0 ? "Выполнение: через " + TimeSpan.FromMilliseconds(parsed.DelayMs).ToString() : "Выполнение: сейчас"
                 };
-                if (plan.Prerequisites.Count > 0)
-                {
+                if (plan.Prerequisites.Count > 0) {
                     lines.Add("СНАЧАЛА — ЗАВИСИМОСТИ:");
                     foreach (var prerequisite in plan.Prerequisites)
-                        lines.Add("• " + prerequisite.Reason + " [ID: " + prerequisite.WidgetId + "]");
+                        lines.Add("• " + prerequisite.Reason + " [ID элемента: " + prerequisite.WidgetId + "]");
                 }
                 lines.Add("ПОРЯДОК ДЕЙСТВИЙ:");
-                foreach (var action in plan.Actions)
-                {
+                foreach (var action in plan.Actions) {
                     string label;
                     if (!labels.TryGetValue(action.WidgetId, out label)) label = action.WidgetId;
-                    lines.Add("• " + label + " → " + action.Value + " [ID: " + action.WidgetId + "]");
+                    string operation = action.Value == "1" ? "включить" : action.Value == "0" ? "выключить" : "установить";
+                    lines.Add("• " + operation + " «" + label + "» = " + action.Value + " [ID элемента: " + action.WidgetId + "]");
                 }
+                lines.Add("Результат: проверка не отправила команды на устройство.");
                 preview.Text = String.Join("\n", lines);
+                previewCard.Visibility = Visibility.Visible;
             };
-            root.Children.Add(command); root.Children.Add(check); root.Children.Add(preview);
-            root.Children.Add(new TextBlock { Text = "Исходный scenario=>", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
-            root.Children.Add(new TextBlock { Text = item.Source, TextWrapping = TextWrapping.Wrap, FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas") });
+            root.Children.Add(command);
+            root.Children.Add(check);
+            root.Children.Add(previewCard);
+
+            root.Children.Add(new TextBlock {
+                Text = "Действия устройства", FontSize = 19,
+                FontWeight = Windows.UI.Text.FontWeights.Bold,
+                Margin = new Thickness(0, 18, 0, 6)
+            });
+            var overview = DeviceScenarioModelFormatter.ActionOverview(model, labels);
+            root.Children.Add(new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12),
+                Child = new TextBlock {
+                    Text = String.IsNullOrWhiteSpace(overview) ?
+                        "Для действий не найдено достаточно данных названий виджетов." : overview,
+                    TextWrapping = TextWrapping.Wrap, FontSize = 14
+                }
+            });
+
+            root.Children.Add(new TextBlock {
+                Text = "Дерево логики устройства", FontSize = 19,
+                FontWeight = Windows.UI.Text.FontWeights.Bold,
+                Margin = new Thickness(0, 18, 0, 2)
+            });
+            root.Children.Add(new TextBlock {
+                Text = "Дерево построено из сохранённого scenario.txt и показывает ветвления и действия.",
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200))
+            });
+            var treeText = new TextBlock {
+                Text = DeviceScenarioModelFormatter.Tree(model, labels),
+                TextWrapping = TextWrapping.NoWrap,
+                FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas"),
+                FontSize = 13
+            };
+            root.Children.Add(new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12),
+                Child = new ScrollViewer {
+                    Content = treeText, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+                }
+            });
+
+            root.Children.Add(new TextBlock {
+                Text = "Сценарий из JSON-файла", FontSize = 19,
+                FontWeight = Windows.UI.Text.FontWeights.Bold,
+                Margin = new Thickness(0, 18, 0, 6)
+            });
+            var sourceText = new TextBlock {
+                Text = item.Source ?? "", TextWrapping = TextWrapping.NoWrap,
+                FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas"), FontSize = 12
+            };
+            root.Children.Add(new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12),
+                Child = new ScrollViewer {
+                    Content = sourceText, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 260
+                }
+            });
+
             var removeScenario = new Button {
                 Content = "Удалить сценарий", MinHeight = 44,
                 Margin = new Thickness(0, 14, 0, 0)
@@ -4814,12 +4894,12 @@ namespace ESP32AIControl.UWP
                 ShowMarfaDeviceScenarios();
             };
             root.Children.Add(removeScenario);
-            var scroll = new ScrollViewer {
+
+            dialog.Content = new ScrollViewer {
                 Content = root,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
-            dialog.Content = scroll;
             ApplyTextScaleToTree(root);
             dialog.ShowAsync();
         }
