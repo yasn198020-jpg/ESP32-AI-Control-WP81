@@ -2799,242 +2799,192 @@ namespace ESP32AIControl.UWP
 
         private void ShowCommands()
         {
-            SetSection("Команды", "Обученные команды", "Фразы, варианты произношения и действия для устройств ESP32.");
+            SetSection("Команды", "Обученные команды", "Сохранённые фразы, варианты произношения и действия для устройств ESP32.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var phrase = new TextBox { PlaceholderText = "Например: включи свет" };
-            var existingPhrases = _trainedCommandStore.Load()
-                .Select(x => (x.Phrase ?? "").Trim())
-                .Where(x => x.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
-            var attachExisting = new CheckBox {
-                Content = "Добавить действие к существующей команде",
-                IsEnabled = existingPhrases.Count > 0,
-                Margin = new Thickness(0, 6, 0, 6)
-            };
-            var existingPhrasePicker = new ComboBox {
-                PlaceholderText = "Выберите сохранённую фразу",
-                Visibility = Visibility.Collapsed,
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
-            foreach (var existingPhrase in existingPhrases)
-                existingPhrasePicker.Items.Add(new ComboBoxItem { Content = existingPhrase, Tag = existingPhrase });
-            if (existingPhrasePicker.Items.Count > 0) existingPhrasePicker.SelectedIndex = 0;
-            var variant = new TextBox { PlaceholderText = "Дополнительный вариант фразы (необязательно)" };
-            var devicePicker = new ComboBox { PlaceholderText = "Выберите устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var widgetPicker = new ComboBox { PlaceholderText = "Выберите элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var valuePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            var inputValue = new TextBox { PlaceholderText = "Значение для поля ввода", Visibility = Visibility.Collapsed };
-
-            var devices = _dashboardSnapshot.Devices.ToList();
-            foreach (var device in devices)
-                devicePicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name, Tag = device.Id });
-            Action refreshTrainingOptions = () =>
+            var commands = _trainedCommandStore.Load();
+            if (commands.Count == 0)
             {
-                valuePicker.Items.Clear();
-                inputValue.Visibility = Visibility.Collapsed;
-                var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
-                var selectedDevice = devicePicker.SelectedItem as ComboBoxItem;
-                var device = selectedDevice == null ? null : devices.FirstOrDefault(x => x.Id == (string)selectedDevice.Tag);
-                var widget = device == null || selectedWidget == null ? null :
-                    device.Widgets.FirstOrDefault(x => x.Id == (string)selectedWidget.Tag);
-                string type = widget == null ? "" : (widget.Type ?? "").Trim();
-                if (String.Equals(type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(type, "STATUS", StringComparison.OrdinalIgnoreCase))
-                {
-                    valuePicker.Items.Add(new ComboBoxItem { Content = "Произнести текущее значение", Tag = "__READ_VALUE__" });
-                }
-                else if (String.Equals(type, "INPUT", StringComparison.OrdinalIgnoreCase))
-                {
-                    valuePicker.Items.Add(new ComboBoxItem { Content = "Отправить значение в поле", Tag = "__INPUT_VALUE__" });
-                    inputValue.Visibility = Visibility.Visible;
-                }
-                else if (String.Equals(type, "TOGGLE", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(type, "BUTTON", StringComparison.OrdinalIgnoreCase))
-                {
-                    valuePicker.Items.Add(new ComboBoxItem { Content = "Включить / открыть", Tag = "1" });
-                    valuePicker.Items.Add(new ComboBoxItem { Content = "Выключить / закрыть", Tag = "0" });
-                }
-                if (valuePicker.Items.Count > 0) valuePicker.SelectedIndex = 0;
-            };
-            Action refreshWidgets = () =>
+                root.VerticalAlignment = VerticalAlignment.Center;
+                root.Margin = new Thickness(20, 24, 20, 24);
+                root.Children.Add(new TextBlock {
+                    Text = "Пока нет обученных команд.\n\nЗажмите переключатель виджета на главном экране и запишите фразу.",
+                    FontSize = 16, TextWrapping = TextWrapping.Wrap,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 198))
+                });
+            }
+            else
             {
-                widgetPicker.Items.Clear();
-                var selected = devicePicker.SelectedItem as ComboBoxItem;
-                var device = selected == null ? null : devices.FirstOrDefault(x => x.Id == (string)selected.Tag);
-                if (device != null)
-                    foreach (var widget in device.Widgets.Where(x =>
-                        String.Equals(x.Type, "TOGGLE", StringComparison.OrdinalIgnoreCase) ||
-                        String.Equals(x.Type, "BUTTON", StringComparison.OrdinalIgnoreCase) ||
-                        String.Equals(x.Type, "INPUT", StringComparison.OrdinalIgnoreCase) ||
-                        String.Equals(x.Type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
-                        String.Equals(x.Type, "STATUS", StringComparison.OrdinalIgnoreCase)))
-                        widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title, Tag = widget.Id });
-                if (widgetPicker.Items.Count > 0) widgetPicker.SelectedIndex = 0;
-                refreshTrainingOptions();
-            };
-            widgetPicker.SelectionChanged += (s, a) => refreshTrainingOptions();
-            devicePicker.SelectionChanged += (s, a) => refreshWidgets();
-            if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
-
-            root.Children.Add(new TextBlock { Text = "Создать обученную команду", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-            root.Children.Add(new TextBlock { Text = "Фраза команды" });
-            root.Children.Add(phrase);
-            var speakPhrase = new Button { Content = "🎤 Произнести фразу", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
-            attachExisting.Checked += (s, args) =>
-            {
-                phrase.Visibility = Visibility.Collapsed;
-                speakPhrase.Visibility = Visibility.Collapsed;
-                existingPhrasePicker.Visibility = Visibility.Visible;
-            };
-            attachExisting.Unchecked += (s, args) =>
-            {
-                phrase.Visibility = Visibility.Visible;
-                speakPhrase.Visibility = Visibility.Visible;
-                existingPhrasePicker.Visibility = Visibility.Collapsed;
-            };
-            root.Children.Add(attachExisting);
-            root.Children.Add(existingPhrasePicker);
-            speakPhrase.Click += async (sender, args) =>
-            {
-                speakPhrase.IsEnabled = false;
-                try
-                {
-                    var spoken = await RecognizeMarfaOnceAsync();
-                    if (!String.IsNullOrWhiteSpace(spoken)) phrase.Text = spoken;
-                    else StatusText.Text = "Фраза не распознана.";
-                }
-                catch (Exception ex) { StatusText.Text = "Ошибка распознавания фразы: " + ex.Message; }
-                finally { speakPhrase.IsEnabled = true; }
-            };
-            root.Children.Add(speakPhrase);
-            root.Children.Add(new TextBlock { Text = "Устройство" });
-            root.Children.Add(devicePicker);
-            root.Children.Add(new TextBlock { Text = "Виджет" });
-            root.Children.Add(widgetPicker);
-            root.Children.Add(new TextBlock { Text = "Действие" });
-            root.Children.Add(valuePicker);
-            root.Children.Add(inputValue);
-            root.Children.Add(new TextBlock { Text = "Вариант произношения" });
-            root.Children.Add(variant);
-            var speakVariant = new Button { Content = "🎤 Произнести вариант", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 8) };
-            speakVariant.Click += async (sender, args) =>
-            {
-                speakVariant.IsEnabled = false;
-                try
-                {
-                    var spoken = await RecognizeMarfaOnceAsync();
-                    if (!String.IsNullOrWhiteSpace(spoken)) variant.Text = spoken;
-                    else StatusText.Text = "Вариант не распознан.";
-                }
-                catch (Exception ex) { StatusText.Text = "Ошибка распознавания варианта: " + ex.Message; }
-                finally { speakVariant.IsEnabled = true; }
-            };
-            root.Children.Add(speakVariant);
-
-            var add = new Button { Content = "Сохранить команду", HorizontalAlignment = HorizontalAlignment.Stretch };
-            add.Click += (s, a) =>
-            {
-                var selectedDevice = devicePicker.SelectedItem as ComboBoxItem;
-                var selectedWidget = widgetPicker.SelectedItem as ComboBoxItem;
-                var selectedValue = valuePicker.SelectedItem as ComboBoxItem;
-                var selectedExistingPhrase = existingPhrasePicker.SelectedItem as ComboBoxItem;
-                string cleanPhrase = attachExisting.IsChecked == true
-                    ? (selectedExistingPhrase == null ? "" : Convert.ToString(selectedExistingPhrase.Tag))
-                    : (phrase.Text ?? "").Trim();
-                if (String.IsNullOrWhiteSpace(cleanPhrase) || selectedDevice == null || selectedWidget == null || selectedValue == null)
-                {
-                    StatusText.Text = "Укажите фразу, устройство и поддерживаемый виджет.";
-                    return;
-                }
-                string actionValue = (string)selectedValue.Tag;
-                if (actionValue == "__INPUT_VALUE__")
-                {
-                    actionValue = (inputValue.Text ?? "").Trim();
-                    if (String.IsNullOrWhiteSpace(actionValue))
-                    {
-                        inputValue.Header = "Введите значение для отправки";
-                        StatusText.Text = "Для виджета INPUT необходимо указать отправляемое значение.";
-                        return;
-                    }
-                }
-                var command = new TrainedVoiceCommand {
-                    Phrase = cleanPhrase, DeviceId = (string)selectedDevice.Tag,
-                    WidgetId = (string)selectedWidget.Tag, Value = actionValue,
-                    Variants = String.IsNullOrWhiteSpace(variant.Text) ? new List<string>() : new List<string> { variant.Text.Trim() }
+                var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var count = new TextBlock {
+                    Text = "Записанные команды: " + commands.Count,
+                    FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center
                 };
-                _trainedCommandStore.Add(command);
-                if (!existingPhrases.Contains(cleanPhrase, StringComparer.OrdinalIgnoreCase))
+                Grid.SetColumn(count, 0);
+                header.Children.Add(count);
+                var clear = new Button { Content = "Очистить всё", MinHeight = 36, Padding = new Thickness(10, 4, 10, 4) };
+                clear.Click += async (sender, args) =>
                 {
-                    existingPhrases.Add(cleanPhrase);
-                    existingPhrasePicker.Items.Add(new ComboBoxItem { Content = cleanPhrase, Tag = cleanPhrase });
-                    attachExisting.IsEnabled = true;
+                    var confirm = new ContentDialog {
+                        Title = "Очистить обученные команды?",
+                        Content = "Будут удалены все сохранённые фразы и их варианты. Настройки MQTT и другие данные приложения не изменятся.",
+                        PrimaryButtonText = "Удалить всё",
+                        CloseButtonText = "Отмена"
+                    };
+                    if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                    {
+                        _trainedCommandStore.Clear();
+                        ShowCommands();
+                    }
+                };
+                Grid.SetColumn(clear, 1);
+                header.Children.Add(clear);
+                root.Children.Add(header);
+
+                foreach (var command in commands)
+                {
+                    var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
+                    var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
+                    string deviceName = device == null || String.IsNullOrWhiteSpace(device.Name) ? command.DeviceId : device.Name;
+                    string widgetName = widget == null || String.IsNullOrWhiteSpace(widget.Title) ? command.WidgetId : widget.Title;
+                    string action = command.Value == "__READ_VALUE__" ? "ПРОИЗНЕСТИ ЗНАЧЕНИЕ" :
+                        command.Value == "1" ? "ВКЛ / ОТКРЫТЬ" :
+                        command.Value == "0" ? "ВЫКЛ / ЗАКРЫТЬ" : "ОТПРАВИТЬ ЗНАЧЕНИЕ: " + command.Value;
+
+                    var content = new StackPanel();
+                    content.Children.Add(new TextBlock {
+                        Text = "«" + command.Phrase + "»",
+                        FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    content.Children.Add(new TextBlock {
+                        Text = deviceName + "  •  " + widgetName,
+                        FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
+                        Margin = new Thickness(0, 5, 0, 0)
+                    });
+                    content.Children.Add(new TextBlock {
+                        Text = action, FontSize = 13,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 187, 134, 252)),
+                        Margin = new Thickness(0, 5, 0, 0)
+                    });
+                    if (command.Variants != null && command.Variants.Count > 0)
+                    {
+                        content.Children.Add(new TextBlock {
+                            Text = "Варианты: " + String.Join(", ", command.Variants),
+                            FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 165, 165, 173)),
+                            Margin = new Thickness(0, 5, 0, 0)
+                        });
+                    }
+
+                    var actions = new StackPanel {
+                        Orientation = Orientation.Horizontal,
+                        Margin = new Thickness(0, 9, 0, 0),
+                        HorizontalAlignment = HorizontalAlignment.Stretch
+                    };
+                    var addVariant = new Button { Content = "＋ Добавить вариант фразы", MinHeight = 38 };
+                    addVariant.Click += async (sender, args) =>
+                    {
+                        var input = new TextBox {
+                            PlaceholderText = "Новый вариант фразы",
+                            MinWidth = 240,
+                            Margin = new Thickness(0, 8, 0, 4)
+                        };
+                        var speak = new Button {
+                            Content = "🎤 Произнести вариант",
+                            HorizontalAlignment = HorizontalAlignment.Stretch,
+                            Margin = new Thickness(0, 4, 0, 0)
+                        };
+                        var dialogContent = new StackPanel();
+                        dialogContent.Children.Add(new TextBlock {
+                            Text = "Команда: «" + command.Phrase + "»",
+                            TextWrapping = TextWrapping.Wrap
+                        });
+                        dialogContent.Children.Add(new TextBlock {
+                            Text = "Произнесите или введите другой вариант этой команды.",
+                            TextWrapping = TextWrapping.Wrap,
+                            FontSize = 13,
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                            Margin = new Thickness(0, 6, 0, 0)
+                        });
+                        dialogContent.Children.Add(input);
+                        dialogContent.Children.Add(speak);
+                        var dialog = new ContentDialog {
+                            Title = "Добавить вариант фразы",
+                            Content = dialogContent,
+                            PrimaryButtonText = "Добавить",
+                            CloseButtonText = "Отмена"
+                        };
+                        speak.Click += async (s, a) =>
+                        {
+                            speak.IsEnabled = false;
+                            try
+                            {
+                                var spoken = await RecognizeMarfaOnceAsync();
+                                if (!String.IsNullOrWhiteSpace(spoken)) input.Text = spoken.Trim();
+                                else StatusText.Text = "Вариант не распознан.";
+                            }
+                            catch (Exception ex) { StatusText.Text = "Ошибка распознавания варианта: " + ex.Message; }
+                            finally { speak.IsEnabled = true; }
+                        };
+                        dialog.PrimaryButtonClick += (s, a) =>
+                        {
+                            string value = (input.Text ?? "").Trim();
+                            if (value.Length == 0)
+                            {
+                                a.Cancel = true;
+                                StatusText.Text = "Введите или произнесите новый вариант фразы.";
+                                return;
+                            }
+                            _trainedCommandStore.AddVariant(command.Phrase, value);
+                            ShowCommands();
+                            StatusText.Text = "Вариант добавлен к команде: " + command.Phrase;
+                        };
+                        await dialog.ShowAsync();
+                    };
+                    var remove = new Button {
+                        Content = "Удалить", MinHeight = 38,
+                        Margin = new Thickness(8, 0, 0, 0)
+                    };
+                    remove.Click += (sender, args) =>
+                    {
+                        _trainedCommandStore.Remove(command);
+                        ShowCommands();
+                    };
+                    actions.Children.Add(addVariant);
+                    actions.Children.Add(remove);
+                    content.Children.Add(actions);
+
+                    root.Children.Add(new Border {
+                        Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 55, 55, 62)),
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(14),
+                        Padding = new Thickness(14),
+                        Margin = new Thickness(0, 0, 0, 8),
+                        Child = content
+                    });
                 }
-                phrase.Text = ""; variant.Text = "";
-                RenderTrainedCommands(root);
-                StatusText.Text = "Команда сохранена на этом устройстве.";
-            };
-            root.Children.Add(add);
-            root.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)) });
-            // Preserve every editor control; only the generated command cards are refreshed.
-            root.Tag = root.Children.Count;
-            RenderTrainedCommands(root);
+            }
+
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
 
         private void RenderTrainedCommands(StackPanel root)
         {
-            int fixedChildCount = root.Tag is int ? (int)root.Tag : root.Children.Count;
-            while (root.Children.Count > fixedChildCount) root.Children.RemoveAt(root.Children.Count - 1);
-            var commands = _trainedCommandStore.Load();
-            root.Children.Add(new TextBlock { Text = "Сохранённые команды: " + commands.Count, FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
-            if (commands.Count == 0)
-                root.Children.Add(new TextBlock { Text = "Пока нет обученных команд. Создайте первую команду выше.", TextWrapping = TextWrapping.Wrap });
-            foreach (var command in commands)
-            {
-                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == command.DeviceId);
-                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == command.WidgetId);
-                var cardContent = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 4, 0, 6), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)), Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)), Child = cardContent };
-                cardContent.Children.Add(new TextBlock { Text = "«" + command.Phrase + "»", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-                cardContent.Children.Add(new TextBlock { Text = (device == null ? command.DeviceId : device.Name) + " • " + (widget == null ? command.WidgetId : widget.Title), TextWrapping = TextWrapping.Wrap });
-                cardContent.Children.Add(new TextBlock { Text = command.Value == "__READ_VALUE__" ? "ПРОИЗНЕСТИ ЗНАЧЕНИЕ" : command.Value == "1" ? "ВКЛ / ОТКРЫТЬ" : "ВЫКЛ / ЗАКРЫТЬ" });
-                if (command.Variants != null && command.Variants.Count > 1)
-                    cardContent.Children.Add(new TextBlock { Text = "Варианты: " + String.Join(", ", command.Variants), TextWrapping = TextWrapping.Wrap });
-                var actions = new WrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 150, ItemHeight = 48 };
-                var addVariant = new Button { Content = "Добавить вариант" };
-                addVariant.Click += (s, a) =>
-                {
-                    var dialog = new ContentDialog { Title = "Вариант фразы", PrimaryButtonText = "Добавить", CloseButtonText = "Отмена" };
-                    var input = new TextBox { PlaceholderText = "Напишите другой вариант команды" };
-                    dialog.Content = input;
-                    dialog.PrimaryButtonClick += (sender, args) =>
-                    {
-                        if (!String.IsNullOrWhiteSpace(input.Text)) _trainedCommandStore.AddVariant(command.Phrase, input.Text);
-                        ShowCommands();
-                    };
-                    var ignored = dialog.ShowAsync();
-                };
-                var remove = new Button { Content = "Удалить" };
-                remove.Click += (s, a) => { _trainedCommandStore.Remove(command); ShowCommands(); };
-                actions.Children.Add(addVariant); actions.Children.Add(remove); cardContent.Children.Add(actions);
-                root.Children.Add(card);
-            }
-            if (commands.Count > 0)
-            {
-                var clear = new Button { Content = "Очистить все команды" };
-                clear.Click += async (s, a) =>
-                {
-                    var dialog = new ContentDialog { Title = "Очистить обученные команды?", Content = "Все сохранённые фразы и варианты будут удалены.", PrimaryButtonText = "Удалить всё", CloseButtonText = "Отмена" };
-                    if (await dialog.ShowAsync() == ContentDialogResult.Primary) { _trainedCommandStore.Clear(); ShowCommands(); }
-                };
-                root.Children.Add(clear);
-            }
-            ApplyTextScaleToTree(root);
+            // The trained-commands page is rendered as a read/manage list by ShowCommands().
+            // Keep this method as a compatibility entry point for older callers.
+            ShowCommands();
         }
 
         private void History_Click(object sender, RoutedEventArgs e)
