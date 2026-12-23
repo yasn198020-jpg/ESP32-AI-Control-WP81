@@ -3832,8 +3832,8 @@ namespace ESP32AIControl.UWP
             tabs.ColumnDefinitions.Add(new ColumnDefinition());
             var deviceTab = new Button {
                 Content = "Логика устройств", MinHeight = 44,
-                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
+                Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
                 BorderThickness = new Thickness(0)
             };
             deviceTab.Click += (s, e) => { _scenarioHubMode = 0; ShowScenarios(); };
@@ -4398,7 +4398,12 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
                 BorderThickness = new Thickness(0)
             };
-            var rulesTab = new Button { Content = "Мои правила", MinHeight = 44 };
+            var rulesTab = new Button {
+                Content = "Мои правила", MinHeight = 44,
+                Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
+                BorderThickness = new Thickness(0)
+            };
             rulesTab.Click += (s, e) => { _scenarioHubMode = 1; ShowScenarios(); };
             Grid.SetColumn(rulesTab, 1);
             tabs.Children.Add(deviceTab);
