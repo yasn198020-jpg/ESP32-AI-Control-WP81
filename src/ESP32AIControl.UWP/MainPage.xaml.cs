@@ -508,10 +508,9 @@ namespace ESP32AIControl.UWP
         {
             if (e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
 
-            // All authored UWP dimensions in this project mirror Android dp values.
-            // Convert dp to XAML view pixels using the current view's LogicalDpi.
-            // e.NewSize is the app page's available client area, excluding system UI;
-            // do not substitute a fixed reference viewport or clamp its dimensions.
+            // The dp-to-view factor was captured once at first screen initialization.
+            // Current viewport dimensions may change for adaptive orientation/layout,
+            // but they never change the dp unit or its conversion factor.
             _responsiveScale = AndroidLikeDimensions.DpToViewScale;
             bool isLandscape = AndroidLikeDimensions.GetIsLandscape(e.NewSize.Width, e.NewSize.Height);
             var dimensions = AndroidLikeDimensions.Calculate(
@@ -6187,24 +6186,13 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values["ui_scale"] =
                     _uiScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
-                double effectiveScale = AndroidDp.DensityScale;
-                if (_androidDimensions != null)
-                {
-                    AppBarRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.HeaderHeightDp));
-                    BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.NavigationBarHeightDp));
-                }
                 if (_dashboardRenderer != null)
                 {
-                    _dashboardRenderer.LayoutScale = effectiveScale;
+                    // The text slider changes sp only. dp geometry is fixed at
+                    // initial screen measurement and is not recalculated here.
                     _dashboardRenderer.FontScale = _uiScale;
-                    // Do not rebuild dashboard cards when only text size changes.
-                    // Existing controls are updated in place by the text-scale pass below.
                 }
-                bool wide = ActualWidth >= 720 * AndroidLikeDimensions.DpToViewScale;
-                if (wide) MenuColumn.Width = new GridLength(AndroidDp.ToView(280));
-                SideMenu.Width = Math.Min(AndroidDp.ToView(280), Math.Max(1, ActualWidth) * 0.86);
-                ApplyTextScaleToTree(this);
-            ApplyMenuButtonMetrics();
+                ApplyTextScaleToTree(this, false);
             };
             panel.Children.Add(new TextBlock { Text = "Минимум: 50%", FontSize = 13 });
             panel.Children.Add(slider);
@@ -6438,10 +6426,16 @@ namespace ESP32AIControl.UWP
 
         private void ApplyTextScaleToTree(DependencyObject root)
         {
+            ApplyTextScaleToTree(root, true);
+        }
+
+        private void ApplyTextScaleToTree(DependencyObject root, bool applyDpLayout)
+        {
             if (root == null) return;
 
             // Iterative bounded walk: dynamic UWP templates can be deep and may
             // change while measured. Baselines prevent cumulative scaling on resize.
+            // When applyDpLayout is false, this pass is text-only and cannot mutate dp geometry.
             var pending = new Stack<DependencyObject>();
             var visited = new HashSet<DependencyObject>();
             pending.Push(root);
@@ -6471,6 +6465,8 @@ namespace ESP32AIControl.UWP
                             _responsiveBaselines.Add(element, layout);
                         }
 
+                        if (applyDpLayout)
+                        {
                         element.Margin = ScaleThickness(layout.Margin, layoutScale);
                         // The side menu is constrained by the live viewport. Its
                         // final width is already in view pixels, so never feed it
@@ -6507,6 +6503,7 @@ namespace ESP32AIControl.UWP
                                     radius.TopLeft * layoutScale, radius.TopRight * layoutScale,
                                     radius.BottomRight * layoutScale, radius.BottomLeft * layoutScale);
                             }
+                        }
                         }
 
                         // Dashboard labels carry their original Android sp value.
@@ -6558,7 +6555,7 @@ namespace ESP32AIControl.UWP
                 }
 
                 var grid = current as Grid;
-                if (grid != null)
+                if (applyDpLayout && grid != null)
                 {
                     // The page root's header/content/navigation rows are already
                     // assigned final Android formula results in MainPage_SizeChanged.
