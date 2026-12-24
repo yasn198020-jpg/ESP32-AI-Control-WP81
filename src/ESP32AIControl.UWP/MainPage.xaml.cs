@@ -200,6 +200,7 @@ namespace ESP32AIControl.UWP
                     App.SetStartupStage("Первичная отрисовка интерфейса");
                     await System.Threading.Tasks.Task.Yield();
                     ApplyTextScaleToTree(this);
+            ApplyMenuButtonMetrics();
                     if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                     {
                         App.SetStartupStage("Автозапуск голосового помощника Марфа");
@@ -539,6 +540,7 @@ namespace ESP32AIControl.UWP
             // Apply the same dp-to-view-pixel conversion to every XAML and
             // dynamically-created page/control from immutable baseline dimensions.
             ApplyTextScaleToTree(this);
+            ApplyMenuButtonMetrics();
 
             // These are updated after the baseline pass because the Android
             // orientation helper returns final view-pixel values for this viewport.
@@ -6199,6 +6201,7 @@ namespace ESP32AIControl.UWP
                 if (wide) MenuColumn.Width = new GridLength(AndroidDp.ToView(280, _uiScale));
                 SideMenu.Width = Math.Min(AndroidDp.ToView(280, _uiScale), Math.Max(1, ActualWidth) * 0.86);
                 ApplyTextScaleToTree(this);
+            ApplyMenuButtonMetrics();
             };
             panel.Children.Add(new TextBlock { Text = "Минимум: 45%", FontSize = 13 });
             panel.Children.Add(slider);
@@ -6232,6 +6235,7 @@ namespace ESP32AIControl.UWP
             });
             DashboardHost.Children.Add(panel);
             ApplyTextScaleToTree(this);
+            ApplyMenuButtonMetrics();
             StatusText.Text = "Масштаб интерфейса: " + Math.Round(_uiScale * 100) + "%.";
         }
 
@@ -6402,6 +6406,31 @@ namespace ESP32AIControl.UWP
                         border.CornerRadius = new CornerRadius(12);
                 }
             }
+        }
+
+        private void ApplyMenuButtonMetrics()
+        {
+            // The hamburger is the only entry point to the side menu on a phone.
+            // Keep its 40dp hit target and glyph readable even when the global
+            // interface scale is reduced; do not let the generic tree scaler shrink it.
+            if (MenuButton == null) return;
+
+            double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
+            double buttonSize = 40.0 * density;
+            MenuButton.Width = buttonSize;
+            MenuButton.Height = buttonSize;
+            MenuButton.MinWidth = buttonSize;
+            MenuButton.MinHeight = buttonSize;
+            MenuButton.FontSize = 20.0 * density;
+
+            var menuGrid = MenuButton.Parent as Grid;
+            if (menuGrid != null && menuGrid.ColumnDefinitions.Count > 0)
+                menuGrid.ColumnDefinitions[0].Width = new GridLength(buttonSize);
+
+            // Keep enough header height for the fixed touch target.
+            double minHeader = 48.0 * density;
+            if (AppBarRow.Height.Value < minHeader)
+                AppBarRow.Height = new GridLength(minHeader);
         }
 
         private void ApplyTextScaleToTree(DependencyObject root)
