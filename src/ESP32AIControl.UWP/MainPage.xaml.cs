@@ -6153,7 +6153,7 @@ namespace ESP32AIControl.UWP
         }
         private void TextSize_Click(object sender, RoutedEventArgs e)
         {
-            SetSection("Размер текста", "Размер текста", "Изменение размера текста во всём интерфейсе приложения.");
+            SetSection("Масштаб интерфейса", "Масштаб интерфейса", "Единый коэффициент размеров Android dp и шрифтов.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
@@ -6181,6 +6181,20 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values["ui_scale"] =
                     _uiScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
+                double effectiveScale = AndroidDp.GetEffectiveScale(_uiScale);
+                if (_androidDimensions != null)
+                {
+                    AppBarRow.Height = new GridLength(_androidDimensions.HeaderHeight * _uiScale);
+                    BottomNavigationRow.Height = new GridLength(_androidDimensions.NavigationBarHeight * _uiScale);
+                }
+                if (_dashboardRenderer != null)
+                {
+                    _dashboardRenderer.LayoutScale = effectiveScale;
+                    if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+                }
+                bool wide = ActualWidth >= 720 * AndroidLikeDimensions.DpToViewScale;
+                if (wide) MenuColumn.Width = new GridLength(AndroidDp.ToView(280, _uiScale));
+                SideMenu.Width = Math.Min(AndroidDp.ToView(280, _uiScale), Math.Max(1, ActualWidth) * 0.86);
                 ApplyTextScaleToTree(this);
             };
             panel.Children.Add(new TextBlock { Text = "Минимум: 45%", FontSize = 13 });
