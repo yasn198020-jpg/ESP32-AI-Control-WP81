@@ -13,6 +13,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
         private Esp32Protocol _protocol;
         private readonly DeviceRepository _devices;
         private readonly MqttSettings _settings;
+        private string _activeConnectionKey;
         private DeviceWebSocketFallbackService _webSocketFallback;
 
         public event EventHandler<Esp32Message> MessageReceived;
@@ -41,26 +42,54 @@ namespace ESP32AIControl.WP81.Core.Protocol
 
         public async Task ConnectAsync()
         {
+            _settings.Host = (_settings.Host ?? string.Empty).Trim();
+            _settings.Port = (_settings.Port ?? string.Empty).Trim();
             _settings.Prefix = (_settings.Prefix ?? string.Empty).Trim('/');
+            _settings.UserName = _settings.UserName ?? string.Empty;
+            _settings.Password = _settings.Password ?? string.Empty;
+            _settings.ClientId = string.IsNullOrWhiteSpace(_settings.ClientId)
+                ? "ESP32-AI-Control-WP81" : _settings.ClientId.Trim();
+
+            int port;
+            if (_settings.Host.Length == 0)
+                throw new InvalidOperationException("Укажите MQTT-сервер.");
+            if (!Int32.TryParse(_settings.Port, out port) || port < 1 || port > 65535)
+                throw new InvalidOperationException("Порт MQTT должен быть числом от 1 до 65535.");
+            if (_settings.Prefix.Length == 0)
+                throw new InvalidOperationException("Укажите MQTT-префикс.");
+            if (_settings.Password.Length > 0 && _settings.UserName.Trim().Length == 0)
+                throw new InvalidOperationException("Для пароля MQTT необходимо указать имя пользователя.");
+
+            var connectionKey = _settings.Host + "|" + _settings.Port + "|" + _settings.Prefix + "|" +
+                _settings.UserName + "|" + _settings.Password + "|" + _settings.ClientId + "|" + _settings.UseTls;
+            if (_mqtt.State == MqttConnectionState.Connected &&
+                string.Equals(_activeConnectionKey, connectionKey, StringComparison.Ordinal))
+                return;
+            if (_mqtt.State == MqttConnectionState.Connecting)
+                throw new InvalidOperationException("Подключение MQTT уже выполняется.");
+            if (_mqtt.State == MqttConnectionState.Connected)
+                await _mqtt.DisconnectAsync();
+
             _protocol = new Esp32Protocol(_settings.Prefix);
-
-            await _mqtt.ConnectAsync(
-                _settings.Host,
-                _settings.Port,
-                _settings.ClientId,
-                _settings.UserName,
-                _settings.Password,
-                _settings.UseTls);
-
             try
             {
+                await _mqtt.ConnectAsync(
+                    _settings.Host,
+                    _settings.Port,
+                    _settings.ClientId,
+                    _settings.UserName,
+                    _settings.Password,
+                    _settings.UseTls);
+
                 await _mqtt.SubscribeAsync("/" + _settings.Prefix + "/#", 1);
                 await PublishHelloAsync();
                 await FlushPendingControlsAsync();
                 await FlushPendingWidgetPublishesAsync();
+                _activeConnectionKey = connectionKey;
             }
             catch
             {
+                _activeConnectionKey = null;
                 // A missing SUBACK or failed initial publish must not leave
                 // the UI believing that an unusable MQTT session is healthy.
                 await _mqtt.DisconnectAsync();
@@ -146,9 +175,10 @@ namespace ESP32AIControl.WP81.Core.Protocol
             }
         }
 
-        public Task DisconnectAsync()
+        public async Task DisconnectAsync()
         {
-            return _mqtt.DisconnectAsync();
+            _activeConnectionKey = null;
+            await _mqtt.DisconnectAsync();
         }
 
         public void SetWebSocketFallbackService(DeviceWebSocketFallbackService service)
