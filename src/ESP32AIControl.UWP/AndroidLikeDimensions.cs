@@ -73,7 +73,6 @@ namespace ESP32AIControl.UWP
         }
 
         public static AndroidLikeDimensions Calculate(
-            double availableWidthViewPixels,
             double availableHeightViewPixels,
             double dpToViewScale,
             bool isLandscape)
