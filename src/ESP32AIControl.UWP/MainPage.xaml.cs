@@ -515,8 +515,8 @@ namespace ESP32AIControl.UWP
                 e.NewSize.Height, _responsiveScale, isLandscape);
             _androidDimensions = dimensions;
 
-            AppBarRow.Height = new GridLength(dimensions.HeaderHeight * _uiScale);
-            BottomNavigationRow.Height = new GridLength(dimensions.NavigationBarHeight * _uiScale);
+            AppBarRow.Height = new GridLength(AndroidDp.ToView(dimensions.HeaderHeightDp, _uiScale));
+            BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(dimensions.NavigationBarHeightDp, _uiScale));
             SideMenu.Width = 280;
 
             bool wide = e.NewSize.Width >= 720 * _responsiveScale;
@@ -543,11 +543,11 @@ namespace ESP32AIControl.UWP
             SideMenu.Width = Math.Min(AndroidDp.ToView(280, _uiScale), e.NewSize.Width * 0.86);
             if (_historyChart != null)
             {
-                _historyChart.Height = dimensions.ChartHeight * _uiScale;
+                _historyChart.Height = AndroidDp.ToView(dimensions.ChartHeightDp, _uiScale);
                 _historyChart.Width = Math.Max(1, e.NewSize.Width - AndroidDp.ToView(70, _uiScale));
             }
             if (_historyChartScroll != null)
-                _historyChartScroll.Height = (dimensions.ChartHeight + 10 * _responsiveScale) * _uiScale;
+                _historyChartScroll.Height = AndroidDp.ToView(dimensions.ChartHeightDp + 10, _uiScale);
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -6471,7 +6471,7 @@ namespace ESP32AIControl.UWP
                                 _textSizeBaselines.Add(element, baseline);
                             }
 
-                            double scaled = baseline.Value * 0.85 * layoutScale;
+                            double scaled = AndroidDp.ToSp(baseline.Value, _uiScale);
                             if (Math.Abs(currentSize - scaled) > 0.01)
                             {
                                 if (control != null) control.FontSize = scaled;
