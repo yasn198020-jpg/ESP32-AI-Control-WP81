@@ -3057,6 +3057,13 @@ namespace ESP32AIControl.WP81
             try { ApplyValueToVisual(visual, state.Value); }
             finally { _syncingControls = false; }
             UpdateLastUpdatedLabel(visual);
+            if (!state.IsOnline && visual.UpdatedAtText != null)
+            {
+                visual.UpdatedAtText.Text = "UNAVAILABLE";
+                visual.UpdatedAtText.Visibility = Visibility.Visible;
+                visual.UpdatedAtText.Foreground = new SolidColorBrush(
+                    Windows.UI.Color.FromArgb(255, 145, 145, 155));
+            }
         }
 
         private void InsertWidgetVisual(WidgetVisual visual)
