@@ -390,8 +390,9 @@ namespace ESP32AIControl.UWP
                             monthTitle.VerticalAlignment = VerticalAlignment.Center;
                             Grid.SetColumn(monthTitle, 1); monthHeader.Children.Add(monthTitle);
                             Grid.SetColumn(nextMonth, 2); monthHeader.Children.Add(nextMonth);
-                            var calendarContent = new StackPanel { Spacing = 6 };
+                            var calendarContent = new StackPanel();
                             calendarContent.Children.Add(monthHeader);
+                            calendarGrid.Margin = new Thickness(0, 6, 0, 0);
                             calendarContent.Children.Add(calendarGrid);
                             var dateDialog = new ContentDialog {
                                 Title = widget.Title + " — дата",
@@ -450,9 +451,9 @@ namespace ESP32AIControl.UWP
                             if (!DateTime.TryParseExact(selectedText, "HH:mm", CultureInfo.InvariantCulture,
                                 DateTimeStyles.None, out parsedTime)) parsedTime = DateTime.Now;
                             var timeContent = new StackPanel { Orientation = Orientation.Horizontal,
-                                HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12 };
+                                HorizontalAlignment = HorizontalAlignment.Center };
                             var hourColumn = new StackPanel { Width = 86 };
-                            var minuteColumn = new StackPanel { Width = 86 };
+                            var minuteColumn = new StackPanel { Width = 86, Margin = new Thickness(12, 0, 0, 0) };
                             var hourInput = new TextBox { Text = parsedTime.ToString("HH", CultureInfo.InvariantCulture),
                                 FontSize = 24, TextAlignment = TextAlignment.Center, MinHeight = 48,
                                 InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } } };
