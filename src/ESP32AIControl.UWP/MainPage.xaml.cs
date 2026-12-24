@@ -6430,7 +6430,7 @@ namespace ESP32AIControl.UWP
                 menuGrid.ColumnDefinitions[0].Width = new GridLength(buttonSize);
 
             // Keep enough header height for the fixed touch target.
-            double minHeader = 48.0 * density;
+            double minHeader = 40.0 * density;
             if (AppBarRow.Height.Value < minHeader)
                 AppBarRow.Height = new GridLength(minHeader);
         }

@@ -181,7 +181,7 @@ namespace ESP32AIControl.UWP
                     };
                     var toggleVisual = new Grid { Width = Scaled(52), Height = Scaled(32) };
                     var toggleTrack = new Border {
-                        Width = Scaled(34), Height = Scaled(14), CornerRadius = new CornerRadius(8 * (LayoutScale > 0 ? LayoutScale : 1.0)),
+                        Width = Scaled(34), Height = Scaled(14), CornerRadius = new CornerRadius(8),
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center
                     };
