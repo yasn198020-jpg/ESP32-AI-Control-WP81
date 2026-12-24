@@ -496,13 +496,13 @@ namespace ESP32AIControl.UWP
             if (e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
 
             // All authored UWP dimensions in this project mirror Android dp values.
-            // Convert those dp values to the current UWP view-pixel coordinate space
-            // using the display's physical DPI and view-pixel scale. Do not use an
-            // arbitrary 400x760 reference viewport or clamp the result.
+            // Convert dp to XAML view pixels using the current view's LogicalDpi.
+            // e.NewSize is the app page's available client area, excluding system UI;
+            // do not substitute a fixed reference viewport or clamp its dimensions.
             _responsiveScale = AndroidLikeDimensions.DpToViewScale;
             bool isLandscape = AndroidLikeDimensions.GetIsLandscape(e.NewSize.Width, e.NewSize.Height);
             var dimensions = AndroidLikeDimensions.Calculate(
-                e.NewSize.Width, e.NewSize.Height, _responsiveScale, isLandscape);
+                e.NewSize.Height, _responsiveScale, isLandscape);
             _androidDimensions = dimensions;
 
             AppBarRow.Height = new GridLength(dimensions.HeaderHeight);
