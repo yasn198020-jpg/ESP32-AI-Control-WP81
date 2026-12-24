@@ -39,9 +39,9 @@ namespace ESP32AIControl.UWP
         public double AvailableWidth { get; set; }
         // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
         public double LayoutScale { get; set; } = 1.0;
-        // Widget dimensions are authored in Android dp and are converted once by MainPage.
-        // A text-size preference must not also enlarge or shrink widget geometry.
-        private double Scaled(double value) { return value; }
+        // Every widget dimension and spacing value is authored in Android dp.
+        // Convert through the same dp scale as the rest of the page, including user scale.
+        private double Scaled(double value) { return value * LayoutScale; }
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
         private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
