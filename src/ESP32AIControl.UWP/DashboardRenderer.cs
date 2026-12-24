@@ -50,7 +50,10 @@ namespace ESP32AIControl.UWP
                 double widthDp = (AvailableWidth > 0 ? AvailableWidth : 400) / scale;
                 // These limits are Android dp values. The shared page scaler converts
                 // them to UWP view pixels after the row has been measured.
-                return Math.Max(104, Math.Min(240, widthDp * 0.48));
+                // Reserve enough room for the widget title. The previous 48% / 240 dp
+                // cap let long values consume almost the whole row on narrow phones.
+                double contentWidthDp = Math.Max(150, widthDp - 32 - 34 - 6);
+                return Math.Max(76, Math.Min(148, contentWidthDp * 0.42));
             }
         }
 
@@ -607,8 +610,8 @@ namespace ESP32AIControl.UWP
                         Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7))
                     };
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition());
-                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ResponsiveValueWidth) });
                     var icon = Text(iconGlyph, 21, Primary, false);
                     icon.VerticalAlignment = VerticalAlignment.Center;
                     sensorRow.Children.Add(icon);
@@ -651,8 +654,8 @@ namespace ESP32AIControl.UWP
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                    genericRow.ColumnDefinitions.Add(new ColumnDefinition());
-                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ResponsiveValueWidth) });
                     genericRow.Children.Add(Text("•", 21, Primary, false));
                     var genericTitle = Text(widget.Title, 17, Primary, true);
                     Grid.SetColumn(genericTitle, 1);
