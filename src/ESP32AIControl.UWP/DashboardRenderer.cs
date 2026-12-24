@@ -433,6 +433,7 @@ namespace ESP32AIControl.UWP
                                         selectedDate = day.Date;
                                         dateTimeInput.Text = selectedDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
                                         dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
+                                        _send(entry.Device, widget, dateTimeInput.Text);
                                         dateDialog.Hide();
                                     };
                                     Grid.SetColumn(dayButton, dayIndex % 7);
@@ -482,6 +483,7 @@ namespace ESP32AIControl.UWP
                             dateTimeInput.Text = hour.ToString("00", CultureInfo.InvariantCulture) + ":" +
                                 minute.ToString("00", CultureInfo.InvariantCulture);
                             dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
+                            _send(entry.Device, widget, dateTimeInput.Text);
                         }
                     };
                     var send = ActionButton("Отправить");
