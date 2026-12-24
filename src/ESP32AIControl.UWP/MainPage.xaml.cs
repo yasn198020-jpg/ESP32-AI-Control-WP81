@@ -6184,8 +6184,8 @@ namespace ESP32AIControl.UWP
                 double effectiveScale = AndroidDp.GetEffectiveScale(_uiScale);
                 if (_androidDimensions != null)
                 {
-                    AppBarRow.Height = new GridLength(_androidDimensions.HeaderHeight * _uiScale);
-                    BottomNavigationRow.Height = new GridLength(_androidDimensions.NavigationBarHeight * _uiScale);
+                    AppBarRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.HeaderHeightDp, _uiScale));
+                    BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.NavigationBarHeightDp, _uiScale));
                 }
                 if (_dashboardRenderer != null)
                 {
