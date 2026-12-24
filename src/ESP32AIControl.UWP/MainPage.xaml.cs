@@ -253,7 +253,8 @@ namespace ESP32AIControl.UWP
                     new DeviceCommandRequestedEventArgs(device, widget, value)),
                 (device, widget) => ShowTrainCommandDialog(device, widget),
                 async (deviceId, widgetId, since) =>
-                    (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since))
+                    (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
+                () => ApplyTextScaleToTree(DashboardHost))
                 { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = _responsiveScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
