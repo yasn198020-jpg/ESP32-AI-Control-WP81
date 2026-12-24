@@ -29,7 +29,6 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, IList<HistoryPoint>> _historyCache = new Dictionary<string, IList<HistoryPoint>>(StringComparer.Ordinal);
         private readonly Dictionary<string, DateTimeOffset> _historyCacheTimes = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         private readonly Dictionary<string, StackPanel> _historyPendingPanels = new Dictionary<string, StackPanel>(StringComparer.Ordinal);
-        private int _renderGeneration;
         private string _activePage;
         private bool _showLastUpdated;
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
@@ -73,7 +72,6 @@ namespace ESP32AIControl.UWP
 
         public void Render()
         {
-            _renderGeneration++;
             _host.Children.Clear();
             _tabsHost.Children.Clear();
             var devices = _snapshot.Devices.ToList();
