@@ -1030,7 +1030,7 @@ namespace ESP32AIControl.UWP
                 canvas.Height = side;
                 canvas.Children.Add(baseCircle);
 
-                double fraction = Math.Max(0, Math.Min(1, value / 100.0));
+                double fillFraction = Math.Max(0, Math.Min(1, value / 100.0));
                 object fillRingRaw;
                 var fillRingColor = config.TryGetValue("circleColor", out fillRingRaw)
                     ? ParseColor(Convert.ToString(fillRingRaw))
@@ -1045,7 +1045,7 @@ namespace ESP32AIControl.UWP
                 Canvas.SetTop(ring, 7.0 * scale);
                 canvas.Children.Add(ring);
 
-                double waterTop = side * (1.0 - fraction);
+                double waterTop = side * (1.0 - fillFraction);
                 double waterHeight = Math.Max(0, side - waterTop - 7.0);
                 if (waterHeight > 0)
                 {
