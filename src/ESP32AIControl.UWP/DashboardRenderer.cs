@@ -39,9 +39,10 @@ namespace ESP32AIControl.UWP
         public double AvailableWidth { get; set; }
         // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
         public double LayoutScale { get; set; } = 1.0;
-        // Every widget dimension and spacing value is authored in Android dp.
-        // Convert through the same dp scale as the rest of the page, including user scale.
-        private double Scaled(double value) { return value * LayoutScale; }
+        // Widget dimensions and spacing are authored in Android dp.
+        // MainPage's baseline pass converts them once; keep this helper neutral to
+        // prevent the dashboard from receiving the density/user scale twice.
+        private double Scaled(double value) { return value; }
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
         private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
