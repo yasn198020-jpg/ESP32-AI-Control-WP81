@@ -324,8 +324,7 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(chevron, 1); selectButtonGrid.Children.Add(chevron);
                     selectButton.Content = selectButtonGrid;
                     var optionsPanel = new StackPanel { Background = Card, MinWidth = 160 };
-                    var optionPopup = new Popup { Child = optionsPanel, PlacementTarget = selectButton,
-                        Placement = PlacementMode.Bottom, IsLightDismissEnabled = true };
+                    var optionFlyout = new Flyout { Content = optionsPanel, Placement = FlyoutPlacementMode.Bottom };
                     for (int optionIndex = 0; optionIndex < options.Count; optionIndex++)
                     {
                         int capturedIndex = optionIndex;
@@ -338,12 +337,12 @@ namespace ESP32AIControl.UWP
                         optionButton.Click += (s, e) =>
                         {
                             selectedLabel.Text = options[capturedIndex];
-                            optionPopup.IsOpen = false;
+                            optionFlyout.Hide();
                             _send(entry.Device, widget, capturedIndex.ToString(CultureInfo.InvariantCulture));
                         };
                         optionsPanel.Children.Add(optionButton);
                     }
-                    selectButton.Click += (s, e) => optionPopup.IsOpen = true;
+                    selectButton.Click += (s, e) => optionFlyout.ShowAt(selectButton);
                     selectColumn.Children.Add(selectButton);
                     body.Children.Add(selectColumn);
                 }
@@ -397,7 +396,7 @@ namespace ESP32AIControl.UWP
                             var dateDialog = new ContentDialog {
                                 Title = widget.Title + " — дата",
                                 Content = calendarContent, CloseButtonText = "Отмена",
-                                DefaultButton = ContentDialogButton.Close
+                                DefaultButton = ContentDialogButton.None
                             };
                             Action paintCalendar = () =>
                             {
