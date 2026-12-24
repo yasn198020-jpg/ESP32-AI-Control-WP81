@@ -544,7 +544,7 @@ namespace ESP32AIControl.UWP
                     IList<HistoryPoint> cachedHistory;
                     DateTimeOffset cachedAt;
                     bool hasFreshCache = _historyCache.TryGetValue(historyKey, out cachedHistory) &&
-                        cachedHistory != null && cachedHistory.Count > 0 &&
+                        cachedHistory != null &&
                         _historyCacheTimes.TryGetValue(historyKey, out cachedAt) &&
                         DateTimeOffset.UtcNow - cachedAt < TimeSpan.FromSeconds(30);
                     if (hasFreshCache)
