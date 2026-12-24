@@ -39,10 +39,13 @@ namespace ESP32AIControl.UWP
         public double AvailableWidth { get; set; }
         // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
         public double LayoutScale { get; set; } = 1.0;
+        public double FontScale { get; set; } = 0.85;
         // Widget dimensions and spacing are authored in Android dp.
         // MainPage's baseline pass converts them once; keep this helper neutral to
         // prevent the dashboard from receiving the density/user scale twice.
-        private double Scaled(double value) { return value * (LayoutScale > 0 ? LayoutScale : 1.0); }
+        // Non-canvas layout is converted once by MainPage's Android dp tree pass.
+        // Canvas drawing coordinates are converted locally with LayoutScale.
+        private double Scaled(double value) { return value; }
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
         private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
@@ -104,7 +107,7 @@ namespace ESP32AIControl.UWP
                             Child = new TextBlock {
                                 Text = pageLabel,
                                 Foreground = Primary,
-                                FontSize = AndroidDp.ToSp(14, LayoutScale),
+                                FontSize = AndroidDp.ToSp(14, FontScale),
                                 VerticalAlignment = VerticalAlignment.Center
                             }
                         },
@@ -168,7 +171,7 @@ namespace ESP32AIControl.UWP
                     var toggle = new ToggleButton {
                         // Geometry is already converted from Android dp by Scaled();
                         // the page-wide baseline scaler must not shrink it a second time.
-                        Tag = "AndroidDpScaled",
+                        
                         IsChecked = IsOn(widget.Value),
                         Width = Scaled(52), Height = Scaled(32),
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
@@ -239,8 +242,8 @@ namespace ESP32AIControl.UWP
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
                     double currentValue = initial;
-                    var sliderCanvas = new Canvas { Height = Scaled(42), MinHeight = Scaled(42),
-                        Margin = new Thickness(Scaled(16), 0, Scaled(16), 0),
+                    var sliderCanvas = new Canvas { Height = 42 * LayoutScale, MinHeight = 42 * LayoutScale,
+                        Tag = "AndroidDpScaled", Margin = new Thickness(16 * LayoutScale, 0, 16 * LayoutScale, 0),
                         HorizontalAlignment = HorizontalAlignment.Stretch };
                     Action<double> paintSlider = v =>
                     {
@@ -533,8 +536,8 @@ namespace ESP32AIControl.UWP
                     double fraction = Math.Max(0, Math.Min(1, value / max));
                     double strokeDp = Math.Max(2, widget.ConfigNumber("stroke", 10));
                     double stroke = strokeDp * (LayoutScale > 0 ? LayoutScale : 1.0);
-                    var progressCanvas = new Canvas { Height = strokeDp + 10, MinHeight = strokeDp + 10,
-                        HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, Scaled(6), 0, 0) };
+                    var progressCanvas = new Canvas { Height = (strokeDp + 10) * LayoutScale, MinHeight = (strokeDp + 10) * LayoutScale,
+                        Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6 * LayoutScale, 0, 0) };
                     Action paintProgress = () =>
                     {
                         progressCanvas.Children.Clear();
@@ -813,7 +816,8 @@ namespace ESP32AIControl.UWP
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 panel.Children.Add(selectedPointInfo);
 
-                var canvas = new Canvas { Height = 190, MinHeight = 180, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+                var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
+                    Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
                 canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
@@ -928,8 +932,8 @@ namespace ESP32AIControl.UWP
             var series = new List<List<double>> { values };
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
                 "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
-            var canvas = new Canvas { Height = 150, MinHeight = 130, MinWidth = 0,
-                HorizontalAlignment = HorizontalAlignment.Stretch };
+            var canvas = new Canvas { Height = 150 * LayoutScale, MinHeight = 130 * LayoutScale, MinWidth = 0,
+                Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
             canvas.SizeChanged += (sender, args) =>
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
             DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
@@ -965,7 +969,7 @@ namespace ESP32AIControl.UWP
                 double step = (width - left - rightPadding) / Math.Max(1, count - 1);
                 if (bars)
                 {
-                    double barWidth = Math.Max(1.5, Math.Min(9, (width - left - rightPadding) / Math.Max(1, count) - 1));
+                    double barWidth = Math.Max(1.5, Math.Min(9, (width - left - rightPadding) / Math.Max(1, count) - 1)) * scale;
                     for (int i = 0; i < count; i++)
                     {
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
@@ -984,8 +988,8 @@ namespace ESP32AIControl.UWP
                         line.Points.Add(new Windows.Foundation.Point(x, y));
                         if (showPoints && count <= 80)
                         {
-                            var dot = new Ellipse { Width = 5, Height = 5, Fill = palette[s % palette.Length] };
-                            Canvas.SetLeft(dot, x - 2.5); Canvas.SetTop(dot, y - 2.5); canvas.Children.Add(dot);
+                            var dot = new Ellipse { Width = 5 * scale, Height = 5 * scale, Fill = palette[s % palette.Length] };
+                            Canvas.SetLeft(dot, x - 2.5 * scale); Canvas.SetTop(dot, y - 2.5 * scale); canvas.Children.Add(dot);
                         }
                     }
                     canvas.Children.Add(line);
@@ -1000,7 +1004,7 @@ namespace ESP32AIControl.UWP
             // page-wide scaler cannot transform Canvas.SetLeft/SetTop coordinates.
             double scale = layoutScale > 0 ? layoutScale : 1.0;
             var side = fill ? 86.0 : 82.0;
-            var canvas = new Canvas { Width = side, Height = side };
+            var canvas = new Canvas { Width = side * scale, Height = side * scale, Tag = "AndroidDpScaled" };
             if (fill)
             {
                 // Match Android FillGaugeWidgetRow: a dark circular well, a full
@@ -1012,11 +1016,11 @@ namespace ESP32AIControl.UWP
                     ? ParseColor(Convert.ToString(waveRaw))
                     : Color.FromArgb(255, 0, 188, 212);
                 var baseCircle = new Ellipse {
-                    Width = side, Height = side,
+                    Width = side * scale, Height = side * scale,
                     Fill = new SolidColorBrush(Color.FromArgb(255, 37, 37, 37))
                 };
-                canvas.Width = side;
-                canvas.Height = side;
+                canvas.Width = side * scale;
+                canvas.Height = side * scale;
                 canvas.Children.Add(baseCircle);
 
                 double fillFraction = Math.Max(0, Math.Min(1, value / 100.0));
@@ -1025,8 +1029,8 @@ namespace ESP32AIControl.UWP
                     ? ParseColor(Convert.ToString(fillRingRaw))
                     : Colors.Cyan;
                 var ring = new Ellipse {
-                    Width = side - 14.0,
-                    Height = side - 14.0,
+                    Width = (side - 14.0) * scale,
+                    Height = (side - 14.0) * scale,
                     Stroke = new SolidColorBrush(fillRingColor),
                     StrokeThickness = 7.0 * scale
                 };
@@ -1039,8 +1043,8 @@ namespace ESP32AIControl.UWP
                 if (waterHeight > 0)
                 {
                     var water = new Rectangle {
-                        Width = side - 14.0,
-                        Height = waterHeight,
+                        Width = (side - 14.0) * scale,
+                        Height = waterHeight * scale,
                         Fill = new SolidColorBrush(Color.FromArgb(153, waveColor.R, waveColor.G, waveColor.B))
                     };
                     Canvas.SetLeft(water, 7.0 * scale);
@@ -1049,7 +1053,7 @@ namespace ESP32AIControl.UWP
                 }
 
                 var fillValueText = Text(Format(Math.Max(0, Math.Min(100, value))) + "%", 18, Primary, false);
-                fillValueText.Width = side;
+                fillValueText.Width = side * scale;
                 fillValueText.FontWeight = Windows.UI.Text.FontWeights.Bold;
                 fillValueText.TextAlignment = TextAlignment.Center;
                 Canvas.SetTop(fillValueText, side * 0.39 * scale);
@@ -1069,7 +1073,7 @@ namespace ESP32AIControl.UWP
                     NumberStyles.Any, CultureInfo.InvariantCulture, out configuredStroke) &&
                 !Double.IsNaN(configuredStroke) && !Double.IsInfinity(configuredStroke))
                 stroke = Math.Max(4.0, configuredStroke);
-            var track = new Ellipse { Width = trackSize, Height = trackSize, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = stroke * scale };
+            var track = new Ellipse { Width = trackSize * scale, Height = trackSize * scale, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = stroke * scale };
             Canvas.SetLeft(track, inset * scale); Canvas.SetTop(track, inset * scale); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
             double angle = fraction * 359.9;
@@ -1086,7 +1090,7 @@ namespace ESP32AIControl.UWP
             var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
             canvas.Children.Add(arc);
             var valueText = Text(Format(value), 18, Primary, false);
-            valueText.Width = side; valueText.TextAlignment = TextAlignment.Center;
+            valueText.Width = side * scale; valueText.TextAlignment = TextAlignment.Center;
             Canvas.SetTop(valueText, side * 0.39 * scale); canvas.Children.Add(valueText);
             return canvas;
         }
@@ -1165,7 +1169,7 @@ namespace ESP32AIControl.UWP
 
         private TextBlock Text(string value, double size, Brush brush, bool wrap)
         {
-            return new TextBlock { Text = value, FontSize = AndroidDp.ToSp(size, LayoutScale), Foreground = brush,
+            return new TextBlock { Text = value, FontSize = AndroidDp.ToSp(size, FontScale), Foreground = brush,
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
@@ -1178,7 +1182,7 @@ namespace ESP32AIControl.UWP
                 Child = new TextBlock {
                     Text = caption,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)),
-                    FontSize = AndroidDp.ToSp(14, LayoutScale),
+                    FontSize = AndroidDp.ToSp(14, FontScale),
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Center
                 }

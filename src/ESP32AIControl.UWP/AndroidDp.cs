@@ -3,9 +3,8 @@ using System;
 namespace ESP32AIControl.UWP
 {
     /// <summary>
-    /// Single conversion boundary for Android dp/sp values in the WP10 UI.
-    /// Authored dimensions remain Android dp; this class converts them to UWP view pixels.
-    /// User scale is uniform: 100% is the Android dp baseline.
+    /// Android-compatible unit conversion. Geometry uses dp and display density
+    /// only; text uses sp, display density, and the user's text-size preference.
     /// </summary>
     internal static class AndroidDp
     {
@@ -14,20 +13,16 @@ namespace ESP32AIControl.UWP
             get { return AndroidLikeDimensions.DpToViewScale; }
         }
 
-        public static double GetEffectiveScale(double userScale)
+        public static double ToView(double dp)
         {
-            double user = IsFinitePositive(userScale) ? userScale : 1.0;
-            return DensityScale * user;
+            return dp * DensityScale;
         }
 
-        public static double ToView(double dp, double userScale = 1.0)
+        public static double ToSp(double sp, double userFontScale = 1.0, double androidFontScale = 1.0)
         {
-            return dp * GetEffectiveScale(userScale);
-        }
-
-        public static double ToSp(double sp, double userScale = 1.0, double androidFontScale = 1.0)
-        {
-            return sp * GetEffectiveScale(userScale) * androidFontScale;
+            double user = IsFinitePositive(userFontScale) ? userFontScale : 1.0;
+            double system = IsFinitePositive(androidFontScale) ? androidFontScale : 1.0;
+            return sp * DensityScale * user * system;
         }
 
         private static bool IsFinitePositive(double value)

@@ -27,7 +27,7 @@ namespace ESP32AIControl.UWP
     {
         private bool _menuOpen;
         private bool _initializationStarted;
-        private double _uiScale = 1.0;
+        private double _uiScale = 0.85;
         // Keep the scale editor itself fixed-size so its controls remain usable while changing scale.
         private FrameworkElement _scaleEditorPanel;
         private double _responsiveScale = 1.0;
@@ -233,7 +233,7 @@ namespace ESP32AIControl.UWP
                 double parsedUiScale;
                 if (Double.TryParse(Convert.ToString(savedUiScale, CultureInfo.InvariantCulture),
                     NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale))
-                    _uiScale = Math.Max(0.45, Math.Min(1.10, parsedUiScale));
+                    _uiScale = Math.Max(0.70, Math.Min(1.10, parsedUiScale));
             }
             App.SetStartupStage("Подготовка аудиосистемы Марфы");
             await System.Threading.Tasks.Task.Yield();
@@ -258,7 +258,7 @@ namespace ESP32AIControl.UWP
                 async (deviceId, widgetId, since) =>
                     (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
                 () => ApplyTextScaleToTree(DashboardHost))
-                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.GetEffectiveScale(_uiScale) };
+                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
@@ -492,7 +492,7 @@ namespace ESP32AIControl.UWP
             // or an orientation/height change can require a redraw even when the
             // DashboardHost width in UWP view pixels stays the same.
             bool widthChanged = Math.Abs(_dashboardRenderer.AvailableWidth - e.NewSize.Width) >= 1.0;
-            double currentScale = AndroidDp.GetEffectiveScale(_uiScale);
+            double currentScale = AndroidDp.DensityScale;
             bool scaleChanged = Math.Abs(_dashboardRenderer.LayoutScale - currentScale) >= 0.001;
             _dashboardRenderer.AvailableWidth = e.NewSize.Width;
             _dashboardRenderer.LayoutScale = currentScale;
@@ -518,14 +518,14 @@ namespace ESP32AIControl.UWP
                 e.NewSize.Height, _responsiveScale, isLandscape);
             _androidDimensions = dimensions;
 
-            AppBarRow.Height = new GridLength(AndroidDp.ToView(dimensions.HeaderHeightDp, _uiScale));
-            BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(dimensions.NavigationBarHeightDp, _uiScale));
+            AppBarRow.Height = new GridLength(AndroidDp.ToView(dimensions.HeaderHeightDp));
+            BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(dimensions.NavigationBarHeightDp));
             SideMenu.Width = 280;
 
             bool wide = e.NewSize.Width >= 720 * _responsiveScale;
             if (wide)
             {
-                MenuColumn.Width = new GridLength(AndroidDp.ToView(280, _uiScale));
+                MenuColumn.Width = new GridLength(AndroidDp.ToView(280));
                 SideMenu.Visibility = Visibility.Visible;
                 BottomNavigation.Visibility = Visibility.Collapsed;
                 _menuOpen = true;
@@ -544,14 +544,14 @@ namespace ESP32AIControl.UWP
 
             // These are updated after the baseline pass because the Android
             // orientation helper returns final view-pixel values for this viewport.
-            SideMenu.Width = Math.Min(AndroidDp.ToView(280, _uiScale), e.NewSize.Width * 0.86);
+            SideMenu.Width = Math.Min(AndroidDp.ToView(280), e.NewSize.Width * 0.86);
             if (_historyChart != null)
             {
-                _historyChart.Height = AndroidDp.ToView(dimensions.ChartHeightDp, _uiScale);
-                _historyChart.Width = Math.Max(1, e.NewSize.Width - AndroidDp.ToView(70, _uiScale));
+                _historyChart.Height = AndroidDp.ToView(dimensions.ChartHeightDp);
+                _historyChart.Width = Math.Max(1, e.NewSize.Width - AndroidDp.ToView(70));
             }
             if (_historyChartScroll != null)
-                _historyChartScroll.Height = AndroidDp.ToView(dimensions.ChartHeightDp + 10, _uiScale);
+                _historyChartScroll.Height = AndroidDp.ToView(dimensions.ChartHeightDp + 10);
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -6157,14 +6157,14 @@ namespace ESP32AIControl.UWP
         }
         private void TextSize_Click(object sender, RoutedEventArgs e)
         {
-            SetSection("Масштаб интерфейса", "Масштаб интерфейса", "Единый коэффициент размеров Android dp и шрифтов.");
+            SetSection("Размер текста", "Размер текста", "Масштаб текста как в Android. Размеры dp не изменяются.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
             var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
             _scaleEditorPanel = panel;
             panel.Children.Add(new TextBlock {
-                Text = "Выберите масштаб интерфейса. Все размеры главного экрана изменяются вместе, сохраняя пропорции Android dp.",
+                Text = "Выберите размер текста. Геометрия интерфейса остаётся в Android dp, меняется только текст в sp.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16)
             });
 
@@ -6176,34 +6176,35 @@ namespace ESP32AIControl.UWP
             // Use whole-number percentages in the native UWP Slider. This avoids
             // fractional RangeBase rounding on older Windows 10 Mobile builds.
             var slider = new Slider {
-                Minimum = 45, Maximum = 110, StepFrequency = 5,
-                Value = Math.Max(45, Math.Min(110, Math.Round(_uiScale * 100))),
+                Minimum = 70, Maximum = 110, StepFrequency = 5,
+                Value = Math.Max(70, Math.Min(110, Math.Round(_uiScale * 100))),
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
-                _uiScale = Math.Max(0.45, Math.Min(1.10, args.NewValue / 100.0));
+                _uiScale = Math.Max(0.70, Math.Min(1.10, args.NewValue / 100.0));
                 ApplicationData.Current.LocalSettings.Values["ui_scale"] =
                     _uiScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
-                double effectiveScale = AndroidDp.GetEffectiveScale(_uiScale);
+                double effectiveScale = AndroidDp.DensityScale;
                 if (_androidDimensions != null)
                 {
-                    AppBarRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.HeaderHeightDp, _uiScale));
-                    BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.NavigationBarHeightDp, _uiScale));
+                    AppBarRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.HeaderHeightDp));
+                    BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.NavigationBarHeightDp));
                 }
                 if (_dashboardRenderer != null)
                 {
                     _dashboardRenderer.LayoutScale = effectiveScale;
+                    _dashboardRenderer.FontScale = _uiScale;
                     if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
                 }
                 bool wide = ActualWidth >= 720 * AndroidLikeDimensions.DpToViewScale;
-                if (wide) MenuColumn.Width = new GridLength(AndroidDp.ToView(280, _uiScale));
-                SideMenu.Width = Math.Min(AndroidDp.ToView(280, _uiScale), Math.Max(1, ActualWidth) * 0.86);
+                if (wide) MenuColumn.Width = new GridLength(AndroidDp.ToView(280));
+                SideMenu.Width = Math.Min(AndroidDp.ToView(280), Math.Max(1, ActualWidth) * 0.86);
                 ApplyTextScaleToTree(this);
             ApplyMenuButtonMetrics();
             };
-            panel.Children.Add(new TextBlock { Text = "Минимум: 45%", FontSize = 13 });
+            panel.Children.Add(new TextBlock { Text = "Минимум: 70%", FontSize = 13 });
             panel.Children.Add(slider);
 
             var scaleButtons = new StackPanel {
@@ -6213,7 +6214,7 @@ namespace ESP32AIControl.UWP
             };
             var decrease = new Button { Content = "−", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
             var increase = new Button { Content = "+", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
-            decrease.Click += (buttonSender, args) => slider.Value = Math.Max(45, slider.Value - 5);
+            decrease.Click += (buttonSender, args) => slider.Value = Math.Max(70, slider.Value - 5);
             increase.Click += (buttonSender, args) => slider.Value = Math.Min(110, slider.Value + 5);
             scaleButtons.Children.Add(decrease);
             scaleButtons.Children.Add(valueText);
@@ -6226,17 +6227,17 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            reset.Click += (resetSender, args) => slider.Value = 100;
+            reset.Click += (resetSender, args) => slider.Value = 85;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Масштаб интерфейса: 45–110%. При 100% размеры соответствуют Android dp. Шаг — 5%.",
+                Text = "Размер текста: 70–110%. По умолчанию 85%, как в Android. Шаг — 5%.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
             DashboardHost.Children.Add(panel);
             ApplyTextScaleToTree(this);
             ApplyMenuButtonMetrics();
-            StatusText.Text = "Масштаб интерфейса: " + Math.Round(_uiScale * 100) + "%.";
+            StatusText.Text = "Размер текста: " + Math.Round(_uiScale * 100) + "%.";
         }
 
         private static bool IsFiniteLayoutValue(double value)
@@ -6443,7 +6444,7 @@ namespace ESP32AIControl.UWP
             var visited = new HashSet<DependencyObject>();
             pending.Push(root);
             int visitedCount = 0;
-            double layoutScale = AndroidDp.GetEffectiveScale(_uiScale);
+            double layoutScale = AndroidDp.DensityScale;
 
             while (pending.Count > 0 && visitedCount < 5000)
             {
