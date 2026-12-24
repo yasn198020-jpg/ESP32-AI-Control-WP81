@@ -243,7 +243,7 @@ namespace ESP32AIControl.UWP
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
                     double currentValue = initial;
-                    var sliderCanvas = new Canvas { Height = 42 * LayoutScale, MinHeight = 42 * LayoutScale,
+                    var sliderCanvas = new Canvas { Height = 48 * LayoutScale, MinHeight = 48 * LayoutScale,
                         Tag = "AndroidDpScaled", Margin = new Thickness(16 * LayoutScale, 0, 16 * LayoutScale, 0),
                         HorizontalAlignment = HorizontalAlignment.Stretch };
                     Action<double> paintSlider = v =>
@@ -312,9 +312,9 @@ namespace ESP32AIControl.UWP
                     var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(15, FontScale),
                         Tag = "AndroidSp:15", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center };
                     var selectButton = new Button { HorizontalAlignment = HorizontalAlignment.Stretch,
-                        HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 46,
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 40,
                         Background = Card, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
-                        BorderThickness = new Thickness(1), Padding = new Thickness(12, 8, 12, 8) };
+                        BorderThickness = new Thickness(1), Padding = new Thickness(16, 8, 16, 8) };
                     var selectButtonGrid = new Grid();
                     selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition());
                     selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -331,7 +331,7 @@ namespace ESP32AIControl.UWP
                             HorizontalContentAlignment = HorizontalAlignment.Left,
                             Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                             Foreground = Primary, BorderThickness = new Thickness(0),
-                            Padding = new Thickness(12, 10, 12, 10), MinHeight = 42,
+                            Padding = new Thickness(16, 8, 16, 8), MinHeight = 40,
                             HorizontalAlignment = HorizontalAlignment.Stretch };
                         optionButton.Click += (s, e) =>
                         {
@@ -357,7 +357,7 @@ namespace ESP32AIControl.UWP
                             : DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
                     var dateTimeInput = new TextBox { Text = initialValue, FontSize = 16,
                         Background = Card, Foreground = Primary, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
-                        MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center };
+                        MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
                     var choose = ActionButton(definition == "inputdate" ? "📅" : "◷");
                     choose.MinWidth = 48;
                     choose.Click += async (s, e) =>
@@ -512,7 +512,7 @@ namespace ESP32AIControl.UWP
                     var draftKey = entry.Device.Id + "/" + widget.Id;
                     string draft; _inputDrafts.TryGetValue(draftKey, out draft);
                     if (draft != null && draft == (widget.Value ?? "")) { _inputDrafts.Remove(draftKey); draft = null; }
-                    var input = new TextBox { PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""), MinWidth = 80 };
+                    var input = new TextBox { PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""), MinWidth = 80, MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
                     input.TextChanged += (s, e) => _inputDrafts[draftKey] = input.Text;
                     if (definition == "inputdgt") input.InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } };
                     row.Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7));
