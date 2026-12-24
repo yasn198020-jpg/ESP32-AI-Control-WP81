@@ -6457,7 +6457,8 @@ namespace ESP32AIControl.UWP
                 {
                     try
                     {
-                        ApplyAndroidControlStyle(element);
+                        if (applyDpLayout)
+                            ApplyAndroidControlStyle(element);
                         var control = element as Control;
                         ResponsiveLayoutBaseline layout;
                         if (!_responsiveBaselines.TryGetValue(element, out layout))
