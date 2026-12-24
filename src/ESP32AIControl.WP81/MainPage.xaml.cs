@@ -2162,12 +2162,24 @@ namespace ESP32AIControl.WP81
         {
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
             {
-                ConnectionText.Text = "MQTT: " + e.State;
+                ConnectionText.Text = e.State == MqttConnectionState.Connected
+                    ? "MQTT: подключено"
+                    : e.State == MqttConnectionState.Connecting
+                        ? "MQTT: подключение…"
+                        : "MQTT: отключено";
+                ConnectionText.Foreground = new SolidColorBrush(
+                    e.State == MqttConnectionState.Connected
+                        ? Windows.UI.Color.FromArgb(255, 76, 175, 80)
+                        : e.State == MqttConnectionState.Connecting
+                            ? Windows.UI.Color.FromArgb(255, 255, 193, 7)
+                            : Windows.UI.Color.FromArgb(255, 244, 67, 54));
                 if (TopConnectionDot != null)
                     TopConnectionDot.Foreground = new SolidColorBrush(
                         e.State == MqttConnectionState.Connected
                             ? Windows.UI.Color.FromArgb(255, 76, 175, 80)
-                            : Windows.UI.Color.FromArgb(255, 244, 67, 54));
+                            : e.State == MqttConnectionState.Connecting
+                                ? Windows.UI.Color.FromArgb(255, 255, 193, 7)
+                                : Windows.UI.Color.FromArgb(255, 244, 67, 54));
             });
         }
 
