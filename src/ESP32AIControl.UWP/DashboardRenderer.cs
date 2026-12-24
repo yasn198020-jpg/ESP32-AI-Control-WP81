@@ -25,6 +25,7 @@ namespace ESP32AIControl.UWP
         private readonly Action<DeviceModel, WidgetModel, string> _send;
         private readonly Action<DeviceModel, WidgetModel> _train;
         private readonly Func<string, string, long, Task<IList<HistoryPoint>>> _loadHistory;
+        private readonly Action _applyLayout;
         private readonly HashSet<string> _historyLoads = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, IList<HistoryPoint>> _historyCache = new Dictionary<string, IList<HistoryPoint>>(StringComparer.Ordinal);
         private readonly Dictionary<string, DateTimeOffset> _historyCacheTimes = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
@@ -62,10 +63,11 @@ namespace ESP32AIControl.UWP
         public DashboardRenderer(StackPanel tabsHost, StackPanel host, DashboardSnapshot snapshot,
             Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send,
             Action<DeviceModel, WidgetModel> train = null,
-            Func<string, string, long, Task<IList<HistoryPoint>>> loadHistory = null)
+            Func<string, string, long, Task<IList<HistoryPoint>>> loadHistory = null,
+            Action applyLayout = null)
         {
             _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage;
-            _send = send; _train = train; _loadHistory = loadHistory;
+            _send = send; _train = train; _loadHistory = loadHistory; _applyLayout = applyLayout;
         }
 
         public string ActivePage { get { return _activePage; } set { _activePage = value; } }
@@ -662,9 +664,11 @@ namespace ESP32AIControl.UWP
             {
                 targetPanel.Children.Add(Text(widget.Title, 17, Primary, true));
                 targetPanel.Children.Add(Text("Нет точек графика", 13, Muted, true));
+                if (_applyLayout != null) _applyLayout();
                 return;
             }
             RenderHistoryChart(targetPanel, widget, definition, config, points, maxCount);
+            if (_applyLayout != null) _applyLayout();
         }
 
         private void RenderHistoryChart(StackPanel panel, WidgetModel widget, string definition,
