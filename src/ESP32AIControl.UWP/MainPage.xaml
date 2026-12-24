@@ -45,6 +45,8 @@
                 </Grid.ColumnDefinitions>
                 <Button x:Name="MenuButton" Grid.Column="0" Content="&#xE700;"
                         Click="MenuButton_Click" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                        Width="40" Height="44" MinWidth="40" MinHeight="44"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="Transparent" BorderThickness="0"
                         Foreground="{StaticResource PrimaryTextBrush}" Padding="0"/>
                 <TextBlock x:Name="PageTitle" Grid.Column="1" Text="Главная"
