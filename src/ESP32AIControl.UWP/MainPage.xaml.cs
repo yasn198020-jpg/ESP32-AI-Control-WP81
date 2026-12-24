@@ -28,6 +28,8 @@ namespace ESP32AIControl.UWP
         private bool _menuOpen;
         private bool _initializationStarted;
         private double _uiScale = 1.0;
+        // Keep the scale editor itself fixed-size so its controls remain usable while changing scale.
+        private FrameworkElement _scaleEditorPanel;
         private double _responsiveScale = 1.0;
         private AndroidLikeDimensions _androidDimensions;
         private Canvas _historyChart;
@@ -6158,6 +6160,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            _scaleEditorPanel = panel;
             panel.Children.Add(new TextBlock {
                 Text = "Выберите масштаб интерфейса. Все размеры главного экрана изменяются вместе, сохраняя пропорции Android dp.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16)
@@ -6417,6 +6420,9 @@ namespace ESP32AIControl.UWP
             {
                 var current = pending.Pop();
                 if (current == null || !visited.Add(current)) continue;
+                // Do not scale the controls used to change the scale; otherwise the
+                // +/- buttons and slider become progressively harder to use.
+                if (Object.ReferenceEquals(current, _scaleEditorPanel)) continue;
                 visitedCount++;
 
                 var element = current as FrameworkElement;
