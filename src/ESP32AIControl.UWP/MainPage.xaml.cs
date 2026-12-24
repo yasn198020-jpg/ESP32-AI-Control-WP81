@@ -6169,9 +6169,9 @@ namespace ESP32AIControl.UWP
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
                 ApplyTextScaleToTree(this);
             };
-            panel.Children.Add(new TextBlock { Text = "Мелкий", FontSize = 13 });
+            panel.Children.Add(new TextBlock { Text = "Минимум: 45%", FontSize = 13 });
             panel.Children.Add(slider);
-            panel.Children.Add(new TextBlock { Text = "Крупный", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right });
+            panel.Children.Add(new TextBlock { Text = "Максимум: 110%", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right });
             panel.Children.Add(valueText);
 
             var reset = new Button {
@@ -6182,7 +6182,7 @@ namespace ESP32AIControl.UWP
             reset.Click += (resetSender, args) => slider.Value = 0.85;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Диапазон Android: 70–110%. По умолчанию — 85%.",
+                Text = "Диапазон размера текста: 45–110%. По умолчанию — 85%. Переместите ползунок до левого края, чтобы установить 45%.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
