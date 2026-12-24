@@ -6505,16 +6505,16 @@ namespace ESP32AIControl.UWP
                             }
                             row.Height = ScaleGridLength(baseline.Value, layoutScale);
                         }
-                    }
-                    foreach (var column in grid.ColumnDefinitions)
-                    {
-                        GridLengthBaseline baseline;
-                        if (!_columnLengthBaselines.TryGetValue(column, out baseline))
+                        foreach (var column in grid.ColumnDefinitions)
                         {
-                            baseline = new GridLengthBaseline(column.Width);
-                            _columnLengthBaselines.Add(column, baseline);
+                            GridLengthBaseline baseline;
+                            if (!_columnLengthBaselines.TryGetValue(column, out baseline))
+                            {
+                                baseline = new GridLengthBaseline(column.Width);
+                                _columnLengthBaselines.Add(column, baseline);
+                            }
+                            column.Width = ScaleGridLength(baseline.Value, layoutScale);
                         }
-                        column.Width = ScaleGridLength(baseline.Value, layoutScale);
                     }
                 }
 
