@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using ESP32AIControl.WP81.Core.Protocol;
 using ESP32AIControl.WP81.Models;
 
@@ -13,6 +14,13 @@ namespace ESP32AIControl.WP81.Core.State
         private readonly Dictionary<string, DateTimeOffset> _lastUpdates =
             new Dictionary<string, DateTimeOffset>();
 
+        private readonly Dictionary<string, Timer> _offlineTimers =
+            new Dictionary<string, Timer>(StringComparer.Ordinal);
+        private const int OfflineGracePeriodMs = 60000;
+
+        // Raised only after an OFFLINE state survives the grace period.
+        public event Action<string> DeviceOfflineConfirmed;
+
         // IoTManager element IDs are globally unique across ESPs. The index
         // lets scenario code resolve "btn43" to the real widget/device without
         // putting a device ID into the exported scenario.
@@ -20,6 +28,93 @@ namespace ESP32AIControl.WP81.Core.State
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public event EventHandler<WidgetState> WidgetChanged;
+
+        /// <summary>
+        /// Applies device-level MQTT reachability without clearing widget values
+        /// or changing their last-measurement timestamps. A retained OFFLINE
+        /// Last Will is provisional for 60 seconds; any fresh device packet
+        /// cancels it immediately.
+        /// </summary>
+        public void SetDeviceAvailability(string deviceId, bool online)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+                return;
+
+            List<WidgetState> changed = null;
+            lock (_widgets)
+            {
+                Timer pending;
+                if (online)
+                {
+                    if (_offlineTimers.TryGetValue(deviceId, out pending))
+                    {
+                        _offlineTimers.Remove(deviceId);
+                        pending.Dispose();
+                    }
+
+                    foreach (var state in _widgets.Values)
+                    {
+                        if (!string.Equals(state.DeviceId, deviceId, StringComparison.Ordinal))
+                            continue;
+                        if (state.IsOnline) continue;
+                        state.IsOnline = true;
+                        if (changed == null) changed = new List<WidgetState>();
+                        changed.Add(state.Clone());
+                    }
+                }
+                else
+                {
+                    if (_offlineTimers.ContainsKey(deviceId))
+                        return;
+
+                    var timer = new Timer(ConfirmDeviceOffline, deviceId,
+                        OfflineGracePeriodMs, Timeout.Infinite);
+                    _offlineTimers[deviceId] = timer;
+                }
+            }
+
+            RaiseWidgetChanges(changed);
+        }
+
+        private void ConfirmDeviceOffline(object stateObject)
+        {
+            var deviceId = stateObject as string;
+            if (string.IsNullOrEmpty(deviceId)) return;
+
+            List<WidgetState> changed = null;
+            lock (_widgets)
+            {
+                Timer timer;
+                if (!_offlineTimers.TryGetValue(deviceId, out timer))
+                    return;
+
+                _offlineTimers.Remove(deviceId);
+                timer.Dispose();
+
+                foreach (var widget in _widgets.Values)
+                {
+                    if (!string.Equals(widget.DeviceId, deviceId, StringComparison.Ordinal) ||
+                        !widget.IsOnline)
+                        continue;
+                    widget.IsOnline = false;
+                    if (changed == null) changed = new List<WidgetState>();
+                    changed.Add(widget.Clone());
+                }
+            }
+
+            RaiseWidgetChanges(changed);
+            var handler = DeviceOfflineConfirmed;
+            if (handler != null) handler(deviceId);
+        }
+
+        private void RaiseWidgetChanges(IList<WidgetState> changed)
+        {
+            if (changed == null) return;
+            var handler = WidgetChanged;
+            if (handler == null) return;
+            foreach (var widget in changed)
+                handler(this, widget);
+        }
 
         public IEnumerable<WidgetState> Widgets
         {
