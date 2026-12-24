@@ -163,7 +163,7 @@
                 <Button x:Name="HomeNav" Grid.Column="0" Style="{StaticResource NavButtonStyle}"
                         Click="Home_Click" ToolTipService.ToolTip="Главная">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Width="64" Height="36" CornerRadius="18" Background="Transparent" Margin="0,0,0,3"
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -174,7 +174,7 @@
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
                         Click="Marfa_Click" ToolTipService.ToolTip="Марфа">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Height="36" CornerRadius="18" Background="Transparent" Margin="0,0,0,3"
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -185,7 +185,7 @@
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
                         Click="Commands_Click" ToolTipService.ToolTip="Команды">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Height="36" CornerRadius="18" Background="Transparent" Margin="0,0,0,3"
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -196,7 +196,7 @@
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
                         Click="History_Click" ToolTipService.ToolTip="История">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Height="36" CornerRadius="18" Background="Transparent" Margin="0,0,0,3"
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -207,7 +207,7 @@
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
                         Click="Pending_Click" ToolTipService.ToolTip="Отложенные">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Height="36" CornerRadius="18" Background="Transparent" Margin="0,0,0,3"
+                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
