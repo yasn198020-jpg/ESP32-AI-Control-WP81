@@ -40,7 +40,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
             _mqtt.ConnectionStateChanged += Mqtt_ConnectionStateChanged;
             _devices.WidgetChanged += Devices_WidgetChanged;
             _devices.WidgetAvailabilityChanged += Devices_WidgetAvailabilityChanged;
-            _devices.DeviceOfflineConfirmed += Devices_DeviceOfflineConfirmed;
+            _devices.DevicesOfflineConfirmed += Devices_OfflineConfirmed;
         }
 
         public async Task ConnectAsync()
@@ -462,14 +462,14 @@ namespace ESP32AIControl.WP81.Core.Protocol
             return parts[0];
         }
 
-        private async void Devices_DeviceOfflineConfirmed(string deviceId)
+        private async void Devices_OfflineConfirmed()
         {
             if (_mqtt.State != MqttConnectionState.Connected)
                 return;
             try
             {
                 // Android sends one shared HELLO after the offline grace period,
-                // allowing a sleeping ESP32 to announce itself again.
+                // allowing sleeping ESP32 devices to announce themselves again.
                 await PublishHelloAsync();
             }
             catch { }
