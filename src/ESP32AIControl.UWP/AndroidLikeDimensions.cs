@@ -87,9 +87,9 @@ namespace ESP32AIControl.UWP
             // Exact formulas and bounds from:
             // app-kitkat/.../LegacyOrientationLayout.kt (Android 5.1.1).
             double headerDp = Clamp(Math.Round(safeHeightDp * 0.055,
-                MidpointRounding.AwayFromZero), 48, 56);
-            double navigationDp = Clamp(Math.Round(safeHeightDp * 0.12,
-                MidpointRounding.AwayFromZero), 72, 96);
+                MidpointRounding.AwayFromZero), 40, 56);
+            double navigationDp = Clamp(Math.Round(safeHeightDp * 0.10,
+                MidpointRounding.AwayFromZero), 60, 88);
             double chartDp = isLandscape
                 ? Clamp(Math.Floor(safeHeightDp * 0.52), 150, 220)
                 : 220;
