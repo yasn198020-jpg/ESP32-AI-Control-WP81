@@ -14,12 +14,13 @@ namespace ESP32AIControl.WP81.Core.State
         private readonly Dictionary<string, DateTimeOffset> _lastUpdates =
             new Dictionary<string, DateTimeOffset>();
 
-        private readonly Dictionary<string, Timer> _offlineTimers =
-            new Dictionary<string, Timer>(StringComparer.Ordinal);
+        private readonly HashSet<string> _pendingOfflineDevices =
+            new HashSet<string>(StringComparer.Ordinal);
+        private Timer _offlineTimer;
         private const int OfflineGracePeriodMs = 60000;
 
-        // Raised only after an OFFLINE state survives the grace period.
-        public event Action<string> DeviceOfflineConfirmed;
+        // Raised once when the shared OFFLINE grace period expires.
+        public event Action DevicesOfflineConfirmed;
 
         // IoTManager element IDs are globally unique across ESPs. The index
         // lets scenario code resolve "btn43" to the real widget/device without
@@ -44,13 +45,13 @@ namespace ESP32AIControl.WP81.Core.State
             List<WidgetState> changed = null;
             lock (_widgets)
             {
-                Timer pending;
                 if (online)
                 {
-                    if (_offlineTimers.TryGetValue(deviceId, out pending))
+                    _pendingOfflineDevices.Remove(deviceId);
+                    if (_pendingOfflineDevices.Count == 0 && _offlineTimer != null)
                     {
-                        _offlineTimers.Remove(deviceId);
-                        pending.Dispose();
+                        _offlineTimer.Dispose();
+                        _offlineTimer = null;
                     }
 
                     foreach (var state in _widgets.Values)
@@ -65,37 +66,36 @@ namespace ESP32AIControl.WP81.Core.State
                 }
                 else
                 {
-                    if (_offlineTimers.ContainsKey(deviceId))
-                        return;
-
-                    var timer = new Timer(ConfirmDeviceOffline, deviceId,
-                        OfflineGracePeriodMs, Timeout.Infinite);
-                    _offlineTimers[deviceId] = timer;
+                    _pendingOfflineDevices.Add(deviceId);
+                    if (_offlineTimer == null)
+                    {
+                        // One shared grace timer and one HELLO for a burst of
+                        // offline Last Will packets, matching Android behavior.
+                        _offlineTimer = new Timer(ConfirmPendingDevicesOffline,
+                            null, OfflineGracePeriodMs, Timeout.Infinite);
+                    }
                 }
             }
 
             RaiseAvailabilityChanges(changed);
         }
 
-        private void ConfirmDeviceOffline(object stateObject)
+        private void ConfirmPendingDevicesOffline(object stateObject)
         {
-            var deviceId = stateObject as string;
-            if (string.IsNullOrEmpty(deviceId)) return;
-
             List<WidgetState> changed = null;
             lock (_widgets)
             {
-                Timer timer;
-                if (!_offlineTimers.TryGetValue(deviceId, out timer))
+                if (_offlineTimer == null)
                     return;
 
-                _offlineTimers.Remove(deviceId);
-                timer.Dispose();
+                _offlineTimer.Dispose();
+                _offlineTimer = null;
 
+                var offlineIds = new HashSet<string>(_pendingOfflineDevices, StringComparer.Ordinal);
+                _pendingOfflineDevices.Clear();
                 foreach (var widget in _widgets.Values)
                 {
-                    if (!string.Equals(widget.DeviceId, deviceId, StringComparison.Ordinal) ||
-                        !widget.IsOnline)
+                    if (!offlineIds.Contains(widget.DeviceId ?? string.Empty) || !widget.IsOnline)
                         continue;
                     widget.IsOnline = false;
                     if (changed == null) changed = new List<WidgetState>();
@@ -104,8 +104,8 @@ namespace ESP32AIControl.WP81.Core.State
             }
 
             RaiseAvailabilityChanges(changed);
-            var handler = DeviceOfflineConfirmed;
-            if (handler != null) handler(deviceId);
+            var handler = DevicesOfflineConfirmed;
+            if (handler != null) handler();
         }
 
         private void RaiseAvailabilityChanges(IList<WidgetState> changed)
