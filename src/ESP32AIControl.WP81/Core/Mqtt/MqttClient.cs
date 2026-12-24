@@ -17,6 +17,10 @@ namespace ESP32AIControl.WP81.Core.Mqtt
         private ushort _pendingSubscribeId;
         private TaskCompletionSource<bool> _subscribeCompletion;
         private Task _receiveLoopTask;
+        private Task _keepAliveTask;
+        private long _lastPacketUtcTicks;
+        private readonly object _pingLock = new object();
+        private TaskCompletionSource<bool> _pingCompletion;
         private readonly SemaphoreSlim _writeGate = new SemaphoreSlim(1, 1);
         private readonly object _publishLock = new object();
         private readonly object _packetIdLock = new object();
@@ -37,6 +41,8 @@ namespace ESP32AIControl.WP81.Core.Mqtt
         {
             if (_running)
                 return;
+            if (State == MqttConnectionState.Connecting)
+                throw new InvalidOperationException("MQTT connection is already in progress.");
 
             SetState(MqttConnectionState.Connecting);
             _socket = new StreamSocket();
@@ -66,8 +72,10 @@ namespace ESP32AIControl.WP81.Core.Mqtt
                     throw new InvalidOperationException("MQTT CONNACK rejected.");
 
                 _running = true;
+                Interlocked.Exchange(ref _lastPacketUtcTicks, DateTime.UtcNow.Ticks);
                 SetState(MqttConnectionState.Connected);
                 _receiveLoopTask = ReceiveLoopAsync();
+                _keepAliveTask = KeepAliveLoopAsync();
             }
             catch
             {
@@ -163,6 +171,7 @@ namespace ESP32AIControl.WP81.Core.Mqtt
                 while (_running)
                 {
                     var packet = await _reader.ReadAsync();
+                    Interlocked.Exchange(ref _lastPacketUtcTicks, DateTime.UtcNow.Ticks);
                     await HandleIncomingAsync(packet);
                 }
             }
@@ -189,6 +198,10 @@ namespace ESP32AIControl.WP81.Core.Mqtt
 
                 case 4:
                     HandlePubAck(packet);
+                    break;
+
+                case 13:
+                    HandlePingResp();
                     break;
             }
         }
@@ -225,6 +238,59 @@ namespace ESP32AIControl.WP81.Core.Mqtt
             var handler = MessageReceived;
             if (handler != null)
                 handler(this, new MqttMessageEventArgs(topic, payload, qos, (packet.Header & 0x01) != 0));
+        }
+
+        private void HandlePingResp()
+        {
+            TaskCompletionSource<bool> completion;
+            lock (_pingLock)
+                completion = _pingCompletion;
+            if (completion != null)
+                completion.TrySetResult(true);
+        }
+
+        private async Task KeepAliveLoopAsync()
+        {
+            while (_running)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(15));
+                if (!_running) return;
+
+                var lastActivity = Interlocked.Read(ref _lastPacketUtcTicks);
+                if (DateTime.UtcNow.Ticks - lastActivity < TimeSpan.FromSeconds(30).Ticks)
+                    continue;
+
+                var completion = new TaskCompletionSource<bool>();
+                lock (_pingLock)
+                {
+                    if (!_running) return;
+                    if (_pingCompletion != null) continue;
+                    _pingCompletion = completion;
+                }
+
+                try
+                {
+                    await WriteAsync(MqttPacketWriter.PingReq());
+                    var completed = await Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+                    if (completed != completion.Task || !await completion.Task)
+                        throw new TimeoutException("MQTT PINGRESP timeout.");
+
+                    Interlocked.Exchange(ref _lastPacketUtcTicks, DateTime.UtcNow.Ticks);
+                }
+                catch
+                {
+                    Close();
+                    return;
+                }
+                finally
+                {
+                    lock (_pingLock)
+                    {
+                        if (_pingCompletion == completion)
+                            _pingCompletion = null;
+                    }
+                }
+            }
         }
 
         private void HandlePubAck(MqttPacket packet)
@@ -266,6 +332,7 @@ namespace ESP32AIControl.WP81.Core.Mqtt
                 _writer.WriteBytes(bytes);
                 await _writer.StoreAsync();
                 await _writer.FlushAsync();
+                Interlocked.Exchange(ref _lastPacketUtcTicks, DateTime.UtcNow.Ticks);
             }
             finally
             {
@@ -305,6 +372,13 @@ namespace ESP32AIControl.WP81.Core.Mqtt
             var completion = _subscribeCompletion;
             if (completion != null)
                 completion.TrySetResult(false);
+
+            lock (_pingLock)
+            {
+                if (_pingCompletion != null)
+                    _pingCompletion.TrySetResult(false);
+                _pingCompletion = null;
+            }
 
             lock (_publishLock)
             {
