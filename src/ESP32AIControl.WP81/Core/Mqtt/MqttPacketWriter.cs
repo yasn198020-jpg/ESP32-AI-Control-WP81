@@ -55,15 +55,18 @@ namespace ESP32AIControl.WP81.Core.Mqtt
             byte flags = 0;
             if (cleanSession) flags |= 0x02;
             if (!string.IsNullOrEmpty(userName)) flags |= 0x80;
-            if (!string.IsNullOrEmpty(password)) flags |= 0x40;
+            if (!string.IsNullOrEmpty(userName) && !string.IsNullOrEmpty(password)) flags |= 0x40;
             variable.Add(flags);
             variable.Add(0);
             variable.Add(60);
 
             var payload = new List<byte>();
             WriteUtf8(payload, clientId);
-            if (!string.IsNullOrEmpty(userName)) WriteUtf8(payload, userName);
-            if (!string.IsNullOrEmpty(password)) WriteUtf8(payload, password);
+            if (!string.IsNullOrEmpty(userName))
+            {
+                WriteUtf8(payload, userName);
+                if (!string.IsNullOrEmpty(password)) WriteUtf8(payload, password);
+            }
 
             var body = new List<byte>(variable.Count + payload.Count);
             body.AddRange(variable);
