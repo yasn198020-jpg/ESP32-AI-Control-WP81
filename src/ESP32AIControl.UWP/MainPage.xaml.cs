@@ -6223,6 +6223,15 @@ namespace ESP32AIControl.UWP
             return !Double.IsNaN(value) && !Double.IsInfinity(value) && value >= 0;
         }
 
+        private static GridLength ScaleGridLength(GridLength value, double scale)
+        {
+            // Only absolute pixel tracks are scaled. Auto and Star tracks are
+            // layout instructions and must retain their original semantics.
+            return value.GridUnitType == GridUnitType.Pixel
+                ? new GridLength(value.Value * scale, GridUnitType.Pixel)
+                : value;
+        }
+
         private static double ScaleLayoutValue(double value, double scale)
         {
             return IsFiniteLayoutValue(value) ? value * scale : value;
