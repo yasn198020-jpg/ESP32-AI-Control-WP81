@@ -38,6 +38,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
             _mqtt.MessageReceived += Mqtt_MessageReceived;
             _mqtt.ConnectionStateChanged += Mqtt_ConnectionStateChanged;
             _devices.WidgetChanged += Devices_WidgetChanged;
+            _devices.DeviceOfflineConfirmed += Devices_DeviceOfflineConfirmed;
         }
 
         public async Task ConnectAsync()
@@ -376,6 +377,17 @@ namespace ESP32AIControl.WP81.Core.Protocol
             if (!_protocol.IsForThisApplication(e.Topic))
                 return;
 
+            // Device availability is published on /<prefix>/<device>/state,
+            // not on a widget topic. Handle it before the widget parser.
+            if (TryHandleDeviceState(e.Topic, e.Payload))
+                return;
+
+            // Any fresh traffic from a device proves that its MQTT transport
+            // is alive and cancels a pending retained-OFFLINE grace timer.
+            var deviceId = GetDeviceIdFromTopic(e.Topic);
+            if (!string.IsNullOrEmpty(deviceId))
+                _devices.SetDeviceAvailability(deviceId, true);
+
             Esp32Message message;
             try
             {
@@ -396,6 +408,69 @@ namespace ESP32AIControl.WP81.Core.Protocol
             var handler = MessageReceived;
             if (handler != null)
                 handler(this, message);
+        }
+
+        private bool TryHandleDeviceState(string topic, string payload)
+        {
+            var root = "/" + (_settings.Prefix ?? string.Empty).Trim('/') + "/";
+            if (string.IsNullOrEmpty(topic) ||
+                !topic.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var parts = topic.Substring(root.Length)
+                .Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 2 ||
+                !string.Equals(parts[1], "state", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var state = (payload ?? string.Empty).Trim();
+            try
+            {
+                Windows.Data.Json.JsonObject json;
+                Windows.Data.Json.IJsonValue status;
+                if (Windows.Data.Json.JsonObject.TryParse(state, out json) &&
+                    json.TryGetValue("status", out status))
+                {
+                    state = status.ValueType == Windows.Data.Json.JsonValueType.String
+                        ? status.GetString()
+                        : status.ToString();
+                }
+            }
+            catch { }
+
+            state = (state ?? string.Empty).Trim().Trim('"');
+            _devices.SetDeviceAvailability(
+                parts[0],
+                !string.Equals(state, "offline", StringComparison.OrdinalIgnoreCase));
+            return true;
+        }
+
+        private string GetDeviceIdFromTopic(string topic)
+        {
+            var root = "/" + (_settings.Prefix ?? string.Empty).Trim('/') + "/";
+            if (string.IsNullOrEmpty(topic) ||
+                !topic.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                return string.Empty;
+
+            var parts = topic.Substring(root.Length)
+                .Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 ||
+                string.Equals(parts[parts.Length - 1], "state", StringComparison.OrdinalIgnoreCase))
+                return string.Empty;
+            return parts[0];
+        }
+
+        private async void Devices_DeviceOfflineConfirmed(string deviceId)
+        {
+            if (_mqtt.State != MqttConnectionState.Connected)
+                return;
+            try
+            {
+                // Android sends one shared HELLO after the offline grace period,
+                // allowing a sleeping ESP32 to announce itself again.
+                await PublishHelloAsync();
+            }
+            catch { }
         }
 
         private void Devices_WidgetChanged(object sender, WidgetState e)
