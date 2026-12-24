@@ -9,6 +9,8 @@ namespace ESP32AIControl.UWP
     /// </summary>
     internal sealed class AndroidLikeDimensions
     {
+        public double HeaderHeightDp { get; private set; }
+        public double NavigationBarHeightDp { get; private set; }
         public double HeaderHeight { get; private set; }
         public double NavigationBarHeight { get; private set; }
         public double ChartHeight { get; private set; }
@@ -96,6 +98,8 @@ namespace ESP32AIControl.UWP
             {
                 AvailableHeightDp = safeHeightDp,
                 IsLandscape = isLandscape,
+                HeaderHeightDp = headerDp,
+                NavigationBarHeightDp = navigationDp,
                 HeaderHeight = headerDp * scale,
                 NavigationBarHeight = navigationDp * scale,
                 ChartHeightDp = chartDp,
