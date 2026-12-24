@@ -3327,8 +3327,8 @@ namespace ESP32AIControl.UWP
             var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
             IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
             string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(1, ActualWidth - 70 * _responsiveScale), Height = _androidDimensions != null ? _androidDimensions.ChartHeightDp : 220, Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
-            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + 10, Margin = new Thickness(0, 4 * _responsiveScale, 0, 8 * _responsiveScale) };
+            var chart = new Canvas { Width = Math.Max(1, ActualWidth - AndroidDp.ToView(70)), Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220), Tag = "AndroidDpScaled", Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
+            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + AndroidDp.ToView(10), Tag = "AndroidDpScaled", Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8)) };
             _historyChart = chart;
             _historyChartScroll = chartScroll;
             var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -3404,20 +3404,21 @@ namespace ESP32AIControl.UWP
                 }
                 double min = points.Min(p => p.Value), max = points.Max(p => p.Value);
                 if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
-                double left = 42, right = chart.Width - 12, top = 14, bottom = chart.Height - 28;
+                double density = AndroidDp.DensityScale;
+                double left = 42 * density, right = chart.Width - 12 * density, top = 14 * density, bottom = chart.Height - 28 * density;
                 for (int i = 0; i < 5; i++)
                 {
                     double y = top + (bottom - top) * i / 4.0;
-                    chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = 1 });
-                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                    Canvas.SetLeft(label, 2); Canvas.SetTop(label, y - 8); chart.Children.Add(label);
+                    chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = density });
+                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(11, _uiScale), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                    Canvas.SetLeft(label, 2 * density); Canvas.SetTop(label, y - 8 * density); chart.Children.Add(label);
                 }
                 var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
                 if (points.Count == 1)
                 {
-                    var dot = new Ellipse { Width = 8, Height = 8, Fill = seriesBrush };
+                    var dot = new Ellipse { Width = 8 * density, Height = 8 * density, Fill = seriesBrush };
                     double onlyY = bottom - (points[0].Value - min) * (bottom - top) / (max - min);
-                    Canvas.SetLeft(dot, left - 4); Canvas.SetTop(dot, onlyY - 4); chart.Children.Add(dot);
+                    Canvas.SetLeft(dot, left - 4 * density); Canvas.SetTop(dot, onlyY - 4 * density); chart.Children.Add(dot);
                 }
                 long firstTimestamp = points[0].Timestamp;
                 long timestampSpan = Math.Max(1L, points[points.Count - 1].Timestamp - firstTimestamp);
@@ -3427,14 +3428,14 @@ namespace ESP32AIControl.UWP
                     double x2 = left + (right - left) * (points[i].Timestamp - firstTimestamp) / (double)timestampSpan;
                     double y1 = bottom - (points[i - 1].Value - min) * (bottom - top) / (max - min);
                     double y2 = bottom - (points[i].Value - min) * (bottom - top) / (max - min);
-                    chart.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = seriesBrush, StrokeThickness = 2 });
+                    chart.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = seriesBrush, StrokeThickness = 2 * density });
                 }
                 var firstTime = DateTimeOffset.FromUnixTimeMilliseconds(points[0].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
                 var lastTime = DateTimeOffset.FromUnixTimeMilliseconds(points[points.Count - 1].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var startLabel = new TextBlock { Text = firstTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                var endLabel = new TextBlock { Text = lastTime, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5);
-                Canvas.SetLeft(endLabel, Math.Max(left, right - 90)); Canvas.SetTop(endLabel, bottom + 5);
+                var startLabel = new TextBlock { Text = firstTime, FontSize = AndroidDp.ToSp(11, _uiScale), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                var endLabel = new TextBlock { Text = lastTime, FontSize = AndroidDp.ToSp(11, _uiScale), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5 * density);
+                Canvas.SetLeft(endLabel, Math.Max(left, right - 90 * density)); Canvas.SetTop(endLabel, bottom + 5 * density);
                 chart.Children.Add(startLabel); chart.Children.Add(endLabel);
                 info.Text = "Точек: " + points.Count + " • минимум: " + min.ToString("0.###", CultureInfo.InvariantCulture) +
                     " • максимум: " + max.ToString("0.###", CultureInfo.InvariantCulture) +

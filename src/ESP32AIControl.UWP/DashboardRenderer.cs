@@ -107,7 +107,7 @@ namespace ESP32AIControl.UWP
                             Child = new TextBlock {
                                 Text = pageLabel,
                                 Foreground = Primary,
-                                FontSize = AndroidDp.ToSp(14, FontScale),
+                                FontSize = 14,
                                 VerticalAlignment = VerticalAlignment.Center
                             }
                         },
@@ -1053,6 +1053,7 @@ namespace ESP32AIControl.UWP
                 }
 
                 var fillValueText = Text(Format(Math.Max(0, Math.Min(100, value))) + "%", 18, Primary, false);
+                fillValueText.FontSize = AndroidDp.ToSp(18, FontScale);
                 fillValueText.Width = side * scale;
                 fillValueText.FontWeight = Windows.UI.Text.FontWeights.Bold;
                 fillValueText.TextAlignment = TextAlignment.Center;
@@ -1090,6 +1091,7 @@ namespace ESP32AIControl.UWP
             var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
             canvas.Children.Add(arc);
             var valueText = Text(Format(value), 18, Primary, false);
+            valueText.FontSize = AndroidDp.ToSp(18, FontScale);
             valueText.Width = side * scale; valueText.TextAlignment = TextAlignment.Center;
             Canvas.SetTop(valueText, side * 0.39 * scale); canvas.Children.Add(valueText);
             return canvas;
@@ -1169,7 +1171,7 @@ namespace ESP32AIControl.UWP
 
         private TextBlock Text(string value, double size, Brush brush, bool wrap)
         {
-            return new TextBlock { Text = value, FontSize = AndroidDp.ToSp(size, FontScale), Foreground = brush,
+            return new TextBlock { Text = value, FontSize = size, Foreground = brush,
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
@@ -1182,7 +1184,7 @@ namespace ESP32AIControl.UWP
                 Child = new TextBlock {
                     Text = caption,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)),
-                    FontSize = AndroidDp.ToSp(14, FontScale),
+                    FontSize = 14,
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Center
                 }
