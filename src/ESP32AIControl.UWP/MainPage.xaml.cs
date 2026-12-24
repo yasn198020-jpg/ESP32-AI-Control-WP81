@@ -6458,6 +6458,7 @@ namespace ESP32AIControl.UWP
                     try
                     {
                         ApplyAndroidControlStyle(element);
+                        var control = element as Control;
                         ResponsiveLayoutBaseline layout;
                         if (!_responsiveBaselines.TryGetValue(element, out layout))
                         {
@@ -6488,7 +6489,6 @@ namespace ESP32AIControl.UWP
                         element.MaxWidth = ScaleLayoutValue(layout.MaxWidth, layoutScale);
                         element.MaxHeight = ScaleLayoutValue(layout.MaxHeight, layoutScale);
 
-                        var control = element as Control;
                         if (control != null && layout.Padding.HasValue)
                             control.Padding = ScaleThickness(layout.Padding.Value, layoutScale);
                         var border = element as Border;
