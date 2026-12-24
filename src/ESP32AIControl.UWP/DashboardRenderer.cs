@@ -251,28 +251,31 @@ namespace ESP32AIControl.UWP
                     {
                         sliderCanvas.Children.Clear();
                         double width = Math.Max(1, sliderCanvas.ActualWidth);
-                        double left = 9, right = Math.Max(left + 1, width - 9);
-                        double y = 21, fraction = Math.Max(0, Math.Min(1, (v - min) / (max - min)));
+                        double scale = LayoutScale > 0 ? LayoutScale : 1.0;
+                        double left = 9 * scale, right = Math.Max(left + 1, width - 9 * scale);
+                        double y = Math.Max(1, sliderCanvas.ActualHeight) / 2.0;
+                        double fraction = Math.Max(0, Math.Min(1, (v - min) / (max - min)));
                         double thumbX = left + (right - left) * fraction;
-                        var track = new Border { Width = right - left, Height = 4,
+                        var track = new Border { Width = right - left, Height = 4 * scale,
                             Background = new SolidColorBrush(Color.FromArgb(255, 78, 78, 78)),
                             CornerRadius = new CornerRadius(2) };
-                        Canvas.SetLeft(track, left); Canvas.SetTop(track, y - 2);
+                        Canvas.SetLeft(track, left); Canvas.SetTop(track, y - 2 * scale);
                         sliderCanvas.Children.Add(track);
-                        var active = new Border { Width = Math.Max(0, thumbX - left), Height = 4,
+                        var active = new Border { Width = Math.Max(0, thumbX - left), Height = 4 * scale,
                             Background = Accent, CornerRadius = new CornerRadius(2) };
-                        Canvas.SetLeft(active, left); Canvas.SetTop(active, y - 2);
+                        Canvas.SetLeft(active, left); Canvas.SetTop(active, y - 2 * scale);
                         sliderCanvas.Children.Add(active);
-                        var thumb = new Ellipse { Width = 18, Height = 18,
+                        var thumb = new Ellipse { Width = 18 * scale, Height = 18 * scale,
                             Fill = Accent, Stroke = new SolidColorBrush(Color.FromArgb(255, 245, 240, 255)),
                             StrokeThickness = 2 };
-                        Canvas.SetLeft(thumb, thumbX - 9); Canvas.SetTop(thumb, y - 9);
+                        Canvas.SetLeft(thumb, thumbX - 9 * scale); Canvas.SetTop(thumb, y - 9 * scale);
                         sliderCanvas.Children.Add(thumb);
                     };
                     Action<double> updateSlider = x =>
                     {
                         double width = Math.Max(1, sliderCanvas.ActualWidth);
-                        double fraction = Math.Max(0, Math.Min(1, (x - 9) / Math.Max(1, width - 18)));
+                        double scale = LayoutScale > 0 ? LayoutScale : 1.0;
+                        double fraction = Math.Max(0, Math.Min(1, (x - 9 * scale) / Math.Max(1, width - 18 * scale)));
                         currentValue = min + fraction * (max - min);
                         valueText.Text = Format(currentValue) + widget.Unit;
                         paintSlider(currentValue);
@@ -293,8 +296,6 @@ namespace ESP32AIControl.UWP
                         sliderCanvas.ReleasePointerCapture(e.Pointer);
                         _send(entry.Device, widget, Format(currentValue / factor));
                     };
-                    sliderCanvas.PointerCaptureLost += (s, e) =>
-                        _send(entry.Device, widget, Format(currentValue / factor));
                     body.Children.Add(sliderCanvas);
                     var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 12, Muted, false);
                     rangeText.Margin = new Thickness(Scaled(16), 0, Scaled(16), Scaled(8));
@@ -378,9 +379,10 @@ namespace ESP32AIControl.UWP
                         if (!DateTime.TryParseExact(editor.Text.Trim(), format, CultureInfo.InvariantCulture,
                             DateTimeStyles.None, out parsed))
                         {
-                            editor.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
+                            dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
                             return;
                         }
+                        dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
                         dateTimeInput.Text = parsed.ToString(format, CultureInfo.InvariantCulture);
                     };
                     var send = ActionButton("Отправить");
@@ -390,7 +392,11 @@ namespace ESP32AIControl.UWP
                         string format = definition == "inputdate" ? "dd.MM.yyyy" : "HH:mm";
                         if (DateTime.TryParseExact(dateTimeInput.Text.Trim(), format, CultureInfo.InvariantCulture,
                             DateTimeStyles.None, out parsed))
+                        {
+                            dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
                             _send(entry.Device, widget, parsed.ToString(format, CultureInfo.InvariantCulture));
+                        }
+                        else dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
                     };
                     Grid.SetColumn(choose, 1); Grid.SetColumn(send, 2);
                     row.Children.Add(dateTimeInput); row.Children.Add(choose); row.Children.Add(send);
@@ -430,14 +436,15 @@ namespace ESP32AIControl.UWP
                     progressHeader.Children.Add(progressValue);
                     progressColumn.Children.Add(progressHeader);
                     double fraction = Math.Max(0, Math.Min(1, value / max));
-                    double stroke = Math.Max(2, widget.ConfigNumber("stroke", 10));
-                    var progressCanvas = new Canvas { Height = stroke + 10, MinHeight = stroke + 10,
+                    double strokeDp = Math.Max(2, widget.ConfigNumber("stroke", 10));
+                    double stroke = strokeDp * (LayoutScale > 0 ? LayoutScale : 1.0);
+                    var progressCanvas = new Canvas { Height = strokeDp + 10, MinHeight = strokeDp + 10,
                         HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, Scaled(6), 0, 0) };
                     Action paintProgress = () =>
                     {
                         progressCanvas.Children.Clear();
                         double width = Math.Max(1, progressCanvas.ActualWidth);
-                        double y = progressCanvas.Height / 2.0;
+                        double y = Math.Max(1, progressCanvas.ActualHeight) / 2.0;
                         var track = new Border { Width = Math.Max(0, width - stroke), Height = stroke,
                             Background = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)),
                             CornerRadius = new CornerRadius(stroke / 2.0) };
