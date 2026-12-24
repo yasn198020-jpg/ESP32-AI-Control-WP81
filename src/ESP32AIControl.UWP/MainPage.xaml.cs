@@ -6157,13 +6157,16 @@ namespace ESP32AIControl.UWP
                 FontSize = 22, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 8)
             };
+            // Use whole-number percentages in the native UWP Slider. This avoids
+            // fractional RangeBase rounding on older Windows 10 Mobile builds.
             var slider = new Slider {
-                Minimum = 0.45, Maximum = 1.10, StepFrequency = 0.05,
-                Value = _textScale, HorizontalAlignment = HorizontalAlignment.Stretch
+                Minimum = 45, Maximum = 110, StepFrequency = 5,
+                Value = Math.Max(45, Math.Min(110, Math.Round(_textScale * 100))),
+                HorizontalAlignment = HorizontalAlignment.Stretch
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
-                _textScale = Math.Max(0.45, Math.Min(1.10, args.NewValue));
+                _textScale = Math.Max(0.45, Math.Min(1.10, args.NewValue / 100.0));
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
@@ -6171,18 +6174,31 @@ namespace ESP32AIControl.UWP
             };
             panel.Children.Add(new TextBlock { Text = "Минимум: 45%", FontSize = 13 });
             panel.Children.Add(slider);
+
+            var scaleButtons = new StackPanel {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            var decrease = new Button { Content = "−", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
+            var increase = new Button { Content = "+", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
+            decrease.Click += (buttonSender, args) => slider.Value = Math.Max(45, slider.Value - 5);
+            increase.Click += (buttonSender, args) => slider.Value = Math.Min(110, slider.Value + 5);
+            scaleButtons.Children.Add(decrease);
+            scaleButtons.Children.Add(valueText);
+            scaleButtons.Children.Add(increase);
+            panel.Children.Add(scaleButtons);
             panel.Children.Add(new TextBlock { Text = "Максимум: 110%", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right });
-            panel.Children.Add(valueText);
 
             var reset = new Button {
                 Content = "Сбросить размер",
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            reset.Click += (resetSender, args) => slider.Value = 0.85;
+            reset.Click += (resetSender, args) => slider.Value = 85;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Диапазон размера текста: 45–110%. По умолчанию — 85%. Переместите ползунок до левого края, чтобы установить 45%.",
+                Text = "Диапазон размера текста: 45–110%. Шаг — 5%. Размер можно менять ползунком или кнопками − и +.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
