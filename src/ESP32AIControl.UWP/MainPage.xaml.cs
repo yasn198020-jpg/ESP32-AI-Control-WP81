@@ -6452,7 +6452,7 @@ namespace ESP32AIControl.UWP
                 // Dashboard controls marked AndroidDpScaled already contain final
                 // dp-to-view dimensions. Skip their entire visual subtree to avoid
                 // applying the global scale a second time (notably the toggle switch).
-                if (element != null && Object.Equals(element.Tag, "AndroidDpScaled")) continue;
+                if (applyDpLayout && element != null && Object.Equals(element.Tag, "AndroidDpScaled")) continue;
                 if (element != null)
                 {
                     try
