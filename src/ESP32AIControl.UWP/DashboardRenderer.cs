@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -23,6 +24,11 @@ namespace ESP32AIControl.UWP
         private readonly Action<string> _selectPage;
         private readonly Action<DeviceModel, WidgetModel, string> _send;
         private readonly Action<DeviceModel, WidgetModel> _train;
+        private readonly Func<string, string, long, Task<IList<HistoryPoint>>> _loadHistory;
+        private readonly HashSet<string> _historyLoads = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, IList<HistoryPoint>> _historyCache = new Dictionary<string, IList<HistoryPoint>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, DateTimeOffset> _historyCacheTimes = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        private int _renderGeneration;
         private string _activePage;
         private bool _showLastUpdated;
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
@@ -55,15 +61,18 @@ namespace ESP32AIControl.UWP
 
         public DashboardRenderer(StackPanel tabsHost, StackPanel host, DashboardSnapshot snapshot,
             Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send,
-            Action<DeviceModel, WidgetModel> train = null)
+            Action<DeviceModel, WidgetModel> train = null,
+            Func<string, string, long, Task<IList<HistoryPoint>>> loadHistory = null)
         {
-            _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage; _send = send; _train = train;
+            _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage;
+            _send = send; _train = train; _loadHistory = loadHistory;
         }
 
         public string ActivePage { get { return _activePage; } set { _activePage = value; } }
 
         public void Render()
         {
+            _renderGeneration++;
             _host.Children.Clear();
             _tabsHost.Children.Clear();
             var devices = _snapshot.Devices.ToList();
@@ -333,7 +342,7 @@ namespace ESP32AIControl.UWP
                 }
                 else if (IsChartWidget(widget, definition))
                 {
-                    var chart = RenderChart(widget);
+                    var chart = RenderChart(widget, entry.Device);
                     chart.Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8));
                     body.Children.Add(chart);
                 }
@@ -491,7 +500,7 @@ namespace ESP32AIControl.UWP
                     "chart", StringComparison.OrdinalIgnoreCase);
         }
 
-        private FrameworkElement RenderChart(WidgetModel widget)
+        private FrameworkElement RenderChart(WidgetModel widget, DeviceModel device)
         {
             var panel = new StackPanel();
             var config = widget.ReadConfig();
@@ -529,8 +538,25 @@ namespace ESP32AIControl.UWP
                 series = series.Select(values => values.Skip(Math.Max(0, values.Count - maxCount)).ToList()).Where(v => v.Count > 0).ToList();
                 if (series.Count == 0)
                 {
-                    panel.Children.Add(Text(widget.Title, 17, Primary, true));
-                    panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
+                    string historyKey = (device.Id ?? "") + "/" + (widget.Id ?? "");
+                    IList<HistoryPoint> cachedHistory;
+                    DateTimeOffset cachedAt;
+                    bool hasFreshCache = _historyCache.TryGetValue(historyKey, out cachedHistory) &&
+                        cachedHistory != null && cachedHistory.Count > 0 &&
+                        _historyCacheTimes.TryGetValue(historyKey, out cachedAt) &&
+                        DateTimeOffset.UtcNow - cachedAt < TimeSpan.FromSeconds(30);
+                    if (hasFreshCache)
+                    {
+                        RenderHistoryChart(panel, widget, definition, config, cachedHistory, maxCount);
+                    }
+                    else
+                    {
+                        panel.Children.Add(Text(widget.Title, 17, Primary, true));
+                        var loading = Text(_loadHistory == null ? "Нет точек графика" : "Загружаю историю измерений…", 13, Muted, true);
+                        panel.Children.Add(loading);
+                        if (_loadHistory != null && _historyLoads.Add(historyKey))
+                            LoadChartHistoryAsync(historyKey, device.Id, widget, definition, config, maxCount, panel, _renderGeneration);
+                    }
                     return panel;
                 }
                 visiblePointCount = series.Max(values => values.Count);
@@ -607,6 +633,80 @@ namespace ESP32AIControl.UWP
             }
             catch { panel.Children.Add(Text("Данные графика пока недоступны", 13, Muted, true)); }
             return panel;
+        }
+
+        private async void LoadChartHistoryAsync(string historyKey, string deviceId, WidgetModel widget,
+            string definition, IDictionary<string, object> config, int maxCount, StackPanel panel, int generation)
+        {
+            IList<HistoryPoint> points = null;
+            try
+            {
+                // A zero lower bound requests all retained points, matching Android's
+                // loadSince(..., since = null) fallback when MQTT has no chart payload.
+                points = await _loadHistory(deviceId, widget.Id, 0L);
+            }
+            catch { }
+            finally { _historyLoads.Remove(historyKey); }
+
+            if (points != null)
+            {
+                _historyCache[historyKey] = points;
+                _historyCacheTimes[historyKey] = DateTimeOffset.UtcNow;
+            }
+            if (generation != _renderGeneration) return;
+
+            panel.Children.Clear();
+            if (points == null || points.Count == 0)
+            {
+                panel.Children.Add(Text(widget.Title, 17, Primary, true));
+                panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
+                return;
+            }
+            RenderHistoryChart(panel, widget, definition, config, points, maxCount);
+        }
+
+        private void RenderHistoryChart(StackPanel panel, WidgetModel widget, string definition,
+            IDictionary<string, object> config, IList<HistoryPoint> points, int maxCount)
+        {
+            var visible = points.Skip(Math.Max(0, points.Count - maxCount)).ToList();
+            var values = visible.Select(point => point.Value).ToList();
+            if (values.Count == 0)
+            {
+                panel.Children.Add(Text(widget.Title, 17, Primary, true));
+                panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
+                return;
+            }
+
+            var titleRow = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            titleRow.ColumnDefinitions.Add(new ColumnDefinition());
+            titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            titleRow.Children.Add(Text(widget.Title, 17, Primary, true));
+            var countLabel = Text("Точек: " + values.Count, 12, Muted, false);
+            Grid.SetColumn(countLabel, 1);
+            titleRow.Children.Add(countLabel);
+            panel.Children.Add(titleRow);
+
+            var seriesNames = config.ContainsKey("series") ? config["series"] as JArray : null;
+            if (seriesNames != null && seriesNames.Count > 0)
+                panel.Children.Add(Text(String.Join(" • ", seriesNames.Select(x => Convert.ToString(x))), 13, Muted, true));
+
+            var series = new List<List<double>> { values };
+            bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
+                "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
+            var canvas = new Canvas { Height = 150, MinHeight = 130, MinWidth = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch };
+            canvas.SizeChanged += (sender, args) =>
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
+            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
+            panel.Children.Add(canvas);
+
+            string chartDescription = definition == "chart1" ? "График без точек" :
+                definition == "chart2" ? "График с точками" :
+                definition == "chart3" ? "Дневной" :
+                definition == "chart4" ? "Часовой" :
+                definition == "chart5" ? "Двойной" :
+                definition == "chart6" ? "Тройной" : "График";
+            panel.Children.Add(Text(chartDescription + " • локальная история", 12, Muted, false));
         }
 
         private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale)
