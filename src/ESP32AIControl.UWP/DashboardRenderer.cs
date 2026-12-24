@@ -166,6 +166,9 @@ namespace ESP32AIControl.UWP
                     // Draw an Android Material-style switch instead of the native
                     // Windows toggle track so the dashboard matches app-kitkat.
                     var toggle = new ToggleButton {
+                        // Geometry is already converted from Android dp by Scaled();
+                        // the page-wide baseline scaler must not shrink it a second time.
+                        Tag = "AndroidDpScaled",
                         IsChecked = IsOn(widget.Value),
                         Width = Scaled(52), Height = Scaled(32),
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
@@ -195,7 +198,7 @@ namespace ESP32AIControl.UWP
                         toggleThumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                         toggleThumb.Margin = isOn
                             ? new Thickness(0, 0, Scaled(9), 0)
-                            : new Thickness(9, 0, 0, 0);
+                            : new Thickness(Scaled(9), 0, 0, 0);
                     };
                     paintToggle(toggle.IsChecked == true);
                     toggleVisual.Children.Add(toggleTrack);
