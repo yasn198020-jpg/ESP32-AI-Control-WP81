@@ -42,7 +42,7 @@ namespace ESP32AIControl.UWP
         // Widget dimensions and spacing are authored in Android dp.
         // MainPage's baseline pass converts them once; keep this helper neutral to
         // prevent the dashboard from receiving the density/user scale twice.
-        private double Scaled(double value) { return value; }
+        private double Scaled(double value) { return value * (LayoutScale > 0 ? LayoutScale : 1.0); }
         private static readonly Brush Primary = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
         private static readonly Brush Accent = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255));
@@ -167,23 +167,23 @@ namespace ESP32AIControl.UWP
                     // Windows toggle track so the dashboard matches app-kitkat.
                     var toggle = new ToggleButton {
                         IsChecked = IsOn(widget.Value),
-                        Width = 52, Height = 32,
+                        Width = Scaled(52), Height = Scaled(32),
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(0),
                         VerticalAlignment = VerticalAlignment.Center
                     };
-                    var toggleVisual = new Grid { Width = 52, Height = 32 };
+                    var toggleVisual = new Grid { Width = Scaled(52), Height = Scaled(32) };
                     var toggleTrack = new Border {
-                        Width = 34, Height = 14, CornerRadius = new CornerRadius(8),
+                        Width = Scaled(34), Height = Scaled(14), CornerRadius = new CornerRadius(8 * (LayoutScale > 0 ? LayoutScale : 1.0)),
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     var toggleThumb = new Ellipse {
-                        Width = 20, Height = 20,
+                        Width = Scaled(20), Height = Scaled(20),
                         VerticalAlignment = VerticalAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Left,
-                        Margin = new Thickness(9, 0, 0, 0)
+                        Margin = new Thickness(Scaled(9), 0, 0, 0)
                     };
                     Action<bool> paintToggle = isOn => {
                         toggleTrack.Background = new SolidColorBrush(isOn
@@ -194,7 +194,7 @@ namespace ESP32AIControl.UWP
                             : Color.FromArgb(255, 190, 190, 190));
                         toggleThumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                         toggleThumb.Margin = isOn
-                            ? new Thickness(0, 0, 9, 0)
+                            ? new Thickness(0, 0, Scaled(9), 0)
                             : new Thickness(9, 0, 0, 0);
                     };
                     paintToggle(toggle.IsChecked == true);
@@ -236,7 +236,7 @@ namespace ESP32AIControl.UWP
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
                     double currentValue = initial;
-                    var sliderCanvas = new Canvas { Height = 42, MinHeight = 42,
+                    var sliderCanvas = new Canvas { Height = Scaled(42), MinHeight = Scaled(42),
                         Margin = new Thickness(Scaled(16), 0, Scaled(16), 0),
                         HorizontalAlignment = HorizontalAlignment.Stretch };
                     Action<double> paintSlider = v =>
@@ -1160,9 +1160,9 @@ namespace ESP32AIControl.UWP
             return new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
         }
 
-        private static TextBlock Text(string value, double size, Brush brush, bool wrap)
+        private TextBlock Text(string value, double size, Brush brush, bool wrap)
         {
-            return new TextBlock { Text = value, FontSize = size, Foreground = brush,
+            return new TextBlock { Text = value, FontSize = AndroidDp.ToSp(size, LayoutScale), Foreground = brush,
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
