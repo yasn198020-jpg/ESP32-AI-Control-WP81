@@ -251,7 +251,9 @@ namespace ESP32AIControl.UWP
                 page => { StatusText.Text = "Страница: " + page; },
                 (device, widget, value) => DeviceCommandRequested?.Invoke(this,
                     new DeviceCommandRequestedEventArgs(device, widget, value)),
-                (device, widget) => ShowTrainCommandDialog(device, widget))
+                (device, widget) => ShowTrainCommandDialog(device, widget),
+                async (deviceId, widgetId, since) =>
+                    (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since))
                 { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = _responsiveScale };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
