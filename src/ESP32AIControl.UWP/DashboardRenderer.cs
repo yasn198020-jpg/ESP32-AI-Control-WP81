@@ -28,6 +28,7 @@ namespace ESP32AIControl.UWP
         private readonly HashSet<string> _historyLoads = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, IList<HistoryPoint>> _historyCache = new Dictionary<string, IList<HistoryPoint>>(StringComparer.Ordinal);
         private readonly Dictionary<string, DateTimeOffset> _historyCacheTimes = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        private readonly Dictionary<string, StackPanel> _historyPendingPanels = new Dictionary<string, StackPanel>(StringComparer.Ordinal);
         private int _renderGeneration;
         private string _activePage;
         private bool _showLastUpdated;
@@ -536,9 +537,10 @@ namespace ESP32AIControl.UWP
                     }
                 }
                 series = series.Select(values => values.Skip(Math.Max(0, values.Count - maxCount)).ToList()).Where(v => v.Count > 0).ToList();
+                string historyKey = (device.Id ?? "") + "/" + (widget.Id ?? "");
                 if (series.Count == 0)
                 {
-                    string historyKey = (device.Id ?? "") + "/" + (widget.Id ?? "");
+                    _historyPendingPanels[historyKey] = panel;
                     IList<HistoryPoint> cachedHistory;
                     DateTimeOffset cachedAt;
                     bool hasFreshCache = _historyCache.TryGetValue(historyKey, out cachedHistory) &&
@@ -555,10 +557,11 @@ namespace ESP32AIControl.UWP
                         var loading = Text(_loadHistory == null ? "Нет точек графика" : "Загружаю историю измерений…", 13, Muted, true);
                         panel.Children.Add(loading);
                         if (_loadHistory != null && _historyLoads.Add(historyKey))
-                            LoadChartHistoryAsync(historyKey, device.Id, widget, definition, config, maxCount, panel, _renderGeneration);
+                            LoadChartHistoryAsync(historyKey, device.Id, widget, definition, config, maxCount);
                     }
                     return panel;
                 }
+                _historyPendingPanels.Remove(historyKey);
                 visiblePointCount = series.Max(values => values.Count);
                 var isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""), "bar", StringComparison.OrdinalIgnoreCase)
                     || definition == "chart3" || definition == "chart4";
@@ -636,7 +639,7 @@ namespace ESP32AIControl.UWP
         }
 
         private async void LoadChartHistoryAsync(string historyKey, string deviceId, WidgetModel widget,
-            string definition, IDictionary<string, object> config, int maxCount, StackPanel panel, int generation)
+            string definition, IDictionary<string, object> config, int maxCount)
         {
             IList<HistoryPoint> points = null;
             try
@@ -653,23 +656,25 @@ namespace ESP32AIControl.UWP
                 _historyCache[historyKey] = points;
                 _historyCacheTimes[historyKey] = DateTimeOffset.UtcNow;
             }
-            if (generation != _renderGeneration) return;
+            StackPanel targetPanel;
+            if (!_historyPendingPanels.TryGetValue(historyKey, out targetPanel)) return;
 
-            panel.Children.Clear();
+            targetPanel.Children.Clear();
             if (points == null || points.Count == 0)
             {
-                panel.Children.Add(Text(widget.Title, 17, Primary, true));
-                panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
+                targetPanel.Children.Add(Text(widget.Title, 17, Primary, true));
+                targetPanel.Children.Add(Text("Нет точек графика", 13, Muted, true));
                 return;
             }
-            RenderHistoryChart(panel, widget, definition, config, points, maxCount);
+            RenderHistoryChart(targetPanel, widget, definition, config, points, maxCount);
         }
 
         private void RenderHistoryChart(StackPanel panel, WidgetModel widget, string definition,
             IDictionary<string, object> config, IList<HistoryPoint> points, int maxCount)
         {
             var visible = points.Skip(Math.Max(0, points.Count - maxCount)).ToList();
-            var values = visible.Select(point => point.Value).ToList();
+            var values = visible.Select(point => point.Value)
+                .Where(value => !Double.IsNaN(value) && !Double.IsInfinity(value)).ToList();
             if (values.Count == 0)
             {
                 panel.Children.Add(Text(widget.Title, 17, Primary, true));
