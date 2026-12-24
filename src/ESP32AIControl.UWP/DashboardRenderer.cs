@@ -104,7 +104,7 @@ namespace ESP32AIControl.UWP
                             Child = new TextBlock {
                                 Text = pageLabel,
                                 Foreground = Primary,
-                                FontSize = 14,
+                                FontSize = AndroidDp.ToSp(14, LayoutScale),
                                 VerticalAlignment = VerticalAlignment.Center
                             }
                         },
@@ -1175,7 +1175,7 @@ namespace ESP32AIControl.UWP
                 Child = new TextBlock {
                     Text = caption,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)),
-                    FontSize = 14,
+                    FontSize = AndroidDp.ToSp(14, LayoutScale),
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Center
                 }
