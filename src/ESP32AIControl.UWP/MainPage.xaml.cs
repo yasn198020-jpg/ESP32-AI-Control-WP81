@@ -230,7 +230,7 @@ namespace ESP32AIControl.UWP
                 double parsedTextScale;
                 if (Double.TryParse(Convert.ToString(savedTextScale, CultureInfo.InvariantCulture),
                     NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTextScale))
-                    _textScale = Math.Max(0.70, Math.Min(1.10, parsedTextScale));
+                    _textScale = Math.Max(0.45, Math.Min(1.10, parsedTextScale));
             }
             App.SetStartupStage("Подготовка аудиосистемы Марфы");
             await System.Threading.Tasks.Task.Yield();
@@ -6158,12 +6158,12 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 8)
             };
             var slider = new Slider {
-                Minimum = 0.70, Maximum = 1.10, StepFrequency = 0.05,
+                Minimum = 0.45, Maximum = 1.10, StepFrequency = 0.05,
                 Value = _textScale, HorizontalAlignment = HorizontalAlignment.Stretch
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
-                _textScale = Math.Max(0.70, Math.Min(1.10, args.NewValue));
+                _textScale = Math.Max(0.45, Math.Min(1.10, args.NewValue));
                 ApplicationData.Current.LocalSettings.Values["text_scale"] =
                     _textScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_textScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
