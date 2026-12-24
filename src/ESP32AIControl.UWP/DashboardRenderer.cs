@@ -324,7 +324,9 @@ namespace ESP32AIControl.UWP
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig(), LayoutScale));
                     var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Scaled(12), 0, 0, 0) };
                     details.Children.Add(Text(widget.Title, 17, Primary, true));
-                    details.Children.Add(Text(Format(value) + " / " + Format(max) + (definition == "fillgauge" ? " %" : ""), 16, Primary, true));
+                    details.Children.Add(Text(definition == "fillgauge"
+                        ? "0 … 100 %"
+                        : Format(value) + " / " + Format(max), 16, Primary, true));
                     Grid.SetColumn(details, 1);
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
@@ -410,7 +412,7 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(genericTitle, 1);
                     genericRow.Children.Add(genericTitle);
                     var genericValue = Text((String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value) +
-                        (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit), 16, Primary, false);
+                        (String.IsNullOrWhiteSpace(widget.Unit) ? "" : " " + widget.Unit), 18, Primary, false);
                     genericValue.TextWrapping = TextWrapping.Wrap;
                     genericValue.TextAlignment = TextAlignment.Right;
                     genericValue.MaxWidth = ResponsiveValueWidth;
@@ -668,7 +670,15 @@ namespace ESP32AIControl.UWP
             object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 208, 188, 255));
             var inset = fill ? 7.0 : 5.0;
             var trackSize = side - inset * 2;
-            var track = new Ellipse { Width = trackSize, Height = trackSize, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = (fill ? 7 : (config.ContainsKey("stroke") ? Math.Max(4, Convert.ToDouble(config["stroke"], CultureInfo.InvariantCulture)) : 20)) * scale };
+            double stroke = fill ? 7.0 : 20.0;
+            object strokeRaw;
+            double configuredStroke;
+            if (!fill && config.TryGetValue("stroke", out strokeRaw) &&
+                Double.TryParse(Convert.ToString(strokeRaw, CultureInfo.InvariantCulture),
+                    NumberStyles.Any, CultureInfo.InvariantCulture, out configuredStroke) &&
+                !Double.IsNaN(configuredStroke) && !Double.IsInfinity(configuredStroke))
+                stroke = Math.Max(4.0, configuredStroke);
+            var track = new Ellipse { Width = trackSize, Height = trackSize, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = stroke * scale };
             Canvas.SetLeft(track, inset * scale); Canvas.SetTop(track, inset * scale); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
             double angle = fraction * 359.9;
@@ -711,6 +721,22 @@ namespace ESP32AIControl.UWP
                 case "white": return Colors.White;
                 case "black": return Colors.Black;
                 case "magenta": return Colors.Magenta;
+                case "aqua": return Colors.Cyan;
+                case "fuchsia": return Colors.Magenta;
+                case "lime": return Colors.Lime;
+                case "purple": return Colors.Purple;
+                case "teal": return Colors.Teal;
+                case "navy": return Colors.Navy;
+                case "olive": return Colors.Olive;
+                case "maroon": return Colors.Maroon;
+                case "silver": return Colors.Silver;
+                case "gray": return Colors.Gray;
+                case "grey": return Colors.Gray;
+                case "darkgray": return Colors.DarkGray;
+                case "darkgrey": return Colors.DarkGray;
+                case "lightgray": return Colors.LightGray;
+                case "lightgrey": return Colors.LightGray;
+                case "transparent": return Color.FromArgb(0, 0, 0, 0);
                 default: return Color.FromArgb(255, 144, 202, 249);
             }
         }
