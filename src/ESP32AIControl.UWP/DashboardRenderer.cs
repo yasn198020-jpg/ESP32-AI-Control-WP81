@@ -680,8 +680,8 @@ namespace ESP32AIControl.UWP
                     Width = side * scale, Height = side * scale,
                     Fill = new SolidColorBrush(Color.FromArgb(255, 37, 37, 37))
                 };
-                canvas.Width = side * scale;
-                canvas.Height = side * scale;
+                canvas.Width = side;
+                canvas.Height = side;
                 canvas.Children.Add(baseCircle);
 
                 double fraction = Math.Max(0, Math.Min(1, value / 100.0));
