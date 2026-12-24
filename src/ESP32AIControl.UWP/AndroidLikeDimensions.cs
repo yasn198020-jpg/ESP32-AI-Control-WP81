@@ -25,29 +25,52 @@ namespace ESP32AIControl.UWP
         /// UWP LogicalDpi describes the effective coordinate space (96 DPI at
         /// 100%); Android dp is defined as 1/160 inch.
         /// </summary>
+        private static readonly object DpScaleLock = new object();
+        private static bool _dpScaleInitialized;
+        private static double _initialDpToViewScale = 1.0;
+
+        /// <summary>
+        /// Captured once from the first active view. Android dp conversion must
+        /// remain constant for the lifetime of this page; viewport/orientation
+        /// changes may reflow layout, but must never redefine the dp unit.
+        /// </summary>
         public static double DpToViewScale
         {
             get
             {
-                try
-                {
-                    double logicalDpi = DisplayInformation.GetForCurrentView().LogicalDpi;
-                    if (IsFinitePositive(logicalDpi))
-                        return logicalDpi / 160.0;
+                if (_dpScaleInitialized) return _initialDpToViewScale;
 
-                    // Compatibility fallback for devices that do not report LogicalDpi.
-                    var display = DisplayInformation.GetForCurrentView();
-                    double rawDpi = display.RawDpiX;
-                    double rawPixelsPerViewPixel = display.RawPixelsPerViewPixel;
-                    if (IsFinitePositive(rawDpi) && IsFinitePositive(rawPixelsPerViewPixel))
-                        return (rawDpi / 160.0) / rawPixelsPerViewPixel;
-                }
-                catch
+                lock (DpScaleLock)
                 {
-                    // Fall through to the safe 1:1 fallback.
-                }
+                    if (_dpScaleInitialized) return _initialDpToViewScale;
 
-                return 1.0;
+                    double scale = 1.0;
+                    try
+                    {
+                        double logicalDpi = DisplayInformation.GetForCurrentView().LogicalDpi;
+                        if (IsFinitePositive(logicalDpi))
+                        {
+                            scale = logicalDpi / 160.0;
+                        }
+                        else
+                        {
+                            // Compatibility fallback for devices without LogicalDpi.
+                            var display = DisplayInformation.GetForCurrentView();
+                            double rawDpi = display.RawDpiX;
+                            double rawPixelsPerViewPixel = display.RawPixelsPerViewPixel;
+                            if (IsFinitePositive(rawDpi) && IsFinitePositive(rawPixelsPerViewPixel))
+                                scale = (rawDpi / 160.0) / rawPixelsPerViewPixel;
+                        }
+                    }
+                    catch
+                    {
+                        // Keep the safe 1:1 fallback if the display API is unavailable.
+                    }
+
+                    _initialDpToViewScale = IsFinitePositive(scale) ? scale : 1.0;
+                    _dpScaleInitialized = true;
+                    return _initialDpToViewScale;
+                }
             }
         }
 
