@@ -493,7 +493,8 @@ namespace ESP32AIControl.UWP
         {
             var panel = new StackPanel();
             var config = widget.ReadConfig();
-            panel.Children.Add(Text(widget.Title, 17, Primary, true));
+            var definition = widget.EffectiveDefinition ?? "";
+            int visiblePointCount = 0;
             try
             {
                 var root = JObject.Parse(widget.Value ?? "{}");
@@ -526,15 +527,36 @@ namespace ESP32AIControl.UWP
                 series = series.Select(values => values.Skip(Math.Max(0, values.Count - maxCount)).ToList()).Where(v => v.Count > 0).ToList();
                 if (series.Count == 0)
                 {
+                    panel.Children.Add(Text(widget.Title, 17, Primary, true));
                     panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
                     return panel;
                 }
+                visiblePointCount = series.Max(values => values.Count);
                 var isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""), "bar", StringComparison.OrdinalIgnoreCase)
-                    || widget.EffectiveDefinition == "chart3" || widget.EffectiveDefinition == "chart4";
+                    || definition == "chart3" || definition == "chart4";
+                var titleRow = new Grid { VerticalAlignment = VerticalAlignment.Center };
+                titleRow.ColumnDefinitions.Add(new ColumnDefinition());
+                titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                titleRow.Children.Add(Text(widget.Title, 17, Primary, true));
+                var pointCountLabel = Text("Точек: " + visiblePointCount, 12, Muted, false);
+                Grid.SetColumn(pointCountLabel, 1);
+                titleRow.Children.Add(pointCountLabel);
+                panel.Children.Add(titleRow);
+
+                object namesRaw;
+                if (config.TryGetValue("series", out namesRaw))
+                {
+                    var names = namesRaw as JArray;
+                    if (names != null && names.Count > 0)
+                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 13, Muted, true));
+                }
+                var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
+                selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
+                panel.Children.Add(selectedPointInfo);
+
                 var canvas = new Canvas { Height = 190, MinHeight = 180, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
                 canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
-                var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 canvas.IsHitTestVisible = true;
                 canvas.PointerPressed += (sender, args) =>
@@ -573,15 +595,13 @@ namespace ESP32AIControl.UWP
                     selectedPointInfo.Text = timeText + "   •   " + String.Join("   ", valuesText);
                 };
                 panel.Children.Add(canvas);
-                panel.Children.Add(selectedPointInfo);
-                object namesRaw;
-                if (config.TryGetValue("series", out namesRaw))
-                {
-                    var names = namesRaw as JArray;
-                    if (names != null && names.Count > 0)
-                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 13, Muted, true));
-                }
-                panel.Children.Add(Text("Точек: " + series.Max(v => v.Count), 13, Muted, false));
+                string chartDescription = definition == "chart1" ? "График без точек" :
+                    definition == "chart2" ? "График с точками" :
+                    definition == "chart3" ? "Дневной" :
+                    definition == "chart4" ? "Часовой" :
+                    definition == "chart5" ? "Двойной" :
+                    definition == "chart6" ? "Тройной" : "График";
+                panel.Children.Add(Text(chartDescription, 12, Muted, false));
             }
             catch { panel.Children.Add(Text("Данные графика пока недоступны", 13, Muted, true)); }
             return panel;
