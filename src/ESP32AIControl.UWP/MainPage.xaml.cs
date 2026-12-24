@@ -233,7 +233,7 @@ namespace ESP32AIControl.UWP
                 double parsedUiScale;
                 if (Double.TryParse(Convert.ToString(savedUiScale, CultureInfo.InvariantCulture),
                     NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale))
-                    _uiScale = Math.Max(0.70, Math.Min(1.10, parsedUiScale));
+                    _uiScale = Math.Max(0.50, Math.Min(1.10, parsedUiScale));
             }
             App.SetStartupStage("Подготовка аудиосистемы Марфы");
             await System.Threading.Tasks.Task.Yield();
@@ -6177,13 +6177,13 @@ namespace ESP32AIControl.UWP
             // Use whole-number percentages in the native UWP Slider. This avoids
             // fractional RangeBase rounding on older Windows 10 Mobile builds.
             var slider = new Slider {
-                Minimum = 70, Maximum = 110, StepFrequency = 5,
-                Value = Math.Max(70, Math.Min(110, Math.Round(_uiScale * 100))),
+                Minimum = 50, Maximum = 110, StepFrequency = 5,
+                Value = Math.Max(50, Math.Min(110, Math.Round(_uiScale * 100))),
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
-                _uiScale = Math.Max(0.70, Math.Min(1.10, args.NewValue / 100.0));
+                _uiScale = Math.Max(0.50, Math.Min(1.10, args.NewValue / 100.0));
                 ApplicationData.Current.LocalSettings.Values["ui_scale"] =
                     _uiScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
@@ -6205,7 +6205,7 @@ namespace ESP32AIControl.UWP
                 ApplyTextScaleToTree(this);
             ApplyMenuButtonMetrics();
             };
-            panel.Children.Add(new TextBlock { Text = "Минимум: 70%", FontSize = 13 });
+            panel.Children.Add(new TextBlock { Text = "Минимум: 50%", FontSize = 13 });
             panel.Children.Add(slider);
 
             var scaleButtons = new StackPanel {
@@ -6215,7 +6215,7 @@ namespace ESP32AIControl.UWP
             };
             var decrease = new Button { Content = "−", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
             var increase = new Button { Content = "+", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
-            decrease.Click += (buttonSender, args) => slider.Value = Math.Max(70, slider.Value - 5);
+            decrease.Click += (buttonSender, args) => slider.Value = Math.Max(50, slider.Value - 5);
             increase.Click += (buttonSender, args) => slider.Value = Math.Min(110, slider.Value + 5);
             scaleButtons.Children.Add(decrease);
             scaleButtons.Children.Add(valueText);
@@ -6231,7 +6231,7 @@ namespace ESP32AIControl.UWP
             reset.Click += (resetSender, args) => slider.Value = 85;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Размер текста: 70–110%. По умолчанию 85%, как в Android. Шаг — 5%.",
+                Text = "Размер текста: 50–110%. По умолчанию 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
