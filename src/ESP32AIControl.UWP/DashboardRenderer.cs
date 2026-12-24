@@ -990,7 +990,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private static UIElement RenderCircularGauge(double value, double max, bool fill, IDictionary<string, object> config, double layoutScale)
+        private UIElement RenderCircularGauge(double value, double max, bool fill, IDictionary<string, object> config, double layoutScale)
         {
             // Android uses an 86dp fill gauge and an 82dp circular gauge.
             // Canvas geometry is authored in dp and converted here because the
