@@ -45,7 +45,7 @@
                 </Grid.ColumnDefinitions>
                 <Button x:Name="MenuButton" Grid.Column="0" Content="&#xE700;"
                         Click="MenuButton_Click" FontFamily="Segoe MDL2 Assets" FontSize="20"
-                        Width="40" Height="44" MinWidth="40" MinHeight="44"
+                        Width="40" Height="40" MinWidth="40" MinHeight="40"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="Transparent" BorderThickness="0"
                         Foreground="{StaticResource PrimaryTextBrush}" Padding="0"/>
@@ -163,7 +163,7 @@
                 <Button x:Name="HomeNav" Grid.Column="0" Style="{StaticResource NavButtonStyle}"
                         Click="Home_Click" ToolTipService.ToolTip="Главная">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
+                        <Border Width="64" Height="36" CornerRadius="18" Background="Transparent" Margin="0,0,0,3"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
