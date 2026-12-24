@@ -243,13 +243,59 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(valueText, 1);
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
-                    var slider = new Slider { Minimum = min, Maximum = max, Value = initial,
-                        StepFrequency = Math.Max((max-min)/100.0, 0.1),
-                        Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)) };
-                    slider.ValueChanged += (s, e) => valueText.Text = Format(e.NewValue) + widget.Unit;
-                    slider.PointerCaptureLost += (s, e) => _send(entry.Device, widget, Format(slider.Value / factor));
-                    slider.Margin = new Thickness(Scaled(16), 0, Scaled(16), 0);
-                    body.Children.Add(slider);
+                    double currentValue = initial;
+                    var sliderCanvas = new Canvas { Height = 42, MinHeight = 42,
+                        Margin = new Thickness(Scaled(16), 0, Scaled(16), 0),
+                        HorizontalAlignment = HorizontalAlignment.Stretch };
+                    Action<double> paintSlider = v =>
+                    {
+                        sliderCanvas.Children.Clear();
+                        double width = Math.Max(1, sliderCanvas.ActualWidth);
+                        double left = 9, right = Math.Max(left + 1, width - 9);
+                        double y = 21, fraction = Math.Max(0, Math.Min(1, (v - min) / (max - min)));
+                        double thumbX = left + (right - left) * fraction;
+                        var track = new Border { Width = right - left, Height = 4,
+                            Background = new SolidColorBrush(Color.FromArgb(255, 78, 78, 78)),
+                            CornerRadius = new CornerRadius(2) };
+                        Canvas.SetLeft(track, left); Canvas.SetTop(track, y - 2);
+                        sliderCanvas.Children.Add(track);
+                        var active = new Border { Width = Math.Max(0, thumbX - left), Height = 4,
+                            Background = Accent, CornerRadius = new CornerRadius(2) };
+                        Canvas.SetLeft(active, left); Canvas.SetTop(active, y - 2);
+                        sliderCanvas.Children.Add(active);
+                        var thumb = new Ellipse { Width = 18, Height = 18,
+                            Fill = Accent, Stroke = new SolidColorBrush(Color.FromArgb(255, 245, 240, 255)),
+                            StrokeThickness = 2 };
+                        Canvas.SetLeft(thumb, thumbX - 9); Canvas.SetTop(thumb, y - 9);
+                        sliderCanvas.Children.Add(thumb);
+                    };
+                    Action<double> updateSlider = x =>
+                    {
+                        double width = Math.Max(1, sliderCanvas.ActualWidth);
+                        double fraction = Math.Max(0, Math.Min(1, (x - 9) / Math.Max(1, width - 18)));
+                        currentValue = min + fraction * (max - min);
+                        valueText.Text = Format(currentValue) + widget.Unit;
+                        paintSlider(currentValue);
+                    };
+                    sliderCanvas.SizeChanged += (s, e) => paintSlider(currentValue);
+                    sliderCanvas.PointerPressed += (s, e) =>
+                    {
+                        sliderCanvas.CapturePointer(e.Pointer);
+                        updateSlider(e.GetCurrentPoint(sliderCanvas).Position.X);
+                    };
+                    sliderCanvas.PointerMoved += (s, e) =>
+                    {
+                        if (e.Pointer.IsInContact) updateSlider(e.GetCurrentPoint(sliderCanvas).Position.X);
+                    };
+                    sliderCanvas.PointerReleased += (s, e) =>
+                    {
+                        updateSlider(e.GetCurrentPoint(sliderCanvas).Position.X);
+                        sliderCanvas.ReleasePointerCapture(e.Pointer);
+                        _send(entry.Device, widget, Format(currentValue / factor));
+                    };
+                    sliderCanvas.PointerCaptureLost += (s, e) =>
+                        _send(entry.Device, widget, Format(currentValue / factor));
+                    body.Children.Add(sliderCanvas);
                     var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 12, Muted, false);
                     rangeText.Margin = new Thickness(Scaled(16), 0, Scaled(16), Scaled(8));
                     body.Children.Add(rangeText);
@@ -262,29 +308,92 @@ namespace ESP32AIControl.UWP
                     var options = ReadOptions(config);
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
                     int selected; if (!Int32.TryParse(widget.Value, out selected)) selected = (int)widget.ConfigNumber("status", 0);
-                    var combo = new ComboBox { ItemsSource = options, SelectedIndex = Math.Max(0, Math.Min(options.Count - 1, selected)), HorizontalAlignment = HorizontalAlignment.Stretch };
-                    combo.SelectionChanged += (s, e) => { if (combo.SelectedIndex >= 0) _send(entry.Device, widget, combo.SelectedIndex.ToString(CultureInfo.InvariantCulture)); };
-                    combo.Margin = new Thickness(0, Scaled(4), 0, 0);
-                    selectColumn.Children.Add(combo);
+                    selected = Math.Max(0, Math.Min(options.Count - 1, selected));
+                    var selectedLabel = new TextBlock { Text = options[selected], FontSize = 15,
+                        Foreground = Primary, VerticalAlignment = VerticalAlignment.Center };
+                    var selectButton = new Button { HorizontalAlignment = HorizontalAlignment.Stretch,
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 46,
+                        Background = Card, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
+                        BorderThickness = new Thickness(1), Padding = new Thickness(12, 8, 12, 8) };
+                    var selectButtonGrid = new Grid();
+                    selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition());
+                    selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    selectButtonGrid.Children.Add(selectedLabel);
+                    var chevron = Text("▾", 18, Muted, false);
+                    Grid.SetColumn(chevron, 1); selectButtonGrid.Children.Add(chevron);
+                    selectButton.Content = selectButtonGrid;
+                    var optionsPanel = new StackPanel { Background = Card, MinWidth = 160 };
+                    var optionPopup = new Popup { Child = optionsPanel, PlacementTarget = selectButton,
+                        Placement = PlacementMode.Bottom, IsLightDismissEnabled = true };
+                    for (int optionIndex = 0; optionIndex < options.Count; optionIndex++)
+                    {
+                        int capturedIndex = optionIndex;
+                        var optionButton = new Button { Content = options[optionIndex],
+                            HorizontalContentAlignment = HorizontalAlignment.Left,
+                            Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                            Foreground = Primary, BorderThickness = new Thickness(0),
+                            Padding = new Thickness(12, 10, 12, 10), MinHeight = 42,
+                            HorizontalAlignment = HorizontalAlignment.Stretch };
+                        optionButton.Click += (s, e) =>
+                        {
+                            selectedLabel.Text = options[capturedIndex];
+                            optionPopup.IsOpen = false;
+                            _send(entry.Device, widget, capturedIndex.ToString(CultureInfo.InvariantCulture));
+                        };
+                        optionsPanel.Children.Add(optionButton);
+                    }
+                    selectButton.Click += (s, e) => optionPopup.IsOpen = true;
+                    selectColumn.Children.Add(selectButton);
                     body.Children.Add(selectColumn);
                 }
                 else if (definition == "inputdate" || definition == "inputtm")
                 {
-                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
-                    if (definition == "inputdate")
+                    var row = new Grid { Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition());
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    string initialValue = widget.Value ?? "";
+                    if (String.IsNullOrWhiteSpace(initialValue))
+                        initialValue = definition == "inputdate" ? DateTime.Now.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+                            : DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+                    var dateTimeInput = new TextBox { Text = initialValue, FontSize = 16,
+                        Background = Card, Foreground = Primary, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
+                        MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center };
+                    var choose = ActionButton(definition == "inputdate" ? "📅" : "◷");
+                    choose.MinWidth = 48;
+                    choose.Click += async (s, e) =>
                     {
-                        var picker = new DatePicker { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 150 };
-                        var send = ActionButton("Отправить");
-                        send.Click += (s, e) => _send(entry.Device, widget, picker.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
-                        row.Children.Add(picker); row.Children.Add(send);
-                    }
-                    else
+                        var editor = new TextBox { Text = dateTimeInput.Text, FontSize = 20,
+                            MinWidth = 210, MinHeight = 48, TextAlignment = TextAlignment.Center,
+                            VerticalContentAlignment = VerticalAlignment.Center };
+                        var dialog = new ContentDialog {
+                            Title = definition == "inputdate" ? widget.Title + " — дата" : widget.Title + " — время",
+                            Content = editor, PrimaryButtonText = "Выбрать", CloseButtonText = "Отмена",
+                            DefaultButton = ContentDialogButton.Primary
+                        };
+                        var result = await dialog.ShowAsync();
+                        if (result != ContentDialogResult.Primary) return;
+                        DateTime parsed;
+                        string format = definition == "inputdate" ? "dd.MM.yyyy" : "HH:mm";
+                        if (!DateTime.TryParseExact(editor.Text.Trim(), format, CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out parsed))
+                        {
+                            editor.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
+                            return;
+                        }
+                        dateTimeInput.Text = parsed.ToString(format, CultureInfo.InvariantCulture);
+                    };
+                    var send = ActionButton("Отправить");
+                    send.Click += (s, e) =>
                     {
-                        var picker = new TimePicker { ClockIdentifier = "24HourClock", MinuteIncrement = 1, MinWidth = 130 };
-                        var send = ActionButton("Отправить");
-                        send.Click += (s, e) => _send(entry.Device, widget, picker.Time.ToString(@"hh\\:mm", CultureInfo.InvariantCulture));
-                        row.Children.Add(picker); row.Children.Add(send);
-                    }
+                        DateTime parsed;
+                        string format = definition == "inputdate" ? "dd.MM.yyyy" : "HH:mm";
+                        if (DateTime.TryParseExact(dateTimeInput.Text.Trim(), format, CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out parsed))
+                            _send(entry.Device, widget, parsed.ToString(format, CultureInfo.InvariantCulture));
+                    };
+                    Grid.SetColumn(choose, 1); Grid.SetColumn(send, 2);
+                    row.Children.Add(dateTimeInput); row.Children.Add(choose); row.Children.Add(send);
                     var inputColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
                     inputColumn.Children.Add(Text(widget.Title, 17, Primary, true));
                     inputColumn.Children.Add(row);
@@ -320,7 +429,27 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(progressValue, 1);
                     progressHeader.Children.Add(progressValue);
                     progressColumn.Children.Add(progressHeader);
-                    progressColumn.Children.Add(new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, Math.Min(max, value)), Height = Math.Max(2, widget.ConfigNumber("stroke", 10)), Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)), Margin = new Thickness(0, Scaled(6), 0, 0) });
+                    double fraction = Math.Max(0, Math.Min(1, value / max));
+                    double stroke = Math.Max(2, widget.ConfigNumber("stroke", 10));
+                    var progressCanvas = new Canvas { Height = stroke + 10, MinHeight = stroke + 10,
+                        HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, Scaled(6), 0, 0) };
+                    Action paintProgress = () =>
+                    {
+                        progressCanvas.Children.Clear();
+                        double width = Math.Max(1, progressCanvas.ActualWidth);
+                        double y = progressCanvas.Height / 2.0;
+                        var track = new Border { Width = Math.Max(0, width - stroke), Height = stroke,
+                            Background = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)),
+                            CornerRadius = new CornerRadius(stroke / 2.0) };
+                        Canvas.SetLeft(track, stroke / 2.0); Canvas.SetTop(track, y - stroke / 2.0);
+                        progressCanvas.Children.Add(track);
+                        var active = new Border { Width = Math.Max(0, (width - stroke) * fraction), Height = stroke,
+                            Background = Accent, CornerRadius = new CornerRadius(stroke / 2.0) };
+                        Canvas.SetLeft(active, stroke / 2.0); Canvas.SetTop(active, y - stroke / 2.0);
+                        progressCanvas.Children.Add(active);
+                    };
+                    progressCanvas.SizeChanged += (s, e) => paintProgress();
+                    progressColumn.Children.Add(progressCanvas);
                     body.Children.Add(progressColumn);
                 }
                 else if (definition == "progressround" || definition == "progress-round" || definition == "fillgauge")
