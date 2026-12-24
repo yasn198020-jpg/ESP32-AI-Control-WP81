@@ -6508,25 +6508,31 @@ namespace ESP32AIControl.UWP
                             }
                         }
 
-                        double currentSize = 0;
-                        var textBlock = element as TextBlock;
-                        if (control != null) currentSize = control.FontSize;
-                        else if (textBlock != null) currentSize = textBlock.FontSize;
-
-                        if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
+                        // DashboardRenderer owns sp conversion for its labels.
+                        // Do not feed those already-scaled values through the page
+                        // baseline pass a second time.
+                        if (!Object.Equals(element.Tag, "AndroidSpScaled"))
                         {
-                            FontSizeBaseline baseline;
-                            if (!_textSizeBaselines.TryGetValue(element, out baseline))
-                            {
-                                baseline = new FontSizeBaseline(currentSize);
-                                _textSizeBaselines.Add(element, baseline);
-                            }
+                            double currentSize = 0;
+                            var textBlock = element as TextBlock;
+                            if (control != null) currentSize = control.FontSize;
+                            else if (textBlock != null) currentSize = textBlock.FontSize;
 
-                            double scaled = AndroidDp.ToSp(baseline.Value, _uiScale);
-                            if (Math.Abs(currentSize - scaled) > 0.01)
+                            if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
                             {
-                                if (control != null) control.FontSize = scaled;
-                                else if (textBlock != null) textBlock.FontSize = scaled;
+                                FontSizeBaseline baseline;
+                                if (!_textSizeBaselines.TryGetValue(element, out baseline))
+                                {
+                                    baseline = new FontSizeBaseline(currentSize);
+                                    _textSizeBaselines.Add(element, baseline);
+                                }
+
+                                double scaled = AndroidDp.ToSp(baseline.Value, _uiScale);
+                                if (Math.Abs(currentSize - scaled) > 0.01)
+                                {
+                                    if (control != null) control.FontSize = scaled;
+                                    else if (textBlock != null) textBlock.FontSize = scaled;
+                                }
                             }
                         }
                     }
