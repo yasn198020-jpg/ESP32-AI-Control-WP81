@@ -929,7 +929,7 @@ namespace ESP32AIControl.UWP
 
             var seriesNames = config.ContainsKey("series") ? config["series"] as JArray : null;
             if (seriesNames != null && seriesNames.Count > 0)
-                panel.Children.Add(Text(String.Join(" • ", seriesNames.Select(x => Convert.ToString(x))), 13, Muted, true));
+                panel.Children.Add(Text(String.Join(" • ", seriesNames.Select(x => Convert.ToString(x))), 12, Muted, true));
 
             var series = new List<List<double>> { values };
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
@@ -1054,8 +1054,8 @@ namespace ESP32AIControl.UWP
                     canvas.Children.Add(water);
                 }
 
-                var fillValueText = Text(Format(Math.Max(0, Math.Min(100, value))) + "%", 18, Primary, false);
-                fillValueText.FontSize = AndroidDp.ToSp(18, FontScale);
+                var fillValueText = Text(Format(Math.Max(0, Math.Min(100, value))) + "%", 16, Primary, false);
+                fillValueText.FontSize = AndroidDp.ToSp(16, FontScale);
                 fillValueText.Width = side * scale;
                 fillValueText.FontWeight = Windows.UI.Text.FontWeights.Bold;
                 fillValueText.TextAlignment = TextAlignment.Center;
@@ -1092,8 +1092,8 @@ namespace ESP32AIControl.UWP
             var geometry = new PathGeometry(); geometry.Figures.Add(figure);
             var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
             canvas.Children.Add(arc);
-            var valueText = Text(Format(value), 18, Primary, false);
-            valueText.FontSize = AndroidDp.ToSp(18, FontScale);
+            var valueText = Text(Format(value), 16, Primary, false);
+            valueText.FontSize = AndroidDp.ToSp(16, FontScale);
             valueText.Width = side * scale; valueText.TextAlignment = TextAlignment.Center;
             Canvas.SetTop(valueText, side * 0.39 * scale); canvas.Children.Add(valueText);
             return canvas;
