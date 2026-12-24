@@ -25,7 +25,7 @@ namespace ESP32AIControl.UWP
             return dp * GetEffectiveScale(userScale);
         }
 
-        public static double ToSp(double sp, double userScale = 1.0, double androidFontScale = 0.85)
+        public static double ToSp(double sp, double userScale = 1.0, double androidFontScale = 1.0)
         {
             return sp * GetEffectiveScale(userScale) * androidFontScale;
         }
