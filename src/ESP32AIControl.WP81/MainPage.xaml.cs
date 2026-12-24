@@ -223,6 +223,7 @@ namespace ESP32AIControl.WP81
             _mqtt.MessageReceived += Mqtt_MessageReceived;
             _mqtt.ConnectionStateChanged += Mqtt_ConnectionStateChanged;
             _mqtt.WidgetChanged += Mqtt_WidgetChanged;
+            _mqtt.WidgetAvailabilityChanged += Mqtt_WidgetAvailabilityChanged;
             _scheduler.TaskChanged += Scheduler_TaskChanged;
             _voice.CommandRecognized += Voice_CommandRecognized;
             _voice.RecognitionFailed += Voice_RecognitionFailed;
@@ -2158,6 +2159,15 @@ namespace ESP32AIControl.WP81
             });
         }
 
+        private async void Mqtt_WidgetAvailabilityChanged(object sender, WidgetState e)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
+            {
+                UpdateWidgetVisual(e);
+                Log("DEVICE " + e.DeviceId + (e.IsOnline ? " ONLINE" : " OFFLINE"));
+            });
+        }
+
         private async void Mqtt_ConnectionStateChanged(object sender, MqttConnectionStateChangedEventArgs e)
         {
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
@@ -3258,10 +3268,19 @@ namespace ESP32AIControl.WP81
 
         private void ApplyValueToVisual(WidgetVisual visual, string value)
         {
+            var deviceOnline = visual.State == null || visual.State.IsOnline;
+            if (visual.Control != null)
+                visual.Control.IsEnabled = deviceOnline;
+
             if (visual.ValueText != null)
             {
-                visual.ValueText.Text = (string.IsNullOrEmpty(value) ? "—" : value) + (visual.State == null || string.IsNullOrWhiteSpace(visual.State.Unit) ? string.Empty : " " + visual.State.Unit);
-                visual.ValueText.Foreground = new SolidColorBrush(GetWidgetValueColor(visual.State, value));
+                visual.ValueText.Text = !deviceOnline
+                    ? "UNAVAILABLE"
+                    : (string.IsNullOrEmpty(value) ? "—" : value) +
+                        (visual.State == null || string.IsNullOrWhiteSpace(visual.State.Unit) ? string.Empty : " " + visual.State.Unit);
+                visual.ValueText.Foreground = new SolidColorBrush(deviceOnline
+                    ? GetWidgetValueColor(visual.State, value)
+                    : Windows.UI.Color.FromArgb(255, 145, 145, 155));
             }
 
             // Android widget definitions can provide either a fixed color or
