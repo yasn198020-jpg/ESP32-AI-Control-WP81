@@ -193,9 +193,6 @@ namespace ESP32AIControl.WP81.Core.Mqtt
                     HandleSubAck(packet);
                     break;
 
-                case 13:
-                    break;
-
                 case 4:
                     HandlePubAck(packet);
                     break;
