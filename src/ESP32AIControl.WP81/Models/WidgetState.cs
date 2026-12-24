@@ -16,6 +16,8 @@ namespace ESP32AIControl.WP81.Models
         public int Order { get; set; }
         public string Value { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
+        // Device reachability is separate from the last known value.
+        public bool IsOnline { get; set; } = true;
 
         public string Key
         {
@@ -37,7 +39,8 @@ namespace ESP32AIControl.WP81.Models
                 Page = Page,
                 Order = Order,
                 Value = Value,
-                UpdatedAt = UpdatedAt
+                UpdatedAt = UpdatedAt,
+                IsOnline = IsOnline
             };
         }
     }
