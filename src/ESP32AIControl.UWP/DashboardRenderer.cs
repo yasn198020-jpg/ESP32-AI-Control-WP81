@@ -677,7 +677,7 @@ namespace ESP32AIControl.UWP
                     ? ParseColor(Convert.ToString(waveRaw))
                     : Color.FromArgb(255, 0, 188, 212);
                 var baseCircle = new Ellipse {
-                    Width = side * scale, Height = side * scale,
+                    Width = side, Height = side,
                     Fill = new SolidColorBrush(Color.FromArgb(255, 37, 37, 37))
                 };
                 canvas.Width = side;
@@ -690,8 +690,8 @@ namespace ESP32AIControl.UWP
                     ? ParseColor(Convert.ToString(fillRingRaw))
                     : Colors.Cyan;
                 var ring = new Ellipse {
-                    Width = (side - 14.0) * scale,
-                    Height = (side - 14.0) * scale,
+                    Width = side - 14.0,
+                    Height = side - 14.0,
                     Stroke = new SolidColorBrush(fillRingColor),
                     StrokeThickness = 7.0 * scale
                 };
@@ -704,8 +704,8 @@ namespace ESP32AIControl.UWP
                 if (waterHeight > 0)
                 {
                     var water = new Rectangle {
-                        Width = (side - 14.0) * scale,
-                        Height = waterHeight * scale,
+                        Width = side - 14.0,
+                        Height = waterHeight,
                         Fill = new SolidColorBrush(Color.FromArgb(153, waveColor.R, waveColor.G, waveColor.B))
                     };
                     Canvas.SetLeft(water, 7.0 * scale);
@@ -714,7 +714,7 @@ namespace ESP32AIControl.UWP
                 }
 
                 var fillValueText = Text(Format(Math.Max(0, Math.Min(100, value))) + "%", 18, Primary, false);
-                fillValueText.Width = side * scale;
+                fillValueText.Width = side;
                 fillValueText.FontWeight = Windows.UI.Text.FontWeights.Bold;
                 fillValueText.TextAlignment = TextAlignment.Center;
                 Canvas.SetTop(fillValueText, side * 0.39 * scale);
