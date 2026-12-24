@@ -666,8 +666,64 @@ namespace ESP32AIControl.UWP
             double scale = layoutScale > 0 ? layoutScale : 1.0;
             var side = fill ? 86.0 : 82.0;
             var canvas = new Canvas { Width = side, Height = side };
-            var ringKey = fill ? "circleColor" : "color";
-            object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : (fill ? Colors.Cyan : Color.FromArgb(255, 208, 188, 255));
+            if (fill)
+            {
+                // Match Android FillGaugeWidgetRow: a dark circular well, a full
+                // circleColor outline, and a translucent waveColor fill rising
+                // from the bottom. The Android implementation uses a flat fill,
+                // not an animated sine wave.
+                object waveRaw;
+                var waveColor = config.TryGetValue("waveColor", out waveRaw)
+                    ? ParseColor(Convert.ToString(waveRaw))
+                    : Color.FromArgb(255, 0, 188, 212);
+                var baseCircle = new Ellipse {
+                    Width = side * scale, Height = side * scale,
+                    Fill = new SolidColorBrush(Color.FromArgb(255, 37, 37, 37))
+                };
+                canvas.Width = side * scale;
+                canvas.Height = side * scale;
+                canvas.Children.Add(baseCircle);
+
+                double fraction = Math.Max(0, Math.Min(1, value / 100.0));
+                object fillRingRaw;
+                var fillRingColor = config.TryGetValue("circleColor", out fillRingRaw)
+                    ? ParseColor(Convert.ToString(fillRingRaw))
+                    : Colors.Cyan;
+                var ring = new Ellipse {
+                    Width = (side - 14.0) * scale,
+                    Height = (side - 14.0) * scale,
+                    Stroke = new SolidColorBrush(fillRingColor),
+                    StrokeThickness = 7.0 * scale
+                };
+                Canvas.SetLeft(ring, 7.0 * scale);
+                Canvas.SetTop(ring, 7.0 * scale);
+                canvas.Children.Add(ring);
+
+                double waterTop = side * (1.0 - fraction);
+                double waterHeight = Math.Max(0, side - waterTop - 7.0);
+                if (waterHeight > 0)
+                {
+                    var water = new Rectangle {
+                        Width = (side - 14.0) * scale,
+                        Height = waterHeight * scale,
+                        Fill = new SolidColorBrush(Color.FromArgb(153, waveColor.R, waveColor.G, waveColor.B))
+                    };
+                    Canvas.SetLeft(water, 7.0 * scale);
+                    Canvas.SetTop(water, waterTop * scale);
+                    canvas.Children.Add(water);
+                }
+
+                var fillValueText = Text(Format(Math.Max(0, Math.Min(100, value))) + "%", 18, Primary, false);
+                fillValueText.Width = side * scale;
+                fillValueText.FontWeight = Windows.UI.Text.FontWeights.Bold;
+                fillValueText.TextAlignment = TextAlignment.Center;
+                Canvas.SetTop(fillValueText, side * 0.39 * scale);
+                canvas.Children.Add(fillValueText);
+                return canvas;
+            }
+
+            var ringKey = "color";
+            object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : Color.FromArgb(255, 208, 188, 255);
             var inset = fill ? 7.0 : 5.0;
             var trackSize = side - inset * 2;
             double stroke = fill ? 7.0 : 20.0;
