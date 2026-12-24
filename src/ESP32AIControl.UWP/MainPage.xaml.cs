@@ -481,9 +481,16 @@ namespace ESP32AIControl.UWP
         private void DashboardHost_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             if (_dashboardRenderer == null || e.NewSize.Width <= 0) return;
-            if (Math.Abs(_dashboardRenderer.AvailableWidth - e.NewSize.Width) < 1.0) return;
+
+            // Width and DPI scale are independent inputs. A display-scale change
+            // or an orientation/height change can require a redraw even when the
+            // DashboardHost width in UWP view pixels stays the same.
+            bool widthChanged = Math.Abs(_dashboardRenderer.AvailableWidth - e.NewSize.Width) >= 1.0;
+            double currentScale = _responsiveScale > 0 ? _responsiveScale : AndroidLikeDimensions.DpToViewScale;
+            bool scaleChanged = Math.Abs(_dashboardRenderer.LayoutScale - currentScale) >= 0.001;
             _dashboardRenderer.AvailableWidth = e.NewSize.Width;
-            _dashboardRenderer.LayoutScale = _responsiveScale;
+            _dashboardRenderer.LayoutScale = currentScale;
+            if (!widthChanged && !scaleChanged) return;
             if (PageTitle.Text == "Главная")
             {
                 _dashboardRenderer.Render();
