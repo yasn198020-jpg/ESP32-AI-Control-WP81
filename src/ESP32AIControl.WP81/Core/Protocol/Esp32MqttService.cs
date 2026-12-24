@@ -18,6 +18,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
 
         public event EventHandler<Esp32Message> MessageReceived;
         public event EventHandler<WidgetState> WidgetChanged;
+        public event EventHandler<WidgetState> WidgetAvailabilityChanged;
         public event EventHandler<MqttConnectionStateChangedEventArgs> ConnectionStateChanged;
 
         public MqttConnectionState State
@@ -38,6 +39,7 @@ namespace ESP32AIControl.WP81.Core.Protocol
             _mqtt.MessageReceived += Mqtt_MessageReceived;
             _mqtt.ConnectionStateChanged += Mqtt_ConnectionStateChanged;
             _devices.WidgetChanged += Devices_WidgetChanged;
+            _devices.WidgetAvailabilityChanged += Devices_WidgetAvailabilityChanged;
             _devices.DeviceOfflineConfirmed += Devices_DeviceOfflineConfirmed;
         }
 
@@ -471,6 +473,13 @@ namespace ESP32AIControl.WP81.Core.Protocol
                 await PublishHelloAsync();
             }
             catch { }
+        }
+
+        private void Devices_WidgetAvailabilityChanged(object sender, WidgetState e)
+        {
+            var handler = WidgetAvailabilityChanged;
+            if (handler != null)
+                handler(this, e);
         }
 
         private void Devices_WidgetChanged(object sender, WidgetState e)
