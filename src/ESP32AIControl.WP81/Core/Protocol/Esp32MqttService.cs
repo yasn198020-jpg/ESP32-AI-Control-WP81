@@ -57,9 +57,6 @@ namespace ESP32AIControl.WP81.Core.Protocol
                 throw new InvalidOperationException("Порт MQTT должен быть числом от 1 до 65535.");
             if (_settings.Prefix.Length == 0)
                 throw new InvalidOperationException("Укажите MQTT-префикс.");
-            if (_settings.Password.Length > 0 && _settings.UserName.Trim().Length == 0)
-                throw new InvalidOperationException("Для пароля MQTT необходимо указать имя пользователя.");
-
             var connectionKey = _settings.Host + "|" + _settings.Port + "|" + _settings.Prefix + "|" +
                 _settings.UserName + "|" + _settings.Password + "|" + _settings.ClientId + "|" + _settings.UseTls;
             if (_mqtt.State == MqttConnectionState.Connected &&
