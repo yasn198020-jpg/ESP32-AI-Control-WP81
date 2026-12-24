@@ -500,8 +500,9 @@ namespace ESP32AIControl.UWP
             // using the display's physical DPI and view-pixel scale. Do not use an
             // arbitrary 400x760 reference viewport or clamp the result.
             _responsiveScale = AndroidLikeDimensions.DpToViewScale;
+            bool isLandscape = AndroidLikeDimensions.GetIsLandscape(e.NewSize.Width, e.NewSize.Height);
             var dimensions = AndroidLikeDimensions.Calculate(
-                e.NewSize.Width, e.NewSize.Height, _responsiveScale);
+                e.NewSize.Width, e.NewSize.Height, _responsiveScale, isLandscape);
             _androidDimensions = dimensions;
 
             AppBarRow.Height = new GridLength(dimensions.HeaderHeight);
