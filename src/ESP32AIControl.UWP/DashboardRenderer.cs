@@ -169,7 +169,7 @@ namespace ESP32AIControl.UWP
                     // Draw an Android Material-style switch instead of the native
                     // Windows toggle track so the dashboard matches app-kitkat.
                     var toggle = new ToggleButton {
-                        // Geometry is already converted from Android dp by Scaled();
+                        // Geometry remains in Android dp and is converted once by the shared page layout pass.
                         // the page-wide baseline scaler must not shrink it a second time.
                         
                         IsChecked = IsOn(widget.Value),

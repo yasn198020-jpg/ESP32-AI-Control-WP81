@@ -6451,9 +6451,6 @@ namespace ESP32AIControl.UWP
             {
                 var current = pending.Pop();
                 if (current == null || !visited.Add(current)) continue;
-                // Do not scale the controls used to change the scale; otherwise the
-                // +/- buttons and slider become progressively harder to use.
-                if (Object.ReferenceEquals(current, _scaleEditorPanel)) continue;
                 visitedCount++;
 
                 var element = current as FrameworkElement;
