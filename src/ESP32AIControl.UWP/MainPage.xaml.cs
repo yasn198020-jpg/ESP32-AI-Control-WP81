@@ -255,7 +255,7 @@ namespace ESP32AIControl.UWP
                 async (deviceId, widgetId, since) =>
                     (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
                 () => ApplyTextScaleToTree(DashboardHost))
-                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = _responsiveScale };
+                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.GetEffectiveScale(_uiScale) };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
