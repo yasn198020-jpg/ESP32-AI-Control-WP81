@@ -81,8 +81,11 @@ namespace ESP32AIControl.UWP
             {
                 var tabs = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled,
-                    VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0, 0, 0, 6) };
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                    VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0) };
+                var row = new StackPanel {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(0, Scaled(4), 0, Scaled(4))
+                };
                 foreach (var page in pages)
                 {
                     var selected = page == _activePage;
