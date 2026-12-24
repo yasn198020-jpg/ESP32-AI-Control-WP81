@@ -28,6 +28,7 @@ namespace ESP32AIControl.WP81.Core.State
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public event EventHandler<WidgetState> WidgetChanged;
+        public event EventHandler<WidgetState> WidgetAvailabilityChanged;
 
         /// <summary>
         /// Applies device-level MQTT reachability without clearing widget values
@@ -73,7 +74,7 @@ namespace ESP32AIControl.WP81.Core.State
                 }
             }
 
-            RaiseWidgetChanges(changed);
+            RaiseAvailabilityChanges(changed);
         }
 
         private void ConfirmDeviceOffline(object stateObject)
@@ -102,9 +103,18 @@ namespace ESP32AIControl.WP81.Core.State
                 }
             }
 
-            RaiseWidgetChanges(changed);
+            RaiseAvailabilityChanges(changed);
             var handler = DeviceOfflineConfirmed;
             if (handler != null) handler(deviceId);
+        }
+
+        private void RaiseAvailabilityChanges(IList<WidgetState> changed)
+        {
+            if (changed == null) return;
+            var handler = WidgetAvailabilityChanged;
+            if (handler == null) return;
+            foreach (var widget in changed)
+                handler(this, widget);
         }
 
         private void RaiseWidgetChanges(IList<WidgetState> changed)
