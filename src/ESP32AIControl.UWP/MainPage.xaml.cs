@@ -6471,7 +6471,20 @@ namespace ESP32AIControl.UWP
                         }
 
                         element.Margin = ScaleThickness(layout.Margin, layoutScale);
-                        element.Width = ScaleLayoutValue(layout.Width, layoutScale);
+                        // The side menu is constrained by the live viewport. Its
+                        // final width is already in view pixels, so never feed it
+                        // through the generic dp baseline scaler.
+                        if (Object.ReferenceEquals(element, SideMenu))
+                        {
+                            double viewportWidth = ActualWidth;
+                            if (viewportWidth <= 0 && Window.Current != null)
+                                viewportWidth = Window.Current.Bounds.Width;
+                            element.Width = Math.Min(280.0 * layoutScale, Math.Max(1.0, viewportWidth) * 0.86);
+                        }
+                        else
+                        {
+                            element.Width = ScaleLayoutValue(layout.Width, layoutScale);
+                        }
                         element.Height = ScaleLayoutValue(layout.Height, layoutScale);
                         element.MinWidth = ScaleLayoutValue(layout.MinWidth, layoutScale);
                         element.MinHeight = ScaleLayoutValue(layout.MinHeight, layoutScale);
@@ -6545,6 +6558,20 @@ namespace ESP32AIControl.UWP
                         }
                         foreach (var column in grid.ColumnDefinitions)
                         {
+                            // MenuColumn is controlled by the live page width.
+                            // It was previously assigned AndroidDp.ToView(280)
+                            // before this pass, then mistaken for a dp baseline
+                            // and multiplied by density a second time.
+                            if (Object.ReferenceEquals(column, MenuColumn))
+                            {
+                                double viewportWidth = ActualWidth;
+                                if (viewportWidth <= 0 && Window.Current != null)
+                                    viewportWidth = Window.Current.Bounds.Width;
+                                bool wideLayout = viewportWidth >= 720.0 * layoutScale;
+                                column.Width = new GridLength(wideLayout ? 280.0 * layoutScale : 0.0);
+                                continue;
+                            }
+
                             GridLengthBaseline baseline;
                             if (!_columnLengthBaselines.TryGetValue(column, out baseline))
                             {
