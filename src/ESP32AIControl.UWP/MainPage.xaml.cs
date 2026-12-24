@@ -6197,7 +6197,8 @@ namespace ESP32AIControl.UWP
                 {
                     _dashboardRenderer.LayoutScale = effectiveScale;
                     _dashboardRenderer.FontScale = _uiScale;
-                    if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
+                    // Do not rebuild dashboard cards when only text size changes.
+                    // Existing controls are updated in place by the text-scale pass below.
                 }
                 bool wide = ActualWidth >= 720 * AndroidLikeDimensions.DpToViewScale;
                 if (wide) MenuColumn.Width = new GridLength(AndroidDp.ToView(280));
@@ -6508,13 +6509,26 @@ namespace ESP32AIControl.UWP
                             }
                         }
 
-                        // DashboardRenderer owns sp conversion for its labels.
-                        // Do not feed those already-scaled values through the page
-                        // baseline pass a second time.
-                        if (!Object.Equals(element.Tag, "AndroidSpScaled"))
+                        // Dashboard labels carry their original Android sp value.
+                        // Update only FontSize in place; never recreate their cards or
+                        // run a second geometry conversion when the text slider moves.
+                        string androidSpTag = element.Tag as string;
+                        double currentSize = 0;
+                        var textBlock = element as TextBlock;
+                        if (androidSpTag != null && androidSpTag.StartsWith("AndroidSp:", StringComparison.Ordinal))
                         {
-                            double currentSize = 0;
-                            var textBlock = element as TextBlock;
+                            double baseSp;
+                            if (Double.TryParse(androidSpTag.Substring("AndroidSp:".Length),
+                                NumberStyles.Any, CultureInfo.InvariantCulture, out baseSp) &&
+                                baseSp > 0 && !Double.IsNaN(baseSp) && !Double.IsInfinity(baseSp))
+                            {
+                                double scaledSp = AndroidDp.ToSp(baseSp, _uiScale);
+                                if (control != null) control.FontSize = scaledSp;
+                                else if (textBlock != null) textBlock.FontSize = scaledSp;
+                            }
+                        }
+                        else
+                        {
                             if (control != null) currentSize = control.FontSize;
                             else if (textBlock != null) currentSize = textBlock.FontSize;
 
