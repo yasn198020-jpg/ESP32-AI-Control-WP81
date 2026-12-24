@@ -144,7 +144,6 @@ namespace ESP32AIControl.UWP
                 card.Child = body;
                 bool trainable = String.Equals(widget.Type, "TOGGLE", StringComparison.OrdinalIgnoreCase) ||
                     String.Equals(widget.Type, "BUTTON", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(widget.Type, "INPUT", StringComparison.OrdinalIgnoreCase) ||
                     String.Equals(widget.Type, "VALUE", StringComparison.OrdinalIgnoreCase) ||
                     String.Equals(widget.Type, "STATUS", StringComparison.OrdinalIgnoreCase);
                 if (trainable && _train != null)
@@ -330,7 +329,7 @@ namespace ESP32AIControl.UWP
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
                 }
-                else if (definition.StartsWith("chart"))
+                else if (IsChartWidget(widget, definition))
                 {
                     var chart = RenderChart(widget);
                     chart.Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), Scaled(8));
@@ -476,6 +475,18 @@ namespace ESP32AIControl.UWP
             Grid.SetColumn(label, 1);
             grid.Children.Add(label);
             return grid;
+        }
+
+        private static bool IsChartWidget(WidgetModel widget, string definition)
+        {
+            if ((definition ?? "").StartsWith("chart", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            var config = widget.ReadConfig();
+            object configuredWidget;
+            return config.TryGetValue("widget", out configuredWidget) &&
+                String.Equals(Convert.ToString(configuredWidget, CultureInfo.InvariantCulture),
+                    "chart", StringComparison.OrdinalIgnoreCase);
         }
 
         private FrameworkElement RenderChart(WidgetModel widget)
