@@ -5842,10 +5842,9 @@ namespace ESP32AIControl.UWP
                     Padding = new Thickness(6, 6, 6, 8),
                     Child = text
                 },
-                Height = AndroidDp.ToView(460),
+                Height = 460,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Tag = "AndroidDpScaled"
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             list.Children.Add(scroll);
             DashboardHost.Children.Add(list);
