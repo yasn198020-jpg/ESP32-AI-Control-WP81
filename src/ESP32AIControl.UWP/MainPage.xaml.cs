@@ -3952,8 +3952,8 @@ namespace ESP32AIControl.UWP
             foreach (var graph in graphs)
             {
                 var cardContent = new StackPanel();
-                var header = new StackPanel { Spacing = 3 };
-                var title = new TextBlock { Text = graph.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold };
+                var header = new StackPanel();
+                var title = new TextBlock { Text = graph.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 3) };
                 var summary = new TextBlock {
                     Text = String.Join("  |  ", graph.Members.Select(HistoryMemberSummary)),
                     FontSize = 12, TextWrapping = TextWrapping.Wrap,
