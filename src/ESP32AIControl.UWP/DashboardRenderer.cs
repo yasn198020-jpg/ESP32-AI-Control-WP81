@@ -379,23 +379,81 @@ namespace ESP32AIControl.UWP
                 }
                 else if (definition == "inputdate" || definition == "inputtm")
                 {
-                    var row = new Grid { Margin = new Thickness(0, Scaled(2), 0, Scaled(2)) };
+                    var row = new Grid { Margin = new Thickness(Scaled(16), Scaled(6), Scaled(16), Scaled(6)) };
                     row.ColumnDefinitions.Add(new ColumnDefinition());
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    string initialValue = widget.Value ?? "";
-                    if (String.IsNullOrWhiteSpace(initialValue))
-                        initialValue = definition == "inputdate" ? DateTime.Now.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
-                            : DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
-                    var dateTimeInput = new TextBox { Name = "AndroidWidgetInput", Text = initialValue, FontSize = AndroidDp.ToSp(16, FontScale),
-                        Tag = "AndroidSp:16", Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
-                        Foreground = Primary, BorderThickness = new Thickness(0),
+
+                    var draftKey = entry.Device.Id + "/" + widget.Id;
+                    string draft;
+                    _inputDrafts.TryGetValue(draftKey, out draft);
+                    if (draft != null && draft == (widget.Value ?? ""))
+                    {
+                        _inputDrafts.Remove(draftKey);
+                        draft = null;
+                    }
+
+                    var dateTimeInput = new TextBox {
+                        Name = "AndroidWidgetInput",
+                        Text = draft ?? (widget.Value ?? ""),
+                        PlaceholderText = widget.Title,
+                        FontSize = AndroidDp.ToSp(16, FontScale),
+                        Tag = "AndroidSp:16",
+                        Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                        Foreground = Primary,
+                        BorderThickness = new Thickness(0),
                         Padding = new Thickness(16, 0, 16, 0),
-                        MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
+                        MinHeight = 56,
+                        VerticalContentAlignment = VerticalAlignment.Center
+                    };
+                    var fieldBorder = new Border {
+                        Height = 56,
+                        CornerRadius = new CornerRadius(4),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
+                        BorderThickness = new Thickness(1),
+                        Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
+                    };
+                    var fieldContent = new Grid();
+                    var floatingLabel = new TextBlock {
+                        Text = widget.Title,
+                        FontSize = AndroidDp.ToSp(12, FontScale),
+                        Tag = "AndroidSp:12",
+                        Foreground = Muted,
+                        Background = Card,
+                        Padding = new Thickness(4, 0, 4, 0),
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Margin = new Thickness(12, -8, 0, 0),
+                        Visibility = Visibility.Collapsed,
+                        IsHitTestVisible = false
+                    };
+                    Action updateFloatingLabel = () =>
+                    {
+                        bool showLabel = dateTimeInput.FocusState != Windows.UI.Xaml.FocusState.Unfocused ||
+                            !String.IsNullOrEmpty(dateTimeInput.Text);
+                        floatingLabel.Visibility = showLabel ? Visibility.Visible : Visibility.Collapsed;
+                        if (fieldBorder.BorderBrush != ErrorBrush)
+                            fieldBorder.BorderBrush = new SolidColorBrush(
+                                dateTimeInput.FocusState != Windows.UI.Xaml.FocusState.Unfocused
+                                    ? Color.FromArgb(255, 208, 188, 255)
+                                    : Color.FromArgb(255, 147, 143, 153));
+                    };
+                    dateTimeInput.TextChanged += (s, e) =>
+                    {
+                        _inputDrafts[draftKey] = dateTimeInput.Text;
+                        updateFloatingLabel();
+                    };
+                    dateTimeInput.GotFocus += (s, e) => updateFloatingLabel();
+                    dateTimeInput.LostFocus += (s, e) => updateFloatingLabel();
+                    fieldContent.Children.Add(dateTimeInput);
+                    fieldContent.Children.Add(floatingLabel);
+                    fieldBorder.Child = fieldContent;
+
                     var choose = new Button {
-                        Content = definition == "inputdate" ? "📅" : "◷",
+                        Content = definition == "inputdate" ? "📅" : "🕒",
                         Style = (Style)Application.Current.Resources["AndroidOutlinedButtonStyle"],
-                        MinWidth = 48
+                        MinWidth = 48,
+                        Margin = new Thickness(0, 0, Scaled(8), 0)
                     };
                     choose.Click += async (s, e) =>
                     {
@@ -467,7 +525,7 @@ namespace ESP32AIControl.UWP
                                     {
                                         selectedDate = day.Date;
                                         dateTimeInput.Text = selectedDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-                                        dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
+                                        fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                                         _send(entry.Device, widget, dateTimeInput.Text);
                                         dateDialog.Hide();
                                     };
@@ -512,12 +570,12 @@ namespace ESP32AIControl.UWP
                             if (!Int32.TryParse(hourInput.Text, out hour) || hour < 0 || hour > 23 ||
                                 !Int32.TryParse(minuteInput.Text, out minute) || minute < 0 || minute > 59)
                             {
-                                dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
+                                fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
                                 return;
                             }
                             dateTimeInput.Text = hour.ToString("00", CultureInfo.InvariantCulture) + ":" +
                                 minute.ToString("00", CultureInfo.InvariantCulture);
-                            dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
+                            fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                             _send(entry.Device, widget, dateTimeInput.Text);
                         }
                     };
@@ -529,18 +587,19 @@ namespace ESP32AIControl.UWP
                         if (DateTime.TryParseExact(dateTimeInput.Text.Trim(), format, CultureInfo.InvariantCulture,
                             DateTimeStyles.None, out parsed))
                         {
-                            dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
+                            fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                             _send(entry.Device, widget, parsed.ToString(format, CultureInfo.InvariantCulture));
                         }
-                        else dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
+                        else fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
                     };
-                    Grid.SetColumn(choose, 1); Grid.SetColumn(send, 2);
-                    row.Children.Add(new Border { CornerRadius = new CornerRadius(4), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)), BorderThickness = new Thickness(1), Child = dateTimeInput });
-                    row.Children.Add(choose); row.Children.Add(send);
-                    var inputColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
-                    inputColumn.Children.Add(Text(widget.Title, 17, Primary, false));
-                    inputColumn.Children.Add(row);
-                    body.Children.Add(inputColumn);
+                    Grid.SetColumn(fieldBorder, 0);
+                    Grid.SetColumn(choose, 1);
+                    Grid.SetColumn(send, 2);
+                    row.Children.Add(fieldBorder);
+                    row.Children.Add(choose);
+                    row.Children.Add(send);
+                    updateFloatingLabel();
+                    body.Children.Add(row);
                 }
                 else if (definition == "input" || definition == "inputtxt" || definition == "inputdgt")
                 {
