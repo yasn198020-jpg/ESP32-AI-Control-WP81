@@ -3735,10 +3735,13 @@ namespace ESP32AIControl.UWP
                     double value = max - (max - min) * i / 4.0;
                     var label = new TextBlock {
                         Text = value.ToString("0.##", CultureInfo.InvariantCulture),
+                        Width = AndroidDp.ToView(25),
+                        TextAlignment = Windows.UI.Xaml.TextAlignment.Right,
                         FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility),
                         Foreground = axisColor
                     };
-                    Canvas.SetLeft(label, 0); Canvas.SetTop(label, top + (bottom - top) * i / 4.0 - AndroidDp.ToView(7));
+                    Canvas.SetLeft(label, axisX - AndroidDp.ToView(27));
+                    Canvas.SetTop(label, top + (bottom - top) * i / 4.0 - AndroidDp.ToView(7));
                     chart.Children.Add(label);
                 }
                 chart.Children.Add(new Line { X1 = axisX, X2 = axisX, Y1 = top, Y2 = bottom, Stroke = axisColor, StrokeThickness = density });
