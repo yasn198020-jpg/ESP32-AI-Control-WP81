@@ -3895,6 +3895,77 @@ namespace ESP32AIControl.UWP
             ApplyTextScaleToTree(chart);
         }
 
+        private async Task<Tuple<DeviceModel, WidgetModel>> ShowHistoryWidgetChoiceDialogAsync(
+            string title, List<Tuple<DeviceModel, WidgetModel>> choices)
+        {
+            if (choices == null || choices.Count == 0) return null;
+            var content = new StackPanel { Spacing = AndroidDp.ToView(6) };
+            var sorted = choices
+                .OrderBy(x => String.IsNullOrWhiteSpace(x.Item2.Page) ? "Основная" : x.Item2.Page)
+                .ThenBy(x => x.Item2.Order).ThenBy(x => x.Item2.Title).ThenBy(x => x.Item1.Id).ToList();
+            var dialog = new ContentDialog { Title = title, CloseButtonText = "Отмена" };
+            Tuple<DeviceModel, WidgetModel> selectedChoice = null;
+            foreach (var pageGroup in sorted.GroupBy(x =>
+                String.IsNullOrWhiteSpace(x.Item2.Page) ? "Основная" : x.Item2.Page))
+            {
+                content.Children.Add(new TextBlock {
+                    Text = pageGroup.Key, FontSize = 14,
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189)),
+                    Margin = new Thickness(AndroidDp.ToView(4), AndroidDp.ToView(8), AndroidDp.ToView(4), AndroidDp.ToView(6))
+                });
+                foreach (var choice in pageGroup)
+                {
+                    var device = choice.Item1;
+                    var widget = choice.Item2;
+                    string type = (widget.Type ?? "").Trim().ToUpperInvariant();
+                    string glyph = type == "TOGGLE" ? "◉" : type == "BUTTON" ? "●" :
+                        type == "INPUT" ? "⌨" : type == "STATUS" ? "◉" : "🌡";
+                    var details = new StackPanel { Spacing = AndroidDp.ToView(2) };
+                    details.Children.Add(new TextBlock {
+                        Text = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
+                        FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    string secondary = widget.Id + "  •  " +
+                        (String.IsNullOrWhiteSpace(device.Name) ? "ESP32" : device.Name);
+                    if (!String.IsNullOrWhiteSpace(widget.Value)) secondary += "  •  " + widget.Value + (widget.Unit ?? "");
+                    details.Children.Add(new TextBlock {
+                        Text = secondary, FontSize = 12,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 207, 216, 227)),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    var row = new StackPanel {
+                        Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+                        Spacing = AndroidDp.ToView(8)
+                    };
+                    row.Children.Add(new TextBlock {
+                        Text = glyph, FontSize = 22, Width = AndroidDp.ToView(38),
+                        TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255))
+                    });
+                    row.Children.Add(details);
+                    var card = new Border {
+                        Background = new SolidColorBrush(Color.FromArgb(255, 41, 46, 54)),
+                        CornerRadius = new CornerRadius(AndroidDp.ToView(14)),
+                        Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(10),
+                            AndroidDp.ToView(14), AndroidDp.ToView(10)),
+                        Child = row
+                    };
+                    card.Tapped += (sender, args) => { selectedChoice = choice; dialog.Hide(); };
+                    content.Children.Add(card);
+                }
+            }
+            dialog.Content = new ScrollViewer {
+                Content = content, MaxHeight = AndroidDp.ToView(420),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            await ShowAndroidDialogAsync(dialog);
+            return selectedChoice;
+        }
+
         private async Task ShowHistoryGraphSettingsAsync(string graphId, Action refresh)
         {
             var graphs = LoadHistoryCompositeGraphs();
@@ -3923,21 +3994,12 @@ namespace ESP32AIControl.UWP
                 var choices = GetHistoryWidgetChoices().Where(choice =>
                     !graph.Members.Any(member => member.DeviceId == choice.Item1.Id && member.WidgetId == choice.Item2.Id)).ToList();
                 if (choices.Count == 0) { StatusText.Text = "Все доступные элементы уже добавлены в этот график."; return; }
-                var memberPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                foreach (var choice in choices)
-                    memberPicker.Items.Add(new ComboBoxItem {
-                        Content = HistoryMemberLabel(new HistoryCompositeMember { DeviceId = choice.Item1.Id, WidgetId = choice.Item2.Id }),
-                        Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id
-                    });
-                memberPicker.SelectedIndex = 0;
-                var addDialog = new ContentDialog { Title = "Добавить элемент", Content = memberPicker, PrimaryButtonText = "Добавить", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(addDialog) != ContentDialogResult.Primary) return;
-                var selected = memberPicker.SelectedItem as ComboBoxItem;
-                if (selected == null) return;
-                string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
-                if (key.Length != 2 || graph.Members.Any(x => x.DeviceId == key[0] && x.WidgetId == key[1])) return;
+                var selected = await ShowHistoryWidgetChoiceDialogAsync("Добавить элемент", choices);
+                if (selected == null || graph.Members.Any(x =>
+                    x.DeviceId == selected.Item1.Id && x.WidgetId == selected.Item2.Id)) return;
                 graph.Members.Add(new HistoryCompositeMember {
-                    DeviceId = key[0], WidgetId = key[1], YAxisGroup = Math.Min(2, graph.Members.Count)
+                    DeviceId = selected.Item1.Id, WidgetId = selected.Item2.Id,
+                    YAxisGroup = Math.Min(2, graph.Members.Count)
                 });
                 SaveHistoryCompositeGraphs(graphs);
                 refresh();
@@ -4067,21 +4129,13 @@ namespace ESP32AIControl.UWP
             createGraph.Click += async (s, e) => {
                 var choices = GetHistoryWidgetChoices();
                 if (choices.Count == 0) { StatusText.Text = "Нет доступных числовых или бинарных элементов."; return; }
-                var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                foreach (var choice in choices)
-                    picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
-                picker.SelectedIndex = 0;
-                var dialog = new ContentDialog { Title = "Первый элемент графика", Content = picker, PrimaryButtonText = "Создать", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
-                var selected = picker.SelectedItem as ComboBoxItem;
+                var selected = await ShowHistoryWidgetChoiceDialogAsync("Первый элемент графика", choices);
                 if (selected == null) return;
-                string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
-                if (key.Length != 2) return;
                 var current = LoadHistoryCompositeGraphs();
                 string id = "multi-" + Guid.NewGuid().ToString("N");
                 current.Add(new HistoryCompositeGraph {
                     Id = id, Title = "График " + (current.Count + 1),
-                    Members = new List<HistoryCompositeMember> { new HistoryCompositeMember { DeviceId = key[0], WidgetId = key[1], YAxisGroup = 0 } }
+                    Members = new List<HistoryCompositeMember> { new HistoryCompositeMember { DeviceId = selected.Item1.Id, WidgetId = selected.Item2.Id, YAxisGroup = 0 } }
                 });
                 SaveHistoryCompositeGraphs(current);
                 _expandedHistoryGraphId = id;
