@@ -36,6 +36,7 @@ namespace ESP32AIControl.UWP
         private ScrollViewer _historyChartScroll;
         private string _expandedHistoryGraphId;
         private bool _historySettingsExpanded;
+        private bool _historyInventoryWasEmpty;
         private DispatcherTimer _historyCompositeRefreshTimer;
         private readonly List<Func<Task>> _historyCompositeRefreshCallbacks = new List<Func<Task>>();
         private sealed class HistoryCompositeMember
@@ -3897,6 +3898,7 @@ namespace ESP32AIControl.UWP
             });
             var graphs = MigrateHistorySensorGraphs(LoadHistoryCompositeGraphs());
             var devices = _dashboardSnapshot.Devices.ToList();
+            _historyInventoryWasEmpty = devices.Count == 0;
 
             root.Children.Add(new TextBlock { Text = "Составные графики", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var createGraph = AndroidOutlinedButton("＋ Создать график из элементов");
@@ -3963,6 +3965,7 @@ namespace ESP32AIControl.UWP
                     List<HistoryPoint> allPoints = series.SelectMany(x => x.Points).ToList();
                     long selectedTime = allPoints.Count == 0 ? 0 : allPoints.Max(x => x.Timestamp);
                     Action redraw = () => DrawHistoryCompositeChart(chart, series, zoom, pan, selectedTime);
+                    chart.SizeChanged += (sender, args) => redraw();
                     Action updateSelectionInfo = () => {
                         if (selectedTime <= 0) { chartInfo.Text = "Пока нет сохранённых измерений."; return; }
                         var lines = new List<string> {
@@ -4136,12 +4139,9 @@ namespace ESP32AIControl.UWP
             root.Children.Add(settingsPanel);
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
-            if (_historyCompositeRefreshCallbacks.Count > 0)
-            {
-                _historyCompositeRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-                _historyCompositeRefreshTimer.Tick += HistoryCompositeRefreshTimer_Tick;
-                _historyCompositeRefreshTimer.Start();
-            }
+            _historyCompositeRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _historyCompositeRefreshTimer.Tick += HistoryCompositeRefreshTimer_Tick;
+            _historyCompositeRefreshTimer.Start();
         }
 
         private async void HistoryCompositeRefreshTimer_Tick(object sender, object e)
@@ -4149,6 +4149,12 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "История")
             {
                 if (_historyCompositeRefreshTimer != null) _historyCompositeRefreshTimer.Stop();
+                return;
+            }
+            if (_historyInventoryWasEmpty && _dashboardSnapshot.Devices.Count > 0)
+            {
+                _historyInventoryWasEmpty = false;
+                ShowHistory();
                 return;
             }
             foreach (var refresh in _historyCompositeRefreshCallbacks.ToList())
