@@ -6341,12 +6341,21 @@ namespace ESP32AIControl.UWP
             var textBox = element as TextBox;
             if (textBox != null)
             {
-                textBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
-                textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
-                textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
-                textBox.BorderThickness = new Thickness(1);
-                textBox.Padding = new Thickness(12, 4, 12, 4);
-                textBox.MinHeight = Math.Max(textBox.MinHeight, 48);
+                if (textBox.Name == "AndroidWidgetInput")
+                {
+                    // The widget input has its own Android 4dp outline, 16dp
+                    // horizontal inset and 56dp height. Do not layer UWP defaults over it.
+                    textBox.MinHeight = Math.Max(textBox.MinHeight, 56);
+                }
+                else
+                {
+                    textBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                    textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                    textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
+                    textBox.BorderThickness = new Thickness(1);
+                    textBox.Padding = new Thickness(12, 4, 12, 4);
+                    textBox.MinHeight = Math.Max(textBox.MinHeight, 48);
+                }
             }
 
             var comboBox = element as ComboBox;
