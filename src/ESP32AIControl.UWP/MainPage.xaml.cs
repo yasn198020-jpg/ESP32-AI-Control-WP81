@@ -6323,8 +6323,18 @@ namespace ESP32AIControl.UWP
                 if (button.BorderThickness.Left == 0 && button.BorderThickness.Top == 0 &&
                     button.BorderThickness.Right == 0 && button.BorderThickness.Bottom == 0)
                     button.BorderThickness = new Thickness(1);
-                button.Padding = new Thickness(14, 8, 14, 8);
-                button.MinHeight = Math.Max(button.MinHeight, 40);
+                // Preserve Android-authored dimensions on fixed-size controls
+                // (32dp step buttons, the 40dp menu target and custom widget buttons).
+                // Only provide defaults for otherwise unconstrained UWP buttons.
+                if (button.Style == null && button.Width <= 0 && button.Height <= 0 &&
+                    !(button.Content is Border))
+                {
+                    if (button.Padding.Left == 0 && button.Padding.Top == 0 &&
+                        button.Padding.Right == 0 && button.Padding.Bottom == 0)
+                        button.Padding = new Thickness(14, 8, 14, 8);
+                    if (button.MinHeight <= 0)
+                        button.MinHeight = 40;
+                }
             }
 
             var textBox = element as TextBox;
