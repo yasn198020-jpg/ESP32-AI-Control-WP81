@@ -4268,6 +4268,32 @@ namespace ESP32AIControl.UWP
             settingsPanel.Children.Add(new TextBlock { Text = "Показывать на графике", FontSize = 14 }); settingsPanel.Children.Add(periodPicker);
             settingsPanel.Children.Add(new TextBlock { Text = "Хранить историю", FontSize = 14 }); settingsPanel.Children.Add(retentionPicker);
             settingsPanel.Children.Add(new TextBlock { Text = "Точки записываются таймером независимо от частоты MQTT. По умолчанию — каждые 10 секунд.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            var autoExportPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+            AddChoice(autoExportPicker, "Никогда", 0);
+            AddChoice(autoExportPicker, "Каждый день", 1);
+            AddChoice(autoExportPicker, "Каждую неделю", 2);
+            AddChoice(autoExportPicker, "Каждый месяц", 3);
+            int savedAutoExport = 0;
+            try
+            {
+                object rawAutoExport;
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("history_auto_word_export_period", out rawAutoExport))
+                    Int32.TryParse(Convert.ToString(rawAutoExport), out savedAutoExport);
+            }
+            catch { }
+            savedAutoExport = Math.Max(0, Math.Min(3, savedAutoExport));
+            SelectChoice(autoExportPicker, savedAutoExport);
+            autoExportPicker.SelectionChanged += (s, e) => {
+                var selectedAutoExport = autoExportPicker.SelectedItem as ComboBoxItem;
+                if (selectedAutoExport != null)
+                    ApplicationData.Current.LocalSettings.Values["history_auto_word_export_period"] = Convert.ToInt32(selectedAutoExport.Tag);
+            };
+            settingsPanel.Children.Add(new TextBlock { Text = "Период автоэкспорта Word", FontSize = 14 });
+            settingsPanel.Children.Add(autoExportPicker);
+            settingsPanel.Children.Add(new TextBlock {
+                Text = "Автоэкспорт сохраняет DOCX во внутреннюю папку приложения и выполняется, пока приложение активно. Приостановка Windows может отложить экспорт.",
+                FontSize = 12, TextWrapping = TextWrapping.Wrap
+            });
             var exportWord = AndroidOutlinedButton("Экспорт Word за выбранный период");
             exportWord.HorizontalAlignment = HorizontalAlignment.Stretch;
             exportWord.Click += async (s, e) => await ExportHistoryToWordAsync();
@@ -4360,21 +4386,10 @@ namespace ESP32AIControl.UWP
         {
             try
             {
-                var graphs = LoadHistoryCompositeGraphs();
-                var seriesByKey = new Dictionary<string, HistoryCompositeSeries>(StringComparer.Ordinal);
-                foreach (var graph in graphs)
-                {
-                    var graphSeries = await LoadHistoryCompositeSeriesAsync(graph);
-                    foreach (var item in graphSeries)
-                    {
-                        string key = (item.Points.FirstOrDefault() == null ? "" : item.Points.FirstOrDefault().DeviceId) +
-                            "\u001f" + (item.Points.FirstOrDefault() == null ? item.Label : item.Points.FirstOrDefault().WidgetId);
-                        if (!seriesByKey.ContainsKey(key)) seriesByKey.Add(key, item);
-                    }
-                }
-                var series = seriesByKey.Values.ToList();
-                int pointCount = series.Sum(item => item.Points == null ? 0 : item.Points.Count);
-                if (pointCount == 0)
+                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                long since = _historyStore.DisplaySince();
+                var points = await _historyStore.LoadRangeAsync(since, now);
+                if (points.Count == 0)
                 {
                     await ShowAndroidDialogAsync(new ContentDialog {
                         Title = "Экспорт Word",
@@ -4392,53 +4407,65 @@ namespace ESP32AIControl.UWP
                 if (file == null) return;
 
                 using (var stream = await file.OpenStreamForWriteAsync())
-                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
                 {
-                    WriteDocxEntry(archive, "[Content_Types].xml",
-                        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-                        "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
-                        "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
-                        "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
-                        "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
-                        "</Types>");
-                    WriteDocxEntry(archive, "_rels/.rels",
-                        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-                        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
-                        "</Relationships>");
-                    WriteDocxEntry(archive, "word/_rels/document.xml.rels",
-                        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>");
-
-                    var body = new StringBuilder();
-                    body.Append(DocxParagraph("ESP32 AI Control — история измерений"));
-                    body.Append(DocxParagraph("Период: " + _historyStore.DisplayPeriodMs.ToString(CultureInfo.InvariantCulture) + " мс"));
-                    body.Append(DocxParagraph("Измерений: " + pointCount.ToString(CultureInfo.InvariantCulture)));
-                    foreach (var item in series)
+                    stream.SetLength(0);
+                    using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
                     {
-                        body.Append(DocxParagraph("Элемент: " + item.Label));
-                        var rows = new List<List<string>> { new List<string> { "Время", "Значение", "Единица" } };
-                        foreach (var point in (item.Points ?? new List<HistoryPoint>()).OrderBy(point => point.Timestamp))
+                        WriteDocxEntry(archive, "[Content_Types].xml",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+                            "</Types>");
+                        WriteDocxEntry(archive, "_rels/.rels",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+                            "</Relationships>");
+                        WriteDocxEntry(archive, "word/_rels/document.xml.rels",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>");
+
+                        var body = new StringBuilder();
+                        body.Append(DocxParagraph("ESP32 AI Control — история измерений"));
+                        body.Append(DocxParagraph("Период: " +
+                            (since > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(since).ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "вся сохранённая история") +
+                            " — " + DateTimeOffset.FromUnixTimeMilliseconds(now).ToLocalTime().ToString("dd.MM.yyyy HH:mm")));
+                        body.Append(DocxParagraph("Измерений: " + points.Count.ToString(CultureInfo.InvariantCulture)));
+
+                        var groups = points.GroupBy(point => Tuple.Create(point.DeviceId, point.WidgetId))
+                            .OrderBy(group => group.Key.Item1 + "/" + group.Key.Item2);
+                        foreach (var group in groups)
                         {
-                            rows.Add(new List<string> {
-                                DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
-                                point.RawValue ?? point.Value.ToString("0.###", CultureInfo.InvariantCulture),
-                                item.Unit ?? ""
-                            });
+                            var device = _dashboardSnapshot.Devices.FirstOrDefault(item => item.Id == group.Key.Item1);
+                            var widget = device == null ? null : device.Widgets.FirstOrDefault(item => item.Id == group.Key.Item2);
+                            string deviceName = device == null || String.IsNullOrWhiteSpace(device.Name) ? group.Key.Item1 : device.Name;
+                            string widgetName = widget == null || String.IsNullOrWhiteSpace(widget.Title) ? group.Key.Item2 : widget.Title;
+                            string unit = widget == null ? "" : widget.Unit ?? "";
+                            body.Append(DocxParagraph("Устройство: " + deviceName));
+                            body.Append(DocxParagraph("Элемент: " + widgetName));
+                            var rows = new List<List<string>> { new List<string> { "Время", "Значение", "Единица" } };
+                            foreach (var point in group.OrderBy(point => point.Timestamp))
+                                rows.Add(new List<string> {
+                                    DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
+                                    point.RawValue ?? point.Value.ToString("0.###", CultureInfo.InvariantCulture),
+                                    unit
+                                });
+                            body.Append(DocxTable(rows));
+                            body.Append(DocxParagraph(" "));
                         }
-                        body.Append(DocxTable(rows));
-                        body.Append(DocxParagraph(" "));
+                        string document = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
+                            body +
+                            "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/></w:sectPr>" +
+                            "</w:body></w:document>";
+                        WriteDocxEntry(archive, "word/document.xml", document);
                     }
-                    string document = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-                        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
-                        body +
-                        "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/></w:sectPr>" +
-                        "</w:body></w:document>";
-                    WriteDocxEntry(archive, "word/document.xml", document);
                 }
                 await ShowAndroidDialogAsync(new ContentDialog {
                     Title = "Экспорт готов",
-                    Content = "Измерений: " + pointCount + "\nФайл: " + file.Name,
+                    Content = "Измерений: " + points.Count + "\\nФайл: " + file.Name,
                     CloseButtonText = "Закрыть"
                 });
             }
