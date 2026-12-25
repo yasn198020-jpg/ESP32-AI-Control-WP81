@@ -6524,7 +6524,7 @@ namespace ESP32AIControl.UWP
             SetSection("Настройки", "Служебные настройки", "Состояние приложения, разрешения и управление локальными данными.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var panel = new StackPanel { Margin = new Thickness(0) };
             var lastUpdated = new CheckBox { Content = "Показывать время последнего обновления виджетов", IsChecked = _dashboardRenderer.ShowLastUpdated };
             lastUpdated.Checked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = true; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = true; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost); };
@@ -6588,7 +6588,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var panel = new StackPanel { Margin = new Thickness(0) };
             _scaleEditorPanel = panel;
             panel.Children.Add(new TextBlock {
                 Text = "Выберите размер текста. Геометрия интерфейса остаётся в Android dp, меняется только текст в sp.",
