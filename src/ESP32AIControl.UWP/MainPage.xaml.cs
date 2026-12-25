@@ -6406,7 +6406,7 @@ namespace ESP32AIControl.UWP
         private void Cleanup_Click(object sender, RoutedEventArgs e)
         {
             SetSection("Очистка приложения", "Очистка приложения",
-                "Очистка локальных данных без изменения настроек подключения MQTT и обученных голосовых команд.");
+                "Безопасная очистка временных данных. Настройки MQTT, сценарии и голосовые команды сохраняются.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
@@ -6417,22 +6417,21 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
             });
             panel.Children.Add(new TextBlock {
-                Text = "Операция удаляет локальную историю, отложенные команды и сохранённые сценарии. Перед очисткой проверьте состав данных.",
+                Text = "Удаляются только временные данные и устаревшие точки истории. Настройки MQTT, сценарии, обученные команды и текущие настройки виджетов не затрагиваются.",
                 TextWrapping = TextWrapping.Wrap, FontSize = 14,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, 8)
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
             });
+
             var cardContent = new StackPanel();
             cardContent.Children.Add(new TextBlock {
                 Text = "Что очищается", FontSize = 17,
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold
             });
-            cardContent.Children.Add(new TextBlock { Text = "• история телеметрии", FontSize = 14 });
-            cardContent.Children.Add(new TextBlock { Text = "• отложенные команды", FontSize = 14 });
-            cardContent.Children.Add(new TextBlock { Text = "• сценарии автоматизации и сценарии Марфы", FontSize = 14 });
-            cardContent.Children.Add(new TextBlock { Text = "• список обнаруженных UDP-устройств", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• временные файлы в LocalCacheFolder", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• точки истории старше 7 дней", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• журналы — только при выборе второй кнопки", FontSize = 14 });
             cardContent.Children.Add(new TextBlock {
-                Text = "Настройки MQTT и обученные голосовые команды сохраняются.",
+                Text = "Сценарии, MQTT-профили и обученные голосовые команды сохраняются.",
                 FontSize = 13,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
                 Margin = new Thickness(0, 6, 0, 0)
@@ -6446,12 +6445,55 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 8, 0, 8),
                 Child = cardContent
             });
-            var clear = AndroidFilledButton("Очистить локальные данные");
+
+            var result = new TextBlock {
+                Text = "Очистка ещё не выполнялась.",
+                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            var clear = AndroidFilledButton("Очистить временные данные");
             clear.HorizontalAlignment = HorizontalAlignment.Stretch;
-            clear.Click += ClearLocalData_Click;
+            clear.Click += async (sender2, args) => await RunSafeCleanupAsync(false, result);
+            var clearWithLogs = AndroidOutlinedButton("Очистить временные данные и журналы");
+            clearWithLogs.HorizontalAlignment = HorizontalAlignment.Stretch;
+            clearWithLogs.Margin = new Thickness(0, 6, 0, 0);
+            clearWithLogs.Click += async (sender2, args) => await RunSafeCleanupAsync(true, result);
             panel.Children.Add(clear);
+            panel.Children.Add(clearWithLogs);
+            panel.Children.Add(result);
             DashboardHost.Children.Add(panel);
             ApplyTextScaleToTree(panel);
+        }
+
+        private async Task RunSafeCleanupAsync(bool clearLogs, TextBlock result)
+        {
+            try
+            {
+                var cacheItems = await ApplicationData.Current.LocalCacheFolder.GetItemsAsync();
+                int cacheItemsDeleted = 0;
+                foreach (var item in cacheItems)
+                {
+                    await item.DeleteAsync();
+                    cacheItemsDeleted++;
+                }
+
+                long cutoff = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeMilliseconds();
+                int historyPointsDeleted = await _historyStore.PruneBeforeAsync(cutoff);
+                if (clearLogs) _diagnostics.Clear();
+
+                string report = "Удалено временных объектов: " + cacheItemsDeleted +
+                    "\nУдалено точек истории старше 7 дней: " + historyPointsDeleted;
+                if (clearLogs) report += "\nЖурналы очищены.";
+                result.Text = report;
+                StatusText.Text = "Безопасная очистка завершена.";
+                if (clearLogs && PageTitle.Text == "Журнал") RenderJournalEntries();
+            }
+            catch (Exception ex)
+            {
+                result.Text = "Не удалось завершить очистку: " + ex.Message;
+                StatusText.Text = "Ошибка очистки временных данных.";
+            }
         }
 
         private async void ClearLogs_Click(object sender, RoutedEventArgs e)
