@@ -2880,8 +2880,10 @@ namespace ESP32AIControl.UWP
         {
             await EnsureLoadedAsync();
             var requested = new HashSet<Tuple<string, string>>(members ?? Enumerable.Empty<Tuple<string, string>>());
+            var buffers = requested.ToDictionary(key => key, key => new Queue<HistoryPoint>());
             var result = requested.ToDictionary(key => key, key => (IList<HistoryPoint>)new System.Collections.Generic.List<HistoryPoint>());
             if (requested.Count == 0) return result;
+            int safeLimit = Math.Max(1, limit);
             await _fileGate.WaitAsync();
             try
             {
@@ -2895,18 +2897,18 @@ namespace ESP32AIControl.UWP
                         long timestamp = (long?)json["t"] ?? 0;
                         if (timestamp <= 0 || (cutoff > 0 && timestamp < cutoff) || (since > 0 && timestamp < since)) continue;
                         var key = Tuple.Create((string)json["d"] ?? "", (string)json["w"] ?? "");
-                        IList<HistoryPoint> points;
-                        if (!result.TryGetValue(key, out points)) continue;
-                        points.Add(new HistoryPoint {
+                        Queue<HistoryPoint> points;
+                        if (!buffers.TryGetValue(key, out points)) continue;
+                        points.Enqueue(new HistoryPoint {
                             Timestamp = timestamp, DeviceId = key.Item1, WidgetId = key.Item2,
                             RawValue = (string)json["r"] ?? "", Value = (double?)json["v"] ?? 0
                         });
+                        while (points.Count > safeLimit) points.Dequeue();
                     }
                     catch { }
                 }
-                int safeLimit = Math.Max(1, limit);
-                foreach (var key in requested.ToList())
-                    result[key] = result[key].OrderBy(point => point.Timestamp).TakeLastCompat(safeLimit).ToList();
+                foreach (var key in requested)
+                    result[key] = buffers[key].OrderBy(point => point.Timestamp).ToList();
                 return result;
             }
             finally { _fileGate.Release(); }
