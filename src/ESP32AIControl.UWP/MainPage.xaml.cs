@@ -3431,8 +3431,8 @@ namespace ESP32AIControl.UWP
                 }
                 var firstTime = DateTimeOffset.FromUnixTimeMilliseconds(points[0].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
                 var lastTime = DateTimeOffset.FromUnixTimeMilliseconds(points[points.Count - 1].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var startLabel = new TextBlock { Text = firstTime, FontSize = AndroidDp.ToSp(11, _uiScale), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                var endLabel = new TextBlock { Text = lastTime, FontSize = AndroidDp.ToSp(11, _uiScale), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                var startLabel = new TextBlock { Text = firstTime, FontSize = AndroidDp.ToSp(11, _uiScale * 0.85), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                var endLabel = new TextBlock { Text = lastTime, FontSize = AndroidDp.ToSp(11, _uiScale * 0.85), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
                 Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5 * density);
                 Canvas.SetLeft(endLabel, Math.Max(left, right - 90 * density)); Canvas.SetTop(endLabel, bottom + 5 * density);
                 chart.Children.Add(startLabel); chart.Children.Add(endLabel);
