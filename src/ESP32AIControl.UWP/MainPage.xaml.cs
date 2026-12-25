@@ -6319,8 +6319,8 @@ namespace ESP32AIControl.UWP
                 textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 textBox.BorderThickness = new Thickness(1);
-                textBox.Padding = new Thickness(12, 8, 12, 8);
-                textBox.MinHeight = Math.Max(textBox.MinHeight, 44);
+                textBox.Padding = new Thickness(12, 4, 12, 4);
+                textBox.MinHeight = Math.Max(textBox.MinHeight, 48);
             }
 
             var comboBox = element as ComboBox;
@@ -6331,21 +6331,21 @@ namespace ESP32AIControl.UWP
                 comboBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 comboBox.BorderThickness = new Thickness(1);
                 comboBox.Padding = new Thickness(12, 8, 12, 8);
-                comboBox.MinHeight = Math.Max(comboBox.MinHeight, 44);
+                comboBox.MinHeight = Math.Max(comboBox.MinHeight, 48);
             }
 
             var checkBox = element as CheckBox;
             if (checkBox != null)
             {
                 checkBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
-                checkBox.MinHeight = Math.Max(checkBox.MinHeight, 48);
+                checkBox.MinHeight = Math.Max(checkBox.MinHeight, 40);
             }
 
             var radioButton = element as RadioButton;
             if (radioButton != null)
             {
                 radioButton.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
-                radioButton.MinHeight = Math.Max(radioButton.MinHeight, 48);
+                radioButton.MinHeight = Math.Max(radioButton.MinHeight, 40);
             }
 
             var passwordBox = element as PasswordBox;
@@ -6355,15 +6355,15 @@ namespace ESP32AIControl.UWP
                 passwordBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 passwordBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 passwordBox.BorderThickness = new Thickness(1);
-                passwordBox.Padding = new Thickness(12, 8, 12, 8);
-                passwordBox.MinHeight = Math.Max(passwordBox.MinHeight, 44);
+                passwordBox.Padding = new Thickness(12, 4, 12, 4);
+                passwordBox.MinHeight = Math.Max(passwordBox.MinHeight, 48);
             }
 
             var toggleSwitch = element as ToggleSwitch;
             if (toggleSwitch != null)
             {
                 toggleSwitch.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
-                toggleSwitch.MinHeight = Math.Max(toggleSwitch.MinHeight, 48);
+                toggleSwitch.MinHeight = Math.Max(toggleSwitch.MinHeight, 32);
             }
 
             var slider = element as Slider;
