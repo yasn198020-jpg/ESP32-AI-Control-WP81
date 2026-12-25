@@ -3649,10 +3649,9 @@ namespace ESP32AIControl.UWP
             var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
             if (widget == null) return "Элемент временно недоступен";
             string value = String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value;
-            string status = device.Online ? "" : " • нет связи";
-            return (String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name) +
-                " • " + (String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title) +
-                ": " + value + (widget.Unit ?? "") + status;
+            string deviceName = String.IsNullOrWhiteSpace(device.Name) ? "Устройство" : device.Name;
+            string widgetName = String.IsNullOrWhiteSpace(widget.Title) ? "Элемент" : widget.Title;
+            return deviceName + " • " + widgetName + ": " + value + (widget.Unit ?? "");
         }
 
         private async Task<List<HistoryCompositeSeries>> LoadHistoryCompositeSeriesAsync(HistoryCompositeGraph graph)
@@ -3858,7 +3857,8 @@ namespace ESP32AIControl.UWP
                 Canvas.SetTop(marker, AndroidDp.ToView(19.5));
                 chart.Children.Add(marker);
                 var legend = new TextBlock {
-                    Text = item.Label.Split('/').LastOrDefault(),
+                    Text = (item.Label.Split('/').LastOrDefault() ?? "").Trim() +
+                        (String.IsNullOrWhiteSpace(item.Unit) ? "" : " (" + item.Unit + ")"),
                     FontSize = AndroidDp.ToSp(9, _uiScale * AndroidDp.TextScaleCompatibility),
                     Foreground = muted,
                     TextTrimming = Windows.UI.Xaml.TextTrimming.CharacterEllipsis,
@@ -4209,7 +4209,7 @@ namespace ESP32AIControl.UWP
                 root.Children.Add(card);
             }
             if (graphs.Count == 0)
-                root.Children.Add(new TextBlock { Text = "Нет составных графиков. Создайте график и добавьте числовой датчик или переключатель.", TextWrapping = TextWrapping.Wrap, FontSize = 14 });
+                root.Children.Add(new TextBlock { Text = "Нет числовых виджетов. Подключитесь к MQTT и дождитесь CONFIG/STATE.", TextWrapping = TextWrapping.Wrap, FontSize = 14 });
 
             var settingsHeader = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var settingsLabel = new TextBlock { Text = "Настройки графиков", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
