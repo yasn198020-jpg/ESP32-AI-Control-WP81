@@ -3541,6 +3541,14 @@ namespace ESP32AIControl.UWP
                 .OrderBy(x => x.Item1.Name).ThenBy(x => x.Item2.Title).ToList();
         }
 
+        private List<Tuple<DeviceModel, WidgetModel>> GetHistorySensorChoices()
+        {
+            return _dashboardSnapshot.Devices
+                .SelectMany(device => device.Widgets.Where(IsHistorySensorWidget)
+                    .Select(widget => Tuple.Create(device, widget)))
+                .OrderBy(x => x.Item2.Page).ThenBy(x => x.Item2.Order).ThenBy(x => x.Item2.Title).ToList();
+        }
+
         private List<HistoryCompositeGraph> MigrateHistorySensorGraphs(List<HistoryCompositeGraph> graphs)
         {
             if (_dashboardSnapshot.Devices.Count == 0) return graphs;
@@ -4107,7 +4115,7 @@ namespace ESP32AIControl.UWP
             var recordConfig = AndroidOutlinedButton("＋ Настроить запись датчика");
             recordConfig.HorizontalAlignment = HorizontalAlignment.Stretch;
             recordConfig.Click += async (s, e) => {
-                var choices = GetHistoryWidgetChoices();
+                var choices = GetHistorySensorChoices();
                 if (choices.Count == 0) { StatusText.Text = "Дождитесь числовых данных MQTT."; return; }
                 var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var choice in choices) picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
@@ -4128,7 +4136,11 @@ namespace ESP32AIControl.UWP
                 ShowHistory();
             };
             settingsPanel.Children.Add(recordConfig);
-            foreach (var config in _historyStore.GraphConfigs())
+            foreach (var config in _historyStore.GraphConfigs().Where(config => {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == config.DeviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
+                return IsHistorySensorWidget(widget);
+            }))
             {
                 var row = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
                 row.Children.Add(new TextBlock { Text = HistoryMemberLabel(new HistoryCompositeMember { DeviceId = config.DeviceId, WidgetId = config.WidgetId }) + " • " + config.Mode, FontSize = 13, TextWrapping = TextWrapping.Wrap });
