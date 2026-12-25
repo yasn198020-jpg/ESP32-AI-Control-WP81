@@ -761,7 +761,8 @@ namespace ESP32AIControl.UWP
                     _dashboardSnapshot.Devices.Add(device);
                     if (evaluateLiveState)
                         foreach (var widget in device.Widgets)
-                            if (widget.Type == "VALUE" || widget.Type == "STATUS")
+                            if (widget.Type == "VALUE" || widget.Type == "INPUT" ||
+                                widget.Type == "TOGGLE" || widget.Type == "BUTTON")
                                 _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
                 }
             if (evaluateLiveState)
