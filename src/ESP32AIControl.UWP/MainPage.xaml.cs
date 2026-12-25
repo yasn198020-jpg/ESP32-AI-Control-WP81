@@ -3824,23 +3824,24 @@ namespace ESP32AIControl.UWP
                         Canvas.SetTop(dot, y - dot.Height / 2);
                         chart.Children.Add(dot);
                     }
-                }
-                foreach (var outage in item.OfflineIntervals ?? new List<HistoryOfflineInterval>())
-                {
-                    if (!outage.EndedAt.HasValue) continue;
-                    var before = item.Points.LastOrDefault(point => point.Timestamp <= outage.StartedAt);
-                    var after = item.Points.FirstOrDefault(point => point.Timestamp >= outage.EndedAt.Value);
-                    if (before == null || after == null || after.Timestamp <= before.Timestamp) continue;
-                    if (after.Timestamp < start || before.Timestamp > end) continue;
-                    double x1 = left + (right - left) * (before.Timestamp - start) / (double)Math.Max(1L, end - start);
-                    double x2 = left + (right - left) * (after.Timestamp - start) / (double)Math.Max(1L, end - start);
-                    double y1 = bottom - (before.Value - min) * (bottom - top) / valueSpan;
-                    double y2 = bottom - (after.Value - min) * (bottom - top) / valueSpan;
-                    chart.Children.Add(new Line {
-                        X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
-                        Stroke = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158)),
-                        StrokeThickness = AndroidDp.ToView(5)
-                    });
+                    }
+                    foreach (var outage in item.OfflineIntervals ?? new List<HistoryOfflineInterval>())
+                    {
+                        if (!outage.EndedAt.HasValue) continue;
+                        var before = item.Points.LastOrDefault(point => point.Timestamp <= outage.StartedAt);
+                        var after = item.Points.FirstOrDefault(point => point.Timestamp >= outage.EndedAt.Value);
+                        if (before == null || after == null || after.Timestamp <= before.Timestamp) continue;
+                        if (after.Timestamp < start || before.Timestamp > end) continue;
+                        double x1 = left + (right - left) * (before.Timestamp - start) / (double)Math.Max(1L, end - start);
+                        double x2 = left + (right - left) * (after.Timestamp - start) / (double)Math.Max(1L, end - start);
+                        double y1 = bottom - (before.Value - min) * (bottom - top) / valueSpan;
+                        double y2 = bottom - (after.Value - min) * (bottom - top) / valueSpan;
+                        chart.Children.Add(new Line {
+                            X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
+                            Stroke = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158)),
+                            StrokeThickness = AndroidDp.ToView(5)
+                        });
+                    }
                 }
             }
             if (selectedTime >= start && selectedTime <= end)
