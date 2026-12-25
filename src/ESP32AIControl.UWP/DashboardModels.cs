@@ -2983,6 +2983,38 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
+        public async Task<IList<HistoryPoint>> LoadRangeAsync(long since, long until)
+        {
+            await EnsureLoadedAsync();
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                long cutoff = RetentionCutoff();
+                var result = new System.Collections.Generic.List<HistoryPoint>();
+                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        long timestamp = (long?)json["t"] ?? 0;
+                        if (timestamp <= 0 || (cutoff > 0 && timestamp < cutoff) ||
+                            (since > 0 && timestamp < since) || (until > 0 && timestamp > until)) continue;
+                        result.Add(new HistoryPoint {
+                            Timestamp = timestamp,
+                            DeviceId = (string)json["d"] ?? "",
+                            WidgetId = (string)json["w"] ?? "",
+                            RawValue = (string)json["r"] ?? "",
+                            Value = (double?)json["v"] ?? 0
+                        });
+                    }
+                    catch { }
+                }
+                return result.OrderBy(point => point.Timestamp).ToList();
+            }
+            finally { _fileGate.Release(); }
+        }
+
         public async Task<int> CountAsync()
         {
             await EnsureLoadedAsync();
