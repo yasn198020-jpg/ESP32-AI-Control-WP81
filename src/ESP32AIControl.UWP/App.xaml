@@ -19,7 +19,7 @@
                 <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
                 <Setter Property="TextWrapping" Value="Wrap"/>
             </Style>
-            <!-- Android 5.1.1 Material-like controls: compact text, rounded surfaces and purple accent. -->
+            <!-- Android 5.1.1 base button(): 14sp normal text on the panel surface; variant helpers style filled/outlined/text buttons separately. -->
             <Style TargetType="Button">
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="FontSize" Value="14"/>
