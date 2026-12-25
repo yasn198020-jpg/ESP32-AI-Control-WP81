@@ -3691,6 +3691,23 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
+        private static HistoryPoint FindNearestHistoryPoint(IList<HistoryPoint> points, long timestamp)
+        {
+            if (points == null || points.Count == 0) return null;
+            int low = 0, high = points.Count;
+            while (low < high)
+            {
+                int middle = low + (high - low) / 2;
+                if (points[middle].Timestamp < timestamp) low = middle + 1;
+                else high = middle;
+            }
+            if (low == 0) return points[0];
+            if (low == points.Count) return points[points.Count - 1];
+            var before = points[low - 1];
+            var after = points[low];
+            return timestamp - before.Timestamp <= after.Timestamp - timestamp ? before : after;
+        }
+
         private Tuple<long, long> GetHistoryCompositeTimeRange(IList<HistoryCompositeSeries> series)
         {
             var points = series.SelectMany(item => item.Points).ToList();
@@ -4099,7 +4116,7 @@ namespace ESP32AIControl.UWP
                         };
                         foreach (var item in series)
                         {
-                            var nearest = item.Points.OrderBy(p => Math.Abs(p.Timestamp - selectedTime)).FirstOrDefault();
+                            var nearest = FindNearestHistoryPoint(item.Points, selectedTime);
                             lines.Add(item.Label + ": " + (nearest == null ? "нет данных" : nearest.RawValue + item.Unit));
                         }
                         chartInfo.Text = String.Join("\n", lines);
