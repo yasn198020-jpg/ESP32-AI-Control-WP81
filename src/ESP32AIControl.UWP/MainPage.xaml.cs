@@ -27,7 +27,7 @@ namespace ESP32AIControl.UWP
     {
         private bool _menuOpen;
         private bool _initializationStarted;
-        private double _uiScale = 0.85;
+        private double _uiScale = 0.50;
         // Keep the scale editor itself fixed-size so its controls remain usable while changing scale.
         private FrameworkElement _scaleEditorPanel;
         private double _responsiveScale = 1.0;
@@ -6232,10 +6232,10 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            reset.Click += (resetSender, args) => slider.Value = 85;
+            reset.Click += (resetSender, args) => slider.Value = 50;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Размер текста: 50–110%. По умолчанию 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
+                Text = "Размер текста: 50–110%. По умолчанию 50%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
