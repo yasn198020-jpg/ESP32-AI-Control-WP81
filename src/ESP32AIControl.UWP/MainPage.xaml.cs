@@ -3778,8 +3778,8 @@ namespace ESP32AIControl.UWP
                 double axisX = AndroidDp.ToView(20 + axisIndex * 28);
                 var axisColor = new SolidColorBrush(groupSeries[0].Color);
                 foreach (var axisLabel in new[] {
-                    Tuple.Create(max.ToString("0.00", CultureInfo.InvariantCulture), top),
-                    Tuple.Create(min.ToString("0.00", CultureInfo.InvariantCulture), bottom - AndroidDp.ToView(12))
+                    Tuple.Create(max.ToString("0.00", CultureInfo.InvariantCulture), top - AndroidDp.ToView(5)),
+                    Tuple.Create(min.ToString("0.00", CultureInfo.InvariantCulture), bottom - AndroidDp.ToView(8))
                 })
                 {
                     var label = new TextBlock {
@@ -3868,7 +3868,7 @@ namespace ESP32AIControl.UWP
             })
             {
                 var label = new TextBlock { Text = item.Item1, FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility), Foreground = muted };
-                Canvas.SetLeft(label, item.Item2); Canvas.SetTop(label, bottom + AndroidDp.ToView(5)); chart.Children.Add(label);
+                Canvas.SetLeft(label, item.Item2); Canvas.SetTop(label, bottom + AndroidDp.ToView(13)); chart.Children.Add(label);
             }
             for (int i = 0; i < series.Count; i++)
             {
@@ -3889,7 +3889,7 @@ namespace ESP32AIControl.UWP
                     Width = AndroidDp.ToView(96)
                 };
                 Canvas.SetLeft(legend, AndroidDp.ToView(19) + i * AndroidDp.ToView(112));
-                Canvas.SetTop(legend, AndroidDp.ToView(12));
+                Canvas.SetTop(legend, AndroidDp.ToView(17));
                 chart.Children.Add(legend);
             }
             ApplyTextScaleToTree(chart);
