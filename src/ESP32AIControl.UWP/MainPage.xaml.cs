@@ -769,10 +769,11 @@ namespace ESP32AIControl.UWP
 
         private void SetDeviceSnapshot(IEnumerable<DeviceModel> devices, bool evaluateLiveState)
         {
-            if (evaluateLiveState && devices != null)
+            var incomingDevices = (devices ?? Enumerable.Empty<DeviceModel>()).Where(device => device != null).ToList();
+            if (evaluateLiveState)
             {
                 long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                foreach (var device in devices)
+                foreach (var device in incomingDevices)
                 {
                     if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
                     bool previousOnline;
@@ -783,10 +784,8 @@ namespace ESP32AIControl.UWP
                 }
             }
             _dashboardSnapshot.Devices.Clear();
-            if (devices != null)
-                foreach (var device in devices)
+            foreach (var device in incomingDevices)
                 {
-                    if (device == null) continue;
                     _dashboardSnapshot.Devices.Add(device);
                     if (evaluateLiveState)
                         foreach (var widget in device.Widgets)
@@ -3748,22 +3747,6 @@ namespace ESP32AIControl.UWP
                 double y = top + (bottom - top) * i / 4.0;
                 chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = grid, StrokeThickness = density });
             }
-            foreach (var offline in series.Where(x => !x.IsOnline && x.Points.Count > 0))
-            {
-                long lastReading = offline.Points.Max(x => x.Timestamp);
-                double outageStartX = left + (right - left) * (lastReading - start) / (double)Math.Max(1L, end - start);
-                if (outageStartX < right)
-                {
-                    var outage = new Rectangle {
-                        Width = Math.Max(0, right - Math.Max(left, outageStartX)),
-                        Height = bottom - top,
-                        Fill = new SolidColorBrush(Color.FromArgb(48, 180, 180, 180))
-                    };
-                    Canvas.SetLeft(outage, Math.Max(left, outageStartX));
-                    Canvas.SetTop(outage, top);
-                    chart.Children.Add(outage);
-                }
-            }
             foreach (var group in groups)
             {
                 var groupSeries = series.Where(x => x.YAxisGroup == group).ToList();
@@ -4071,10 +4054,6 @@ namespace ESP32AIControl.UWP
                 cardContent.Children.Add(header);
                 if (_expandedHistoryGraphId == graph.Id)
                 {
-                    var settings = AndroidTextButton("⚙ Настройки графика");
-                    settings.HorizontalAlignment = HorizontalAlignment.Left;
-                    settings.Click += async (s, e) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
-                    cardContent.Children.Add(settings);
                     var chart = new Canvas {
                         Width = Math.Max(AndroidDp.ToView(300), DashboardHost.ActualWidth - AndroidDp.ToView(20)),
                         Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220),
@@ -4184,6 +4163,10 @@ namespace ESP32AIControl.UWP
                     });
                     cardContent.Children.Add(chart);
                     cardContent.Children.Add(chartInfo);
+                    var settings = AndroidTextButton("⚙ Настройки графика");
+                    settings.HorizontalAlignment = HorizontalAlignment.Left;
+                    settings.Click += async (s, e) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
+                    cardContent.Children.Add(settings);
                     var exportGraph = AndroidOutlinedButton("Экспортировать график CSV");
                     exportGraph.HorizontalAlignment = HorizontalAlignment.Stretch;
                     exportGraph.Click += async (s, e) => {
