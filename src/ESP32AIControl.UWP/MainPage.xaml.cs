@@ -4407,32 +4407,33 @@ namespace ESP32AIControl.UWP
             var autoExportButton = AndroidOutlinedButton(autoExportNames[savedAutoExport]);
             autoExportButton.HorizontalAlignment = HorizontalAlignment.Stretch;
             autoExportButton.Click += async (s, e) => {
-                var choices = new StackPanel();
-                var radios = new List<RadioButton>();
-                for (int i = 0; i < autoExportNames.Length; i++)
-                {
-                    var radio = new RadioButton {
-                        Content = autoExportNames[i],
-                        IsChecked = i == savedAutoExport,
-                        GroupName = "HistoryAutoWordExport"
-                    };
-                    radios.Add(radio);
-                    choices.Children.Add(radio);
-                }
+                var picker = new ListView {
+                    SelectionMode = ListViewSelectionMode.Single,
+                    IsItemClickEnabled = true,
+                    MaxHeight = AndroidDp.ToView(220),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                foreach (var name in autoExportNames) picker.Items.Add(name);
                 var dialog = new ContentDialog {
                     Title = "Период автоматического экспорта Word",
-                    Content = choices,
-                    PrimaryButtonText = "Сохранить",
+                    Content = picker,
                     CloseButtonText = "Отмена"
                 };
-                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+                int? selectedPeriod = null;
+                picker.ItemClick += (itemSender, itemArgs) =>
                 {
-                    int selected = radios.FindIndex(item => item.IsChecked == true);
-                    if (selected >= 0)
+                    int index = picker.Items.IndexOf(itemArgs.ClickedItem);
+                    if (index >= 0 && index < autoExportNames.Length)
                     {
-                        ApplicationData.Current.LocalSettings.Values["history_auto_word_export_period"] = selected;
-                        ShowHistory();
+                        selectedPeriod = index;
+                        dialog.Hide();
                     }
+                };
+                await ShowAndroidDialogAsync(dialog);
+                if (selectedPeriod.HasValue)
+                {
+                    ApplicationData.Current.LocalSettings.Values["history_auto_word_export_period"] = selectedPeriod.Value;
+                    ShowHistory();
                 }
             };
             settingsPanel.Children.Add(new TextBlock { Text = "Период автоэкспорта Word", FontSize = 14 });
