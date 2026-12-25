@@ -23,12 +23,12 @@
             <Style TargetType="Button">
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="FontSize" Value="14"/>
-                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
                 <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
-                <Setter Property="BorderBrush" Value="#FF514A5F"/>
-                <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="Padding" Value="14,8"/>
-                <Setter Property="MinHeight" Value="40"/>
+                <Setter Property="BorderBrush" Value="{StaticResource PanelBrush}"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <!-- Android button() does not override platform padding; retain the native-sized 48dp touch target. -->
+                <Setter Property="MinHeight" Value="48"/>
                 <Setter Property="HorizontalContentAlignment" Value="Center"/>
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
                 <Setter Property="Template">
@@ -38,7 +38,7 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="20">
+                                    CornerRadius="0">
                                 <ContentPresenter x:Name="ContentPresenter"
                                                   Content="{TemplateBinding Content}"
                                                   ContentTemplate="{TemplateBinding ContentTemplate}"
