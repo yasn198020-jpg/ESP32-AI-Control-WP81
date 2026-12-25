@@ -170,6 +170,9 @@ namespace ESP32AIControl.UWP
         private DateTimeOffset _lastSnapshotPersistAt = DateTimeOffset.MinValue;
         private bool _snapshotPrimaryInvalid;
         private const int DashboardSnapshotMaxChars = 1500000;
+        private const int CommandTimeoutMs = 5000;
+        private const int CommandResultVisibleMs = 2000;
+        private const int CommandFailureVisibleMs = 5000;
 
         public MqttDeviceService()
         {
@@ -327,7 +330,10 @@ namespace ESP32AIControl.UWP
                         var widget = device.Widgets.FirstOrDefault(x =>
                             String.Equals(x.Id, widgetId, StringComparison.Ordinal));
                         if (widget != null && String.Equals(widget.CommandId, entry.Value.Id, StringComparison.Ordinal))
+                        {
                             widget.CommandState = "CANCELLED";
+                            ScheduleCommandStateClear(deviceId, widgetId, entry.Value.Id, CommandFailureVisibleMs);
+                        }
                     }
                 }
                 _pendingCommands.Clear();
@@ -399,7 +405,11 @@ namespace ESP32AIControl.UWP
                         if (_devices.TryGetValue(oldDeviceId, out oldDevice))
                         {
                             var oldWidget = oldDevice.Widgets.FirstOrDefault(x => x.Id == widgetId);
-                            if (oldWidget != null) oldWidget.CommandState = "SEND_FAILED";
+                            if (oldWidget != null)
+                            {
+                                oldWidget.CommandState = "SEND_FAILED";
+                                ScheduleCommandStateClear(oldDeviceId, widgetId, oldWidget.CommandId, CommandFailureVisibleMs);
+                            }
                         }
                     }
                 }
@@ -423,13 +433,45 @@ namespace ESP32AIControl.UWP
                         if (_devices.TryGetValue(deviceId, out cancelledDevice))
                         {
                             var cancelledWidget = cancelledDevice.Widgets.FirstOrDefault(x => x.Id == widgetId);
-                            if (cancelledWidget != null) cancelledWidget.CommandState = "CANCELLED";
+                            if (cancelledWidget != null)
+                            {
+                                cancelledWidget.CommandState = "CANCELLED";
+                                ScheduleCommandStateClear(deviceId, widgetId, commandId, CommandFailureVisibleMs);
+                            }
                         }
                         PublishSnapshotLocked();
                     }
                     return null;
                 }
             }
+            // Android starts the acknowledgement timeout when the command is
+            // registered, before attempting the network publish.
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(CommandTimeoutMs);
+                lock (_stateLock)
+                {
+                    PendingCommand pending;
+                    if (_pendingCommands.TryGetValue(key, out pending) && pending.Id == commandId)
+                    {
+                        _pendingCommands.Remove(key);
+                        DeviceModel timeoutDevice;
+                        if (_devices.TryGetValue(deviceId, out timeoutDevice))
+                        {
+                            var timeoutWidget = timeoutDevice.Widgets.FirstOrDefault(x => x.Id == widgetId);
+                            if (timeoutWidget != null)
+                            {
+                                timeoutWidget.CommandState = "TIMED_OUT";
+                                ScheduleCommandStateClear(deviceId, widgetId, commandId, CommandFailureVisibleMs);
+                            }
+                            // Android marks an MQTT device offline when its command
+                            // receives no matching STATUS acknowledgement.
+                            timeoutDevice.Online = false;
+                        }
+                        PublishSnapshotLocked();
+                    }
+                }
+            });
             var payload = JsonConvert.SerializeObject(new { status = value ?? "" });
             bool sent = await PublishAsync("/" + _settings.Prefix + "/" + deviceId + "/" + widgetId + "/control", payload, cancellationVersion);
             if (!sent)
@@ -440,29 +482,46 @@ namespace ESP32AIControl.UWP
                     if (_pendingCommands.TryGetValue(key, out pending) && pending.Id == commandId)
                     {
                         _pendingCommands.Remove(key);
-                        var widget = _devices[deviceId].Widgets.FirstOrDefault(x => x.Id == widgetId);
-                        if (widget != null) widget.CommandState = "SEND_FAILED";
+                        DeviceModel failedDevice;
+                        if (_devices.TryGetValue(deviceId, out failedDevice))
+                        {
+                            var widget = failedDevice.Widgets.FirstOrDefault(x => x.Id == widgetId);
+                            if (widget != null)
+                            {
+                                widget.CommandState = "SEND_FAILED";
+                                ScheduleCommandStateClear(deviceId, widgetId, commandId, CommandFailureVisibleMs);
+                            }
+                        }
                         PublishSnapshotLocked();
                     }
                 }
                 return null;
             }
+            return commandId;
+        }
+
+        private void ScheduleCommandStateClear(string deviceId, string widgetId, string commandId, int delayMs)
+        {
+            if (String.IsNullOrEmpty(commandId)) return;
             _ = Task.Run(async () =>
             {
-                await Task.Delay(10000);
+                await Task.Delay(delayMs);
                 lock (_stateLock)
                 {
-                    PendingCommand pending;
-                    if (_pendingCommands.TryGetValue(key, out pending) && pending.Id == commandId)
-                    {
-                        _pendingCommands.Remove(key);
-                        var widget = _devices[deviceId].Widgets.FirstOrDefault(x => x.Id == widgetId);
-                        if (widget != null) widget.CommandState = "TIMED_OUT";
-                        PublishSnapshotLocked();
-                    }
+                    DeviceModel device;
+                    if (!_devices.TryGetValue(deviceId, out device)) return;
+                    var widget = device.Widgets.FirstOrDefault(x =>
+                        String.Equals(x.Id, widgetId, StringComparison.Ordinal));
+                    if (widget == null ||
+                        !String.Equals(widget.CommandId, commandId, StringComparison.Ordinal) ||
+                        String.Equals(widget.CommandState, "PENDING", StringComparison.OrdinalIgnoreCase))
+                        return;
+                    widget.CommandState = "";
+                    widget.CommandId = "";
+                    widget.ExpectedCommandValue = "";
+                    PublishSnapshotLocked();
                 }
             });
-            return commandId;
         }
 
         private static long NextWidgetUpdateTimestamp(WidgetModel widget)
@@ -921,6 +980,7 @@ namespace ESP32AIControl.UWP
                                         commandWidget.CommandId = pending.Id;
                                         commandWidget.Value = value;
                                         commandWidget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(commandWidget);
+                                        ScheduleCommandStateClear(commandDeviceId, widgetId, pending.Id, CommandResultVisibleMs);
                                     }
                                 }
                             }
@@ -1040,7 +1100,11 @@ namespace ESP32AIControl.UWP
                         {
                             var widget = device.Widgets.FirstOrDefault(x =>
                                 String.Equals(x.Id, widgetId, StringComparison.Ordinal));
-                            if (widget != null) widget.CommandState = "SEND_FAILED";
+                            if (widget != null)
+                            {
+                                widget.CommandState = "SEND_FAILED";
+                                ScheduleCommandStateClear(deviceId, widgetId, entry.Value.Id, CommandFailureVisibleMs);
+                            }
                         }
                     }
                     _pendingCommands.Clear();
