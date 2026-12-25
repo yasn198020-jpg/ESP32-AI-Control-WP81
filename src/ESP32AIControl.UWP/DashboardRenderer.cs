@@ -799,8 +799,8 @@ namespace ESP32AIControl.UWP
                     }
                     else
                     {
-                        panel.Children.Add(Text(widget.Title, 17, Primary, true));
-                        var loading = Text(_loadHistory == null ? "Нет точек графика" : "Загружаю историю измерений…", 13, Muted, true);
+                        panel.Children.Add(Text(widget.Title, 17, Primary, false));
+                        var loading = Text(_loadHistory == null ? "Нет точек графика" : "Загружаю историю измерений…", 13, Muted, false);
                         panel.Children.Add(loading);
                         if (_loadHistory != null && _historyLoads.Add(historyKey))
                             LoadChartHistoryAsync(historyKey, device.Id, widget, definition, config, maxCount);
@@ -830,6 +830,7 @@ namespace ESP32AIControl.UWP
                 var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 panel.Children.Add(selectedPointInfo);
+                panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
 
                 var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -926,7 +927,7 @@ namespace ESP32AIControl.UWP
                 .Where(value => !Double.IsNaN(value) && !Double.IsInfinity(value)).ToList();
             if (values.Count == 0)
             {
-                panel.Children.Add(Text(widget.Title, 17, Primary, true));
+                panel.Children.Add(Text(widget.Title, 17, Primary, false));
                 panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
                 return;
             }
@@ -952,6 +953,7 @@ namespace ESP32AIControl.UWP
             canvas.SizeChanged += (sender, args) =>
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
             DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
+            panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
             panel.Children.Add(canvas);
 
             string chartDescription = definition == "chart1" ? "График без точек" :
@@ -984,7 +986,7 @@ namespace ESP32AIControl.UWP
                 double step = (width - left - rightPadding) / Math.Max(1, count - 1);
                 if (bars)
                 {
-                    double barWidth = Math.Max(1.5, Math.Min(9, (width - left - rightPadding) / Math.Max(1, count) - 1)) * scale;
+                    double barWidth = Math.Max(1.0, ((width - left - rightPadding) / Math.Max(1, count)) * 0.72);
                     for (int i = 0; i < count; i++)
                     {
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
@@ -995,7 +997,7 @@ namespace ESP32AIControl.UWP
                 }
                 else
                 {
-                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = 2 * scale, StrokeLineJoin = PenLineJoin.Round };
+                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = (count > width / Math.Max(1, scale) ? 4.4 : 2) * scale, StrokeLineJoin = PenLineJoin.Round };
                     for (int i = 0; i < count; i++)
                     {
                         double x = left + i * step;
@@ -1003,8 +1005,8 @@ namespace ESP32AIControl.UWP
                         line.Points.Add(new Windows.Foundation.Point(x, y));
                         if (showPoints && count <= 80)
                         {
-                            var dot = new Ellipse { Width = 5 * scale, Height = 5 * scale, Fill = palette[s % palette.Length] };
-                            Canvas.SetLeft(dot, x - 2.5 * scale); Canvas.SetTop(dot, y - 2.5 * scale); canvas.Children.Add(dot);
+                            var dot = new Ellipse { Width = 4.4 * scale, Height = 4.4 * scale, Fill = palette[s % palette.Length] };
+                            Canvas.SetLeft(dot, x - 2.2 * scale); Canvas.SetTop(dot, y - 2.2 * scale); canvas.Children.Add(dot);
                         }
                     }
                     canvas.Children.Add(line);
