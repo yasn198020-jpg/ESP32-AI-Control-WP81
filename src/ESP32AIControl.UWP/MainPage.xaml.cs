@@ -4553,9 +4553,10 @@ namespace ESP32AIControl.UWP
             foreach (var x in conditionWidgets) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (sensorPicker.Items.Count > 0) sensorPicker.SelectedIndex = 0;
             var operatorPicker = new ComboBox { Header = "Оператор" };
-            foreach (var op in new[] { ">", ">=", "<", "<=", "=" }) operatorPicker.Items.Add(new ComboBoxItem { Content = op, Tag = op });
+            foreach (var op in new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" })
+                operatorPicker.Items.Add(new ComboBoxItem { Content = op == "ON_FOR_GT" ? "Включён дольше (мин)" : op, Tag = op });
             operatorPicker.SelectedIndex = 0;
-            var threshold = new TextBox { Header = "Порог", Text = "25" };
+            var threshold = new TextBox { Header = "Порог / длительность (мин)", Text = "25" };
             var connector = new ComboBox { Header = "Связь со следующим условием" };
             connector.Items.Add(new ComboBoxItem { Content = "И", Tag = "AND" });
             connector.Items.Add(new ComboBoxItem { Content = "ИЛИ", Tag = "OR" });
@@ -4581,16 +4582,20 @@ namespace ESP32AIControl.UWP
                         if (selectedWidget != null) condition.WidgetId = Convert.ToString(selectedWidget.Tag);
                     };
                     var conditionOperator = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                    foreach (var op in new[] { ">", ">=", "<", "<=", "=" })
-                        conditionOperator.Items.Add(new ComboBoxItem { Content = op, Tag = op });
-                    int operatorIndex = Array.IndexOf(new[] { ">", ">=", "<", "<=", "=" }, condition.Operator);
+                    foreach (var op in new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" })
+                        conditionOperator.Items.Add(new ComboBoxItem { Content = op == "ON_FOR_GT" ? "Включён дольше (мин)" : op, Tag = op });
+                    int operatorIndex = Array.IndexOf(new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" }, condition.Operator);
                     conditionOperator.SelectedIndex = operatorIndex < 0 ? 0 : operatorIndex;
                     conditionOperator.SelectionChanged += (sender, args) =>
                     {
                         var selectedOperator = conditionOperator.SelectedItem as ComboBoxItem;
                         if (selectedOperator != null) condition.Operator = Convert.ToString(selectedOperator.Tag);
                     };
-                    var conditionThreshold = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch, Text = condition.Threshold.ToString(CultureInfo.InvariantCulture) };
+                    var conditionThreshold = new TextBox {
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Header = "Порог / длительность (мин)",
+                        Text = condition.Threshold.ToString(CultureInfo.InvariantCulture)
+                    };
                     conditionThreshold.TextChanged += (sender, args) =>
                     {
                         double parsed;
@@ -4656,6 +4661,10 @@ namespace ESP32AIControl.UWP
             addCondition.Click += (s, e) =>
             {
                 var selected = sensorPicker.SelectedItem as ComboBoxItem;
+                var op = operatorPicker.SelectedItem as ComboBoxItem;
+                string selectedOperator = op == null ? ">" : Convert.ToString(op.Tag);
+                var selectedWidget = selected == null ? null : conditionWidgets.FirstOrDefault(x =>
+                    String.Equals(x.Widget.Id, Convert.ToString(selected.Tag), StringComparison.Ordinal));
                 double value;
                 if (selected == null ||
                     !Double.TryParse((threshold.Text ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value) ||
@@ -4664,9 +4673,21 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Выберите датчик и числовой порог.";
                     return;
                 }
-                var op = operatorPicker.SelectedItem as ComboBoxItem;
+                bool durationRule = String.Equals(selectedOperator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase);
+                if (durationRule && (selectedWidget == null ||
+                    (selectedWidget.Widget.Type != "TOGGLE" && selectedWidget.Widget.Type != "BUTTON")))
+                {
+                    StatusText.Text = "Для условия длительности выберите переключатель или кнопку.";
+                    return;
+                }
+                if ((durationRule && conditions.Count > 0) ||
+                    (!durationRule && conditions.Any(x => String.Equals(x.Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase))))
+                {
+                    StatusText.Text = "Условие длительности должно быть единственным условием сценария.";
+                    return;
+                }
                 var join = connector.SelectedItem as ComboBoxItem;
-                conditions.Add(new AutomationCondition { WidgetId = Convert.ToString(selected.Tag), Operator = op == null ? ">" : Convert.ToString(op.Tag), Threshold = value, Connector = conditions.Count == 0 ? "AND" : (join == null ? "AND" : Convert.ToString(join.Tag)) });
+                conditions.Add(new AutomationCondition { WidgetId = Convert.ToString(selected.Tag), Operator = selectedOperator, Threshold = value, Connector = conditions.Count == 0 ? "AND" : (join == null ? "AND" : Convert.ToString(join.Tag)) });
                 renderConditions();
             };
             var actionType = new ComboBox { Header = "Тип сценария" };
@@ -4783,6 +4804,19 @@ namespace ESP32AIControl.UWP
                 {
                     StatusText.Text = "Добавьте хотя бы одно условие.";
                     return;
+                }
+                var durationCondition = conditions.FirstOrDefault(x =>
+                    String.Equals(x.Operator, "ON_FOR_GT", StringComparison.OrdinalIgnoreCase));
+                if (durationCondition != null)
+                {
+                    var durationWidget = conditionWidgets.FirstOrDefault(x =>
+                        String.Equals(x.Widget.Id, durationCondition.WidgetId, StringComparison.Ordinal));
+                    if (conditions.Count != 1 || durationWidget == null ||
+                        (durationWidget.Widget.Type != "TOGGLE" && durationWidget.Widget.Type != "BUTTON"))
+                    {
+                        StatusText.Text = "Условие длительности должно быть единственным и использовать переключатель или кнопку.";
+                        return;
+                    }
                 }
                 bool invalidConditionThreshold = conditionsPanel.Children.OfType<StackPanel>().Any(row =>
                 {
