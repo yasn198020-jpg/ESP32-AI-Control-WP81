@@ -591,6 +591,7 @@ namespace ESP32AIControl.UWP
                         if (DateTime.TryParseExact(dateTimeInput.Text.Trim(), format, CultureInfo.InvariantCulture,
                             DateTimeStyles.None, out parsed))
                         {
+                            validationError = false;
                             fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                             _send(entry.Device, widget, parsed.ToString(format, CultureInfo.InvariantCulture));
                         }
