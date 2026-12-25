@@ -297,7 +297,8 @@ namespace ESP32AIControl.UWP
                         _send(entry.Device, widget, Format(currentValue / factor));
                     };
                     body.Children.Add(sliderCanvas);
-                    var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max), 12, Muted, false);
+                    var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max) +
+                        (Math.Abs(factor - 1.0) > 0.000001 ? "  •  коэффициент " + Format(factor) : ""), 12, Muted, false);
                     rangeText.Margin = new Thickness(Scaled(16), 0, Scaled(16), Scaled(8));
                     body.Children.Add(rangeText);
                 }
@@ -512,7 +513,7 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(choose, 1); Grid.SetColumn(send, 2);
                     row.Children.Add(dateTimeInput); row.Children.Add(choose); row.Children.Add(send);
                     var inputColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
-                    inputColumn.Children.Add(Text(widget.Title, 17, Primary, true));
+                    inputColumn.Children.Add(Text(widget.Title, 17, Primary, false));
                     inputColumn.Children.Add(row);
                     body.Children.Add(inputColumn);
                 }
@@ -1043,13 +1044,13 @@ namespace ESP32AIControl.UWP
                     ? ParseColor(Convert.ToString(fillRingRaw))
                     : Colors.Cyan;
                 var ring = new Ellipse {
-                    Width = (side - 14.0) * scale,
-                    Height = (side - 14.0) * scale,
+                    Width = (side - 7.0) * scale,
+                    Height = (side - 7.0) * scale,
                     Stroke = new SolidColorBrush(fillRingColor),
                     StrokeThickness = 7.0 * scale
                 };
-                Canvas.SetLeft(ring, 7.0 * scale);
-                Canvas.SetTop(ring, 7.0 * scale);
+                Canvas.SetLeft(ring, 3.5 * scale);
+                Canvas.SetTop(ring, 3.5 * scale);
                 canvas.Children.Add(ring);
 
                 double waterTop = side * (1.0 - fillFraction);
@@ -1078,8 +1079,6 @@ namespace ESP32AIControl.UWP
 
             var ringKey = "color";
             object ringRaw; var ringColor = config.TryGetValue(ringKey, out ringRaw) ? ParseColor(Convert.ToString(ringRaw)) : Color.FromArgb(255, 208, 188, 255);
-            var inset = fill ? 7.0 : 5.0;
-            var trackSize = side - inset * 2;
             double stroke = fill ? 7.0 : 20.0;
             object strokeRaw;
             double configuredStroke;
@@ -1088,6 +1087,8 @@ namespace ESP32AIControl.UWP
                     NumberStyles.Any, CultureInfo.InvariantCulture, out configuredStroke) &&
                 !Double.IsNaN(configuredStroke) && !Double.IsInfinity(configuredStroke))
                 stroke = Math.Max(4.0, configuredStroke);
+            var inset = stroke / 2.0;
+            var trackSize = side - stroke;
             var track = new Ellipse { Width = trackSize * scale, Height = trackSize * scale, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = stroke * scale };
             Canvas.SetLeft(track, inset * scale); Canvas.SetTop(track, inset * scale); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
