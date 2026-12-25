@@ -308,6 +308,7 @@ namespace ESP32AIControl.UWP
                 {
                     var selectColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
                     selectColumn.Children.Add(Text(widget.Title, 17, Primary, false));
+                    selectColumn.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
                     var config = widget.ReadConfig();
                     var options = ReadOptions(config);
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
@@ -586,7 +587,8 @@ namespace ESP32AIControl.UWP
                     details.Children.Add(Text(widget.Title, 17, Primary, false));
                     details.Children.Add(Text(definition == "fillgauge"
                         ? "0 … 100 %"
-                        : Format(value) + " / " + Format(max), 16, Primary, true));
+                        : Format(value) + " / " + Format(max),
+                        definition == "fillgauge" ? 12 : 16, Primary, false));
                     Grid.SetColumn(details, 1);
                     gauge.Children.Add(details);
                     body.Children.Add(gauge);
