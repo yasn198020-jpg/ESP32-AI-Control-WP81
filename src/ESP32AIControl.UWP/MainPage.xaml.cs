@@ -5758,22 +5758,62 @@ namespace ESP32AIControl.UWP
 
         private void ShowJournal()
         {
-            SetSection("Журнал", "Журнал событий", "Диагностика приложения, MQTT и UDP. Хранится до 500 последних записей.");
+            SetSection("Журнал", "Журнал событий", "Диагностика приложения, MQTT и UDP.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var actions = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 8) };
-            var refresh = AndroidOutlinedButton("Обновить");
-            refresh.Click += (sender, args) => RenderJournalEntries();
-            var clear = AndroidOutlinedButton("Очистить журнал");
-            clear.Margin = new Thickness(8, 0, 0, 0);
+
+            var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var titleColumn = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+            titleColumn.Children.Add(new TextBlock {
+                Text = "Основной лог", FontSize = 18,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold
+            });
+            titleColumn.Children.Add(new TextBlock {
+                Text = "Сохранённые события диагностики", FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+            });
+            Grid.SetColumn(titleColumn, 0);
+            header.Children.Add(titleColumn);
+
+            var clear = AndroidOutlinedButton("Очистить");
+            clear.Margin = new Thickness(4, 0, 4, 0);
             clear.Click += async (sender, args) =>
             {
-                var dialog = new ContentDialog { Title = "Очистить журнал?", Content = "Все диагностические записи будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary) { _diagnostics.Clear(); RenderJournalEntries(); }
+                var dialog = new ContentDialog {
+                    Title = "Очистить журнал?",
+                    Content = "Все диагностические записи будут удалены.",
+                    PrimaryButtonText = "Очистить",
+                    CloseButtonText = "Отмена"
+                };
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+                {
+                    _diagnostics.Clear();
+                    RenderJournalEntries();
+                }
             };
-            actions.Children.Add(refresh); actions.Children.Add(clear);
-            DashboardHost.Children.Add(actions);
-            ApplyTextScaleToTree(DashboardHost);
+            Grid.SetColumn(clear, 1);
+            header.Children.Add(clear);
+
+            var copy = AndroidOutlinedButton("Копировать");
+            copy.Margin = new Thickness(4, 0, 0, 0);
+            copy.Click += (sender, args) =>
+            {
+                var lines = _diagnostics.GetAll().Select(entry =>
+                    entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " +
+                    entry.Source + Environment.NewLine + entry.Message);
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(String.Join(Environment.NewLine, lines));
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                StatusText.Text = "Журнал скопирован в буфер обмена.";
+            };
+            Grid.SetColumn(copy, 2);
+            header.Children.Add(copy);
+
+            DashboardHost.Children.Add(header);
             RenderJournalEntries();
         }
 
@@ -5782,28 +5822,37 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "Журнал") return;
             var old = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault(x => Convert.ToString(x.Tag) == "journal-list");
             if (old != null) DashboardHost.Children.Remove(old);
+
             var list = new StackPanel { Tag = "journal-list" };
             var entries = _diagnostics.GetAll();
-            if (entries.Count == 0) list.Children.Add(new TextBlock { Text = "Записей пока нет.", Margin = new Thickness(0, 8, 0, 8) });
-            foreach (var entry in entries)
-            {
-                list.Children.Add(new Border {
-                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
-                    CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
-                    Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 3, 0, 3),
-                    Child = new StackPanel {
-                        Children = {
-                            new TextBlock { Text = entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " + entry.Source, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) },
-                            new TextBlock { Text = entry.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) }
-                        }
-                    }
-                });
-            }
+            var lines = entries.Select(entry =>
+                entry.Time.ToString("dd.MM.yyyy HH:mm:ss") + " · " + entry.Level + " · " +
+                entry.Source + Environment.NewLine + entry.Message);
+            var text = new TextBlock {
+                Text = entries.Count == 0 ? "Записей по выбранному журналу нет." : String.Join(Environment.NewLine + Environment.NewLine, lines),
+                FontSize = 11,
+                FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas"),
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
+                IsTextSelectionEnabled = true
+            };
+            var scroll = new ScrollViewer {
+                Content = new Border {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
+                    Padding = new Thickness(6, 6, 6, 8),
+                    Child = text
+                },
+                Height = AndroidDp.ToView(460),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Tag = "AndroidDpScaled"
+            };
+            list.Children.Add(scroll);
             DashboardHost.Children.Add(list);
             ApplyTextScaleToTree(list);
-            StatusText.Text = "Записей в журнале: " + entries.Count;
+            StatusText.Text = "Сохранено: " + entries.Count + " событий";
         }
+
         private void MqttSettings_Click(object sender, RoutedEventArgs e)
         {
             try { ShowMqttSettings(); }
