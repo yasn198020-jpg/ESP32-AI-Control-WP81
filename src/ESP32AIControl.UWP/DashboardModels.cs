@@ -975,16 +975,9 @@ namespace ESP32AIControl.UWP
                                 matchedPendingKey = candidate.Key;
                                 pending = candidate.Value;
                             }
-                            if (retained)
-                            {
-                                // A broker replay is a snapshot, not evidence that
-                                // this app's newly issued command reached the ESP32.
-                                // Keep the value for display, but never use retained
-                                // STATUS to complete an in-flight command.
-                                if (pending != null)
-                                    WriteLog("MQTT retained STATUS ignored for command acknowledgement: " + matchedPendingKey);
-                            }
-                            else if (pending != null && ValuesMatch(pending.ExpectedStatus, value))
+                            // Android routes retained STATUS through the same
+                            // acknowledgement check as a live STATUS packet.
+                            if (pending != null && ValuesMatch(pending.ExpectedStatus, value))
                             {
                                 // STATUS has no wire-level command ID. This local
                                 // ticket prevents cross-command UI completion, but
