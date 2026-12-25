@@ -39,7 +39,7 @@ namespace ESP32AIControl.UWP
         public double AvailableWidth { get; set; }
         // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
         public double LayoutScale { get; set; } = 1.0;
-        public double FontScale { get; set; } = 0.50;
+        public double FontScale { get; set; } = 0.85;
         // Widget dimensions and spacing are authored in Android dp.
         // MainPage's baseline pass converts them once; keep this helper neutral to
         // prevent the dashboard from receiving the density/user scale twice.
