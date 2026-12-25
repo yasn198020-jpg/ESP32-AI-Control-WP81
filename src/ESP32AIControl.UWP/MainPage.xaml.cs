@@ -4227,7 +4227,7 @@ namespace ESP32AIControl.UWP
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
                     Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(9), AndroidDp.ToView(12), AndroidDp.ToView(9)),
-                    Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8)),
+                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
                     Child = cardContent
                 };
                 root.Children.Add(card);
