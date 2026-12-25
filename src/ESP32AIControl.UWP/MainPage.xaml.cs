@@ -4457,13 +4457,19 @@ namespace ESP32AIControl.UWP
                 var mode = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 AddChoice(mode, "При изменении + по интервалу", "change_interval");
                 AddChoice(mode, "При изменении значения", "change");
-                SelectChoice(mode, existing == null ? "change_interval" : existing.Mode);
+                string initialMode = existing != null &&
+                    (existing.Mode == "change" || existing.Mode == "change_interval")
+                    ? existing.Mode : "change_interval";
+                SelectChoice(mode, initialMode);
                 var interval = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 AddChoice(interval, "1 мин", 60000L); AddChoice(interval, "5 мин", 300000L);
                 AddChoice(interval, "15 мин", 900000L); AddChoice(interval, "30 мин", 1800000L);
                 AddChoice(interval, "1 час", 3600000L); AddChoice(interval, "2 часа", 7200000L);
                 AddChoice(interval, "6 часов", 21600000L); AddChoice(interval, "12 часов", 43200000L);
-                SelectChoice(interval, existing == null ? 1800000L : existing.IntervalMs);
+                long initialInterval = existing == null ? 1800000L : existing.IntervalMs;
+                long[] supportedIntervals = { 60000L, 300000L, 900000L, 1800000L, 3600000L, 7200000L, 21600000L, 43200000L };
+                if (!supportedIntervals.Contains(initialInterval)) initialInterval = 1800000L;
+                SelectChoice(interval, initialInterval);
                 mode.SelectionChanged += (modeSender, modeArgs) =>
                 {
                     var currentMode = mode.SelectedItem as ComboBoxItem;
