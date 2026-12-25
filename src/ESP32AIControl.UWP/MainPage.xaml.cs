@@ -3441,296 +3441,564 @@ namespace ESP32AIControl.UWP
             UpdateNavigation(HistoryNav);
         }
 
+        private List<HistoryCompositeGraph> LoadHistoryCompositeGraphs()
+        {
+            const string key = "history_composite_graphs";
+            try
+            {
+                object raw;
+                if (!ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out raw))
+                    return new List<HistoryCompositeGraph>();
+                var graphs = JsonConvert.DeserializeObject<List<HistoryCompositeGraph>>(Convert.ToString(raw));
+                return graphs == null ? new List<HistoryCompositeGraph>() : graphs
+                    .Where(x => x != null && x.Members != null && x.Members.Count > 0)
+                    .Select(x => {
+                        x.Members = x.Members.Where(m => m != null &&
+                            !String.IsNullOrWhiteSpace(m.DeviceId) &&
+                            !String.IsNullOrWhiteSpace(m.WidgetId)).Take(3).ToList();
+                        if (String.IsNullOrWhiteSpace(x.Id)) x.Id = Guid.NewGuid().ToString("N");
+                        if (String.IsNullOrWhiteSpace(x.Title)) x.Title = "График";
+                        return x;
+                    }).Where(x => x.Members.Count > 0).ToList();
+            }
+            catch { return new List<HistoryCompositeGraph>(); }
+        }
+
+        private void SaveHistoryCompositeGraphs(List<HistoryCompositeGraph> graphs)
+        {
+            string json = JsonConvert.SerializeObject(graphs ?? new List<HistoryCompositeGraph>());
+            if (json.Length <= 6000)
+                ApplicationData.Current.LocalSettings.Values["history_composite_graphs"] = json;
+            else
+                MarfaCoreDiagnostics.Log("Composite history graph settings exceed LocalSettings limit; previous settings preserved.");
+        }
+
+        private static bool IsHistoryNumericWidget(WidgetModel widget)
+        {
+            if (widget == null) return false;
+            string type = (widget.Type ?? "").Trim().ToUpperInvariant();
+            if (type != "VALUE" && type != "STATUS") return false;
+            double number;
+            string value = (widget.Value ?? "").Trim().Replace(',', '.');
+            return Double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
+                !Double.IsNaN(number) && !Double.IsInfinity(number);
+        }
+
+        private List<Tuple<DeviceModel, WidgetModel>> GetHistoryWidgetChoices()
+        {
+            return _dashboardSnapshot.Devices
+                .SelectMany(device => device.Widgets.Where(IsHistoryNumericWidget)
+                    .Select(widget => Tuple.Create(device, widget)))
+                .OrderBy(x => x.Item1.Name).ThenBy(x => x.Item2.Title).ToList();
+        }
+
+        private string HistoryMemberLabel(HistoryCompositeMember member)
+        {
+            var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == member.DeviceId);
+            var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
+            string deviceName = device == null || String.IsNullOrWhiteSpace(device.Name) ? member.DeviceId : device.Name;
+            string widgetName = widget == null || String.IsNullOrWhiteSpace(widget.Title) ? member.WidgetId : widget.Title;
+            return deviceName + " • " + widgetName;
+        }
+
+        private string HistoryMemberSummary(HistoryCompositeMember member)
+        {
+            var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == member.DeviceId);
+            var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
+            if (widget == null) return "Элемент временно недоступен";
+            string value = String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value;
+            string status = device.Online ? "" : " • нет связи";
+            return (String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name) +
+                " • " + (String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title) +
+                ": " + value + (widget.Unit ?? "") + status;
+        }
+
+        private async Task<List<HistoryCompositeSeries>> LoadHistoryCompositeSeriesAsync(HistoryCompositeGraph graph)
+        {
+            var result = new List<HistoryCompositeSeries>();
+            long since = _historyStore.DisplaySince();
+            if (graph.ClearedBefore > since) since = graph.ClearedBefore;
+            Color[] palette = {
+                Color.FromArgb(255, 33, 150, 243),
+                Color.FromArgb(255, 76, 175, 80),
+                Color.FromArgb(255, 255, 193, 7)
+            };
+            foreach (var member in graph.Members.Take(3))
+            {
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == member.DeviceId);
+                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
+                if (widget == null) continue;
+                IList<HistoryPoint> points = await _historyStore.LoadAsync(member.DeviceId, member.WidgetId, since);
+                result.Add(new HistoryCompositeSeries {
+                    Label = (String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name) + "/" +
+                        (String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title),
+                    Unit = widget.Unit ?? "",
+                    Color = palette[result.Count],
+                    YAxisGroup = Math.Max(0, Math.Min(2, member.YAxisGroup)),
+                    Points = points.OrderBy(x => x.Timestamp).ToList()
+                });
+            }
+            return result;
+        }
+
+        private void DrawHistoryCompositeChart(Canvas chart, IList<HistoryCompositeSeries> series,
+            double zoom, long panOffsetMs, long selectedTime)
+        {
+            chart.Children.Clear();
+            double density = AndroidDp.DensityScale;
+            double width = chart.Width, height = chart.Height;
+            var all = series.SelectMany(x => x.Points).ToList();
+            if (all.Count == 0)
+            {
+                chart.Children.Add(new TextBlock {
+                    Text = "Нет данных за выбранный период",
+                    FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189))
+                });
+                ApplyTextScaleToTree(chart);
+                return;
+            }
+            long fullStart = all.Min(x => x.Timestamp), fullEnd = all.Max(x => x.Timestamp);
+            if (fullEnd <= fullStart) fullEnd = fullStart + 1;
+            long total = Math.Max(1L, fullEnd - fullStart);
+            zoom = Math.Max(1.0, Math.Min(20.0, zoom));
+            long visibleDuration = Math.Max(1L, (long)(total / zoom));
+            long maxPan = Math.Max(0L, total - visibleDuration);
+            panOffsetMs = Math.Max(0L, Math.Min(maxPan, panOffsetMs));
+            long end = fullEnd - panOffsetMs;
+            long start = end - visibleDuration;
+            var groups = series.Select(x => x.YAxisGroup).Distinct().OrderBy(x => x).ToList();
+            double left = AndroidDp.ToView(28 + Math.Max(0, groups.Count - 1) * 28);
+            double right = width - AndroidDp.ToView(12);
+            double top = AndroidDp.ToView(34), bottom = height - AndroidDp.ToView(28);
+            if (right <= left || bottom <= top) return;
+            var muted = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189));
+            var grid = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200));
+            for (int i = 0; i <= 4; i++)
+            {
+                double y = top + (bottom - top) * i / 4.0;
+                chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = grid, StrokeThickness = density });
+            }
+            foreach (var group in groups)
+            {
+                var groupSeries = series.Where(x => x.YAxisGroup == group).ToList();
+                var values = groupSeries.SelectMany(x => x.Points)
+                    .Where(x => x.Timestamp >= start && x.Timestamp <= end).Select(x => x.Value).ToList();
+                if (values.Count == 0) values = groupSeries.SelectMany(x => x.Points).Select(x => x.Value).ToList();
+                if (values.Count == 0) continue;
+                double min = values.Min(), max = values.Max();
+                if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
+                int axisIndex = groups.IndexOf(group);
+                double axisX = AndroidDp.ToView(20 + axisIndex * 28);
+                var axisColor = new SolidColorBrush(groupSeries[0].Color);
+                for (int i = 0; i <= 4; i++)
+                {
+                    double value = max - (max - min) * i / 4.0;
+                    var label = new TextBlock {
+                        Text = value.ToString("0.##", CultureInfo.InvariantCulture),
+                        FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Foreground = axisColor
+                    };
+                    Canvas.SetLeft(label, 0); Canvas.SetTop(label, top + (bottom - top) * i / 4.0 - AndroidDp.ToView(7));
+                    chart.Children.Add(label);
+                }
+                chart.Children.Add(new Line { X1 = axisX, X2 = axisX, Y1 = top, Y2 = bottom, Stroke = axisColor, StrokeThickness = density });
+                foreach (var item in groupSeries)
+                {
+                    var points = item.Points.Where(x => x.Timestamp >= start && x.Timestamp <= end).ToList();
+                    for (int i = 1; i < points.Count; i++)
+                    {
+                        double x1 = left + (right - left) * (points[i - 1].Timestamp - start) / (double)Math.Max(1L, end - start);
+                        double x2 = left + (right - left) * (points[i].Timestamp - start) / (double)Math.Max(1L, end - start);
+                        double y1 = bottom - (points[i - 1].Value - min) * (bottom - top) / (max - min);
+                        double y2 = bottom - (points[i].Value - min) * (bottom - top) / (max - min);
+                        chart.Children.Add(new Line {
+                            X1 = x1, Y1 = Math.Max(top, Math.Min(bottom, y1)),
+                            X2 = x2, Y2 = Math.Max(top, Math.Min(bottom, y2)),
+                            Stroke = new SolidColorBrush(item.Color), StrokeThickness = AndroidDp.ToView(2.2)
+                        });
+                    }
+                    if (points.Count == 1)
+                    {
+                        double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
+                        double y = bottom - (points[0].Value - min) * (bottom - top) / (max - min);
+                        var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
+                        Canvas.SetLeft(dot, x - dot.Width / 2); Canvas.SetTop(dot, y - dot.Height / 2); chart.Children.Add(dot);
+                    }
+                }
+            }
+            if (selectedTime >= start && selectedTime <= end)
+            {
+                double x = left + (right - left) * (selectedTime - start) / (double)Math.Max(1L, end - start);
+                chart.Children.Add(new Line { X1 = x, X2 = x, Y1 = top, Y2 = bottom,
+                    Stroke = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82)), StrokeThickness = AndroidDp.ToView(1.5) });
+            }
+            string startLabel = DateTimeOffset.FromUnixTimeMilliseconds(start).ToLocalTime().ToString("dd.MM HH:mm");
+            string middleLabel = DateTimeOffset.FromUnixTimeMilliseconds(start + (end - start) / 2).ToLocalTime().ToString("dd.MM HH:mm");
+            string endLabel = DateTimeOffset.FromUnixTimeMilliseconds(end).ToLocalTime().ToString("dd.MM HH:mm");
+            foreach (var item in new[] {
+                Tuple.Create(startLabel, left),
+                Tuple.Create(middleLabel, (left + right) / 2 - AndroidDp.ToView(28)),
+                Tuple.Create(endLabel, right - AndroidDp.ToView(70))
+            })
+            {
+                var label = new TextBlock { Text = item.Item1, FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility), Foreground = muted };
+                Canvas.SetLeft(label, item.Item2); Canvas.SetTop(label, bottom + AndroidDp.ToView(5)); chart.Children.Add(label);
+            }
+            for (int i = 0; i < series.Count; i++)
+            {
+                var item = series[i];
+                var legend = new TextBlock {
+                    Text = item.Label.Split('/').LastOrDefault() + (String.IsNullOrWhiteSpace(item.Unit) ? "" : " (" + item.Unit + ")"),
+                    FontSize = AndroidDp.ToSp(9, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Foreground = new SolidColorBrush(item.Color),
+                    TextTrimming = Windows.UI.Xaml.TextTrimming.CharacterEllipsis
+                };
+                Canvas.SetLeft(legend, left + i * AndroidDp.ToView(105)); Canvas.SetTop(legend, AndroidDp.ToView(7)); chart.Children.Add(legend);
+            }
+            ApplyTextScaleToTree(chart);
+        }
+
+        private async Task ShowHistoryGraphSettingsAsync(string graphId, Action refresh)
+        {
+            var graphs = LoadHistoryCompositeGraphs();
+            var graph = graphs.FirstOrDefault(x => x.Id == graphId);
+            if (graph == null) return;
+            var content = new StackPanel { Spacing = 6 };
+            var title = new TextBlock { Text = graph.Title, FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold };
+            content.Children.Add(title);
+            var add = AndroidOutlinedButton("＋ Добавить элемент");
+            add.IsEnabled = graph.Members.Count < 3;
+            add.Click += async (s, e) => {
+                var choices = GetHistoryWidgetChoices();
+                if (choices.Count == 0) { StatusText.Text = "Нет доступных числовых элементов."; return; }
+                var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var choice in choices)
+                    picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
+                picker.SelectedIndex = 0;
+                var dialog = new ContentDialog { Title = "Добавить элемент", Content = picker, PrimaryButtonText = "Добавить", CloseButtonText = "Отмена" };
+                if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
+                var selected = picker.SelectedItem as ComboBoxItem;
+                if (selected == null) return;
+                string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
+                if (key.Length != 2 || graph.Members.Any(x => x.DeviceId == key[0] && x.WidgetId == key[1])) return;
+                graph.Members.Add(new HistoryCompositeMember { DeviceId = key[0], WidgetId = key[1], YAxisGroup = Math.Min(2, graph.Members.Count) });
+                SaveHistoryCompositeGraphs(graphs);
+                refresh();
+            };
+            content.Children.Add(add);
+            foreach (var member in graph.Members.ToList())
+            {
+                var memberButton = AndroidOutlinedButton(HistoryMemberLabel(member) + "  •  Ось " + (member.YAxisGroup + 1));
+                memberButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+                memberButton.Click += async (s, e) => {
+                    var currentGraphs = LoadHistoryCompositeGraphs();
+                    var current = currentGraphs.FirstOrDefault(x => x.Id == graphId);
+                    if (current == null) return;
+                    var currentMember = current.Members.FirstOrDefault(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
+                    if (currentMember == null) return;
+                    var panel = new StackPanel();
+                    var axis = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                    for (int n = 0; n < 3; n++) axis.Items.Add(new ComboBoxItem { Content = "Ось " + (n + 1), Tag = n });
+                    axis.SelectedIndex = Math.Max(0, Math.Min(2, currentMember.YAxisGroup));
+                    panel.Children.Add(new TextBlock { Text = "Группа оси Y" });
+                    panel.Children.Add(axis);
+                    var remove = AndroidOutlinedButton("Убрать элемент");
+                    panel.Children.Add(remove);
+                    var removeDialog = new ContentDialog { Title = HistoryMemberLabel(member), Content = panel, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена" };
+                    bool removeMember = false;
+                    remove.Click += (sender, args) => { removeMember = true; removeDialog.Hide(); };
+                    var result = await ShowAndroidDialogAsync(removeDialog);
+                    if (removeMember)
+                    {
+                        current.Members.RemoveAll(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
+                        if (current.Members.Count == 0) currentGraphs.Remove(current);
+                        SaveHistoryCompositeGraphs(currentGraphs); refresh();
+                    }
+                    else if (result == ContentDialogResult.Primary)
+                    {
+                        var selectedAxis = axis.SelectedItem as ComboBoxItem;
+                        if (selectedAxis != null) currentMember.YAxisGroup = Convert.ToInt32(selectedAxis.Tag);
+                        SaveHistoryCompositeGraphs(currentGraphs); refresh();
+                    }
+                };
+                content.Children.Add(memberButton);
+            }
+            var clear = AndroidOutlinedButton("Очистить историю этого графика");
+            clear.HorizontalAlignment = HorizontalAlignment.Stretch;
+            clear.Click += async (s, e) => {
+                var dialog = new ContentDialog { Title = "Очистить график?", Content = "Точки будут скрыты только в этом графике. История датчиков останется доступна другим графикам.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+                {
+                    graph.ClearedBefore = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    SaveHistoryCompositeGraphs(graphs); refresh();
+                }
+            };
+            content.Children.Add(clear);
+            var delete = AndroidOutlinedButton("Удалить график");
+            delete.HorizontalAlignment = HorizontalAlignment.Stretch;
+            delete.Click += async (s, e) => {
+                var dialog = new ContentDialog { Title = "Удалить график?", Content = "Будет удалена только карточка графика. Архив измерений датчиков сохранится.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+                {
+                    SaveHistoryCompositeGraphs(graphs.Where(x => x.Id != graphId).ToList());
+                    if (_expandedHistoryGraphId == graphId) _expandedHistoryGraphId = null;
+                    refresh();
+                }
+            };
+            content.Children.Add(delete);
+            var outer = new ContentDialog { Title = "Настройки графика", Content = content, CloseButtonText = "Закрыть" };
+            await ShowAndroidDialogAsync(outer);
+        }
+
         private void ShowHistory()
         {
-            SetSection("История", "История измерений", "Запись телеметрии MQTT, периоды хранения и графики значений.");
+            SetSection("История", "История измерений", "Составные графики, запись телеметрии и сроки хранения.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-
-            // DashboardHost already applies Android's 10dp page inset.
             var root = new StackPanel { Margin = new Thickness(0) };
             root.Children.Add(new TextBlock {
-                Text = "История", FontSize = 24,
-                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Text = "История", FontSize = 24, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
                 Margin = new Thickness(0, 2, 0, 8)
             });
-            root.Children.Add(new TextBlock { Text = "Выберите датчик", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-            var devicePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Устройство" };
-            var widgetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Датчик / значение" };
+            var graphs = LoadHistoryCompositeGraphs();
             var devices = _dashboardSnapshot.Devices.ToList();
-            foreach (var device in devices)
-                devicePicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name, Tag = device.Id });
+            // Migrate old single-sensor recording configurations to one-member graphs once.
+            if (graphs.Count == 0 && devices.Count > 0)
+            {
+                foreach (var config in _historyStore.GraphConfigs())
+                {
+                    if (!devices.Any(d => d.Id == config.DeviceId && d.Widgets.Any(w => w.Id == config.WidgetId))) continue;
+                    graphs.Add(new HistoryCompositeGraph {
+                        Id = "sensor-" + config.DeviceId + "-" + config.WidgetId,
+                        Title = devices.First(d => d.Id == config.DeviceId).Widgets.First(w => w.Id == config.WidgetId).Title,
+                        Members = new List<HistoryCompositeMember> {
+                            new HistoryCompositeMember { DeviceId = config.DeviceId, WidgetId = config.WidgetId, YAxisGroup = 0 }
+                        }
+                    });
+                }
+                if (graphs.Count > 0) SaveHistoryCompositeGraphs(graphs);
+            }
 
-            var samplePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(samplePicker, "1 сек", 1000); AddChoice(samplePicker, "5 сек", 5000);
-            AddChoice(samplePicker, "10 сек", 10000); AddChoice(samplePicker, "30 сек", 30000);
-            AddChoice(samplePicker, "1 мин", 60000); AddChoice(samplePicker, "5 мин", 300000);
-            AddChoice(samplePicker, "10 мин", 600000); AddChoice(samplePicker, "30 мин", 1800000);
-            AddChoice(samplePicker, "1 час", 3600000);
-            SelectChoice(samplePicker, _historyStore.SamplePeriodMs);
-            samplePicker.SelectionChanged += (s, a) => {
-                var item = samplePicker.SelectedItem as ComboBoxItem;
-                if (item != null) _historyStore.SetSamplePeriod(Convert.ToInt32(item.Tag));
+            root.Children.Add(new TextBlock { Text = "Составные графики", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            var createGraph = AndroidOutlinedButton("＋ Создать график из элементов");
+            createGraph.HorizontalAlignment = HorizontalAlignment.Stretch;
+            createGraph.Click += async (s, e) => {
+                var choices = GetHistoryWidgetChoices();
+                if (choices.Count == 0) { StatusText.Text = "Нет доступных элементов с числовым состоянием."; return; }
+                var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var choice in choices)
+                    picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
+                picker.SelectedIndex = 0;
+                var dialog = new ContentDialog { Title = "Первый элемент графика", Content = picker, PrimaryButtonText = "Создать", CloseButtonText = "Отмена" };
+                if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
+                var selected = picker.SelectedItem as ComboBoxItem;
+                if (selected == null) return;
+                string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
+                if (key.Length != 2) return;
+                var current = LoadHistoryCompositeGraphs();
+                string id = "multi-" + Guid.NewGuid().ToString("N");
+                current.Add(new HistoryCompositeGraph {
+                    Id = id, Title = "График " + (current.Count + 1),
+                    Members = new List<HistoryCompositeMember> { new HistoryCompositeMember { DeviceId = key[0], WidgetId = key[1], YAxisGroup = 0 } }
+                });
+                SaveHistoryCompositeGraphs(current);
+                _expandedHistoryGraphId = id;
+                ShowHistory();
             };
+            root.Children.Add(createGraph);
 
+            foreach (var graph in graphs)
+            {
+                var cardContent = new StackPanel();
+                var header = new StackPanel { Spacing = 3 };
+                var title = new TextBlock { Text = graph.Title, FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold };
+                var summary = new TextBlock {
+                    Text = String.Join("  |  ", graph.Members.Select(HistoryMemberSummary)),
+                    FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                };
+                header.Children.Add(title); header.Children.Add(summary);
+                var toggle = AndroidTextButton(_expandedHistoryGraphId == graph.Id ? "Свернуть график" : "Открыть график");
+                toggle.HorizontalAlignment = HorizontalAlignment.Left;
+                toggle.Click += (s, e) => { _expandedHistoryGraphId = _expandedHistoryGraphId == graph.Id ? null : graph.Id; ShowHistory(); };
+                var settings = AndroidTextButton("⚙ Настройки графика");
+                settings.HorizontalAlignment = HorizontalAlignment.Left;
+                settings.Click += async (s, e) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
+                cardContent.Children.Add(header);
+                cardContent.Children.Add(toggle);
+                cardContent.Children.Add(settings);
+                if (_expandedHistoryGraphId == graph.Id)
+                {
+                    var chart = new Canvas {
+                        Width = Math.Max(AndroidDp.ToView(300), DashboardHost.ActualWidth - AndroidDp.ToView(20)),
+                        Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220),
+                        Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
+                        Tag = "AndroidDpScaled",
+                        ManipulationMode = Windows.UI.Xaml.Input.ManipulationModes.TranslateX | Windows.UI.Xaml.Input.ManipulationModes.Scale
+                    };
+                    var chartInfo = new TextBlock { Text = "Выбери точку на временной шкале", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
+                    var series = await LoadHistoryCompositeSeriesAsync(graph);
+                    double zoom = 1.0; long pan = 0;
+                    var allPoints = series.SelectMany(x => x.Points).ToList();
+                    long selectedTime = allPoints.Count == 0 ? 0 : allPoints.Max(x => x.Timestamp);
+                    Action redraw = () => DrawHistoryCompositeChart(chart, series, zoom, pan, selectedTime);
+                    chart.ManipulationDelta += (sender, args) => {
+                        if (allPoints.Count < 2) return;
+                        long span = Math.Max(1L, allPoints.Max(x => x.Timestamp) - allPoints.Min(x => x.Timestamp));
+                        long visible = Math.Max(1L, (long)(span / zoom));
+                        if (Math.Abs(args.Delta.Translation.X) > 0.1)
+                            pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible),
+                                pan + (long)(args.Delta.Translation.X / Math.Max(1.0, chart.Width) * visible)));
+                        if (args.Delta.Scale > 0 && Math.Abs(args.Delta.Scale - 1.0) > 0.01)
+                            zoom = Math.Max(1.0, Math.Min(20.0, zoom * args.Delta.Scale));
+                        redraw();
+                    };
+                    chart.PointerWheelChanged += (sender, args) => {
+                        if (allPoints.Count < 2) return;
+                        long span = Math.Max(1L, allPoints.Max(x => x.Timestamp) - allPoints.Min(x => x.Timestamp));
+                        double factor = args.GetCurrentPoint(chart).Properties.MouseWheelDelta > 0 ? 1.2 : 1.0 / 1.2;
+                        zoom = Math.Max(1.0, Math.Min(20.0, zoom * factor));
+                        long visible = Math.Max(1L, (long)(span / zoom));
+                        pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible), pan));
+                        redraw();
+                    };
+                    chart.Tapped += (sender, args) => {
+                        if (allPoints.Count == 0) return;
+                        var position = args.GetPosition(chart);
+                        long first = allPoints.Min(x => x.Timestamp), last = allPoints.Max(x => x.Timestamp);
+                        long span = Math.Max(1L, last - first), visible = Math.Max(1L, (long)(span / zoom));
+                        long end = last - pan, start = end - visible;
+                        double left = AndroidDp.ToView(28), right = chart.Width - AndroidDp.ToView(12);
+                        double fraction = Math.Max(0, Math.Min(1, (position.X - left) / Math.Max(1, right - left)));
+                        selectedTime = start + (long)((end - start) * fraction);
+                        var date = DateTimeOffset.FromUnixTimeMilliseconds(selectedTime).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");
+                        var lines = new List<string> { date };
+                        foreach (var item in series)
+                        {
+                            var nearest = item.Points.OrderBy(p => Math.Abs(p.Timestamp - selectedTime)).FirstOrDefault();
+                            lines.Add(item.Label + ": " + (nearest == null ? "нет данных" : nearest.RawValue + item.Unit));
+                        }
+                        chartInfo.Text = String.Join("\n", lines);
+                        redraw();
+                    };
+                    redraw();
+                    cardContent.Children.Add(chart);
+                    cardContent.Children.Add(chartInfo);
+                    var exportGraph = AndroidOutlinedButton("Экспортировать график CSV");
+                    exportGraph.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    exportGraph.Click += async (s, e) => {
+                        if (allPoints.Count == 0) { chartInfo.Text = "Нет точек для экспорта."; return; }
+                        try
+                        {
+                            var picker = new Windows.Storage.Pickers.FileSavePicker();
+                            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
+                            picker.FileTypeChoices.Add("CSV", new List<string> { ".csv" });
+                            picker.SuggestedFileName = "history-" + DateTime.Now.ToString("yyyyMMdd-HHmm");
+                            var file = await picker.PickSaveFileAsync();
+                            if (file == null) return;
+                            var csv = new StringBuilder();
+                            csv.AppendLine("timestamp_utc,series,value,raw_value,unit");
+                            foreach (var item in series)
+                                foreach (var point in item.Points)
+                                    csv.Append(EscapeCsv(DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).UtcDateTime.ToString("o"))).Append(',')
+                                        .Append(EscapeCsv(item.Label)).Append(',')
+                                        .Append(point.Value.ToString("R", CultureInfo.InvariantCulture)).Append(',')
+                                        .Append(EscapeCsv(point.RawValue)).Append(',')
+                                        .Append(EscapeCsv(item.Unit)).AppendLine();
+                            await Windows.Storage.FileIO.WriteTextAsync(file, csv.ToString());
+                            chartInfo.Text = "Экспортировано точек: " + allPoints.Count + " • " + file.Name;
+                        }
+                        catch (Exception ex) { chartInfo.Text = "Ошибка экспорта: " + ex.Message; }
+                    };
+                    cardContent.Children.Add(exportGraph);
+                }
+                var card = new Border {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 102, 102, 102)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
+                    Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(9), AndroidDp.ToView(12), AndroidDp.ToView(9)),
+                    Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8)),
+                    Child = cardContent
+                };
+                root.Children.Add(card);
+            }
+            if (graphs.Count == 0)
+                root.Children.Add(new TextBlock { Text = "Нет составных графиков. Создайте график и добавьте числовые элементы.", TextWrapping = TextWrapping.Wrap, FontSize = 14 });
+
+            var settingsHeader = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var settingsLabel = new TextBlock { Text = "Настройки графиков", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
+            var settingsToggle = AndroidTextButton("⚙ Настройки");
+            settingsToggle.Click += (s, e) => { _historySettingsExpanded = !_historySettingsExpanded; ShowHistory(); };
+            settingsHeader.Children.Add(settingsLabel); settingsHeader.Children.Add(settingsToggle);
+            root.Children.Add(settingsHeader);
+            var settingsPanel = new StackPanel { Visibility = _historySettingsExpanded ? Visibility.Visible : Visibility.Collapsed };
+            var samplePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+            AddChoice(samplePicker, "1 сек", 1000); AddChoice(samplePicker, "5 сек", 5000); AddChoice(samplePicker, "10 сек", 10000);
+            AddChoice(samplePicker, "30 сек", 30000); AddChoice(samplePicker, "1 мин", 60000); AddChoice(samplePicker, "5 мин", 300000);
+            AddChoice(samplePicker, "10 мин", 600000); AddChoice(samplePicker, "30 мин", 1800000); AddChoice(samplePicker, "1 час", 3600000);
+            SelectChoice(samplePicker, _historyStore.SamplePeriodMs);
+            samplePicker.SelectionChanged += (s, e) => { var item = samplePicker.SelectedItem as ComboBoxItem; if (item != null) _historyStore.SetSamplePeriod(Convert.ToInt32(item.Tag)); };
             var periodPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(periodPicker, "1 час", 3600000L); AddChoice(periodPicker, "6 часов", 21600000L);
-            AddChoice(periodPicker, "12 часов", 43200000L); AddChoice(periodPicker, "Сегодня", 86400000L);
-            AddChoice(periodPicker, "3 дня", 259200000L); AddChoice(periodPicker, "7 дней", 604800000L);
+            AddChoice(periodPicker, "1 час", 3600000L); AddChoice(periodPicker, "6 часов", 21600000L); AddChoice(periodPicker, "12 часов", 43200000L);
+            AddChoice(periodPicker, "Сегодня", 86400000L); AddChoice(periodPicker, "3 дня", 259200000L); AddChoice(periodPicker, "7 дней", 604800000L);
             AddChoice(periodPicker, "30 дней", 2592000000L); AddChoice(periodPicker, "Весь срок", 0L);
             SelectChoice(periodPicker, _historyStore.DisplayPeriodMs);
-            periodPicker.SelectionChanged += (s, a) => {
-                var item = periodPicker.SelectedItem as ComboBoxItem;
-                if (item != null) _historyStore.SetDisplayPeriod(Convert.ToInt64(item.Tag));
-            };
-
-            var modePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(modePicker, "При изменении значения", "change");
-            AddChoice(modePicker, "По интервалу", "interval");
-            AddChoice(modePicker, "Изменение + интервал", "change_interval");
-            SelectChoice(modePicker, "change_interval");
-            var graphIntervalPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(graphIntervalPicker, "1 минута", 60000L); AddChoice(graphIntervalPicker, "5 минут", 300000L);
-            AddChoice(graphIntervalPicker, "10 минут", 600000L); AddChoice(graphIntervalPicker, "30 минут", 1800000L);
-            AddChoice(graphIntervalPicker, "1 час", 3600000L); AddChoice(graphIntervalPicker, "2 часа", 7200000L);
-            SelectChoice(graphIntervalPicker, 1800000L);
-            var graphConfigsPanel = new StackPanel();
-            var addGraphConfig = AndroidOutlinedButton("＋ Добавить график для датчика");
-            addGraphConfig.HorizontalAlignment = HorizontalAlignment.Stretch;
-
+            periodPicker.SelectionChanged += (s, e) => { var item = periodPicker.SelectedItem as ComboBoxItem; if (item != null) { _historyStore.SetDisplayPeriod(Convert.ToInt64(item.Tag)); ShowHistory(); } };
             var retentionPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(retentionPicker, "1 день", 1); AddChoice(retentionPicker, "3 дня", 3);
-            AddChoice(retentionPicker, "7 дней", 7); AddChoice(retentionPicker, "14 дней", 14);
-            AddChoice(retentionPicker, "30 дней", 30); AddChoice(retentionPicker, "90 дней", 90);
-            AddChoice(retentionPicker, "180 дней", 180); AddChoice(retentionPicker, "365 дней", 365);
-            AddChoice(retentionPicker, "Всегда", 0);
+            AddChoice(retentionPicker, "1 день", 1); AddChoice(retentionPicker, "3 дня", 3); AddChoice(retentionPicker, "7 дней", 7);
+            AddChoice(retentionPicker, "14 дней", 14); AddChoice(retentionPicker, "30 дней", 30); AddChoice(retentionPicker, "90 дней", 90);
+            AddChoice(retentionPicker, "180 дней", 180); AddChoice(retentionPicker, "365 дней", 365); AddChoice(retentionPicker, "Всегда", 0);
             SelectChoice(retentionPicker, _historyStore.RetentionDays);
-            retentionPicker.SelectionChanged += (s, a) => {
-                var item = retentionPicker.SelectedItem as ComboBoxItem;
-                if (item != null) _historyStore.SetRetentionDays(Convert.ToInt32(item.Tag));
+            retentionPicker.SelectionChanged += (s, e) => { var item = retentionPicker.SelectedItem as ComboBoxItem; if (item != null) _historyStore.SetRetentionDays(Convert.ToInt32(item.Tag)); };
+            settingsPanel.Children.Add(new TextBlock { Text = "Период измерения", FontSize = 14 }); settingsPanel.Children.Add(samplePicker);
+            settingsPanel.Children.Add(new TextBlock { Text = "Показывать на графике", FontSize = 14 }); settingsPanel.Children.Add(periodPicker);
+            settingsPanel.Children.Add(new TextBlock { Text = "Хранить историю", FontSize = 14 }); settingsPanel.Children.Add(retentionPicker);
+            settingsPanel.Children.Add(new TextBlock { Text = "Точки записываются таймером независимо от частоты MQTT. По умолчанию — каждые 10 секунд.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            var recordConfig = AndroidOutlinedButton("＋ Настроить запись датчика");
+            recordConfig.HorizontalAlignment = HorizontalAlignment.Stretch;
+            recordConfig.Click += async (s, e) => {
+                var choices = GetHistoryWidgetChoices();
+                if (choices.Count == 0) { StatusText.Text = "Дождитесь числовых данных MQTT."; return; }
+                var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                foreach (var choice in choices) picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
+                picker.SelectedIndex = 0;
+                var mode = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                AddChoice(mode, "При изменении значения", "change"); AddChoice(mode, "По интервалу", "interval"); AddChoice(mode, "Изменение + интервал", "change_interval"); SelectChoice(mode, "change_interval");
+                var interval = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                AddChoice(interval, "1 минута", 60000L); AddChoice(interval, "5 минут", 300000L); AddChoice(interval, "10 минут", 600000L);
+                AddChoice(interval, "30 минут", 1800000L); AddChoice(interval, "1 час", 3600000L); AddChoice(interval, "2 часа", 7200000L); SelectChoice(interval, 1800000L);
+                var panel = new StackPanel(); panel.Children.Add(picker); panel.Children.Add(mode); panel.Children.Add(interval);
+                var dialog = new ContentDialog { Title = "Настроить запись датчика", Content = panel, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена" };
+                if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
+                var selected = picker.SelectedItem as ComboBoxItem; var selectedMode = mode.SelectedItem as ComboBoxItem; var selectedInterval = interval.SelectedItem as ComboBoxItem;
+                if (selected == null || selectedMode == null || selectedInterval == null) return;
+                string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
+                if (key.Length != 2) return;
+                _historyStore.AddGraphConfig(new HistoryGraphConfig { DeviceId = key[0], WidgetId = key[1], Mode = Convert.ToString(selectedMode.Tag), IntervalMs = Convert.ToInt64(selectedInterval.Tag) });
+                ShowHistory();
             };
-
-            var info = new TextBlock { Text = "История загружается из локального архива.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            IList<HistoryPoint> lastPoints = new List<HistoryPoint>();
-            string selectedUnit = "";
-            var chart = new Canvas { Width = Math.Max(1, ActualWidth - AndroidDp.ToView(70)), Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220), Tag = "AndroidDpScaled", Background = new SolidColorBrush(Color.FromArgb(255, 0, 0, 0)) };
-            var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + AndroidDp.ToView(10), Tag = "AndroidDpScaled", Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8)) };
-            _historyChart = chart;
-            _historyChartScroll = chartScroll;
-            var refresh = AndroidOutlinedButton("Обновить график");
-            refresh.HorizontalAlignment = HorizontalAlignment.Stretch;
-            var export = AndroidFilledButton("Экспортировать CSV");
-            export.HorizontalAlignment = HorizontalAlignment.Stretch;
-            var clear = AndroidOutlinedButton("Очистить историю");
-            clear.HorizontalAlignment = HorizontalAlignment.Stretch;
-            var selectedDeviceId = "";
-            var selectedWidgetId = "";
-            Action refreshGraphConfigs = null;
-            refreshGraphConfigs = () =>
+            settingsPanel.Children.Add(recordConfig);
+            foreach (var config in _historyStore.GraphConfigs())
             {
-                graphConfigsPanel.Children.Clear();
-                var configs = _historyStore.GraphConfigs();
-                if (configs.Count == 0)
-                    graphConfigsPanel.Children.Add(new TextBlock { Text = "Дополнительные графики не настроены.", TextWrapping = TextWrapping.Wrap });
-                foreach (var config in configs)
-                {
-                    var device = devices.FirstOrDefault(x => x.Id == config.DeviceId);
-                    var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
-                    var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 4, 0, 4) };
-                    row.Children.Add(new TextBlock {
-                        Text = (widget == null ? config.WidgetId : widget.Title) + " • " +
-                            (config.Mode == "change" ? "изменение" : config.Mode == "interval" ? "интервал" : "изменение + интервал") +
-                            " • " + TimeSpan.FromMilliseconds(config.IntervalMs).ToString(@"h\:mm"),
-                        TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
-                    });
-                    var removeConfig = AndroidTextButton("Удалить");
-                    removeConfig.Margin = new Thickness(8, 0, 0, 0);
-                    removeConfig.Click += (s, a) => {
-                        _historyStore.RemoveGraphConfig(config.DeviceId, config.WidgetId);
-                        refreshGraphConfigs();
-                    };
-                    row.Children.Add(removeConfig);
-                    graphConfigsPanel.Children.Add(row);
-                }
-                ApplyTextScaleToTree(graphConfigsPanel);
-            };
-
-            Action refreshWidgets = () =>
-            {
-                widgetPicker.Items.Clear();
-                var selected = devicePicker.SelectedItem as ComboBoxItem;
-                selectedDeviceId = selected == null ? "" : Convert.ToString(selected.Tag);
-                var device = devices.FirstOrDefault(x => x.Id == selectedDeviceId);
-                if (device == null) return;
-                foreach (var widget in device.Widgets.Where(w => w.Type == "VALUE" || w.Type == "STATUS"))
-                {
-                    double number;
-                    if (Double.TryParse((widget.Value ?? "").Trim().Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number))
-                        widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title, Tag = widget.Id });
-                }
-                if (widgetPicker.Items.Count > 0) widgetPicker.SelectedIndex = 0;
-            };
-
-            Func<Task> loadGraph = async () =>
-            {
-                var d = devicePicker.SelectedItem as ComboBoxItem;
-                var w = widgetPicker.SelectedItem as ComboBoxItem;
-                if (d == null || w == null)
-                {
-                    info.Text = "Нет числовых датчиков. Подключитесь к MQTT и дождитесь числовых значений.";
-                    chart.Children.Clear();
-                    return;
-                }
-                selectedDeviceId = Convert.ToString(d.Tag);
-                selectedWidgetId = Convert.ToString(w.Tag);
-                long since = _historyStore.DisplaySince();
-                var points = await _historyStore.LoadAsync(selectedDeviceId, selectedWidgetId, since);
-                lastPoints = points;
-                chart.Children.Clear();
-                if (points.Count == 0)
-                {
-                    info.Text = "Для выбранного датчика пока нет записей. Дождитесь следующего периода измерения.";
-                    return;
-                }
-                double min = points.Min(p => p.Value), max = points.Max(p => p.Value);
-                if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
-                double density = AndroidDp.DensityScale;
-                double left = 42 * density, right = chart.Width - 12 * density, top = 14 * density, bottom = chart.Height - 28 * density;
-                for (int i = 0; i < 5; i++)
-                {
-                    double y = top + (bottom - top) * i / 4.0;
-                    chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = density });
-                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                    Canvas.SetLeft(label, 2 * density); Canvas.SetTop(label, y - 8 * density); chart.Children.Add(label);
-                }
-                var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
-                if (points.Count == 1)
-                {
-                    var dot = new Ellipse { Width = 8 * density, Height = 8 * density, Fill = seriesBrush };
-                    double onlyY = bottom - (points[0].Value - min) * (bottom - top) / (max - min);
-                    Canvas.SetLeft(dot, left - 4 * density); Canvas.SetTop(dot, onlyY - 4 * density); chart.Children.Add(dot);
-                }
-                long firstTimestamp = points[0].Timestamp;
-                long timestampSpan = Math.Max(1L, points[points.Count - 1].Timestamp - firstTimestamp);
-                for (int i = 1; i < points.Count; i++)
-                {
-                    double x1 = left + (right - left) * (points[i - 1].Timestamp - firstTimestamp) / (double)timestampSpan;
-                    double x2 = left + (right - left) * (points[i].Timestamp - firstTimestamp) / (double)timestampSpan;
-                    double y1 = bottom - (points[i - 1].Value - min) * (bottom - top) / (max - min);
-                    double y2 = bottom - (points[i].Value - min) * (bottom - top) / (max - min);
-                    chart.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = seriesBrush, StrokeThickness = 2 * density });
-                }
-                var firstTime = DateTimeOffset.FromUnixTimeMilliseconds(points[0].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var lastTime = DateTimeOffset.FromUnixTimeMilliseconds(points[points.Count - 1].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var startLabel = new TextBlock { Text = firstTime, FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                var endLabel = new TextBlock { Text = lastTime, FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5 * density);
-                Canvas.SetLeft(endLabel, Math.Max(left, right - 90 * density)); Canvas.SetTop(endLabel, bottom + 5 * density);
-                chart.Children.Add(startLabel); chart.Children.Add(endLabel);
-                info.Text = "Точек: " + points.Count + " • минимум: " + min.ToString("0.###", CultureInfo.InvariantCulture) +
-                    " • максимум: " + max.ToString("0.###", CultureInfo.InvariantCulture) +
-                    " • последнее: " + points[points.Count - 1].RawValue;
-                var device = devices.FirstOrDefault(x => x.Id == selectedDeviceId);
-                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == selectedWidgetId);
-                selectedUnit = widget == null ? "" : widget.Unit;
-                if (!String.IsNullOrWhiteSpace(selectedUnit)) info.Text += " " + selectedUnit;
-                ApplyTextScaleToTree(chart);
-            };
-
-            // Refit the history chart when the phone rotates or the content area changes.
-            // Keep the 320px minimum for narrow layouts, where horizontal scrolling is intentional.
-            chartScroll.SizeChanged += (s, e) =>
-            {
-                double availableWidth = Math.Max(320, e.NewSize.Width);
-                if (Math.Abs(chart.Width - availableWidth) < 1) return;
-                chart.Width = availableWidth;
-                if (lastPoints != null && lastPoints.Count > 0)
-                {
-                    var redraw = loadGraph();
-                }
-            };
-
-            periodPicker.SelectionChanged += async (s, a) =>
-            {
-                var item = periodPicker.SelectedItem as ComboBoxItem;
-                if (item != null) _historyStore.SetDisplayPeriod(Convert.ToInt64(item.Tag));
-                await loadGraph();
-            };
-            devicePicker.SelectionChanged += (s, a) => { refreshWidgets(); };
-            widgetPicker.SelectionChanged += async (s, a) => { await loadGraph(); };
-            addGraphConfig.Click += (s, a) =>
-            {
-                var d = devicePicker.SelectedItem as ComboBoxItem;
-                var w = widgetPicker.SelectedItem as ComboBoxItem;
-                var mode = modePicker.SelectedItem as ComboBoxItem;
-                var interval = graphIntervalPicker.SelectedItem as ComboBoxItem;
-                if (d == null || w == null || mode == null || interval == null)
-                {
-                    info.Text = "Сначала выберите устройство и числовой датчик.";
-                    return;
-                }
-                _historyStore.AddGraphConfig(new HistoryGraphConfig {
-                    DeviceId = Convert.ToString(d.Tag), WidgetId = Convert.ToString(w.Tag),
-                    Mode = Convert.ToString(mode.Tag), IntervalMs = Convert.ToInt64(interval.Tag)
-                });
-                refreshGraphConfigs();
-                info.Text = "Настройки дополнительного графика сохранены.";
-            };
-            refresh.Click += async (s, a) => await loadGraph();
-            export.Click += async (s, a) =>
-            {
-                if (lastPoints == null || lastPoints.Count == 0) { info.Text = "Нет точек для экспорта."; return; }
-                try
-                {
-                    var picker = new Windows.Storage.Pickers.FileSavePicker();
-                    picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
-                    picker.FileTypeChoices.Add("CSV", new List<string> { ".csv" });
-                    picker.SuggestedFileName = "esp32-history-" + DateTime.Now.ToString("yyyyMMdd-HHmm");
-                    var file = await picker.PickSaveFileAsync();
-                    if (file == null) return;
-                    var csv = new StringBuilder();
-                    csv.AppendLine("timestamp_utc,device_id,widget_id,value,raw_value,unit");
-                    foreach (var point in lastPoints)
-                    {
-                        var time = DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).UtcDateTime.ToString("o");
-                        csv.Append(EscapeCsv(time)).Append(',')
-                            .Append(EscapeCsv(point.DeviceId)).Append(',')
-                            .Append(EscapeCsv(point.WidgetId)).Append(',')
-                            .Append(point.Value.ToString("R", CultureInfo.InvariantCulture)).Append(',')
-                            .Append(EscapeCsv(point.RawValue)).Append(',')
-                            .Append(EscapeCsv(selectedUnit)).AppendLine();
-                    }
-                    await Windows.Storage.FileIO.WriteTextAsync(file, csv.ToString());
-                    info.Text = "Экспортировано точек: " + lastPoints.Count + " • " + file.Name;
-                }
-                catch (Exception ex) { info.Text = "Ошибка экспорта: " + ex.Message; }
-            };
-            clear.Click += async (s, a) =>
-            {
+                var row = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
+                row.Children.Add(new TextBlock { Text = HistoryMemberLabel(new HistoryCompositeMember { DeviceId = config.DeviceId, WidgetId = config.WidgetId }) + " • " + config.Mode, FontSize = 13, TextWrapping = TextWrapping.Wrap });
+                var remove = AndroidTextButton("Удалить настройку записи");
+                remove.Click += (s, e) => { _historyStore.RemoveGraphConfig(config.DeviceId, config.WidgetId); ShowHistory(); };
+                row.Children.Add(remove); settingsPanel.Children.Add(row);
+            }
+            var clearHistory = AndroidOutlinedButton("Очистить историю измерений");
+            clearHistory.HorizontalAlignment = HorizontalAlignment.Stretch;
+            clearHistory.Click += async (s, e) => {
                 var dialog = new ContentDialog { Title = "Очистить историю?", Content = "Все сохранённые измерения будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
-                {
-                    await _historyStore.ClearAsync();
-                    await loadGraph();
-                }
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary) { await _historyStore.ClearAsync(); ShowHistory(); }
             };
-            if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
-            refreshWidgets();
-
-            root.Children.Add(new TextBlock { Text = "Устройство" }); root.Children.Add(devicePicker);
-            root.Children.Add(new TextBlock { Text = "Показатель" }); root.Children.Add(widgetPicker);
-            root.Children.Add(new TextBlock { Text = "Период графика" }); root.Children.Add(periodPicker);
-            root.Children.Add(new TextBlock { Text = "Интервал общей записи" }); root.Children.Add(samplePicker);
-            root.Children.Add(new TextBlock { Text = "Настройка отдельного графика" });
-            root.Children.Add(modePicker); root.Children.Add(graphIntervalPicker); root.Children.Add(addGraphConfig);
-            root.Children.Add(graphConfigsPanel); refreshGraphConfigs();
-            root.Children.Add(new TextBlock { Text = "Срок хранения" }); root.Children.Add(retentionPicker);
-            root.Children.Add(new TextBlock { Text = "Запись выполняется независимо от частоты MQTT; по умолчанию каждые 10 секунд.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) });
-            root.Children.Add(refresh); root.Children.Add(export); root.Children.Add(info); root.Children.Add(chartScroll); root.Children.Add(clear);
+            settingsPanel.Children.Add(clearHistory);
+            root.Children.Add(settingsPanel);
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
-            var ignored = loadGraph();
         }
 
         private static string EscapeCsv(string value)
