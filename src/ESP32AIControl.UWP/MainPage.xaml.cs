@@ -3745,27 +3745,32 @@ namespace ESP32AIControl.UWP
             _pendingCommandUiTimer.Start();
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var intro = new Border {
-                Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(16),
-                Background = new SolidColorBrush(Color.FromArgb(255, 48, 42, 57)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(100, 95, 84, 116)), BorderThickness = new Thickness(1)
-            };
-            var introContent = new StackPanel();
-            introContent.Children.Add(new TextBlock { Text = "Отложенные голосовые команды", FontSize = 20,
-                FontWeight = Windows.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250)) });
-            introContent.Children.Add(new TextBlock { Text = "Здесь отображаются команды, которые Марфа уже приняла и ожидает к выполнению.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)), Margin = new Thickness(0, 5, 0, 10) });
-            introContent.Children.Add(new TextBlock { Text = "Отправка выполняется, когда приложение активно и MQTT подключён. Если Windows приостановит приложение, очередь будет обработана после возвращения и восстановления MQTT.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)) });
-            intro.Child = introContent;
-            root.Children.Add(intro);
-            var addButton = AndroidFilledButton("＋  Добавить команду вручную");
+            // Match Android pageContent: the host already supplies the 10dp top inset.
+            var root = new StackPanel { Margin = new Thickness(0) };
+            root.Children.Add(new TextBlock {
+                Text = "Отложенные голосовые команды", FontSize = 22,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
+            });
+            root.Children.Add(new TextBlock {
+                Text = "Здесь отображаются команды, которые Марфа уже приняла и ожидает к выполнению.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            // Windows may suspend foreground work; keep this platform limitation visible
+            // without wrapping the Android-style page header in a decorative card.
+            root.Children.Add(new TextBlock {
+                Text = "Отправка выполняется, когда приложение активно и MQTT подключён. Если Windows приостановит приложение, очередь будет обработана после возвращения и восстановления MQTT.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            var addButton = AndroidOutlinedButton("＋ Добавить команду вручную");
             addButton.HorizontalAlignment = HorizontalAlignment.Stretch;
-            addButton.Margin = new Thickness(0, 10, 0, 12);
+            addButton.Margin = new Thickness(0, 0, 0, 8);
             addButton.Click += async (sender, args) => await ShowAddPendingCommandDialogAsync();
             root.Children.Add(addButton);
-            root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, 5) });
             var listPanel = new StackPanel();
             root.Children.Add(listPanel);
             DashboardHost.Children.Add(root);
