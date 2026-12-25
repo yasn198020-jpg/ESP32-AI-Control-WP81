@@ -3984,34 +3984,56 @@ namespace ESP32AIControl.UWP
                 var currentMember = current == null ? null : current.Members.FirstOrDefault(x =>
                     x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
                 if (currentMember == null) return;
-                var panel = new StackPanel();
-                var axis = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                for (int n = 0; n < 3; n++) axis.Items.Add(new ComboBoxItem { Content = "Ось " + (n + 1), Tag = n });
-                axis.SelectedIndex = Math.Max(0, Math.Min(2, currentMember.YAxisGroup));
-                panel.Children.Add(new TextBlock { Text = "Группа оси Y" });
-                panel.Children.Add(axis);
-                var memberDialog = new ContentDialog {
-                    Title = HistoryMemberLabel(member), Content = panel,
-                    PrimaryButtonText = "Сохранить", SecondaryButtonText = "Убрать элемент", CloseButtonText = "Отмена"
+                var memberActions = new ListView {
+                    SelectionMode = ListViewSelectionMode.Single,
+                    IsItemClickEnabled = false,
+                    MaxHeight = AndroidDp.ToView(160),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
                 };
-                var result = await ShowAndroidDialogAsync(memberDialog);
-                if (result == ContentDialogResult.Secondary)
+                memberActions.Items.Add("Убрать элемент");
+                memberActions.Items.Add("Ось Y: Ось " + (currentMember.YAxisGroup + 1));
+                memberActions.SelectedIndex = 0;
+                var memberDialog = new ContentDialog {
+                    Title = HistoryMemberLabel(member), Content = memberActions,
+                    PrimaryButtonText = "Открыть", CloseButtonText = "Отмена"
+                };
+                if (await ShowAndroidDialogAsync(memberDialog) == ContentDialogResult.Primary)
                 {
-                    current.Members.RemoveAll(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
-                    if (current.Members.Count == 0)
+                    if (memberActions.SelectedIndex == 0)
                     {
-                        currentGraphs.Remove(current);
-                        _historyViewportStates.Remove(graphId);
+                        current.Members.RemoveAll(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
+                        if (current.Members.Count == 0)
+                        {
+                            currentGraphs.Remove(current);
+                            _historyViewportStates.Remove(graphId);
+                        }
+                        SaveHistoryCompositeGraphs(currentGraphs);
+                        refresh();
                     }
-                    SaveHistoryCompositeGraphs(currentGraphs);
-                    refresh();
-                }
-                else if (result == ContentDialogResult.Primary)
-                {
-                    var selectedAxis = axis.SelectedItem as ComboBoxItem;
-                    if (selectedAxis != null) currentMember.YAxisGroup = Convert.ToInt32(selectedAxis.Tag);
-                    SaveHistoryCompositeGraphs(currentGraphs);
-                    refresh();
+                    else if (memberActions.SelectedIndex == 1)
+                    {
+                        var axisChoices = new ListView {
+                            SelectionMode = ListViewSelectionMode.Single,
+                            IsItemClickEnabled = false,
+                            MaxHeight = AndroidDp.ToView(180),
+                            HorizontalAlignment = HorizontalAlignment.Stretch
+                        };
+                        for (int n = 0; n < 3; n++) axisChoices.Items.Add("Ось " + (n + 1));
+                        axisChoices.SelectedIndex = Math.Max(0, Math.Min(2, currentMember.YAxisGroup));
+                        var axisDialog = new ContentDialog {
+                            Title = "Ось Y: " + HistoryMemberLabel(member),
+                            Content = axisChoices,
+                            PrimaryButtonText = "Выбрать",
+                            CloseButtonText = "Отмена"
+                        };
+                        if (await ShowAndroidDialogAsync(axisDialog) == ContentDialogResult.Primary &&
+                            axisChoices.SelectedIndex >= 0)
+                        {
+                            currentMember.YAxisGroup = axisChoices.SelectedIndex;
+                            SaveHistoryCompositeGraphs(currentGraphs);
+                            refresh();
+                        }
+                    }
                 }
             }
         }
