@@ -3826,7 +3826,6 @@ namespace ESP32AIControl.UWP
                     }
                     }
                 }
-            }
             if (selectedTime >= start && selectedTime <= end)
             {
                 double x = left + (right - left) * (selectedTime - start) / (double)Math.Max(1L, end - start);
