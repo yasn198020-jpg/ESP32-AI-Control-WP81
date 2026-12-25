@@ -3936,15 +3936,17 @@ namespace ESP32AIControl.UWP
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 207, 216, 227)),
                         TextWrapping = TextWrapping.Wrap
                     });
-                    var row = new StackPanel {
-                        Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-                        Spacing = AndroidDp.ToView(8)
-                    };
-                    row.Children.Add(new TextBlock {
-                        Text = glyph, FontSize = 22, Width = AndroidDp.ToView(38),
+                    var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AndroidDp.ToView(38)) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    var iconText = new TextBlock {
+                        Text = glyph, FontSize = 22,
                         TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255))
-                    });
+                    };
+                    Grid.SetColumn(iconText, 0);
+                    Grid.SetColumn(details, 1);
+                    row.Children.Add(iconText);
                     row.Children.Add(details);
                     var card = new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 41, 46, 54)),
