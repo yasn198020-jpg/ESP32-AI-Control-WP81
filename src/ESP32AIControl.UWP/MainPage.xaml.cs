@@ -63,6 +63,7 @@ namespace ESP32AIControl.UWP
             public string Unit { get; set; }
             public Color Color { get; set; }
             public int YAxisGroup { get; set; }
+            public bool IsOnline { get; set; }
             public IList<HistoryPoint> Points { get; set; }
         }
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
@@ -572,7 +573,7 @@ namespace ESP32AIControl.UWP
             if (_historyChart != null)
             {
                 _historyChart.Height = AndroidDp.ToView(dimensions.ChartHeightDp);
-                _historyChart.Width = Math.Max(1, e.NewSize.Width - AndroidDp.ToView(70));
+                _historyChart.Width = Math.Max(AndroidDp.ToView(300), e.NewSize.Width - AndroidDp.ToView(40));
             }
             if (_historyChartScroll != null)
                 _historyChartScroll.Height = AndroidDp.ToView(dimensions.ChartHeightDp + 10);
@@ -3628,6 +3629,7 @@ namespace ESP32AIControl.UWP
                     Unit = widget.Unit ?? "",
                     Color = palette[result.Count],
                     YAxisGroup = Math.Max(0, Math.Min(2, member.YAxisGroup)),
+                    IsOnline = device.Online,
                     Points = points.OrderBy(x => x.Timestamp).ToList()
                 });
             }
@@ -3672,12 +3674,26 @@ namespace ESP32AIControl.UWP
                 double y = top + (bottom - top) * i / 4.0;
                 chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = grid, StrokeThickness = density });
             }
+            foreach (var offline in series.Where(x => !x.IsOnline && x.Points.Count > 0))
+            {
+                long lastReading = offline.Points.Max(x => x.Timestamp);
+                double outageStartX = left + (right - left) * (lastReading - start) / (double)Math.Max(1L, end - start);
+                if (outageStartX < right)
+                {
+                    var outage = new Rectangle {
+                        Width = Math.Max(0, right - Math.Max(left, outageStartX)),
+                        Height = bottom - top,
+                        Fill = new SolidColorBrush(Color.FromArgb(48, 180, 180, 180))
+                    };
+                    Canvas.SetLeft(outage, Math.Max(left, outageStartX));
+                    Canvas.SetTop(outage, top);
+                    chart.Children.Add(outage);
+                }
+            }
             foreach (var group in groups)
             {
                 var groupSeries = series.Where(x => x.YAxisGroup == group).ToList();
-                var values = groupSeries.SelectMany(x => x.Points)
-                    .Where(x => x.Timestamp >= start && x.Timestamp <= end).Select(x => x.Value).ToList();
-                if (values.Count == 0) values = groupSeries.SelectMany(x => x.Points).Select(x => x.Value).ToList();
+                var values = groupSeries.SelectMany(x => x.Points).Select(x => x.Value).ToList();
                 if (values.Count == 0) continue;
                 double min = values.Min(), max = values.Max();
                 if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
