@@ -923,10 +923,35 @@ namespace ESP32AIControl.UWP
                             string statusKey = deviceId + "/" + widgetId;
                             _lastStatusEvents[statusKey] = Tuple.Create("status", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), value);
                         }
-                        // Android DeviceRepository.onStatusWithResult() ignores
-                        // STATUS/EVENT for widgets that have not been registered by
-                        // CONFIG yet. Do not create a temporary widget here: a later
-                        // CONFIG must be the operation that adds it to the inventory.
+                        // Android DeviceRepository.onStatusWithResult() can route
+                        // STATUS from the publishing device to the configured widget
+                        // that owns the globally unique pending command ID.
+                        if (widget == null && leaf == "status")
+                        {
+                            var pendingEntry = _pendingCommands.FirstOrDefault(entry =>
+                                entry.Key.EndsWith("/" + widgetId, StringComparison.Ordinal));
+                            if (pendingEntry.Value != null)
+                            {
+                                int separator = pendingEntry.Key.LastIndexOf('/');
+                                string pendingDeviceId = separator > 0
+                                    ? pendingEntry.Key.Substring(0, separator) : "";
+                                DeviceModel pendingDevice;
+                                if (!String.IsNullOrEmpty(pendingDeviceId) &&
+                                    _devices.TryGetValue(pendingDeviceId, out pendingDevice))
+                                {
+                                    var pendingWidget = pendingDevice.Widgets.FirstOrDefault(x =>
+                                        String.Equals(x.Id, widgetId, StringComparison.Ordinal));
+                                    if (pendingWidget != null)
+                                    {
+                                        pendingDevice.Online = true;
+                                        widget = pendingWidget;
+                                    }
+                                }
+                            }
+                        }
+                        // Android ignores STATUS/EVENT for unregistered widgets.
+                        // Do not create a temporary widget when neither the source
+                        // device nor the pending command's device owns this widget.
                         if (widget == null)
                         {
                             if (!wasOnline) PublishSnapshotLocked();
