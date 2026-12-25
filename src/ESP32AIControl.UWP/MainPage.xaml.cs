@@ -1258,7 +1258,9 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            // Android pageContent already supplies the 10dp outer top inset.
+            // Do not add a second 8dp offset inside the page.
+            var root = new StackPanel { Margin = new Thickness(0) };
             Func<string, string, StackPanel> addCard = (title, description) =>
             {
                 var card = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
@@ -1285,12 +1287,18 @@ namespace ESP32AIControl.UWP
                 return card;
             };
 
-            var header = new TextBlock {
+            var header = new StackPanel { Margin = new Thickness(0, 2, 0, 8) };
+            header.Children.Add(new TextBlock {
+                Text = "Марфа",
+                FontSize = 24,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
+            });
+            header.Children.Add(new TextBlock {
                 Text = "Управление устройствами с помощью текстовых и голосовых команд.",
                 FontSize = 14, TextWrapping = TextWrapping.Wrap,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, 14)
-            };
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+            });
             root.Children.Add(header);
 
             var commandCard = addCard("Новая команда",
