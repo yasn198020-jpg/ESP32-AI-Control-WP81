@@ -3776,6 +3776,9 @@ namespace ESP32AIControl.UWP
                 chart.Children.Add(new Line { X1 = axisX, X2 = axisX, Y1 = top, Y2 = bottom, Stroke = axisColor, StrokeThickness = density });
                 foreach (var item in groupSeries)
                 {
+                    double yOffset = groups.Count > 1
+                        ? (groups.IndexOf(item.YAxisGroup) - (groups.Count - 1) / 2.0) * AndroidDp.ToView(3)
+                        : 0;
                     var orderedPoints = item.Points;
                     int firstVisible = 0;
                     while (firstVisible < orderedPoints.Count && orderedPoints[firstVisible].Timestamp < start) firstVisible++;
@@ -3793,7 +3796,7 @@ namespace ESP32AIControl.UWP
                         foreach (var point in points)
                         {
                             double x = left + (right - left) * (point.Timestamp - start) / (double)Math.Max(1L, end - start);
-                            double y = bottom - (point.Value - min) * (bottom - top) / valueSpan;
+                            double y = bottom - (point.Value - min) * (bottom - top) / valueSpan + yOffset;
                             polyline.Points.Add(new Windows.Foundation.Point(x, Math.Max(top, Math.Min(bottom, y))));
                         }
                         chart.Children.Add(polyline);
@@ -3801,7 +3804,7 @@ namespace ESP32AIControl.UWP
                     else if (points.Count == 1)
                     {
                         double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double y = bottom - (points[0].Value - min) * (bottom - top) / valueSpan;
+                        double y = bottom - (points[0].Value - min) * (bottom - top) / valueSpan + yOffset;
                         var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
                         Canvas.SetLeft(dot, x - dot.Width / 2);
                         Canvas.SetTop(dot, y - dot.Height / 2);
@@ -3816,8 +3819,8 @@ namespace ESP32AIControl.UWP
                         if (after.Timestamp < start || before.Timestamp > end) continue;
                         double x1 = left + (right - left) * (before.Timestamp - start) / (double)Math.Max(1L, end - start);
                         double x2 = left + (right - left) * (after.Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double y1 = bottom - (before.Value - min) * (bottom - top) / valueSpan;
-                        double y2 = bottom - (after.Value - min) * (bottom - top) / valueSpan;
+                        double y1 = bottom - (before.Value - min) * (bottom - top) / valueSpan + yOffset;
+                        double y2 = bottom - (after.Value - min) * (bottom - top) / valueSpan + yOffset;
                         chart.Children.Add(new Line {
                             X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
                             Stroke = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158)),
