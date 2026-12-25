@@ -2948,8 +2948,10 @@ namespace ESP32AIControl.UWP
                     catch { _offlineIntervals = new List<HistoryOfflineInterval>(); }
                 }
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                long cutoff = RetentionDays > 0 ? now - RetentionDays * 86400000L : 0L;
                 return _offlineIntervals.Where(item =>
                     String.Equals(item.DeviceId, deviceId, StringComparison.Ordinal) &&
+                    (cutoff <= 0 || !item.EndedAt.HasValue || item.EndedAt.Value >= cutoff) &&
                     (item.EndedAt ?? now) >= since).Select(item => new HistoryOfflineInterval {
                         DeviceId = item.DeviceId, StartedAt = item.StartedAt, EndedAt = item.EndedAt
                     }).ToList();
