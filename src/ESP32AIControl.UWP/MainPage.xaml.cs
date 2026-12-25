@@ -3940,6 +3940,11 @@ namespace ESP32AIControl.UWP
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
                 };
                 header.Children.Add(title); header.Children.Add(summary);
+                header.Tapped += (sender, args) => {
+                    _expandedHistoryGraphId = _expandedHistoryGraphId == graph.Id ? null : graph.Id;
+                    ShowHistory();
+                };
+                header.RightTapped += async (sender, args) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
                 var toggle = AndroidTextButton(_expandedHistoryGraphId == graph.Id ? "Свернуть график" : "Открыть график");
                 toggle.HorizontalAlignment = HorizontalAlignment.Left;
                 toggle.Click += (s, e) => { _expandedHistoryGraphId = _expandedHistoryGraphId == graph.Id ? null : graph.Id; ShowHistory(); };
@@ -3961,6 +3966,7 @@ namespace ESP32AIControl.UWP
                     _historyChart = chart;
                     _historyChartScroll = null;
                     var chartInfo = new TextBlock { Text = "Выбери точку на временной шкале", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
+                    chart.RightTapped += async (sender, args) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
                     List<HistoryCompositeSeries> series = await LoadHistoryCompositeSeriesAsync(graph);
                     double zoom = 1.0; long pan = 0;
                     List<HistoryPoint> allPoints = series.SelectMany(x => x.Points).ToList();
