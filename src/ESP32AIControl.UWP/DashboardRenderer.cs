@@ -704,7 +704,7 @@ namespace ESP32AIControl.UWP
                     bool hasNumber = Double.TryParse((widget.Value ?? "").Trim().Replace(',', '.'),
                         NumberStyles.Any, CultureInfo.InvariantCulture, out numericValue);
                     var suffix = String.IsNullOrWhiteSpace(widget.Unit)
-                        ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "")
+                        ? Convert.ToString(config.ContainsKey("after") ? config["after"] : "").Trim()
                         : widget.Unit;
                     string iconName = Convert.ToString(config.ContainsKey("icon") ? config["icon"] : "").Trim().ToLowerInvariant();
                     string iconGlyph = iconName == "thermometer" ? "🌡" :
@@ -779,7 +779,7 @@ namespace ESP32AIControl.UWP
                 if (!String.IsNullOrWhiteSpace(widget.StatusInfo))
                 {
                     var statusInfo = Text(widget.StatusInfo, 12,
-                        String.IsNullOrWhiteSpace(widget.StatusColor) ? Muted : WidgetStatusBrush(widget.StatusColor), true);
+                        String.IsNullOrWhiteSpace(widget.StatusColor) ? Muted : WidgetStatusBrush(widget.StatusColor, Muted), true);
                     statusInfo.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(4));
                     body.Children.Add(statusInfo);
                 }
