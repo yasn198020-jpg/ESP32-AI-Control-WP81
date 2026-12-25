@@ -344,7 +344,7 @@ namespace ESP32AIControl.UWP
             {
                 string commandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, args.Widget.Id, args.Value);
                 bool confirmed = !String.IsNullOrWhiteSpace(commandId) &&
-                    await WaitForWidgetCommandConfirmationAsync(args.Device.Id, args.Widget.Id, commandId, 10500);
+                    await WaitForWidgetCommandConfirmationAsync(args.Device.Id, args.Widget.Id, commandId, 5500);
                 if (!confirmed)
                 {
                     var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
@@ -2621,7 +2621,7 @@ namespace ESP32AIControl.UWP
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500, sequenceGeneration);
+                bool confirmedByDevice = await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 5500, sequenceGeneration);
                 if (!confirmedByDevice)
                 {
                     output.Text += "\nESP32 не подтвердила команду «" + (targetWidget.Title ?? action.WidgetId) + "».";
@@ -2986,7 +2986,7 @@ namespace ESP32AIControl.UWP
                     if (hasPrerequisites) { dependencySequenceStopped = true; break; }
                     continue;
                 }
-                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 10500, sequenceGeneration))
+                if (!await WaitForWidgetCommandConfirmationAsync(action.DeviceId, action.WidgetId, commandId, 5500, sequenceGeneration))
                 {
                     output.Text += "\nESP32 не подтвердила действие «" + (targetWidget.Title ?? action.WidgetId) + "».";
                     failedCount++;
@@ -4148,7 +4148,7 @@ namespace ESP32AIControl.UWP
                             MarfaCoreDiagnostics.Log("MARFA delayed publish result uncertain id=" + command.Id);
                             break;
                         }
-                        bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, commandId, 10500);
+                        bool confirmed = await WaitForWidgetCommandConfirmationAsync(command.DeviceId, command.WidgetId, commandId, 5500);
                         if (!confirmed)
                         {
                             BlockDelayedCommandGroupInSession(command);
