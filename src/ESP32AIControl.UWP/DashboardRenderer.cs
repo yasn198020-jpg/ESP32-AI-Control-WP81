@@ -936,7 +936,7 @@ namespace ESP32AIControl.UWP
             var series = new List<List<double>> { values };
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
                 "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
-            var canvas = new Canvas { Height = 150 * LayoutScale, MinHeight = 130 * LayoutScale, MinWidth = 0,
+            var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
             canvas.SizeChanged += (sender, args) =>
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
