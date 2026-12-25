@@ -155,6 +155,7 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, SemaphoreSlim> _commandPublishGates =
             new Dictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
         private long _commandCancellationVersion;
+        private long _helloDiscoveryVersion;
         private ushort _packetId;
         private readonly Dictionary<string, long> _lastDeviceMessageAt =
             new Dictionary<string, long>(StringComparer.Ordinal);
@@ -766,18 +767,24 @@ namespace ESP32AIControl.UWP
                 // with any MQTT traffic are marked online; silent devices are
                 // marked offline after the same 60-second grace period as Android.
                 List<string> known;
+                long discoveryStartedAt;
+                long discoveryVersion;
                 lock (_stateLock)
                 {
                     known = _devices.Keys.ToList();
-                    foreach (var id in known) _devices[id].Online = false;
-                    PublishSnapshotLocked();
+                    discoveryStartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    discoveryVersion = ++_helloDiscoveryVersion;
                 }
-                long discoveryStartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                // Android keeps each device in its current state during the
+                // 60-second HELLO response window. A newer HELLO restarts that
+                // window; only the latest discovery round may mark silent
+                // devices offline.
                 Task.Run(async () =>
                 {
                     await Task.Delay(TimeSpan.FromSeconds(60));
                     lock (_stateLock)
                     {
+                        if (discoveryVersion != _helloDiscoveryVersion) return;
                         foreach (var id in known)
                         {
                             long last;
