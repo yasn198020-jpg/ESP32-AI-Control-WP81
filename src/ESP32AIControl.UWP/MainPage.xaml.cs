@@ -3914,7 +3914,7 @@ namespace ESP32AIControl.UWP
                             var nearest = item.Points.OrderBy(p => Math.Abs(p.Timestamp - selectedTime)).FirstOrDefault();
                             lines.Add(item.Label + ": " + (nearest == null ? "нет данных" : nearest.RawValue + item.Unit));
                         }
-                        chartInfo.Text = String.Join("\\n", lines);
+                        chartInfo.Text = String.Join("\n", lines);
                     };
                     updateSelectionInfo();
                     chart.ManipulationDelta += (sender, args) => {
