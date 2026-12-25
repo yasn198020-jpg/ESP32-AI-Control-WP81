@@ -3799,9 +3799,12 @@ namespace ESP32AIControl.UWP
                     commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
                 bool inFlight = group.Any(item => _delayedCommandsInFlight.Contains(item.Id));
                 var cancel = AndroidOutlinedButton(inFlight ? "Группа уже выполняется" :
-                    group.Count > 1 ? "Отменить оставшиеся части (" + group.Count + ")" : "Удалить",
-                    Tag = command.Id, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !inFlight,
-                    MinWidth = 112, Margin = new Thickness(0, 5, 0, 0) };
+                    group.Count > 1 ? "Отменить оставшиеся части (" + group.Count + ")" : "Удалить");
+                cancel.Tag = command.Id;
+                cancel.HorizontalAlignment = HorizontalAlignment.Left;
+                cancel.IsEnabled = !inFlight;
+                cancel.MinWidth = 112;
+                cancel.Margin = new Thickness(0, 5, 0, 0);
                 cancel.Click += (sender, args) => {
                     string id = Convert.ToString(((Button)sender).Tag);
                     IList<DelayedDeviceCommand> current;
