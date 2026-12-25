@@ -3833,7 +3833,7 @@ namespace ESP32AIControl.UWP
                 var memberPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var choice in choices)
                     memberPicker.Items.Add(new ComboBoxItem {
-                        Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id),
+                        Content = HistoryMemberLabel(new HistoryCompositeMember { DeviceId = choice.Item1.Id, WidgetId = choice.Item2.Id }),
                         Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id
                     });
                 memberPicker.SelectedIndex = 0;
@@ -3951,7 +3951,7 @@ namespace ESP32AIControl.UWP
             createGraph.HorizontalAlignment = HorizontalAlignment.Stretch;
             createGraph.Click += async (s, e) => {
                 var choices = GetHistoryWidgetChoices();
-                if (choices.Count == 0) { StatusText.Text = "Нет доступных элементов с числовым состоянием."; return; }
+                if (choices.Count == 0) { StatusText.Text = "Нет доступных числовых или бинарных элементов."; return; }
                 var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var choice in choices)
                     picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
@@ -4147,7 +4147,7 @@ namespace ESP32AIControl.UWP
                 root.Children.Add(card);
             }
             if (graphs.Count == 0)
-                root.Children.Add(new TextBlock { Text = "Нет составных графиков. Создайте график и добавьте числовые элементы.", TextWrapping = TextWrapping.Wrap, FontSize = 14 });
+                root.Children.Add(new TextBlock { Text = "Нет составных графиков. Создайте график и добавьте числовой датчик или переключатель.", TextWrapping = TextWrapping.Wrap, FontSize = 14 });
 
             var settingsHeader = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var settingsLabel = new TextBlock { Text = "Настройки графиков", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
