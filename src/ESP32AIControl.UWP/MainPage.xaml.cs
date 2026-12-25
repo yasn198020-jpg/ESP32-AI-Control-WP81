@@ -3123,7 +3123,7 @@ namespace ESP32AIControl.UWP
                 };
                 Grid.SetColumn(count, 0);
                 header.Children.Add(count);
-                var clear = new Button { Content = "Очистить всё", MinHeight = 36, Padding = new Thickness(10, 4, 10, 4) };
+                var clear = AndroidOutlinedButton("Очистить всё");
                 clear.Click += async (sender, args) =>
                 {
                     var confirm = new ContentDialog {
@@ -3185,7 +3185,7 @@ namespace ESP32AIControl.UWP
                         Margin = new Thickness(0, 9, 0, 0),
                         HorizontalAlignment = HorizontalAlignment.Stretch
                     };
-                    var addVariant = new Button { Content = "＋ Добавить вариант фразы", MinHeight = 38 };
+                    var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
                     addVariant.Click += async (sender, args) =>
                     {
                         var input = new TextBox {
@@ -3245,10 +3245,8 @@ namespace ESP32AIControl.UWP
                         };
                         await ShowAndroidDialogAsync(dialog);
                     };
-                    var remove = new Button {
-                        Content = "Удалить", MinHeight = 38,
-                        Margin = new Thickness(8, 0, 0, 0)
-                    };
+                    var remove = AndroidTextButton("Удалить");
+                    remove.Margin = new Thickness(8, 0, 0, 0);
                     remove.Click += (sender, args) =>
                     {
                         _trainedCommandStore.Remove(command);
@@ -3335,7 +3333,8 @@ namespace ESP32AIControl.UWP
             AddChoice(graphIntervalPicker, "1 час", 3600000L); AddChoice(graphIntervalPicker, "2 часа", 7200000L);
             SelectChoice(graphIntervalPicker, 1800000L);
             var graphConfigsPanel = new StackPanel();
-            var addGraphConfig = new Button { Content = "＋ Добавить график для датчика", HorizontalAlignment = HorizontalAlignment.Stretch };
+            var addGraphConfig = AndroidOutlinedButton("＋ Добавить график для датчика");
+            addGraphConfig.HorizontalAlignment = HorizontalAlignment.Stretch;
 
             var retentionPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
             AddChoice(retentionPicker, "1 день", 1); AddChoice(retentionPicker, "3 дня", 3);
@@ -3379,7 +3378,8 @@ namespace ESP32AIControl.UWP
                             " • " + TimeSpan.FromMilliseconds(config.IntervalMs).ToString(@"h\:mm"),
                         TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
                     });
-                    var removeConfig = new Button { Content = "Удалить", Margin = new Thickness(8, 0, 0, 0) };
+                    var removeConfig = AndroidTextButton("Удалить");
+                    removeConfig.Margin = new Thickness(8, 0, 0, 0);
                     removeConfig.Click += (s, a) => {
                         _historyStore.RemoveGraphConfig(config.DeviceId, config.WidgetId);
                         refreshGraphConfigs();
@@ -4470,7 +4470,8 @@ namespace ESP32AIControl.UWP
                     row.Children.Add(conditionThreshold);
                     if (conditionIndex > 0)
                     {
-                        var joinButton = new Button { Content = condition.Connector == "OR" ? "ИЛИ" : "И", Margin = new Thickness(3, 0, 0, 0) };
+                        var joinButton = AndroidTextButton(condition.Connector == "OR" ? "ИЛИ" : "И");
+                        joinButton.Margin = new Thickness(3, 0, 0, 0);
                         joinButton.Click += (sender, args) =>
                         {
                             condition.Connector = condition.Connector == "OR" ? "AND" : "OR";
@@ -4480,7 +4481,8 @@ namespace ESP32AIControl.UWP
                     }
                     if (conditionIndex > 0)
                     {
-                        var removeCondition = new Button { Content = "×", Margin = new Thickness(3, 0, 0, 0) };
+                        var removeCondition = AndroidTextButton("×");
+                        removeCondition.Margin = new Thickness(3, 0, 0, 0);
                         removeCondition.Click += (sender, args) =>
                         {
                             conditions.Remove(condition);
@@ -4489,7 +4491,8 @@ namespace ESP32AIControl.UWP
                         };
                         row.Children.Add(removeCondition);
                     }
-                    var moveConditionUp = new Button { Content = "↑", IsEnabled = conditionIndex > 0, Margin = new Thickness(2, 0, 0, 0) };
+                    var moveConditionUp = AndroidTextButton("↑");
+                    moveConditionUp.IsEnabled = conditionIndex > 0; moveConditionUp.Margin = new Thickness(2, 0, 0, 0);
                     moveConditionUp.Click += (sender, args) =>
                     {
                         if (conditionIndex <= 0 || conditionIndex >= conditions.Count) return;
@@ -4499,7 +4502,8 @@ namespace ESP32AIControl.UWP
                         if (conditions.Count > 0) conditions[0].Connector = "AND";
                         renderConditions();
                     };
-                    var moveConditionDown = new Button { Content = "↓", IsEnabled = conditionIndex < conditions.Count - 1, Margin = new Thickness(2, 0, 0, 0) };
+                    var moveConditionDown = AndroidTextButton("↓");
+                    moveConditionDown.IsEnabled = conditionIndex < conditions.Count - 1; moveConditionDown.Margin = new Thickness(2, 0, 0, 0);
                     moveConditionDown.Click += (sender, args) =>
                     {
                         if (conditionIndex < 0 || conditionIndex >= conditions.Count - 1) return;
@@ -4515,7 +4519,7 @@ namespace ESP32AIControl.UWP
                 }
                 ApplyTextScaleToTree(conditionsPanel);
             };
-            var addCondition = new Button { Content = "Добавить условие" };
+            var addCondition = AndroidOutlinedButton("Добавить условие");
             addCondition.Click += (s, e) =>
             {
                 var selected = sensorPicker.SelectedItem as ComboBoxItem;
@@ -4566,14 +4570,16 @@ namespace ESP32AIControl.UWP
                     valueEditor.TextChanged += (sender, args) => action.Value = valueEditor.Text;
                     row.Children.Add(targetPicker);
                     row.Children.Add(valueEditor);
-                    var up = new Button { Content = "↑", IsEnabled = actionIndex > 0, Margin = new Thickness(2, 0, 0, 0) };
+                    var up = AndroidTextButton("↑");
+                    up.IsEnabled = actionIndex > 0; up.Margin = new Thickness(2, 0, 0, 0);
                     up.Click += (sender, args) =>
                     {
                         if (actionIndex <= 0 || actionIndex >= actions.Count) return;
                         var temp = actions[actionIndex - 1]; actions[actionIndex - 1] = actions[actionIndex]; actions[actionIndex] = temp;
                         renderActions();
                     };
-                    var copyAction = new Button { Content = "Копия", Margin = new Thickness(2, 0, 0, 0) };
+                    var copyAction = AndroidOutlinedButton("Копия");
+                    copyAction.Margin = new Thickness(2, 0, 0, 0);
                     copyAction.Click += (sender, args) =>
                     {
                         actions.Insert(actionIndex + 1, new AutomationAction {
@@ -4581,21 +4587,23 @@ namespace ESP32AIControl.UWP
                         });
                         renderActions();
                     };
-                    var down = new Button { Content = "↓", IsEnabled = actionIndex < actions.Count - 1, Margin = new Thickness(2, 0, 0, 0) };
+                    var down = AndroidTextButton("↓");
+                    down.IsEnabled = actionIndex < actions.Count - 1; down.Margin = new Thickness(2, 0, 0, 0);
                     down.Click += (sender, args) =>
                     {
                         if (actionIndex < 0 || actionIndex >= actions.Count - 1) return;
                         var temp = actions[actionIndex + 1]; actions[actionIndex + 1] = actions[actionIndex]; actions[actionIndex] = temp;
                         renderActions();
                     };
-                    var removeAction = new Button { Content = "×", Margin = new Thickness(2, 0, 0, 0) };
+                    var removeAction = AndroidTextButton("×");
+                    removeAction.Margin = new Thickness(2, 0, 0, 0);
                     removeAction.Click += (sender, args) => { actions.Remove(action); renderActions(); };
                     row.Children.Add(up); row.Children.Add(copyAction); row.Children.Add(down); row.Children.Add(removeAction);
                     actionsPanel.Children.Add(row);
                 }
                 ApplyTextScaleToTree(actionsPanel);
             };
-            var addAction = new Button { Content = "Добавить действие" };
+            var addAction = AndroidOutlinedButton("Добавить действие");
             addAction.Click += (s, e) =>
             {
                 var selected = controlPicker.SelectedItem as ComboBoxItem;
