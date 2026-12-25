@@ -834,8 +834,8 @@ namespace ESP32AIControl.UWP
 
                 var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
-                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
+                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 canvas.IsHitTestVisible = true;
                 canvas.PointerPressed += (sender, args) =>
@@ -951,8 +951,8 @@ namespace ESP32AIControl.UWP
             var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
             canvas.SizeChanged += (sender, args) =>
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
-            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale);
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
+            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
             panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
             panel.Children.Add(canvas);
 
@@ -965,7 +965,7 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(Text(chartDescription + " • локальная история", 12, Muted, false));
         }
 
-        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale)
+        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale, double fontScale)
         {
             canvas.Children.Clear();
             double scale = layoutScale > 0 ? layoutScale : 1.0;
@@ -976,7 +976,28 @@ namespace ESP32AIControl.UWP
             if (all.Count == 0) return;
             double min = all.Min(), max = all.Max();
             if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
-            var palette = new[] { Accent, new SolidColorBrush(Color.FromArgb(255, 129, 199, 132)), new SolidColorBrush(Color.FromArgb(255, 255, 183, 77)) };
+            var palette = new[] { Accent, new SolidColorBrush(Color.FromArgb(255, 76, 175, 80)), new SolidColorBrush(Color.FromArgb(255, 255, 179, 0)) };
+            var gridBrush = new SolidColorBrush(Color.FromArgb(255, 70, 70, 70));
+            for (int tick = 0; tick <= 4; tick++)
+            {
+                double y = top + (height - top - bottom) * tick / 4.0;
+                canvas.Children.Add(new Line {
+                    X1 = left, X2 = width - rightPadding, Y1 = y, Y2 = y,
+                    Stroke = gridBrush, StrokeThickness = scale
+                });
+                var axisLabel = new TextBlock {
+                    Text = (max - (max - min) * tick / 4.0).ToString("0.0", CultureInfo.InvariantCulture),
+                    Width = 38 * scale, Height = 14 * scale,
+                    FontSize = AndroidDp.ToSp(9, fontScale),
+                    Tag = "AndroidSp:9",
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 211, 211, 211)),
+                    TextAlignment = TextAlignment.Right,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                Canvas.SetLeft(axisLabel, 1 * scale);
+                Canvas.SetTop(axisLabel, y - 7 * scale);
+                canvas.Children.Add(axisLabel);
+            }
             var baseline = new Line { X1 = left, X2 = width - 4 * scale, Y1 = height - bottom, Y2 = height - bottom, Stroke = Muted, StrokeThickness = scale, Opacity = 0.55 };
             canvas.Children.Add(baseline);
             for (int s = 0; s < series.Count; s++)
