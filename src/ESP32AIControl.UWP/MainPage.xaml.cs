@@ -27,7 +27,7 @@ namespace ESP32AIControl.UWP
     {
         private bool _menuOpen;
         private bool _initializationStarted;
-        private double _uiScale = 0.50;
+        private double _uiScale = 1.0;
         // Keep the scale editor itself fixed-size so its controls remain usable while changing scale.
         private FrameworkElement _scaleEditorPanel;
         private double _responsiveScale = 1.0;
@@ -258,7 +258,7 @@ namespace ESP32AIControl.UWP
                 async (deviceId, widgetId, since) =>
                     (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
                 () => ApplyTextScaleToTree(DashboardHost))
-                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale };
+                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale * 0.85 };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
@@ -3409,7 +3409,7 @@ namespace ESP32AIControl.UWP
                 {
                     double y = top + (bottom - top) * i / 4.0;
                     chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = density });
-                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(11, _uiScale), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(11, _uiScale * 0.85), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
                     Canvas.SetLeft(label, 2 * density); Canvas.SetTop(label, y - 8 * density); chart.Children.Add(label);
                 }
                 var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
@@ -6190,7 +6190,7 @@ namespace ESP32AIControl.UWP
                 {
                     // The text slider changes sp only. dp geometry is fixed at
                     // initial screen measurement and is not recalculated here.
-                    _dashboardRenderer.FontScale = _uiScale;
+                    _dashboardRenderer.FontScale = _uiScale * 0.85;
                 }
                 ApplyTextScaleToTree(this, false);
             };
@@ -6232,10 +6232,10 @@ namespace ESP32AIControl.UWP
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            reset.Click += (resetSender, args) => slider.Value = 50;
+            reset.Click += (resetSender, args) => slider.Value = 100;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Размер текста: 50–110%. По умолчанию 50%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
+                Text = "Размер текста: 50–110%. По умолчанию 100%. При 100% используется стандартный масштаб Android 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
@@ -6555,7 +6555,7 @@ namespace ESP32AIControl.UWP
                                 NumberStyles.Any, CultureInfo.InvariantCulture, out baseSp) &&
                                 baseSp > 0 && !Double.IsNaN(baseSp) && !Double.IsInfinity(baseSp))
                             {
-                                double scaledSp = AndroidDp.ToSp(baseSp, _uiScale);
+                                double scaledSp = AndroidDp.ToSp(baseSp, _uiScale * 0.85);
                                 if (control != null) control.FontSize = scaledSp;
                                 else if (textBlock != null) textBlock.FontSize = scaledSp;
                             }
@@ -6574,7 +6574,7 @@ namespace ESP32AIControl.UWP
                                     _textSizeBaselines.Add(element, baseline);
                                 }
 
-                                double scaled = AndroidDp.ToSp(baseline.Value, _uiScale);
+                                double scaled = AndroidDp.ToSp(baseline.Value, _uiScale * 0.85);
                                 if (Math.Abs(currentSize - scaled) > 0.01)
                                 {
                                     if (control != null) control.FontSize = scaled;
