@@ -68,6 +68,7 @@ namespace ESP32AIControl.UWP
             public int YAxisGroup { get; set; }
             public bool IsOnline { get; set; }
             public IList<HistoryPoint> Points { get; set; }
+            public IList<HistoryOfflineInterval> OfflineIntervals { get; set; }
         }
         private sealed class HistoryViewportState
         {
@@ -77,6 +78,8 @@ namespace ESP32AIControl.UWP
         }
         private readonly Dictionary<string, HistoryViewportState> _historyViewportStates =
             new Dictionary<string, HistoryViewportState>(StringComparer.Ordinal);
+        private readonly Dictionary<string, bool> _historyDeviceOnlineStates =
+            new Dictionary<string, bool>(StringComparer.Ordinal);
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
@@ -766,6 +769,19 @@ namespace ESP32AIControl.UWP
 
         private void SetDeviceSnapshot(IEnumerable<DeviceModel> devices, bool evaluateLiveState)
         {
+            if (evaluateLiveState && devices != null)
+            {
+                long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                foreach (var device in devices)
+                {
+                    if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
+                    bool previousOnline;
+                    if (_historyDeviceOnlineStates.TryGetValue(device.Id, out previousOnline) &&
+                        previousOnline != device.Online)
+                        _historyStore.RecordDeviceAvailability(device.Id, device.Online, observedAt);
+                    _historyDeviceOnlineStates[device.Id] = device.Online;
+                }
+            }
             _dashboardSnapshot.Devices.Clear();
             if (devices != null)
                 foreach (var device in devices)
@@ -3670,7 +3686,8 @@ namespace ESP32AIControl.UWP
                     Color = palette[result.Count],
                     YAxisGroup = Math.Max(0, Math.Min(2, member.YAxisGroup)),
                     IsOnline = device.Online,
-                    Points = points
+                    Points = points,
+                    OfflineIntervals = _historyStore.OfflineIntervals(member.DeviceId, since)
                 });
             }
             return result;
