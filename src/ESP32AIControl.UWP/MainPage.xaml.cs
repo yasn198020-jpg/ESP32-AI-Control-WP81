@@ -4078,6 +4078,7 @@ namespace ESP32AIControl.UWP
                     };
                     redraw();
                     _historyCompositeRefreshCallbacks.Add(async () => {
+                        summary.Text = String.Join("  |  ", graph.Members.Select(HistoryMemberSummary));
                         var updated = await LoadHistoryCompositeSeriesAsync(graph);
                         if (updated.Count == 0 && series.Any(x => x.Points.Count > 0)) return;
                         series = updated;
