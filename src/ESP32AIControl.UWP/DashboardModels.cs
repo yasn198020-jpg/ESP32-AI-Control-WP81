@@ -604,15 +604,23 @@ namespace ESP32AIControl.UWP
                     ushort subscribePacketId;
                     await SendPacketAsync(0x82, BuildSubscribe("/" + _settings.Prefix + "/#", out subscribePacketId), token);
                     await WaitForSubscribeAckAsync(subscribePacketId, token);
-                    await PublishAsync("/" + _settings.Prefix, "HELLO");
                     using (var session = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
+                        // Start the receive loop before the first QoS 1 publish.
+                        // PublishAsync waits for PUBACK, which can only be consumed
+                        // by ReadLoopAsync.
+                        var readLoop = ReadLoopAsync(session.Token);
                         var keepAlive = KeepAliveLoopAsync(session.Token);
                         var helloWatchdog = PeriodicHelloLoopAsync(session.Token);
-                        try { await ReadLoopAsync(session.Token); }
+                        try
+                        {
+                            await PublishAsync("/" + _settings.Prefix, "HELLO");
+                            await readLoop;
+                        }
                         finally
                         {
                             session.Cancel();
+                            try { await readLoop; } catch { }
                             try { await keepAlive; } catch { }
                             try { await helloWatchdog; } catch { }
                         }
