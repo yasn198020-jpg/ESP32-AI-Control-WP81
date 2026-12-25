@@ -2727,13 +2727,24 @@ namespace ESP32AIControl.UWP
         public int RetentionDays { get { lock (_sync) return _retentionDays; } }
         public long DisplayPeriodMs { get { lock (_sync) return _displayPeriodMs; } }
 
+        private static bool TryParseHistoryValue(string rawValue, out double number)
+        {
+            string normalized = (rawValue ?? "").Trim();
+            if (Double.TryParse(normalized.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
+                !Double.IsNaN(number) && !Double.IsInfinity(number)) return true;
+            switch (normalized.ToLowerInvariant())
+            {
+                case "on": case "true": case "yes": case "вкл": case "включено": number = 1; return true;
+                case "off": case "false": case "no": case "выкл": case "выключено": number = 0; return true;
+                default: number = 0; return false;
+            }
+        }
+
         public void UpdateLatest(string deviceId, string widgetId, string rawValue, long timestamp)
         {
             if (String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId)) return;
             double number;
-            string normalized = (rawValue ?? "").Trim().Replace(',', '.');
-            if (!Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out number) ||
-                Double.IsNaN(number) || Double.IsInfinity(number)) return;
+            if (!TryParseHistoryValue(rawValue, out number)) return;
             var point = new HistoryPoint {
                 Timestamp = timestamp > 0 ? timestamp : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 DeviceId = deviceId, WidgetId = widgetId, RawValue = rawValue ?? "", Value = number
