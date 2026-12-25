@@ -36,6 +36,8 @@ namespace ESP32AIControl.UWP
         private ScrollViewer _historyChartScroll;
         private string _expandedHistoryGraphId;
         private bool _historySettingsExpanded;
+        private DispatcherTimer _historyCompositeRefreshTimer;
+        private readonly List<Func<Task>> _historyCompositeRefreshCallbacks = new List<Func<Task>>();
         private sealed class HistoryCompositeMember
         {
             public string DeviceId { get; set; }
@@ -3818,6 +3820,13 @@ namespace ESP32AIControl.UWP
 
         private void ShowHistory()
         {
+            if (_historyCompositeRefreshTimer != null)
+            {
+                _historyCompositeRefreshTimer.Stop();
+                _historyCompositeRefreshTimer.Tick -= HistoryCompositeRefreshTimer_Tick;
+                _historyCompositeRefreshTimer = null;
+            }
+            _historyCompositeRefreshCallbacks.Clear();
             SetSection("История", "История измерений", "Составные графики, запись телеметрии и сроки хранения.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
@@ -3890,9 +3899,9 @@ namespace ESP32AIControl.UWP
                     _historyChart = chart;
                     _historyChartScroll = null;
                     var chartInfo = new TextBlock { Text = "Выбери точку на временной шкале", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
-                    var series = await LoadHistoryCompositeSeriesAsync(graph);
+                    List<HistoryCompositeSeries> series = await LoadHistoryCompositeSeriesAsync(graph);
                     double zoom = 1.0; long pan = 0;
-                    var allPoints = series.SelectMany(x => x.Points).ToList();
+                    List<HistoryPoint> allPoints = series.SelectMany(x => x.Points).ToList();
                     long selectedTime = allPoints.Count == 0 ? 0 : allPoints.Max(x => x.Timestamp);
                     Action redraw = () => DrawHistoryCompositeChart(chart, series, zoom, pan, selectedTime);
                     chart.ManipulationDelta += (sender, args) => {
@@ -3935,6 +3944,14 @@ namespace ESP32AIControl.UWP
                         redraw();
                     };
                     redraw();
+                    _historyCompositeRefreshCallbacks.Add(async () => {
+                        var updated = await LoadHistoryCompositeSeriesAsync(graph);
+                        if (updated.Count == 0 && series.Any(x => x.Points.Count > 0)) return;
+                        series = updated;
+                        allPoints = series.SelectMany(x => x.Points).ToList();
+                        if (selectedTime == 0 && allPoints.Count > 0) selectedTime = allPoints.Max(x => x.Timestamp);
+                        redraw();
+                    });
                     cardContent.Children.Add(chart);
                     cardContent.Children.Add(chartInfo);
                     var exportGraph = AndroidOutlinedButton("Экспортировать график CSV");
@@ -4050,6 +4067,26 @@ namespace ESP32AIControl.UWP
             root.Children.Add(settingsPanel);
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
+            if (_historyCompositeRefreshCallbacks.Count > 0)
+            {
+                _historyCompositeRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+                _historyCompositeRefreshTimer.Tick += HistoryCompositeRefreshTimer_Tick;
+                _historyCompositeRefreshTimer.Start();
+            }
+        }
+
+        private async void HistoryCompositeRefreshTimer_Tick(object sender, object e)
+        {
+            if (PageTitle.Text != "История")
+            {
+                if (_historyCompositeRefreshTimer != null) _historyCompositeRefreshTimer.Stop();
+                return;
+            }
+            foreach (var refresh in _historyCompositeRefreshCallbacks.ToList())
+            {
+                try { await refresh(); }
+                catch (Exception ex) { MarfaCoreDiagnostics.Log("History chart refresh failed: " + ex.Message); }
+            }
         }
 
         private static string EscapeCsv(string value)
