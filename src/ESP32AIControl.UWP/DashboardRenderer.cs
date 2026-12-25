@@ -1349,7 +1349,6 @@ namespace ESP32AIControl.UWP
 
         private static Brush WidgetValueBrush(IDictionary<string, object> config, double value, string statusColor)
         {
-            if (!String.IsNullOrWhiteSpace(statusColor)) return WidgetStatusBrush(statusColor);
             object raw;
             string selected = null;
             double selectedLevel = Double.NegativeInfinity;
@@ -1368,18 +1367,17 @@ namespace ESP32AIControl.UWP
                 }
                 else selected = Convert.ToString(raw);
             }
+            Brush configuredBrush = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
             if (!String.IsNullOrWhiteSpace(selected))
             {
-                try
-                {
-                    return new SolidColorBrush(ParseColor(selected));
-                }
+                try { configuredBrush = new SolidColorBrush(ParseColor(selected)); }
                 catch { }
             }
-            return new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
+            return String.IsNullOrWhiteSpace(statusColor)
+                ? configuredBrush : WidgetStatusBrush(statusColor, configuredBrush);
         }
 
-        private static Brush WidgetStatusBrush(string raw)
+        private static Brush WidgetStatusBrush(string raw, Brush fallback = null)
         {
             string value = (raw ?? "").Trim();
             switch (value.ToLowerInvariant())
@@ -1389,7 +1387,7 @@ namespace ESP32AIControl.UWP
                 case "green": return new SolidColorBrush(Color.FromArgb(255, 76, 175, 80));
                 default:
                     try { return new SolidColorBrush(ParseColor(value)); }
-                    catch { return new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)); }
+                    catch { return fallback ?? new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)); }
             }
         }
 
