@@ -3824,7 +3824,6 @@ namespace ESP32AIControl.UWP
                         Canvas.SetTop(dot, y - dot.Height / 2);
                         chart.Children.Add(dot);
                     }
-                    }
                     foreach (var outage in item.OfflineIntervals ?? new List<HistoryOfflineInterval>())
                     {
                         if (!outage.EndedAt.HasValue) continue;
@@ -3841,6 +3840,7 @@ namespace ESP32AIControl.UWP
                             Stroke = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158)),
                             StrokeThickness = AndroidDp.ToView(5)
                         });
+                    }
                     }
                 }
             }
