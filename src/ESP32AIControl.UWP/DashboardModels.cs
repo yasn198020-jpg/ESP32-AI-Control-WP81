@@ -754,7 +754,13 @@ namespace ESP32AIControl.UWP
                         // JSONObject parsing fails. A malformed JSON-looking value
                         // must not abort the ordinary text-status path on WP10.
                         try { json = JObject.Parse(payload); }
-                        catch { json = null; }
+                        catch
+                        {
+                            // Android treats malformed EVENT JSON as an invalid
+                            // event, but falls back to raw text for STATUS/STATE.
+                            if (leaf == "event") throw;
+                            json = null;
+                        }
                     }
                     if (leaf == "status" && parts.Length >= 3 && json != null &&
                         json["info"] != null && json["status"] == null && json["val"] == null &&
