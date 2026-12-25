@@ -4352,7 +4352,7 @@ namespace ESP32AIControl.UWP
                         HorizontalAlignment = HorizontalAlignment.Stretch
                     };
                     foreach (var choice in choices) picker.Items.Add(choice.Item2);
-                    var dialog = new ContentDialog { Title = title, Content = picker, CloseButtonText = "Отмена" };
+                    var dialog = new ContentDialog { Content = picker, CloseButtonText = "Отмена" };
                     long? pickedValue = null;
                     picker.ItemClick += (itemSender, itemArgs) =>
                     {
@@ -4441,7 +4441,7 @@ namespace ESP32AIControl.UWP
                 Text = "Автоэкспорт сохраняет DOCX во внутреннюю папку приложения и выполняется, пока приложение активно. Приостановка Windows может отложить экспорт.",
                 FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4)
             });
-            var exportWord = AndroidOutlinedButton("Экспорт Word за выбранный период");
+            var exportWord = AndroidFilledButton("Экспорт Word за выбранный период");
             exportWord.HorizontalAlignment = HorizontalAlignment.Stretch;
             exportWord.Click += async (s, e) => await ExportHistoryToWordAsync();
             settingsPanel.Children.Add(exportWord);
@@ -4481,10 +4481,10 @@ namespace ESP32AIControl.UWP
                 remove.Click += (s, e) => { _historyStore.RemoveGraphConfig(config.DeviceId, config.WidgetId); ShowHistory(); };
                 row.Children.Add(remove); settingsPanel.Children.Add(row);
             }
-            var clearHistory = AndroidOutlinedButton("Очистить историю измерений");
+            var clearHistory = AndroidOutlinedButton("Очистить историю");
             clearHistory.HorizontalAlignment = HorizontalAlignment.Stretch;
             clearHistory.Click += async (s, e) => {
-                var dialog = new ContentDialog { Title = "Очистить историю?", Content = "Все сохранённые измерения будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
+                var dialog = new ContentDialog { Title = "Очистить историю?", Content = "Удалить сохранённую историю измерений?", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
                 if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary) { await _historyStore.ClearAsync(); ShowHistory(); }
             };
             settingsPanel.Children.Add(clearHistory);
