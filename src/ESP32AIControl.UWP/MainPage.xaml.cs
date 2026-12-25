@@ -4450,22 +4450,66 @@ namespace ESP32AIControl.UWP
             recordConfig.Click += async (s, e) => {
                 var choices = GetHistorySensorChoices();
                 if (choices.Count == 0) { StatusText.Text = "Дождитесь числовых данных MQTT."; return; }
-                var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                foreach (var choice in choices) picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
-                picker.SelectedIndex = 0;
+                var selected = await ShowHistoryWidgetChoiceDialogAsync("Выбери датчик", choices);
+                if (selected == null) return;
+                var existing = _historyStore.GraphConfigs().FirstOrDefault(config =>
+                    config.DeviceId == selected.Item1.Id && config.WidgetId == selected.Item2.Id);
                 var mode = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                AddChoice(mode, "При изменении значения", "change"); AddChoice(mode, "По интервалу", "interval"); AddChoice(mode, "Изменение + интервал", "change_interval"); SelectChoice(mode, "change_interval");
+                AddChoice(mode, "При изменении + по интервалу", "change_interval");
+                AddChoice(mode, "При изменении значения", "change");
+                SelectChoice(mode, existing == null ? "change_interval" : existing.Mode);
                 var interval = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                AddChoice(interval, "1 минута", 60000L); AddChoice(interval, "5 минут", 300000L); AddChoice(interval, "10 минут", 600000L);
-                AddChoice(interval, "30 минут", 1800000L); AddChoice(interval, "1 час", 3600000L); AddChoice(interval, "2 часа", 7200000L); SelectChoice(interval, 1800000L);
-                var panel = new StackPanel(); panel.Children.Add(picker); panel.Children.Add(mode); panel.Children.Add(interval);
-                var dialog = new ContentDialog { Title = "Настроить запись датчика", Content = panel, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена" };
+                AddChoice(interval, "1 мин", 60000L); AddChoice(interval, "5 мин", 300000L);
+                AddChoice(interval, "15 мин", 900000L); AddChoice(interval, "30 мин", 1800000L);
+                AddChoice(interval, "1 час", 3600000L); AddChoice(interval, "2 часа", 7200000L);
+                AddChoice(interval, "6 часов", 21600000L); AddChoice(interval, "12 часов", 43200000L);
+                SelectChoice(interval, existing == null ? 1800000L : existing.IntervalMs);
+                mode.SelectionChanged += (modeSender, modeArgs) =>
+                {
+                    var currentMode = mode.SelectedItem as ComboBoxItem;
+                    interval.IsEnabled = currentMode == null || !String.Equals(Convert.ToString(currentMode.Tag), "change", StringComparison.Ordinal);
+                };
+                var currentModeItem = mode.SelectedItem as ComboBoxItem;
+                interval.IsEnabled = currentModeItem == null || !String.Equals(Convert.ToString(currentModeItem.Tag), "change", StringComparison.Ordinal);
+                var panel = new StackPanel();
+                panel.Children.Add(new TextBlock {
+                    Text = String.IsNullOrWhiteSpace(selected.Item2.Title) ? selected.Item2.Id : selected.Item2.Title,
+                    FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                panel.Children.Add(new TextBlock {
+                    Text = "Устройство: " + (String.IsNullOrWhiteSpace(selected.Item1.Name) ? selected.Item1.Id : selected.Item1.Name),
+                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6))
+                });
+                panel.Children.Add(new TextBlock {
+                    Text = "Режим записи", FontSize = 13,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                });
+                panel.Children.Add(mode);
+                panel.Children.Add(new TextBlock {
+                    Text = "Интервал для периодической записи", FontSize = 13,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                    Margin = new Thickness(0, AndroidDp.ToView(6), 0, 0)
+                });
+                panel.Children.Add(interval);
+                var form = new Border {
+                    Padding = new Thickness(AndroidDp.ToView(20), AndroidDp.ToView(8), AndroidDp.ToView(20), AndroidDp.ToView(4)),
+                    Child = panel
+                };
+                var dialog = new ContentDialog {
+                    Title = existing == null ? "Добавить запись датчика" : "Настроить запись датчика",
+                    Content = form, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена"
+                };
                 if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
-                var selected = picker.SelectedItem as ComboBoxItem; var selectedMode = mode.SelectedItem as ComboBoxItem; var selectedInterval = interval.SelectedItem as ComboBoxItem;
-                if (selected == null || selectedMode == null || selectedInterval == null) return;
-                string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
-                if (key.Length != 2) return;
-                _historyStore.AddGraphConfig(new HistoryGraphConfig { DeviceId = key[0], WidgetId = key[1], Mode = Convert.ToString(selectedMode.Tag), IntervalMs = Convert.ToInt64(selectedInterval.Tag) });
+                var selectedMode = mode.SelectedItem as ComboBoxItem;
+                var selectedInterval = interval.SelectedItem as ComboBoxItem;
+                if (selectedMode == null || selectedInterval == null) return;
+                _historyStore.AddGraphConfig(new HistoryGraphConfig {
+                    DeviceId = selected.Item1.Id, WidgetId = selected.Item2.Id,
+                    Mode = Convert.ToString(selectedMode.Tag),
+                    IntervalMs = Convert.ToInt64(selectedInterval.Tag)
+                });
                 ShowHistory();
             };
             settingsPanel.Children.Add(recordConfig);
