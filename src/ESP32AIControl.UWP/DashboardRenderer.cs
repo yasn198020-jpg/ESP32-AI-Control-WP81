@@ -371,8 +371,10 @@ namespace ESP32AIControl.UWP
                     if (String.IsNullOrWhiteSpace(initialValue))
                         initialValue = definition == "inputdate" ? DateTime.Now.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
                             : DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
-                    var dateTimeInput = new TextBox { Text = initialValue, FontSize = 16,
-                        Background = Card, Foreground = Primary, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
+                    var dateTimeInput = new TextBox { Text = initialValue, FontSize = AndroidDp.ToSp(16, FontScale),
+                        Tag = "AndroidSp:16", Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                        Foreground = Primary, BorderThickness = new Thickness(0),
+                        Padding = new Thickness(16, 0, 16, 0),
                         MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
                     var choose = ActionButton(definition == "inputdate" ? "📅" : "◷");
                     choose.MinWidth = 48;
@@ -514,7 +516,8 @@ namespace ESP32AIControl.UWP
                         else dateTimeInput.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
                     };
                     Grid.SetColumn(choose, 1); Grid.SetColumn(send, 2);
-                    row.Children.Add(dateTimeInput); row.Children.Add(choose); row.Children.Add(send);
+                    row.Children.Add(new Border { CornerRadius = new CornerRadius(4), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)), BorderThickness = new Thickness(1), Child = dateTimeInput });
+                    row.Children.Add(choose); row.Children.Add(send);
                     var inputColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
                     inputColumn.Children.Add(Text(widget.Title, 17, Primary, false));
                     inputColumn.Children.Add(row);
@@ -528,11 +531,15 @@ namespace ESP32AIControl.UWP
                     var draftKey = entry.Device.Id + "/" + widget.Id;
                     string draft; _inputDrafts.TryGetValue(draftKey, out draft);
                     if (draft != null && draft == (widget.Value ?? "")) { _inputDrafts.Remove(draftKey); draft = null; }
-                    var input = new TextBox { PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""), MinWidth = 80, MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
+                    var input = new TextBox { PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""),
+                        FontSize = AndroidDp.ToSp(16, FontScale), Tag = "AndroidSp:16",
+                        Foreground = Primary, Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                        BorderThickness = new Thickness(0), Padding = new Thickness(16, 0, 16, 0),
+                        MinWidth = 80, MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
                     input.TextChanged += (s, e) => _inputDrafts[draftKey] = input.Text;
                     if (definition == "inputdgt") input.InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } };
                     row.Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7));
-                    row.Children.Add(input);
+                    row.Children.Add(new Border { CornerRadius = new CornerRadius(4), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)), BorderThickness = new Thickness(1), Child = input });
                     var send = ActionButton("Отправить");
                     send.Click += (s, e) => { if (String.IsNullOrWhiteSpace(input.Text)) input.PlaceholderText = "Введите значение"; else { _send(entry.Device, widget, input.Text.Trim()); } };
                     Grid.SetColumn(send, 1); row.Children.Add(send); body.Children.Add(row);
