@@ -748,7 +748,14 @@ namespace ESP32AIControl.UWP
                 try
                 {
                     JObject json = null;
-                    if (payload.TrimStart().StartsWith("{")) json = JObject.Parse(payload);
+                    if (payload.TrimStart().StartsWith("{"))
+                    {
+                        // Android keeps processing /status as its raw payload when
+                        // JSONObject parsing fails. A malformed JSON-looking value
+                        // must not abort the ordinary text-status path on WP10.
+                        try { json = JObject.Parse(payload); }
+                        catch { json = null; }
+                    }
                     if (leaf == "status" && parts.Length >= 3 && json != null &&
                         json["info"] != null && json["status"] == null && json["val"] == null &&
                         json.Properties().All(p => p.Name == "info" || p.Name == "color" || p.Name == "topic"))
