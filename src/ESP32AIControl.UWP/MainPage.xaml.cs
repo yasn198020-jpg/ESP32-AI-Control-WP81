@@ -3639,9 +3639,14 @@ namespace ESP32AIControl.UWP
 
         private async Task<List<HistoryCompositeSeries>> LoadHistoryCompositeSeriesAsync(HistoryCompositeGraph graph)
         {
-            var result = new List<HistoryCompositeSeries>();
+            var members = graph.Members.Take(3).Where(member =>
+                _dashboardSnapshot.Devices.Any(device => device.Id == member.DeviceId &&
+                    device.Widgets.Any(widget => widget.Id == member.WidgetId)))
+                .Select(member => Tuple.Create(member.DeviceId, member.WidgetId)).ToList();
             long since = _historyStore.DisplaySince();
             if (graph.ClearedBefore > since) since = graph.ClearedBefore;
+            var histories = await _historyStore.LoadManyAsync(members, since, 1200);
+            var result = new List<HistoryCompositeSeries>();
             Color[] palette = {
                 Color.FromArgb(255, 33, 150, 243),
                 Color.FromArgb(255, 76, 175, 80),
@@ -3652,7 +3657,9 @@ namespace ESP32AIControl.UWP
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == member.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
                 if (widget == null) continue;
-                IList<HistoryPoint> points = await _historyStore.LoadAsync(member.DeviceId, member.WidgetId, since);
+                IList<HistoryPoint> points;
+                if (!histories.TryGetValue(Tuple.Create(member.DeviceId, member.WidgetId), out points))
+                    points = new List<HistoryPoint>();
                 result.Add(new HistoryCompositeSeries {
                     Label = (String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name) + "/" +
                         (String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title),
@@ -3660,7 +3667,7 @@ namespace ESP32AIControl.UWP
                     Color = palette[result.Count],
                     YAxisGroup = Math.Max(0, Math.Min(2, member.YAxisGroup)),
                     IsOnline = device.Online,
-                    Points = points.OrderBy(x => x.Timestamp).ToList()
+                    Points = points
                 });
             }
             return result;
