@@ -240,7 +240,7 @@ namespace ESP32AIControl.UWP
                     var rangeHeader = new Grid { Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), 0) };
                     rangeHeader.ColumnDefinitions.Add(new ColumnDefinition());
                     rangeHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    rangeHeader.Children.Add(Text(widget.Title, 17, Primary, true));
+                    rangeHeader.Children.Add(Text(widget.Title, 17, Primary, false));
                     Grid.SetColumn(valueText, 1);
                     rangeHeader.Children.Add(valueText);
                     body.Children.Add(rangeHeader);
@@ -253,7 +253,7 @@ namespace ESP32AIControl.UWP
                         sliderCanvas.Children.Clear();
                         double width = Math.Max(1, sliderCanvas.ActualWidth);
                         double scale = LayoutScale > 0 ? LayoutScale : 1.0;
-                        double left = 9 * scale, right = Math.Max(left + 1, width - 9 * scale);
+                        double left = 10 * scale, right = Math.Max(left + 1, width - 10 * scale);
                         double y = Math.Max(1, sliderCanvas.ActualHeight) / 2.0;
                         double fraction = Math.Max(0, Math.Min(1, (v - min) / (max - min)));
                         double thumbX = left + (right - left) * fraction;
@@ -266,17 +266,16 @@ namespace ESP32AIControl.UWP
                             Background = Accent, CornerRadius = new CornerRadius(2) };
                         Canvas.SetLeft(active, left); Canvas.SetTop(active, y - 2 * scale);
                         sliderCanvas.Children.Add(active);
-                        var thumb = new Ellipse { Width = 18 * scale, Height = 18 * scale,
-                            Fill = Accent, Stroke = new SolidColorBrush(Color.FromArgb(255, 245, 240, 255)),
-                            StrokeThickness = 2 };
-                        Canvas.SetLeft(thumb, thumbX - 9 * scale); Canvas.SetTop(thumb, y - 9 * scale);
+                        var thumb = new Ellipse { Width = 20 * scale, Height = 20 * scale,
+                            Fill = Accent };
+                        Canvas.SetLeft(thumb, thumbX - 10 * scale); Canvas.SetTop(thumb, y - 10 * scale);
                         sliderCanvas.Children.Add(thumb);
                     };
                     Action<double> updateSlider = x =>
                     {
                         double width = Math.Max(1, sliderCanvas.ActualWidth);
                         double scale = LayoutScale > 0 ? LayoutScale : 1.0;
-                        double fraction = Math.Max(0, Math.Min(1, (x - 9 * scale) / Math.Max(1, width - 18 * scale)));
+                        double fraction = Math.Max(0, Math.Min(1, (x - 10 * scale) / Math.Max(1, width - 20 * scale)));
                         currentValue = min + fraction * (max - min);
                         valueText.Text = Format(currentValue) + widget.Unit;
                         paintSlider(currentValue);
@@ -305,18 +304,20 @@ namespace ESP32AIControl.UWP
                 else if (definition == "select")
                 {
                     var selectColumn = new StackPanel { Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7)) };
-                    selectColumn.Children.Add(Text(widget.Title, 17, Primary, true));
+                    selectColumn.Children.Add(Text(widget.Title, 17, Primary, false));
                     var config = widget.ReadConfig();
                     var options = ReadOptions(config);
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
                     int selected; if (!Int32.TryParse(widget.Value, out selected)) selected = (int)widget.ConfigNumber("status", 0);
                     selected = Math.Max(0, Math.Min(options.Count - 1, selected));
-                    var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(15, FontScale),
-                        Tag = "AndroidSp:15", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center };
+                    var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(14, FontScale),
+                        Tag = "AndroidSp:14", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
                     var selectButton = new Button { HorizontalAlignment = HorizontalAlignment.Stretch,
                         HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 40,
-                        Background = Card, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80)),
-                        BorderThickness = new Thickness(1), Padding = new Thickness(16, 8, 16, 8) };
+                        Background = Card, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
+                        BorderThickness = new Thickness(1), Padding = new Thickness(16, 8, 16, 8),
+                        CornerRadius = new CornerRadius(20) };
                     var selectButtonGrid = new Grid();
                     selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition());
                     selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -531,7 +532,7 @@ namespace ESP32AIControl.UWP
                     var progressHeader = new Grid();
                     progressHeader.ColumnDefinitions.Add(new ColumnDefinition());
                     progressHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    progressHeader.Children.Add(Text(widget.Title, 17, Primary, true));
+                    progressHeader.Children.Add(Text(widget.Title, 17, Primary, false));
                     var progressValue = Text(Format(value) + " / " + Format(max), 16, Primary, false);
                     Grid.SetColumn(progressValue, 1);
                     progressHeader.Children.Add(progressValue);
@@ -570,7 +571,7 @@ namespace ESP32AIControl.UWP
                     gauge.ColumnDefinitions.Add(new ColumnDefinition());
                     gauge.Children.Add(RenderCircularGauge(value, max, definition == "fillgauge", widget.ReadConfig(), LayoutScale));
                     var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Scaled(12), 0, 0, 0) };
-                    details.Children.Add(Text(widget.Title, 17, Primary, true));
+                    details.Children.Add(Text(widget.Title, 17, Primary, false));
                     details.Children.Add(Text(definition == "fillgauge"
                         ? "0 … 100 %"
                         : Format(value) + " / " + Format(max), 16, Primary, true));
@@ -654,7 +655,7 @@ namespace ESP32AIControl.UWP
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     genericRow.Children.Add(Text("•", 21, Primary, false));
-                    var genericTitle = Text(widget.Title, 17, Primary, true);
+                    var genericTitle = Text(widget.Title, 17, Primary, false);
                     Grid.SetColumn(genericTitle, 1);
                     genericRow.Children.Add(genericTitle);
                     var genericValue = Text((String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value) +
@@ -717,7 +718,7 @@ namespace ESP32AIControl.UWP
             var icon = Text("◉", 22, new SolidColorBrush(Color.FromArgb(255, 128, 101, 232)), false);
             icon.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(icon);
-            var label = Text(title, 18, Primary, true);
+            var label = Text(title, 18, Primary, false)
             label.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(label, 1);
             grid.Children.Add(label);
@@ -803,7 +804,7 @@ namespace ESP32AIControl.UWP
                 var titleRow = new Grid { VerticalAlignment = VerticalAlignment.Center };
                 titleRow.ColumnDefinitions.Add(new ColumnDefinition());
                 titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                titleRow.Children.Add(Text(widget.Title, 17, Primary, true));
+                titleRow.Children.Add(Text(widget.Title, 17, Primary, false));
                 var pointCountLabel = Text("Точек: " + visiblePointCount, 12, Muted, false);
                 Grid.SetColumn(pointCountLabel, 1);
                 titleRow.Children.Add(pointCountLabel);
@@ -814,7 +815,7 @@ namespace ESP32AIControl.UWP
                 {
                     var names = namesRaw as JArray;
                     if (names != null && names.Count > 0)
-                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 12, Muted, true));
+                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 12, Muted, false));
                 }
                 var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
@@ -923,7 +924,7 @@ namespace ESP32AIControl.UWP
             var titleRow = new Grid { VerticalAlignment = VerticalAlignment.Center };
             titleRow.ColumnDefinitions.Add(new ColumnDefinition());
             titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            titleRow.Children.Add(Text(widget.Title, 17, Primary, true));
+            titleRow.Children.Add(Text(widget.Title, 17, Primary, false));
             var countLabel = Text("Точек: " + values.Count, 12, Muted, false);
             Grid.SetColumn(countLabel, 1);
             titleRow.Children.Add(countLabel);
@@ -931,7 +932,7 @@ namespace ESP32AIControl.UWP
 
             var seriesNames = config.ContainsKey("series") ? config["series"] as JArray : null;
             if (seriesNames != null && seriesNames.Count > 0)
-                panel.Children.Add(Text(String.Join(" • ", seriesNames.Select(x => Convert.ToString(x))), 12, Muted, true));
+                panel.Children.Add(Text(String.Join(" • ", seriesNames.Select(x => Convert.ToString(x))), 12, Muted, false));
 
             var series = new List<List<double>> { values };
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
