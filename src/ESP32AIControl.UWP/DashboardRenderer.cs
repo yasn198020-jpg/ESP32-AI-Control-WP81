@@ -1385,9 +1385,53 @@ namespace ESP32AIControl.UWP
                 case "orange": return new SolidColorBrush(Color.FromArgb(255, 255, 152, 0));
                 case "red": return new SolidColorBrush(Color.FromArgb(255, 244, 67, 54));
                 case "green": return new SolidColorBrush(Color.FromArgb(255, 76, 175, 80));
-                default:
-                    try { return new SolidColorBrush(ParseColor(value)); }
-                    catch { return fallback ?? new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)); }
+            }
+
+            // Android widgetStatusColor() falls back to the configured sensor
+            // threshold color when Color.parseColor() rejects the metadata value.
+            Color parsed;
+            if (TryParseAndroidWidgetColor(value, out parsed))
+                return new SolidColorBrush(parsed);
+            return fallback ?? new SolidColorBrush(Color.FromArgb(255, 176, 176, 176));
+        }
+
+        private static bool TryParseAndroidWidgetColor(string raw, out Color color)
+        {
+            color = Color.FromArgb(255, 144, 202, 249);
+            string value = (raw ?? "").Trim();
+            string hex = value.StartsWith("#") ? value.Substring(1) : value;
+            uint number;
+            if ((hex.Length == 6 || hex.Length == 8) &&
+                UInt32.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out number))
+            {
+                if (hex.Length == 6)
+                    color = Color.FromArgb(255, (byte)(number >> 16), (byte)(number >> 8), (byte)number);
+                else
+                    color = Color.FromArgb((byte)(number >> 24), (byte)(number >> 16), (byte)(number >> 8), (byte)number);
+                return true;
+            }
+
+            switch (value.ToLowerInvariant())
+            {
+                case "aqua": case "cyan": color = Colors.Cyan; return true;
+                case "black": color = Colors.Black; return true;
+                case "blue": color = Colors.Blue; return true;
+                case "darkgray": case "darkgrey": color = Colors.DarkGray; return true;
+                case "fuchsia": case "magenta": color = Colors.Magenta; return true;
+                case "gray": case "grey": color = Colors.Gray; return true;
+                case "green": color = Colors.Green; return true;
+                case "lightgray": case "lightgrey": color = Colors.LightGray; return true;
+                case "lime": color = Colors.Lime; return true;
+                case "maroon": color = Colors.Maroon; return true;
+                case "navy": color = Colors.Navy; return true;
+                case "olive": color = Colors.Olive; return true;
+                case "purple": color = Colors.Purple; return true;
+                case "red": color = Colors.Red; return true;
+                case "silver": color = Colors.Silver; return true;
+                case "teal": color = Colors.Teal; return true;
+                case "white": color = Colors.White; return true;
+                case "yellow": color = Colors.Yellow; return true;
+                default: return false;
             }
         }
 
