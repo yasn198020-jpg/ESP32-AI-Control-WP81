@@ -4294,7 +4294,7 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var root = new StackPanel { Margin = new Thickness(0) };
             root.Children.Add(new TextBlock {
                 Text = "Сценарии", FontSize = 24,
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold
@@ -4869,7 +4869,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var root = new StackPanel { Margin = new Thickness(12, 4, 12, 8) };
+            var root = new StackPanel { Margin = new Thickness(0) };
             var tabs = CreateScenarioHubTabs(mode => { _scenarioHubMode = mode; ShowScenarios(); });
             tabs.Margin = new Thickness(0, 0, 0, 12);
             root.Children.Add(tabs);
@@ -5864,7 +5864,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var panel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var panel = new StackPanel { Margin = new Thickness(0) };
             var backgroundCard = new Border {
                 Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(14),
                 Background = new SolidColorBrush(Color.FromArgb(255, 48, 42, 57)),
