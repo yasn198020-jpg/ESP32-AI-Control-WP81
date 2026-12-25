@@ -956,8 +956,8 @@ namespace ESP32AIControl.UWP
             var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
             canvas.SizeChanged += (sender, args) =>
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1)
-            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1)
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1);
+            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1);
             panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
             panel.Children.Add(canvas);
 
