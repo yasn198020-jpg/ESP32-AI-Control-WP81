@@ -257,8 +257,8 @@ namespace ESP32AIControl.UWP
                 (device, widget) => ShowTrainCommandDialog(device, widget),
                 async (deviceId, widgetId, since) =>
                     (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
-                () => ApplyTextScaleToTree(DashboardHost))
-                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale * 0.425 };
+                () => ApplyTextScaleToTree(DashboardHost), dialog => ShowAndroidDialogAsync(dialog))
+                { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale * AndroidDp.TextScaleCompatibility };
             _dashboardRenderTimer.Tick += (sender, args) =>
             {
                 _dashboardRenderTimer.Stop();
@@ -3409,7 +3409,7 @@ namespace ESP32AIControl.UWP
                 {
                     double y = top + (bottom - top) * i / 4.0;
                     chart.Children.Add(new Line { X1 = left, X2 = right, Y1 = y, Y2 = y, Stroke = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200)), StrokeThickness = density });
-                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(11, _uiScale * 0.425), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                    var label = new TextBlock { Text = (max - (max - min) * i / 4.0).ToString("0.##", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
                     Canvas.SetLeft(label, 2 * density); Canvas.SetTop(label, y - 8 * density); chart.Children.Add(label);
                 }
                 var seriesBrush = new SolidColorBrush(Color.FromArgb(255, 0, 120, 215));
@@ -3431,8 +3431,8 @@ namespace ESP32AIControl.UWP
                 }
                 var firstTime = DateTimeOffset.FromUnixTimeMilliseconds(points[0].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
                 var lastTime = DateTimeOffset.FromUnixTimeMilliseconds(points[points.Count - 1].Timestamp).ToLocalTime().ToString("dd.MM HH:mm");
-                var startLabel = new TextBlock { Text = firstTime, FontSize = AndroidDp.ToSp(11, _uiScale * 0.425), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
-                var endLabel = new TextBlock { Text = lastTime, FontSize = AndroidDp.ToSp(11, _uiScale * 0.425), Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                var startLabel = new TextBlock { Text = firstTime, FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
+                var endLabel = new TextBlock { Text = lastTime, FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)) };
                 Canvas.SetLeft(startLabel, left); Canvas.SetTop(startLabel, bottom + 5 * density);
                 Canvas.SetLeft(endLabel, Math.Max(left, right - 90 * density)); Canvas.SetTop(endLabel, bottom + 5 * density);
                 chart.Children.Add(startLabel); chart.Children.Add(endLabel);
@@ -6190,7 +6190,7 @@ namespace ESP32AIControl.UWP
                 {
                     // The text slider changes sp only. dp geometry is fixed at
                     // initial screen measurement and is not recalculated here.
-                    _dashboardRenderer.FontScale = _uiScale * 0.425;
+                    _dashboardRenderer.FontScale = _uiScale * AndroidDp.TextScaleCompatibility;
                 }
                 ApplyTextScaleToTree(this, false);
             };
@@ -6235,7 +6235,7 @@ namespace ESP32AIControl.UWP
             reset.Click += (resetSender, args) => slider.Value = 100;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
-                Text = "Размер текста: 50–110%. По умолчанию 100%. При 100% используется стандартный масштаб Android 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
+                Text = "Размер текста: 50–110%. По умолчанию 100%. При 100% используется половина стандартного масштаба Android 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
                 FontSize = 13, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 12, 0, 0)
             });
@@ -6555,7 +6555,7 @@ namespace ESP32AIControl.UWP
                                 NumberStyles.Any, CultureInfo.InvariantCulture, out baseSp) &&
                                 baseSp > 0 && !Double.IsNaN(baseSp) && !Double.IsInfinity(baseSp))
                             {
-                                double scaledSp = AndroidDp.ToSp(baseSp, _uiScale * 0.425);
+                                double scaledSp = AndroidDp.ToSp(baseSp, _uiScale * AndroidDp.TextScaleCompatibility);
                                 if (control != null) control.FontSize = scaledSp;
                                 else if (textBlock != null) textBlock.FontSize = scaledSp;
                             }
@@ -6574,7 +6574,7 @@ namespace ESP32AIControl.UWP
                                     _textSizeBaselines.Add(element, baseline);
                                 }
 
-                                double scaled = AndroidDp.ToSp(baseline.Value, _uiScale * 0.425);
+                                double scaled = AndroidDp.ToSp(baseline.Value, _uiScale * AndroidDp.TextScaleCompatibility);
                                 if (Math.Abs(currentSize - scaled) > 0.01)
                                 {
                                     if (control != null) control.FontSize = scaled;
