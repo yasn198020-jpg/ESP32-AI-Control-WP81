@@ -194,11 +194,13 @@ namespace ESP32AIControl.UWP
                     };
                     Action<bool> paintToggle = isOn => {
                         toggleTrack.Background = new SolidColorBrush(isOn
-                            ? Color.FromArgb(110, 208, 188, 255)
-                            : Color.FromArgb(255, 75, 78, 88));
+                            ? Color.FromArgb(255, 98, 91, 113)
+                            : Color.FromArgb(255, 73, 69, 79));
                         toggleThumb.Fill = new SolidColorBrush(isOn
                             ? Color.FromArgb(255, 208, 188, 255)
-                            : Color.FromArgb(255, 190, 190, 190));
+                            : Color.FromArgb(255, 147, 143, 153));
+                        toggleTrack.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
+                        toggleTrack.BorderThickness = isOn ? new Thickness(0) : new Thickness(2);
                         toggleThumb.Width = isOn ? Scaled(24) : Scaled(16);
                         toggleThumb.Height = isOn ? Scaled(24) : Scaled(16);
                         toggleThumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -682,13 +684,13 @@ namespace ESP32AIControl.UWP
                 {
                     var age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
                     string ageText = age < 60 ? age + " сек назад" : age < 3600 ? (age/60) + " мин назад" : age < 86400 ? (age/3600) + " ч назад" : (age/86400) + " дн назад";
-                    var ageLabel = Text("обновлено " + ageText, 12, Muted, false);
+                    var ageLabel = Text("обновлено " + ageText, 10, Muted, false);
                     ageLabel.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(2));
                     body.Children.Add(ageLabel);
                 }
                 if (!entry.Device.Online)
                 {
-                    var offline = Text("Офлайн", 13, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true);
+                    var offline = Text("Офлайн", 12, new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)), true);
                     offline.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(3));
                     body.Children.Add(offline);
                 }
@@ -976,7 +978,7 @@ namespace ESP32AIControl.UWP
             if (all.Count == 0) return;
             double min = all.Min(), max = all.Max();
             if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
-            var palette = new[] { Accent, new SolidColorBrush(Color.FromArgb(255, 76, 175, 80)), new SolidColorBrush(Color.FromArgb(255, 255, 179, 0)) };
+            var palette = new[] { new SolidColorBrush(Color.FromArgb(255, 33, 150, 243)), new SolidColorBrush(Color.FromArgb(255, 76, 175, 80)), new SolidColorBrush(Color.FromArgb(255, 255, 179, 0)) };
             var gridBrush = new SolidColorBrush(Color.FromArgb(255, 70, 70, 70));
             for (int tick = 0; tick <= 4; tick++)
             {
@@ -1112,7 +1114,7 @@ namespace ESP32AIControl.UWP
                 stroke = Math.Max(4.0, configuredStroke);
             var inset = stroke / 2.0;
             var trackSize = side - stroke;
-            var track = new Ellipse { Width = trackSize * scale, Height = trackSize * scale, Stroke = new SolidColorBrush(Color.FromArgb(255, 75, 78, 88)), StrokeThickness = stroke * scale };
+            var track = new Ellipse { Width = trackSize * scale, Height = trackSize * scale, Stroke = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)), StrokeThickness = stroke * scale };
             Canvas.SetLeft(track, inset * scale); Canvas.SetTop(track, inset * scale); canvas.Children.Add(track);
             double fraction = Math.Max(0, Math.Min(1, value / Math.Max(0.0001, max)));
             double angle = fraction * 359.9;
