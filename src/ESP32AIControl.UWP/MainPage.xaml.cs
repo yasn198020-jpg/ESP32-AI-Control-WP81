@@ -4053,7 +4053,7 @@ namespace ESP32AIControl.UWP
                     };
                     chart.PointerWheelChanged += (sender, args) => {
                         if (allPoints.Count < 2) return;
-                        long span = Math.Max(1L, allPoints.Max(x => x.Timestamp) - allPoints.Min(x => x.Timestamp));
+                        long span = Math.Max(1L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - allPoints.Min(x => x.Timestamp));
                         double factor = args.GetCurrentPoint(chart).Properties.MouseWheelDelta > 0 ? 1.2 : 1.0 / 1.2;
                         zoom = Math.Max(1.0, Math.Min(20.0, zoom * factor));
                         long visible = Math.Max(1L, (long)(span / zoom));
@@ -4076,8 +4076,6 @@ namespace ESP32AIControl.UWP
                         saveViewport();
                         updateSelectionInfo();
                         redraw();
-                    };
-                    redraw();
                     };
                     redraw();
                     _historyCompositeRefreshCallbacks.Add(async () => {
