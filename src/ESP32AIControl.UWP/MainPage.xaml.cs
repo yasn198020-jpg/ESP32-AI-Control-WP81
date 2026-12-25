@@ -1353,7 +1353,7 @@ namespace ESP32AIControl.UWP
             });
             string editingScenarioId = null;
             bool editingScenarioEnabled = true;
-            var save = new Button { Content = "Проверить и сохранить сценарий", MinHeight = 44 };
+            var save = AndroidFilledButton("Проверить и сохранить сценарий");
             save.Click += (sender, args) =>
             {
                 if (String.IsNullOrWhiteSpace(title.Text) || String.IsNullOrWhiteSpace(source.Text))
@@ -2986,7 +2986,8 @@ namespace ESP32AIControl.UWP
                 MinWidth = 240
             };
             if (existingPhrases.Count > 0) existing.SelectedIndex = 0;
-            var voice = new Button { Content = "🎤 Произнести фразу", MinHeight = 40, Margin = new Thickness(0, 4, 0, 8) };
+            var voice = AndroidOutlinedButton("🎤 Произнести фразу");
+            voice.Margin = new Thickness(0, 4, 0, 8);
             voice.Click += async (s, e) =>
             {
                 voice.IsEnabled = false;
@@ -3193,11 +3194,9 @@ namespace ESP32AIControl.UWP
                             MinWidth = 240,
                             Margin = new Thickness(0, 8, 0, 4)
                         };
-                        var speak = new Button {
-                            Content = "🎤 Произнести вариант",
-                            HorizontalAlignment = HorizontalAlignment.Stretch,
-                            Margin = new Thickness(0, 4, 0, 0)
-                        };
+                        var speak = AndroidOutlinedButton("🎤 Произнести вариант");
+                        speak.HorizontalAlignment = HorizontalAlignment.Stretch;
+                        speak.Margin = new Thickness(0, 4, 0, 0);
                         var dialogContent = new StackPanel();
                         dialogContent.Children.Add(new TextBlock {
                             Text = "Команда: «" + command.Phrase + "»",
@@ -3355,9 +3354,12 @@ namespace ESP32AIControl.UWP
             var chartScroll = new ScrollViewer { Content = chart, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Height = chart.Height + AndroidDp.ToView(10), Tag = "AndroidDpScaled", Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8)) };
             _historyChart = chart;
             _historyChartScroll = chartScroll;
-            var refresh = new Button { Content = "Обновить график", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var export = new Button { Content = "Экспортировать CSV", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var clear = new Button { Content = "Очистить историю", HorizontalAlignment = HorizontalAlignment.Stretch };
+            var refresh = AndroidOutlinedButton("Обновить график");
+            refresh.HorizontalAlignment = HorizontalAlignment.Stretch;
+            var export = AndroidFilledButton("Экспортировать CSV");
+            export.HorizontalAlignment = HorizontalAlignment.Stretch;
+            var clear = AndroidOutlinedButton("Очистить историю");
+            clear.HorizontalAlignment = HorizontalAlignment.Stretch;
             var selectedDeviceId = "";
             var selectedWidgetId = "";
             Action refreshGraphConfigs = null;
@@ -3622,7 +3624,9 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)) });
             intro.Child = introContent;
             root.Children.Add(intro);
-            var addButton = new Button { Content = "＋  Добавить команду вручную", HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44, Margin = new Thickness(0, 10, 0, 12) };
+            var addButton = AndroidFilledButton("＋  Добавить команду вручную");
+            addButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+            addButton.Margin = new Thickness(0, 10, 0, 12);
             addButton.Click += async (sender, args) => await ShowAddPendingCommandDialogAsync();
             root.Children.Add(addButton);
             root.Children.Add(new TextBlock { Text = "Очередь команд", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, 5) });
@@ -3794,7 +3798,7 @@ namespace ESP32AIControl.UWP
                 var group = String.IsNullOrWhiteSpace(command.CommandGroupId) ? new List<DelayedDeviceCommand> { command } :
                     commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
                 bool inFlight = group.Any(item => _delayedCommandsInFlight.Contains(item.Id));
-                var cancel = new Button { Content = inFlight ? "Группа уже выполняется" :
+                var cancel = AndroidOutlinedButton(inFlight ? "Группа уже выполняется" :
                     group.Count > 1 ? "Отменить оставшиеся части (" + group.Count + ")" : "Удалить",
                     Tag = command.Id, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !inFlight,
                     MinWidth = 112, Margin = new Thickness(0, 5, 0, 0) };
@@ -5335,7 +5339,7 @@ namespace ESP32AIControl.UWP
             root.Children.Add(pitchLabel); root.Children.Add(pitch);
 
             var buttons = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 12, 0, 0) };
-            var save = new Button { Content = "Сохранить настройки" };
+            var save = AndroidFilledButton("Сохранить настройки");
             save.Click += (s, args) =>
             {
                 var selected = voice.SelectedItem as ComboBoxItem;
@@ -5344,7 +5348,8 @@ namespace ESP32AIControl.UWP
                 SaveMarfaVoiceSettings();
                 StatusText.Text = "Настройки голоса сохранены.";
             };
-            var test = new Button { Content = "Прослушать Марфу", Margin = new Thickness(8, 0, 0, 0) };
+            var test = AndroidOutlinedButton("Прослушать Марфу");
+            test.Margin = new Thickness(8, 0, 0, 0);
             test.Click += async (s, args) =>
             {
                 var selected = voice.SelectedItem as ComboBoxItem;
@@ -5369,9 +5374,7 @@ namespace ESP32AIControl.UWP
                 Text = "Диагностика ещё не запускалась.", TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 6, 0, 10)
             };
-            var speechDiagnosticButton = new Button {
-                Content = "Проверить системный русский (ru-RU)", MinHeight = 44
-            };
+            var speechDiagnosticButton = AndroidOutlinedButton("Проверить системный русский (ru-RU)");
             speechDiagnosticButton.Click += async (s, args) =>
             {
                 speechDiagnosticButton.IsEnabled = false;
@@ -5392,7 +5395,7 @@ namespace ESP32AIControl.UWP
             var diagnosticCommand = new TextBox { Header = "Команда", Text = "Выключи автомат управления", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
             var diagnosticFollowUp = new TextBox { Header = "Ответ на уточнение (необязательно)", PlaceholderText = "Например: теплица", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40 };
             var diagnosticOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var diagnose = new Button { Content = "Проверить Marfa без MQTT", MinHeight = 44 };
+            var diagnose = AndroidFilledButton("Проверить Marfa без MQTT");
             diagnose.Click += (s, args) =>
             {
                 var snapshot = BuildMarfaDeviceSnapshot();
@@ -5435,10 +5438,12 @@ namespace ESP32AIControl.UWP
                 diagnosticOutput.Text = report.ToString();
             };
             root.Children.Add(diagnosticCommand); root.Children.Add(diagnosticFollowUp); root.Children.Add(diagnose); root.Children.Add(diagnosticOutput);
-            var selfTest = new Button { Content = "Тесты сценарного ядра (без MQTT)", MinHeight = 44, Margin = new Thickness(0, 8, 0, 0) };
+            var selfTest = AndroidOutlinedButton("Тесты сценарного ядра (без MQTT)");
+            selfTest.Margin = new Thickness(0, 8, 0, 0);
             selfTest.Click += (s, args) => diagnosticOutput.Text = MarfaScenarioSelfTests.Run();
             root.Children.Add(selfTest);
-            var languageTest = new Button { Content = "Тесты языка, уточнений и обученных команд", MinHeight = 44, Margin = new Thickness(0, 6, 0, 0) };
+            var languageTest = AndroidOutlinedButton("Тесты языка, уточнений и обученных команд");
+            languageTest.Margin = new Thickness(0, 6, 0, 0);
             languageTest.Click += (s, args) => diagnosticOutput.Text = MarfaCoreSelfTests.Run();
             root.Children.Add(languageTest);
             DashboardHost.Children.Add(root);
@@ -6112,11 +6117,8 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
                 Margin = new Thickness(0, 0, 0, 14)
             });
-            var clear = new Button {
-                Content = "Очистить локальные данные",
-                MinHeight = 44,
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
+            var clear = AndroidFilledButton("Очистить локальные данные");
+            clear.HorizontalAlignment = HorizontalAlignment.Stretch;
             clear.Click += ClearLocalData_Click;
             panel.Children.Add(clear);
             DashboardHost.Children.Add(panel);
@@ -6160,7 +6162,8 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(lastUpdated);
             panel.Children.Add(new TextBlock { Text = "Разрешения пакета", FontSize = 16, Margin = new Thickness(0, 18, 0, 6) });
             panel.Children.Add(new TextBlock { Text = "Интернет (internetClient) — MQTT и проверка обновлений. Частная сеть (privateNetworkClientServer) — поиск ESP32 по UDP. Микрофон — голосовые функции. Разрешения объявлены в манифесте приложения; Windows может дополнительно управлять доступом к микрофону в настройках конфиденциальности.", TextWrapping = TextWrapping.Wrap });
-            var permissionButton = new Button { Content = "Проверить доступ к микрофону", Margin = new Thickness(0, 8, 0, 0) };
+            var permissionButton = AndroidOutlinedButton("Проверить доступ к микрофону");
+            permissionButton.Margin = new Thickness(0, 8, 0, 0);
             permissionButton.Click += async (sender, args) =>
             {
                 try
@@ -6174,10 +6177,11 @@ namespace ESP32AIControl.UWP
             };
             panel.Children.Add(permissionButton);
             panel.Children.Add(new TextBlock { Text = "Локальные данные", FontSize = 16, Margin = new Thickness(0, 18, 0, 6) });
-            var clear = new Button { Content = "Очистить историю и служебные очереди" };
+            var clear = AndroidFilledButton("Очистить историю и служебные очереди");
             clear.Click += ClearLocalData_Click;
             panel.Children.Add(clear);
-            var info = new Button { Content = "Информация о приложении", Margin = new Thickness(0, 8, 0, 0) };
+            var info = AndroidOutlinedButton("Информация о приложении");
+            info.Margin = new Thickness(0, 8, 0, 0);
             info.Click += InfoButton_Click;
             panel.Children.Add(info);
             DashboardHost.Children.Add(panel);
