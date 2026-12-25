@@ -6173,12 +6173,12 @@ namespace ESP32AIControl.UWP
                 FontSize = 22, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 8)
             };
-            // Use whole-number percentages in the native UWP Slider. This avoids
-            // fractional RangeBase rounding on older Windows 10 Mobile builds.
+            // Android slider row: 32dp step buttons, 40dp slider and 12dp gaps.
             var slider = new Slider {
                 Minimum = 50, Maximum = 110, StepFrequency = 5,
                 Value = Math.Max(50, Math.Min(110, Math.Round(_uiScale * 100))),
-                HorizontalAlignment = HorizontalAlignment.Stretch
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Height = AndroidDp.ToView(40)
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
@@ -6194,22 +6194,38 @@ namespace ESP32AIControl.UWP
                 }
                 ApplyTextScaleToTree(this, false);
             };
-            panel.Children.Add(new TextBlock { Text = "Минимум: 50%", FontSize = 13 });
-            panel.Children.Add(slider);
 
-            var scaleButtons = new StackPanel {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 8, 0, 0)
+            var scaleButtons = new Grid {
+                Margin = new Thickness(AndroidDp.ToView(8), AndroidDp.ToView(8),
+                    AndroidDp.ToView(8), 0),
+                Height = AndroidDp.ToView(48)
             };
-            var decrease = new Button { Content = "−", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
-            var increase = new Button { Content = "+", MinWidth = 64, Margin = new Thickness(4, 0, 4, 0) };
+            scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            scaleButtons.ColumnDefinitions.Add(new ColumnDefinition());
+            scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var decrease = new Button {
+                Content = "−", Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
+                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var increase = new Button {
+                Content = "+", Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
+                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            slider.Margin = new Thickness(AndroidDp.ToView(12), 0, AndroidDp.ToView(12), 0);
+            Grid.SetColumn(slider, 1);
+            Grid.SetColumn(increase, 2);
+            scaleButtons.Children.Add(decrease);
+            scaleButtons.Children.Add(slider);
+            scaleButtons.Children.Add(increase);
             decrease.Click += (buttonSender, args) => slider.Value = Math.Max(50, slider.Value - 5);
             increase.Click += (buttonSender, args) => slider.Value = Math.Min(110, slider.Value + 5);
-            scaleButtons.Children.Add(decrease);
-            scaleButtons.Children.Add(valueText);
-            scaleButtons.Children.Add(increase);
+            panel.Children.Add(valueText);
             panel.Children.Add(scaleButtons);
+            panel.Children.Add(new TextBlock { Text = "Минимум: 50%", FontSize = 13 });
             panel.Children.Add(new TextBlock { Text = "Максимум: 110%", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right });
 
             var reset = new Button {
@@ -6338,7 +6354,7 @@ namespace ESP32AIControl.UWP
             if (checkBox != null)
             {
                 checkBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
-                checkBox.MinHeight = Math.Max(checkBox.MinHeight, 40);
+                checkBox.MinHeight = Math.Max(checkBox.MinHeight, 48);
             }
 
             var radioButton = element as RadioButton;
