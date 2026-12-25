@@ -6178,7 +6178,7 @@ namespace ESP32AIControl.UWP
                 Minimum = 50, Maximum = 110, StepFrequency = 5,
                 Value = Math.Max(50, Math.Min(110, Math.Round(_uiScale * 100))),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Height = AndroidDp.ToView(40)
+                Height = 40
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
@@ -6196,26 +6196,25 @@ namespace ESP32AIControl.UWP
             };
 
             var scaleButtons = new Grid {
-                Margin = new Thickness(AndroidDp.ToView(8), AndroidDp.ToView(8),
-                    AndroidDp.ToView(8), 0),
-                Height = AndroidDp.ToView(48)
+                Margin = new Thickness(8, 8, 8, 0),
+                Height = 48
             };
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition());
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var decrease = new Button {
-                Content = "−", Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
-                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                Content = "−", Width = 32, Height = 32,
+                MinWidth = 32, MinHeight = 32,
                 Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center
             };
             var increase = new Button {
-                Content = "+", Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
-                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                Content = "+", Width = 32, Height = 32,
+                MinWidth = 32, MinHeight = 32,
                 Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            slider.Margin = new Thickness(AndroidDp.ToView(12), 0, AndroidDp.ToView(12), 0);
+            slider.Margin = new Thickness(12, 0, 12, 0);
             Grid.SetColumn(slider, 1);
             Grid.SetColumn(increase, 2);
             scaleButtons.Children.Add(decrease);
