@@ -4068,17 +4068,13 @@ namespace ESP32AIControl.UWP
                     ShowHistory();
                 };
                 header.RightTapped += async (sender, args) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
-                var toggle = AndroidTextButton(_expandedHistoryGraphId == graph.Id ? "Свернуть график" : "Открыть график");
-                toggle.HorizontalAlignment = HorizontalAlignment.Left;
-                toggle.Click += (s, e) => { _expandedHistoryGraphId = _expandedHistoryGraphId == graph.Id ? null : graph.Id; ShowHistory(); };
-                var settings = AndroidTextButton("⚙ Настройки графика");
-                settings.HorizontalAlignment = HorizontalAlignment.Left;
-                settings.Click += async (s, e) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
                 cardContent.Children.Add(header);
-                cardContent.Children.Add(toggle);
-                cardContent.Children.Add(settings);
                 if (_expandedHistoryGraphId == graph.Id)
                 {
+                    var settings = AndroidTextButton("⚙ Настройки графика");
+                    settings.HorizontalAlignment = HorizontalAlignment.Left;
+                    settings.Click += async (s, e) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
+                    cardContent.Children.Add(settings);
                     var chart = new Canvas {
                         Width = Math.Max(AndroidDp.ToView(300), DashboardHost.ActualWidth - AndroidDp.ToView(20)),
                         Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220),
