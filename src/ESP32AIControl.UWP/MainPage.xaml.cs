@@ -5339,21 +5339,67 @@ namespace ESP32AIControl.UWP
             var presets = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch };
             var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
             var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
-            Action<string, string, double, double> addPreset = (id, label, rateValue, pitchValue) =>
+            Action<string, double, double> applyPreset = (id, rateValue, pitchValue) =>
             {
-                var button = new Button { Content = label, Tag = id, Margin = new Thickness(0, 0, 6, 4), MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
-                button.Click += (s, args) =>
-                {
-                    _marfaVoicePreset = id; _marfaSpeechRate = rateValue; _marfaSpeechPitch = pitchValue;
-                    rate.Value = rateValue; pitch.Value = pitchValue;
-                    SaveMarfaVoiceSettings();
-                };
-                presets.Children.Add(button);
+                _marfaVoicePreset = id;
+                _marfaSpeechRate = rateValue;
+                _marfaSpeechPitch = pitchValue;
+                rate.Value = rateValue;
+                pitch.Value = pitchValue;
+                SaveMarfaVoiceSettings();
             };
-            addPreset("soft", "Мягкий", 0.88, 1.12);
-            addPreset("friendly", "Дружелюбный", 0.92, 1.05);
-            addPreset("natural", "Естественный", 0.98, 1.00);
-            addPreset("assistant", "Ассистент", 0.94, 0.96);
+            Action<string, string, string, double, double> addPreset =
+                (id, title, description, rateValue, pitchValue) =>
+            {
+                var detail = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+                detail.Children.Add(new TextBlock {
+                    Text = title, FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:18", Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold
+                });
+                detail.Children.Add(new TextBlock {
+                    Text = description, FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:12", Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 174, 190))
+                });
+                var choice = new RadioButton {
+                    GroupName = "MarfaVoicePreset",
+                    IsChecked = _marfaVoicePreset == id,
+                    Content = detail,
+                    Tag = id,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    MinWidth = 0,
+                    Padding = new Thickness(0),
+                    Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
+                };
+                choice.Checked += (sender, args) => applyPreset(id, rateValue, pitchValue);
+                var preview = AndroidTextButton("▶");
+                preview.VerticalAlignment = VerticalAlignment.Center;
+                preview.Click += async (sender, args) =>
+                {
+                    applyPreset(id, rateValue, pitchValue);
+                    var selectedVoice = voice.SelectedItem as ComboBoxItem;
+                    if (selectedVoice != null) _marfaVoiceId = Convert.ToString(selectedVoice.Tag);
+                    SaveMarfaVoiceSettings();
+                    await SpeakMarfaAsync("Здравствуйте! Я готова помочь.");
+                };
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition());
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(choice);
+                Grid.SetColumn(preview, 1);
+                row.Children.Add(preview);
+                presets.Children.Add(new Border {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(12),
+                    Margin = new Thickness(0, 0, 0, 5),
+                    Child = row
+                });
+            };
+            addPreset("soft", "🌸 Нежный", "Мягкий и спокойный", 0.88, 1.12);
+            addPreset("friendly", "😊 Дружелюбный", "Тёплый и естественный", 0.92, 1.05);
+            addPreset("natural", "🎧 Естественный", "Нейтральный", 0.98, 1.00);
+            addPreset("assistant", "🤖 Ассистент", "Чёткий и спокойный", 0.94, 0.96);
             root.Children.Add(presets);
 
             var rateLabel = new TextBlock { Text = "Скорость речи: " + rate.Value.ToString("0.00", CultureInfo.InvariantCulture), Margin = new Thickness(0, 12, 0, 0) };
