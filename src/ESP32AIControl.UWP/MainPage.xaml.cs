@@ -3756,24 +3756,28 @@ namespace ESP32AIControl.UWP
                     while (toIndex < orderedPoints.Count && orderedPoints[toIndex].Timestamp <= end) toIndex++;
                     if (toIndex < orderedPoints.Count) toIndex++;
                     var points = orderedPoints.Skip(fromIndex).Take(Math.Max(0, toIndex - fromIndex)).ToList();
-                    for (int i = 1; i < points.Count; i++)
+                    if (points.Count > 1)
                     {
-                        double x1 = left + (right - left) * (points[i - 1].Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double x2 = left + (right - left) * (points[i].Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double y1 = bottom - (points[i - 1].Value - min) * (bottom - top) / (max - min);
-                        double y2 = bottom - (points[i].Value - min) * (bottom - top) / (max - min);
-                        chart.Children.Add(new Line {
-                            X1 = x1, Y1 = Math.Max(top, Math.Min(bottom, y1)),
-                            X2 = x2, Y2 = Math.Max(top, Math.Min(bottom, y2)),
-                            Stroke = new SolidColorBrush(item.Color), StrokeThickness = AndroidDp.ToView(2.2)
-                        });
+                        var polyline = new Polyline {
+                            Stroke = new SolidColorBrush(item.Color),
+                            StrokeThickness = AndroidDp.ToView(2.2)
+                        };
+                        foreach (var point in points)
+                        {
+                            double x = left + (right - left) * (point.Timestamp - start) / (double)Math.Max(1L, end - start);
+                            double y = bottom - (point.Value - min) * (bottom - top) / (max - min);
+                            polyline.Points.Add(new Windows.Foundation.Point(x, Math.Max(top, Math.Min(bottom, y))));
+                        }
+                        chart.Children.Add(polyline);
                     }
-                    if (points.Count == 1)
+                    else if (points.Count == 1)
                     {
                         double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
                         double y = bottom - (points[0].Value - min) * (bottom - top) / (max - min);
                         var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
-                        Canvas.SetLeft(dot, x - dot.Width / 2); Canvas.SetTop(dot, y - dot.Height / 2); chart.Children.Add(dot);
+                        Canvas.SetLeft(dot, x - dot.Width / 2);
+                        Canvas.SetTop(dot, y - dot.Height / 2);
+                        chart.Children.Add(dot);
                     }
                 }
             }
