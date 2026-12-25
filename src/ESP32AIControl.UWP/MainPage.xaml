@@ -71,7 +71,7 @@
             </Grid.ColumnDefinitions>
 
             <Border x:Name="MenuDismissLayer" Grid.Column="0" Grid.ColumnSpan="2"
-                    Background="#01000000" Visibility="Collapsed"
+                    Canvas.ZIndex="9" Background="#01000000" Visibility="Collapsed"
                     Tapped="MenuDismissLayer_Tapped"/>
             <Border x:Name="SideMenu" Grid.Column="0" Grid.ColumnSpan="2"
                     Width="280" HorizontalAlignment="Left" VerticalAlignment="Top"
