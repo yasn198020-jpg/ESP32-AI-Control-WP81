@@ -3712,91 +3712,108 @@ namespace ESP32AIControl.UWP
             var graphs = LoadHistoryCompositeGraphs();
             var graph = graphs.FirstOrDefault(x => x.Id == graphId);
             if (graph == null) return;
-            var content = new StackPanel { Spacing = 6 };
-            var title = new TextBlock { Text = graph.Title, FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold };
-            content.Children.Add(title);
-            var add = AndroidOutlinedButton("＋ Добавить элемент");
-            add.IsEnabled = graph.Members.Count < 3;
-            add.Click += async (s, e) => {
+            var actions = new List<string>();
+            if (graph.Members.Count < 3) actions.Add("＋ Добавить элемент");
+            actions.Add("Очистить историю этого графика");
+            actions.Add("Удалить график");
+            foreach (var member in graph.Members) actions.Add("Элемент: " + HistoryMemberLabel(member));
+            var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+            foreach (var action in actions) picker.Items.Add(new ComboBoxItem { Content = action });
+            picker.SelectedIndex = 0;
+            var dialog = new ContentDialog { Title = graph.Title, Content = picker, PrimaryButtonText = "Открыть", CloseButtonText = "Закрыть" };
+            if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
+            int selectedIndex = picker.SelectedIndex;
+            string selectedAction = selectedIndex >= 0 && selectedIndex < actions.Count ? actions[selectedIndex] : "";
+            if (selectedAction == "＋ Добавить элемент")
+            {
                 var choices = GetHistoryWidgetChoices();
                 if (choices.Count == 0) { StatusText.Text = "Нет доступных числовых элементов."; return; }
-                var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                var memberPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var choice in choices)
-                    picker.Items.Add(new ComboBoxItem { Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id), Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id });
-                picker.SelectedIndex = 0;
-                var dialog = new ContentDialog { Title = "Добавить элемент", Content = picker, PrimaryButtonText = "Добавить", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
-                var selected = picker.SelectedItem as ComboBoxItem;
+                    memberPicker.Items.Add(new ComboBoxItem {
+                        Content = (choice.Item1.Name ?? choice.Item1.Id) + " • " + (choice.Item2.Title ?? choice.Item2.Id),
+                        Tag = choice.Item1.Id + "\u001f" + choice.Item2.Id
+                    });
+                memberPicker.SelectedIndex = 0;
+                var addDialog = new ContentDialog { Title = "Добавить элемент", Content = memberPicker, PrimaryButtonText = "Добавить", CloseButtonText = "Отмена" };
+                if (await ShowAndroidDialogAsync(addDialog) != ContentDialogResult.Primary) return;
+                var selected = memberPicker.SelectedItem as ComboBoxItem;
                 if (selected == null) return;
                 string[] key = Convert.ToString(selected.Tag).Split(new[] { '\u001f' }, 2);
                 if (key.Length != 2 || graph.Members.Any(x => x.DeviceId == key[0] && x.WidgetId == key[1])) return;
-                graph.Members.Add(new HistoryCompositeMember { DeviceId = key[0], WidgetId = key[1], YAxisGroup = Math.Min(2, graph.Members.Count) });
+                graph.Members.Add(new HistoryCompositeMember {
+                    DeviceId = key[0], WidgetId = key[1], YAxisGroup = Math.Min(2, graph.Members.Count)
+                });
                 SaveHistoryCompositeGraphs(graphs);
                 refresh();
-            };
-            content.Children.Add(add);
-            foreach (var member in graph.Members.ToList())
-            {
-                var memberButton = AndroidOutlinedButton(HistoryMemberLabel(member) + "  •  Ось " + (member.YAxisGroup + 1));
-                memberButton.HorizontalAlignment = HorizontalAlignment.Stretch;
-                memberButton.Click += async (s, e) => {
-                    var currentGraphs = LoadHistoryCompositeGraphs();
-                    var current = currentGraphs.FirstOrDefault(x => x.Id == graphId);
-                    if (current == null) return;
-                    var currentMember = current.Members.FirstOrDefault(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
-                    if (currentMember == null) return;
-                    var panel = new StackPanel();
-                    var axis = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-                    for (int n = 0; n < 3; n++) axis.Items.Add(new ComboBoxItem { Content = "Ось " + (n + 1), Tag = n });
-                    axis.SelectedIndex = Math.Max(0, Math.Min(2, currentMember.YAxisGroup));
-                    panel.Children.Add(new TextBlock { Text = "Группа оси Y" });
-                    panel.Children.Add(axis);
-                    var remove = AndroidOutlinedButton("Убрать элемент");
-                    panel.Children.Add(remove);
-                    var removeDialog = new ContentDialog { Title = HistoryMemberLabel(member), Content = panel, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена" };
-                    bool removeMember = false;
-                    remove.Click += (sender, args) => { removeMember = true; removeDialog.Hide(); };
-                    var result = await ShowAndroidDialogAsync(removeDialog);
-                    if (removeMember)
-                    {
-                        current.Members.RemoveAll(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
-                        if (current.Members.Count == 0) currentGraphs.Remove(current);
-                        SaveHistoryCompositeGraphs(currentGraphs); refresh();
-                    }
-                    else if (result == ContentDialogResult.Primary)
-                    {
-                        var selectedAxis = axis.SelectedItem as ComboBoxItem;
-                        if (selectedAxis != null) currentMember.YAxisGroup = Convert.ToInt32(selectedAxis.Tag);
-                        SaveHistoryCompositeGraphs(currentGraphs); refresh();
-                    }
-                };
-                content.Children.Add(memberButton);
+                return;
             }
-            var clear = AndroidOutlinedButton("Очистить историю этого графика");
-            clear.HorizontalAlignment = HorizontalAlignment.Stretch;
-            clear.Click += async (s, e) => {
-                var dialog = new ContentDialog { Title = "Очистить график?", Content = "Точки будут скрыты только в этом графике. История датчиков останется доступна другим графикам.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+            if (selectedAction == "Очистить историю этого графика")
+            {
+                var confirm = new ContentDialog {
+                    Title = "Очистить график?",
+                    Content = "Точки будут скрыты только в этом графике. История датчиков останется доступна другим графикам.",
+                    PrimaryButtonText = "Очистить", CloseButtonText = "Отмена"
+                };
+                if (await ShowAndroidDialogAsync(confirm) == ContentDialogResult.Primary)
                 {
                     graph.ClearedBefore = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                    SaveHistoryCompositeGraphs(graphs); refresh();
+                    SaveHistoryCompositeGraphs(graphs);
+                    refresh();
                 }
-            };
-            content.Children.Add(clear);
-            var delete = AndroidOutlinedButton("Удалить график");
-            delete.HorizontalAlignment = HorizontalAlignment.Stretch;
-            delete.Click += async (s, e) => {
-                var dialog = new ContentDialog { Title = "Удалить график?", Content = "Будет удалена только карточка графика. Архив измерений датчиков сохранится.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
-                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+                return;
+            }
+            if (selectedAction == "Удалить график")
+            {
+                var confirm = new ContentDialog {
+                    Title = "Удалить график?",
+                    Content = "Будет удалена только карточка графика. Архив измерений датчиков сохранится.",
+                    PrimaryButtonText = "Удалить", CloseButtonText = "Отмена"
+                };
+                if (await ShowAndroidDialogAsync(confirm) == ContentDialogResult.Primary)
                 {
                     SaveHistoryCompositeGraphs(graphs.Where(x => x.Id != graphId).ToList());
                     if (_expandedHistoryGraphId == graphId) _expandedHistoryGraphId = null;
                     refresh();
                 }
-            };
-            content.Children.Add(delete);
-            var outer = new ContentDialog { Title = "Настройки графика", Content = content, CloseButtonText = "Закрыть" };
-            await ShowAndroidDialogAsync(outer);
+                return;
+            }
+            if (selectedAction.StartsWith("Элемент: ", StringComparison.Ordinal))
+            {
+                int memberIndex = selectedIndex - (actions.Count - graph.Members.Count);
+                var member = graph.Members.ElementAtOrDefault(memberIndex);
+                if (member == null) return;
+                var currentGraphs = LoadHistoryCompositeGraphs();
+                var current = currentGraphs.FirstOrDefault(x => x.Id == graphId);
+                var currentMember = current == null ? null : current.Members.FirstOrDefault(x =>
+                    x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
+                if (currentMember == null) return;
+                var panel = new StackPanel();
+                var axis = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                for (int n = 0; n < 3; n++) axis.Items.Add(new ComboBoxItem { Content = "Ось " + (n + 1), Tag = n });
+                axis.SelectedIndex = Math.Max(0, Math.Min(2, currentMember.YAxisGroup));
+                panel.Children.Add(new TextBlock { Text = "Группа оси Y" });
+                panel.Children.Add(axis);
+                var memberDialog = new ContentDialog {
+                    Title = HistoryMemberLabel(member), Content = panel,
+                    PrimaryButtonText = "Сохранить", SecondaryButtonText = "Убрать элемент", CloseButtonText = "Отмена"
+                };
+                var result = await ShowAndroidDialogAsync(memberDialog);
+                if (result == ContentDialogResult.Secondary)
+                {
+                    current.Members.RemoveAll(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
+                    if (current.Members.Count == 0) currentGraphs.Remove(current);
+                    SaveHistoryCompositeGraphs(currentGraphs);
+                    refresh();
+                }
+                else if (result == ContentDialogResult.Primary)
+                {
+                    var selectedAxis = axis.SelectedItem as ComboBoxItem;
+                    if (selectedAxis != null) currentMember.YAxisGroup = Convert.ToInt32(selectedAxis.Tag);
+                    SaveHistoryCompositeGraphs(currentGraphs);
+                    refresh();
+                }
+            }
         }
 
         private void ShowHistory()
