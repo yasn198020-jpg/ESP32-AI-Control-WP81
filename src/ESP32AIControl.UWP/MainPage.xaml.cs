@@ -6313,12 +6313,19 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text != "UDP") return;
             var old = DashboardHost.Children.OfType<StackPanel>().FirstOrDefault(x => Convert.ToString(x.Tag) == "udp-device-list");
             if (old != null) DashboardHost.Children.Remove(old);
+            devices = devices ?? new List<UdpDiscoveredDevice>();
             var list = new StackPanel { Tag = "udp-device-list", Margin = new Thickness(0, 4, 0, 0) };
-            if (devices == null || devices.Count == 0)
+            list.Children.Add(new TextBlock {
+                Text = "Найдено устройств: " + devices.Count,
+                FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+            if (devices.Count == 0)
             {
                 list.Children.Add(new TextBlock {
-                    Text = "Устройства пока не найдены. Убедитесь, что телефон и ESP32 находятся в одной локальной сети и устройство отправляет UDP-объявления.",
-                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8)
+                    Text = "Пока нет сохранённых объявлений. Приём UDP продолжается; список заполнится после пакета от ESP32.",
+                    FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
                 });
             }
             else
@@ -6327,17 +6334,53 @@ namespace ESP32AIControl.UWP
                 {
                     var cardBody = new StackPanel();
                     cardBody.Children.Add(new TextBlock {
-                        Text = String.IsNullOrWhiteSpace(device.Name) ? (String.IsNullOrWhiteSpace(device.Id) ? device.Wg : device.Id) : device.Name,
-                        FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold
+                        Text = String.IsNullOrWhiteSpace(device.Name)
+                            ? (String.IsNullOrWhiteSpace(device.Id) ? device.Wg : device.Id)
+                            : device.Name,
+                        FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold
                     });
-                    cardBody.Children.Add(new TextBlock { Text = "IP: " + device.Ip + "    ID: " + device.Id, TextWrapping = TextWrapping.Wrap });
-                    cardBody.Children.Add(new TextBlock { Text = "WG: " + device.Wg + "    Статус: " + device.Status, TextWrapping = TextWrapping.Wrap });
-                    cardBody.Children.Add(new TextBlock { Text = "Прошивка: " + device.FirmwareVersion + "    Последний пакет: " + device.LastSeenAt.ToLocalTime().ToString("HH:mm:ss"), TextWrapping = TextWrapping.Wrap });
+                    var ipRow = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+                    ipRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    ipRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    var ip = new TextBlock {
+                        Text = "IP: " + device.Ip, FontSize = 14,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    Grid.SetColumn(ip, 0);
+                    ipRow.Children.Add(ip);
+                    var copyIp = AndroidOutlinedButton("Копировать IP");
+                    copyIp.Click += (sender, args) =>
+                    {
+                        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                        package.SetText(device.Ip ?? "");
+                        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                        StatusText.Text = "IP " + device.Ip + " скопирован.";
+                    };
+                    Grid.SetColumn(copyIp, 1);
+                    ipRow.Children.Add(copyIp);
+                    cardBody.Children.Add(ipRow);
+                    if (!String.IsNullOrWhiteSpace(device.Id))
+                        cardBody.Children.Add(new TextBlock { Text = "ID: " + device.Id, FontSize = 13 });
+                    if (!String.IsNullOrWhiteSpace(device.Wg))
+                        cardBody.Children.Add(new TextBlock { Text = "WG: " + device.Wg, FontSize = 13 });
+                    if (!String.IsNullOrWhiteSpace(device.Status))
+                        cardBody.Children.Add(new TextBlock { Text = "Статус: " + device.Status, FontSize = 13 });
+                    if (!String.IsNullOrWhiteSpace(device.FirmwareVersion))
+                        cardBody.Children.Add(new TextBlock { Text = "Версия прошивки: " + device.FirmwareVersion, FontSize = 13 });
+                    cardBody.Children.Add(new TextBlock {
+                        Text = "Последнее объявление: " + device.LastSeenAt.ToLocalTime().ToString("HH:mm:ss"),
+                        FontSize = 12,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                    });
                     list.Children.Add(new Border {
-                        Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 31)),
-                        CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(1),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 51, 51, 51)),
-                        Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 4), Child = cardBody
+                        Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
+                        CornerRadius = new CornerRadius(10),
+                        BorderThickness = new Thickness(1),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Margin = new Thickness(0, 6, 0, 2),
+                        Child = cardBody
                     });
                 }
             }
@@ -6349,6 +6392,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Add(list);
             ApplyTextScaleToTree(list);
         }
+
         private void MenuMarfa_Click(object sender, RoutedEventArgs e)
         {
             ShowMarfa();
