@@ -553,6 +553,29 @@ namespace ESP32AIControl.UWP
                 _historyChartScroll.Height = AndroidDp.ToView(dimensions.ChartHeightDp + 10);
         }
 
+        private void MenuGroup_Click(object sender, RoutedEventArgs e)
+        {
+            var clicked = sender as Button;
+            if (clicked == null) return;
+
+            string selected = clicked.Tag as string;
+            if (String.IsNullOrWhiteSpace(selected)) return;
+
+            string[] keys = { "Management", "Connections", "Data", "Settings", "Maintenance", "About" };
+            string[] titles = { "УПРАВЛЕНИЕ", "ПОДКЛЮЧЕНИЯ", "ДАННЫЕ И ЖУРНАЛЫ", "НАСТРОЙКИ", "ОБСЛУЖИВАНИЕ", "О ПРИЛОЖЕНИИ" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var group = FindName("MenuGroup" + keys[i]) as StackPanel;
+                var header = FindName("MenuHeader" + keys[i]) as Button;
+                if (group == null || header == null) continue;
+
+                bool isOpen = String.Equals(keys[i], selected, StringComparison.Ordinal) &&
+                    group.Visibility != Visibility.Visible;
+                group.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
+                header.Content = titles[i] + (isOpen ? "  ⌄" : "  ›");
+            }
+        }
+
         private void MenuButton_Click(object sender, RoutedEventArgs e)
         {
             if (ActualWidth >= 720)
