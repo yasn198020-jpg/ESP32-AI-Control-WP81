@@ -3905,8 +3905,14 @@ namespace ESP32AIControl.UWP
             actions.Add("Очистить историю этого графика");
             actions.Add("Удалить график");
             foreach (var member in graph.Members) actions.Add("Элемент: " + HistoryMemberLabel(member));
-            var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            foreach (var action in actions) picker.Items.Add(new ComboBoxItem { Content = action });
+            // Android presents these commands as a visible list, not a collapsed spinner.
+            var picker = new ListView {
+                SelectionMode = ListViewSelectionMode.Single,
+                IsItemClickEnabled = false,
+                MaxHeight = AndroidDp.ToView(320),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            foreach (var action in actions) picker.Items.Add(action);
             picker.SelectedIndex = 0;
             var dialog = new ContentDialog { Title = graph.Title, Content = picker, PrimaryButtonText = "Открыть", CloseButtonText = "Закрыть" };
             if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
