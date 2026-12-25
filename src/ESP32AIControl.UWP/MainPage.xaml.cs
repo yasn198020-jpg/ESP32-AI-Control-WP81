@@ -3647,6 +3647,7 @@ namespace ESP32AIControl.UWP
         {
             var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == member.DeviceId);
             var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
+            if (_dashboardSnapshot.Devices.Count == 0) return "Восстанавливаем список устройств…";
             if (widget == null) return "Элемент временно недоступен";
             string value = String.IsNullOrWhiteSpace(widget.Value) ? "—" : widget.Value;
             string deviceName = String.IsNullOrWhiteSpace(device.Name) ? "Устройство" : device.Name;
@@ -3734,7 +3735,9 @@ namespace ESP32AIControl.UWP
             if (all.Count == 0)
             {
                 chart.Children.Add(new TextBlock {
-                    Text = "Нет данных за выбранный период",
+                    Text = _dashboardSnapshot.Devices.Count == 0
+                        ? "Восстанавливаем данные устройств…"
+                        : "Нет данных за выбранный период",
                     FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189))
                 });
