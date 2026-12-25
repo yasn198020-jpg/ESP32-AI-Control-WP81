@@ -3476,21 +3476,64 @@ namespace ESP32AIControl.UWP
                 MarfaCoreDiagnostics.Log("Composite history graph settings exceed LocalSettings limit; previous settings preserved.");
         }
 
-        private static bool IsHistoryNumericWidget(WidgetModel widget)
+        private static bool IsHistoryWidgetTimerOrChart(WidgetModel widget)
         {
-            if (widget == null) return false;
+            if (widget == null) return true;
+            var config = widget.ReadConfig();
+            object raw;
+            string subtype = config.TryGetValue("subtype", out raw) ? Convert.ToString(raw) : "";
+            string configuredWidget = config.TryGetValue("widget", out raw) ? Convert.ToString(raw) : "";
+            return String.Equals(subtype, "Timer", StringComparison.OrdinalIgnoreCase) ||
+                (widget.EffectiveDefinition ?? "").StartsWith("chart", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(configuredWidget, "chart", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool TryParseHistoryWidgetValue(WidgetModel widget, out double number)
+        {
+            number = 0;
+            if (widget == null || IsHistoryWidgetTimerOrChart(widget)) return false;
+            string raw = (widget.Value ?? "").Trim();
             string type = (widget.Type ?? "").Trim().ToUpperInvariant();
-            if (type != "VALUE" && type != "STATUS") return false;
+            if (type == "VALUE" || type == "INPUT")
+            {
+                return Double.TryParse(raw.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
+                    !Double.IsNaN(number) && !Double.IsInfinity(number);
+            }
+            if (type == "TOGGLE" || type == "BUTTON")
+            {
+                switch (raw.ToLowerInvariant())
+                {
+                    case "1": case "on": case "true": case "yes": case "вкл": case "включено": number = 1; return true;
+                    case "0": case "off": case "false": case "no": case "выкл": case "выключено": number = 0; return true;
+                }
+                double binary;
+                if (Double.TryParse(raw.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out binary) &&
+                    (binary == 0.0 || binary == 1.0))
+                {
+                    number = binary;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsHistorySensorWidget(WidgetModel widget)
+        {
             double number;
-            string value = (widget.Value ?? "").Trim().Replace(',', '.');
-            return Double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
-                !Double.IsNaN(number) && !Double.IsInfinity(number);
+            return widget != null && String.Equals(widget.Type, "VALUE", StringComparison.OrdinalIgnoreCase) &&
+                TryParseHistoryWidgetValue(widget, out number);
+        }
+
+        private static bool IsHistoryGraphWidget(WidgetModel widget)
+        {
+            double number;
+            return TryParseHistoryWidgetValue(widget, out number);
         }
 
         private List<Tuple<DeviceModel, WidgetModel>> GetHistoryWidgetChoices()
         {
             return _dashboardSnapshot.Devices
-                .SelectMany(device => device.Widgets.Where(IsHistoryNumericWidget)
+                .SelectMany(device => device.Widgets.Where(IsHistoryGraphWidget)
                     .Select(widget => Tuple.Create(device, widget)))
                 .OrderBy(x => x.Item1.Name).ThenBy(x => x.Item2.Title).ToList();
         }
@@ -3513,7 +3556,7 @@ namespace ESP32AIControl.UWP
             bool changed = false;
             foreach (var device in _dashboardSnapshot.Devices)
             {
-                foreach (var widget in device.Widgets.Where(IsHistoryNumericWidget))
+                foreach (var widget in device.Widgets.Where(IsHistorySensorWidget))
                 {
                     string sensorKey = device.Id + "\u001f" + widget.Id;
                     if (!processed.Add(sensorKey)) continue;
