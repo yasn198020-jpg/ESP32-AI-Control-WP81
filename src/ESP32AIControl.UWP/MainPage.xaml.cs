@@ -3223,7 +3223,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var root = new StackPanel { Margin = new Thickness(0) };
             var commands = _trainedCommandStore.Load();
             if (commands.Count == 0)
             {
@@ -3244,7 +3244,7 @@ namespace ESP32AIControl.UWP
                 header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var count = new TextBlock {
                     Text = "Записанные команды: " + commands.Count,
-                    FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(count, 0);
@@ -3278,8 +3278,13 @@ namespace ESP32AIControl.UWP
                         command.Value == "1" ? "ВКЛ / ОТКРЫТЬ" :
                         command.Value == "0" ? "ВЫКЛ / ЗАКРЫТЬ" : "ОТПРАВИТЬ ЗНАЧЕНИЕ: " + command.Value;
 
-                    var content = new StackPanel();
-                    content.Children.Add(new TextBlock {
+                    var content = new Grid();
+                    content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    var details = new StackPanel();
+                    Grid.SetColumn(details, 0);
+                    content.Children.Add(details);
+                    details.Children.Add(new TextBlock {
                         Text = "«" + command.Phrase + "»",
                         FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextWrapping = TextWrapping.Wrap
@@ -3306,12 +3311,7 @@ namespace ESP32AIControl.UWP
                         });
                     }
 
-                    var actions = new StackPanel {
-                        Orientation = Orientation.Horizontal,
-                        Margin = new Thickness(0, 9, 0, 0),
-                        HorizontalAlignment = HorizontalAlignment.Stretch
-                    };
-                    var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
+                     var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
                     addVariant.Click += async (sender, args) =>
                     {
                         var input = new TextBox {
@@ -3369,23 +3369,27 @@ namespace ESP32AIControl.UWP
                         };
                         await ShowAndroidDialogAsync(dialog);
                     };
-                    var remove = AndroidTextButton("Удалить");
+                    addVariant.HorizontalAlignment = HorizontalAlignment.Left;
+                    addVariant.Margin = new Thickness(0, 8, 0, 0);
+                    details.Children.Add(addVariant);
+
+                    var remove = AndroidTextButton("🗑");
                     remove.Margin = new Thickness(8, 0, 0, 0);
+                    remove.VerticalAlignment = VerticalAlignment.Center;
                     remove.Click += (sender, args) =>
                     {
                         _trainedCommandStore.Remove(command);
                         ShowCommands();
                     };
-                    actions.Children.Add(addVariant);
-                    actions.Children.Add(remove);
-                    content.Children.Add(actions);
+                    Grid.SetColumn(remove, 1);
+                    content.Children.Add(remove);
 
                     root.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
                         BorderBrush = new SolidColorBrush(Color.FromArgb(255, 55, 55, 62)),
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(14),
-                        Padding = new Thickness(14),
+                        Padding = new Thickness(14, 14, 8, 14),
                         Margin = new Thickness(0, 0, 0, 8),
                         Child = content
                     });
