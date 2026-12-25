@@ -3683,7 +3683,8 @@ namespace ESP32AIControl.UWP
                 ApplyTextScaleToTree(chart);
                 return;
             }
-            long fullStart = all.Min(x => x.Timestamp), fullEnd = all.Max(x => x.Timestamp);
+            long fullStart = all.Min(x => x.Timestamp);
+            long fullEnd = Math.Max(all.Max(x => x.Timestamp), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (fullEnd <= fullStart) fullEnd = fullStart + 1;
             long total = Math.Max(1L, fullEnd - fullStart);
             zoom = Math.Max(1.0, Math.Min(20.0, zoom));
@@ -3747,7 +3748,14 @@ namespace ESP32AIControl.UWP
                 chart.Children.Add(new Line { X1 = axisX, X2 = axisX, Y1 = top, Y2 = bottom, Stroke = axisColor, StrokeThickness = density });
                 foreach (var item in groupSeries)
                 {
-                    var points = item.Points.Where(x => x.Timestamp >= start && x.Timestamp <= end).ToList();
+                    var orderedPoints = item.Points;
+                    int firstVisible = 0;
+                    while (firstVisible < orderedPoints.Count && orderedPoints[firstVisible].Timestamp < start) firstVisible++;
+                    int fromIndex = Math.Max(0, firstVisible - 1);
+                    int toIndex = firstVisible;
+                    while (toIndex < orderedPoints.Count && orderedPoints[toIndex].Timestamp <= end) toIndex++;
+                    if (toIndex < orderedPoints.Count) toIndex++;
+                    var points = orderedPoints.Skip(fromIndex).Take(Math.Max(0, toIndex - fromIndex)).ToList();
                     for (int i = 1; i < points.Count; i++)
                     {
                         double x1 = left + (right - left) * (points[i - 1].Timestamp - start) / (double)Math.Max(1L, end - start);
