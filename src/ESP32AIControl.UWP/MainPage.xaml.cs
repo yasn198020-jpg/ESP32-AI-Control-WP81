@@ -5865,29 +5865,28 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var panel = new StackPanel { Margin = new Thickness(0) };
-            var backgroundCard = new Border {
-                Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(14),
-                Background = new SolidColorBrush(Color.FromArgb(255, 48, 42, 57)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(100, 95, 84, 116)),
-                BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 12)
-            };
-            var backgroundContent = new StackPanel();
-            backgroundContent.Children.Add(new TextBlock {
-                Text = "Работа в фоне", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250))
+            // Android presents background work as a compact settings row.
+            // UWP cannot promise a persistent background MQTT socket, so keep
+            // the platform limitation as plain explanatory text, not a fake switch/card.
+            panel.Children.Add(new TextBlock {
+                Text = "Работа в фоне", FontSize = 16,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold
             });
-            backgroundContent.Children.Add(new TextBlock {
-                Text = "Windows 10 Mobile приостанавливает UWP-приложение и его сетевые сокеты. Поэтому MQTT и Марфа останавливаются при системной приостановке и автоматически восстанавливаются при возвращении в приложение. Постоянная работа после закрытия свайпом здесь не обещается.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)),
-                Margin = new Thickness(0, 5, 0, 0)
+            panel.Children.Add(new TextBlock {
+                Text = "Windows 10 Mobile приостанавливает UWP-приложение и его сетевые сокеты. MQTT и Марфа восстанавливаются при возвращении в приложение; постоянная работа после закрытия свайпом не поддерживается.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 0, 0, 8)
             });
-            backgroundCard.Child = backgroundContent;
-            panel.Children.Add(backgroundCard);
+            panel.Children.Add(new Border {
+                Height = 1,
+                Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
 
             var profilesHeader = new TextBlock {
-                Text = "Профили MQTT", FontSize = 19, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(2, 2, 0, 4)
+                Text = "Профили MQTT", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 4)
             };
             panel.Children.Add(profilesHeader);
             panel.Children.Add(new TextBlock {
