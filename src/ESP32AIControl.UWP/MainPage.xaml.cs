@@ -3904,6 +3904,19 @@ namespace ESP32AIControl.UWP
                     List<HistoryPoint> allPoints = series.SelectMany(x => x.Points).ToList();
                     long selectedTime = allPoints.Count == 0 ? 0 : allPoints.Max(x => x.Timestamp);
                     Action redraw = () => DrawHistoryCompositeChart(chart, series, zoom, pan, selectedTime);
+                    Action updateSelectionInfo = () => {
+                        if (selectedTime <= 0) { chartInfo.Text = "Пока нет сохранённых измерений."; return; }
+                        var lines = new List<string> {
+                            DateTimeOffset.FromUnixTimeMilliseconds(selectedTime).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+                        };
+                        foreach (var item in series)
+                        {
+                            var nearest = item.Points.OrderBy(p => Math.Abs(p.Timestamp - selectedTime)).FirstOrDefault();
+                            lines.Add(item.Label + ": " + (nearest == null ? "нет данных" : nearest.RawValue + item.Unit));
+                        }
+                        chartInfo.Text = String.Join("\\n", lines);
+                    };
+                    updateSelectionInfo();
                     chart.ManipulationDelta += (sender, args) => {
                         if (allPoints.Count < 2) return;
                         long span = Math.Max(1L, allPoints.Max(x => x.Timestamp) - allPoints.Min(x => x.Timestamp));
@@ -3930,18 +3943,14 @@ namespace ESP32AIControl.UWP
                         long first = allPoints.Min(x => x.Timestamp), last = allPoints.Max(x => x.Timestamp);
                         long span = Math.Max(1L, last - first), visible = Math.Max(1L, (long)(span / zoom));
                         long end = last - pan, start = end - visible;
-                        double left = AndroidDp.ToView(28), right = chart.Width - AndroidDp.ToView(12);
+                        int axisCount = series.Select(x => x.YAxisGroup).Distinct().Count();
+                        double left = AndroidDp.ToView(28 + Math.Max(0, axisCount - 1) * 28), right = chart.Width - AndroidDp.ToView(12);
                         double fraction = Math.Max(0, Math.Min(1, (position.X - left) / Math.Max(1, right - left)));
                         selectedTime = start + (long)((end - start) * fraction);
-                        var date = DateTimeOffset.FromUnixTimeMilliseconds(selectedTime).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");
-                        var lines = new List<string> { date };
-                        foreach (var item in series)
-                        {
-                            var nearest = item.Points.OrderBy(p => Math.Abs(p.Timestamp - selectedTime)).FirstOrDefault();
-                            lines.Add(item.Label + ": " + (nearest == null ? "нет данных" : nearest.RawValue + item.Unit));
-                        }
-                        chartInfo.Text = String.Join("\n", lines);
+                        updateSelectionInfo();
                         redraw();
+                    };
+                    redraw();
                     };
                     redraw();
                     _historyCompositeRefreshCallbacks.Add(async () => {
@@ -3950,6 +3959,7 @@ namespace ESP32AIControl.UWP
                         series = updated;
                         allPoints = series.SelectMany(x => x.Points).ToList();
                         if (selectedTime == 0 && allPoints.Count > 0) selectedTime = allPoints.Max(x => x.Timestamp);
+                        updateSelectionInfo();
                         redraw();
                     });
                     cardContent.Children.Add(chart);
