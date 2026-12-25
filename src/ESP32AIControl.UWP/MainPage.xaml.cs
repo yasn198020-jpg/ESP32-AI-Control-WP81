@@ -1108,6 +1108,33 @@ namespace ESP32AIControl.UWP
             UpdateNavigation(_selectedNavigation ?? HomeNav);
         }
 
+
+        // Explicit Android 5.1.1 button variants. Keep the content as text so
+        // existing click handlers and dynamic captions continue to work.
+        private Button AndroidFilledButton(string content)
+        {
+            return new Button {
+                Content = content,
+                Style = (Style)Application.Current.Resources["AndroidFilledButtonStyle"]
+            };
+        }
+
+        private Button AndroidOutlinedButton(string content)
+        {
+            return new Button {
+                Content = content,
+                Style = (Style)Application.Current.Resources["AndroidOutlinedButtonStyle"]
+            };
+        }
+
+        private Button AndroidTextButton(string content)
+        {
+            return new Button {
+                Content = content,
+                Style = (Style)Application.Current.Resources["AndroidTextButtonStyle"]
+            };
+        }
+
         private void ShowMarfa()
         {
             SetSection("Марфа", "Марфа", "Управление устройствами с помощью текстовых и голосовых команд.");
@@ -1159,11 +1186,9 @@ namespace ESP32AIControl.UWP
             };
             commandCard.Children.Add(commandInput);
 
-            var voiceInput = new Button {
-                Content = "🎤 Голосовой ввод",
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                MinHeight = 42, Margin = new Thickness(0, 0, 0, 7)
-            };
+            var voiceInput = AndroidOutlinedButton("🎤 Голосовой ввод");
+            voiceInput.HorizontalAlignment = HorizontalAlignment.Stretch;
+            voiceInput.Margin = new Thickness(0, 0, 0, 7);
             voiceInput.Click += async (sender, args) =>
             {
                 voiceInput.IsEnabled = false;
@@ -1189,13 +1214,8 @@ namespace ESP32AIControl.UWP
             };
             commandCard.Children.Add(voiceInput);
 
-            var send = new Button {
-                Content = "Отправить команду",
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                MinHeight = 44,
-                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 55, 35, 85))
-            };
+            var send = AndroidFilledButton("Отправить команду");
+            send.HorizontalAlignment = HorizontalAlignment.Stretch;
             send.Click += async (sender, args) =>
             {
                 string phrase = (commandInput.Text ?? "").Trim();
@@ -1270,10 +1290,13 @@ namespace ESP32AIControl.UWP
             autoCard.Children.Add(autoStart);
 
             var quickCard = addCard("Быстрый доступ", "Дополнительные инструменты Марфы.");
-            var scenarios = new Button { Content = "Сценарии устройств", MinHeight = 42, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var scenarios = AndroidOutlinedButton("Сценарии устройств");
+            scenarios.HorizontalAlignment = HorizontalAlignment.Stretch;
             scenarios.Click += (sender, args) => ShowMarfaDeviceScenarios();
             quickCard.Children.Add(scenarios);
-            var pending = new Button { Content = "Отложенные команды", MinHeight = 42, Margin = new Thickness(0, 7, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+            var pending = AndroidOutlinedButton("Отложенные команды");
+            pending.Margin = new Thickness(0, 7, 0, 0);
+            pending.HorizontalAlignment = HorizontalAlignment.Stretch;
             pending.Click += (sender, args) => { SetSection("Отложенные", "Отложенные команды", "Запланированные действия устройств."); ShowPendingCommands(); };
             quickCard.Children.Add(pending);
 
@@ -1410,7 +1433,8 @@ namespace ESP32AIControl.UWP
                     TextWrapping = TextWrapping.Wrap, FontSize = 13,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153))
                 });
-                var edit = new Button { Content = "Изменить", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 6, 0) };
+                var edit = AndroidOutlinedButton("Изменить");
+                edit.HorizontalAlignment = HorizontalAlignment.Left; edit.Margin = new Thickness(0, 4, 6, 0);
                 edit.Click += (sender, args) =>
                 {
                     editingScenarioId = scenarioId;
@@ -1421,7 +1445,8 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Редактирование сценария «" + scenario.Title + "».";
                 };
                 row.Children.Add(edit);
-                var remove = new Button { Content = "Удалить", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+                var remove = AndroidOutlinedButton("Удалить");
+                remove.HorizontalAlignment = HorizontalAlignment.Left; remove.Margin = new Thickness(0, 4, 0, 0);
                 remove.Click += (sender, args) =>
                 {
                     if (!_marfaScenarioStore.Delete(scenarioId))
@@ -1452,7 +1477,8 @@ namespace ESP32AIControl.UWP
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 190, 110))
                 });
 
-            var back = new Button { Content = "Назад к Марфе", MinHeight = 44, Margin = new Thickness(0, 12, 0, 0) };
+            var back = AndroidTextButton("Назад к Марфе");
+            back.Margin = new Thickness(0, 12, 0, 0);
             back.Click += (sender, args) => ShowMarfa();
             root.Children.Add(back);
             DashboardHost.Children.Add(root);
@@ -4154,7 +4180,8 @@ namespace ESP32AIControl.UWP
             top.ColumnDefinitions.Add(new ColumnDefinition());
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var test = new Button { Content = "🔔 Тест", MinHeight = 42, Margin = new Thickness(0, 0, 6, 0) };
+            var test = AndroidOutlinedButton("🔔 Тест");
+            test.Margin = new Thickness(0, 0, 6, 0);
             test.Click += (s, e) =>
             {
                 var sample = _scenarioStore.GetAll().FirstOrDefault();
@@ -4175,7 +4202,7 @@ namespace ESP32AIControl.UWP
                 } catch (Exception ex) { StatusText.Text = "Не удалось показать тестовое уведомление: " + ex.Message; }
             };
             Grid.SetColumn(test, 0);
-            var add = new Button { Content = "＋ Добавить", MinHeight = 42 };
+            var add = AndroidFilledButton("＋ Добавить");
             add.Click += (s, e) => ShowScenarioEditor(null);
             Grid.SetColumn(add, 2);
             top.Children.Add(test);
@@ -4306,7 +4333,8 @@ namespace ESP32AIControl.UWP
                 var primary = new Grid();
                 primary.ColumnDefinitions.Add(new ColumnDefinition());
                 primary.ColumnDefinitions.Add(new ColumnDefinition());
-                var toggle = new Button { Content = scenario.Enabled ? "Выключить" : "Включить", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+                var toggle = AndroidOutlinedButton(scenario.Enabled ? "Выключить" : "Включить");
+                toggle.Margin = new Thickness(0, 0, 4, 0);
                 toggle.Click += (s, e) => {
                     if (!_scenarioStore.SetEnabled(scenario.Id, !scenario.Enabled)) {
                         StatusText.Text = "Не удалось сохранить состояние сценария. Предыдущие данные сохранены.";
@@ -4315,7 +4343,8 @@ namespace ESP32AIControl.UWP
                     if (scenario.Enabled) CancelScenarioVerification(scenario.Id);
                     ShowScenarios();
                 };
-                var edit = new Button { Content = "Изменить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+                var edit = AndroidOutlinedButton("Изменить");
+                edit.Margin = new Thickness(4, 0, 0, 0);
                 edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id));
                 Grid.SetColumn(edit, 2); primary.Children.Add(toggle); primary.Children.Add(edit);
                 body.Children.Add(primary);
@@ -4323,7 +4352,8 @@ namespace ESP32AIControl.UWP
                 var secondary = new Grid { Margin = new Thickness(0, 6, 0, 0) };
                 secondary.ColumnDefinitions.Add(new ColumnDefinition());
                 secondary.ColumnDefinitions.Add(new ColumnDefinition());
-                var copy = new Button { Content = "Копировать", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+                var copy = AndroidOutlinedButton("Копировать");
+                copy.Margin = new Thickness(0, 0, 4, 0);
                 copy.Click += (s, e) => {
                     var source = _scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id);
                     if (source == null) return;
@@ -4334,7 +4364,8 @@ namespace ESP32AIControl.UWP
                     if (!_scenarioStore.Save(duplicate)) { StatusText.Text = "Не удалось скопировать сценарий. Предыдущие данные сохранены."; return; }
                     ShowScenarios();
                 };
-                var remove = new Button { Content = "Удалить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+                var remove = AndroidOutlinedButton("Удалить");
+                remove.Margin = new Thickness(4, 0, 0, 0);
                 remove.Click += (s, e) => {
                     if (!_scenarioStore.Delete(scenario.Id)) {
                         StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены.";
@@ -4603,7 +4634,8 @@ namespace ESP32AIControl.UWP
             root.Children.Add(verifyTimeout); root.Children.Add(verifyValue);
             root.Children.Add(verifySuccess); root.Children.Add(verifyFailure);
             root.Children.Add(new TextBlock { Text = "Шаблоны: {value}, {threshold}, {device}, {widget}. Проверка завершается при следующем обновлении целевого виджета.", TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-            var save = new Button { Content = "Сохранить сценарий", Margin = new Thickness(0, 10, 0, 0) };
+            var save = AndroidFilledButton("Сохранить сценарий");
+            save.Margin = new Thickness(0, 10, 0, 0);
             save.Click += (s, e) =>
             {
                 if (conditions.Count == 0)
@@ -4681,7 +4713,8 @@ namespace ESP32AIControl.UWP
                 ShowScenarios();
                 StatusText.Text = "Сценарий сохранён.";
             };
-            var cancel = new Button { Content = "Назад", Margin = new Thickness(0, 6, 0, 0) };
+            var cancel = AndroidOutlinedButton("Назад");
+            cancel.Margin = new Thickness(0, 6, 0, 0);
             cancel.Click += (s, e) => { editorDialog.Hide(); ShowScenarios(); };
             root.Children.Add(save); root.Children.Add(cancel);
             editorDialog.Content = root;
@@ -4794,7 +4827,7 @@ namespace ESP32AIControl.UWP
             };
             if (!String.IsNullOrWhiteSpace(source.Text)) refreshUploadCard();
 
-            var import = new Button { Content = "Загрузить JSON с телефона", MinHeight = 44 };
+            var import = AndroidFilledButton("Загрузить JSON с телефона");
             import.Click += async (s, e) => {
                 try {
                     var picker = new Windows.Storage.Pickers.FileOpenPicker();
@@ -4847,13 +4880,15 @@ namespace ESP32AIControl.UWP
             actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
             actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.85, GridUnitType.Star) });
-            var validate = new Button { Content = "Проверить", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+            var validate = AndroidOutlinedButton("Проверить");
+            validate.Margin = new Thickness(0, 0, 4, 0);
             validate.Click += (s, e) => {
                 var model = IoTScenarioSemanticAnalyzer.Analyze(IoTScenarioParser.Parse(source.Text ?? ""));
                 message.Text = DeviceScenarioModelFormatter.Summary(model);
                 messageCard.Visibility = Visibility.Visible;
             };
-            var save = new Button { Content = "Сохранить сценарий", MinHeight = 42, Margin = new Thickness(4, 0, 4, 0) };
+            var save = AndroidFilledButton("Сохранить сценарий");
+            save.Margin = new Thickness(4, 0, 4, 0);
             save.Click += (s, e) => {
                 var sensorIds = (ids.Text ?? "").Split(new[] { '\r', '\n', ',', ';', ' ' },
                     StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim())
@@ -4883,7 +4918,8 @@ namespace ESP32AIControl.UWP
                 StatusText.Text = "Сценарий сохранён.";
                 ShowMarfaDeviceScenarios();
             };
-            var clear = new Button { Content = "Очистить", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+            var clear = AndroidOutlinedButton("Очистить");
+            clear.Margin = new Thickness(4, 0, 0, 0);
             clear.Click += (s, e) => {
                 title.Text = ""; source.Text = ""; ids.Text = "";
                 editingScenario = null; _editingMarfaScenarioId = null;
@@ -4924,7 +4960,7 @@ namespace ESP32AIControl.UWP
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center
             });
-            var openSaved = new Button { Content = "Открыть список", MinHeight = 40 };
+            var openSaved = AndroidFilledButton("Открыть список");
             openSaved.Click += (s, e) => ShowMarfaSavedScenarios();
             Grid.SetColumn(openSaved, 1); savedHeader.Children.Add(openSaved);
             root.Children.Add(savedHeader);
@@ -4995,9 +5031,11 @@ namespace ESP32AIControl.UWP
                     var buttons = new Grid { Margin = new Thickness(0, 6, 0, 0) };
                     buttons.ColumnDefinitions.Add(new ColumnDefinition());
                     buttons.ColumnDefinitions.Add(new ColumnDefinition());
-                    var open = new Button { Content = "Открыть сценарий", MinHeight = 42, Margin = new Thickness(0, 0, 4, 0) };
+                    var open = AndroidFilledButton("Открыть сценарий");
+                    open.Margin = new Thickness(0, 0, 4, 0);
                     open.Click += (s, e) => { dialog.Hide(); ShowMarfaScenarioDetails(item.Id); };
-                    var remove = new Button { Content = "Удалить сценарий", MinHeight = 42, Margin = new Thickness(4, 0, 0, 0) };
+                    var remove = AndroidOutlinedButton("Удалить сценарий");
+                    remove.Margin = new Thickness(4, 0, 0, 0);
                     remove.Click += (s, e) => {
                         if (!_marfaScenarioStore.Delete(item.Id)) {
                             StatusText.Text = "Не удалось удалить сценарий из хранилища.";
@@ -5064,7 +5102,8 @@ namespace ESP32AIControl.UWP
                 Padding = new Thickness(12), Margin = new Thickness(0, 8, 0, 0),
                 Child = preview, Visibility = Visibility.Collapsed
             };
-            var check = new Button { Content = "Проверить команду", MinHeight = 44, Margin = new Thickness(0, 8, 0, 0) };
+            var check = AndroidFilledButton("Проверить команду");
+            check.Margin = new Thickness(0, 8, 0, 0);
             check.Click += (s, e) => {
                 if (String.IsNullOrWhiteSpace(command.Text)) {
                     preview.Text = "Введите команду для проверки.";
@@ -5173,10 +5212,8 @@ namespace ESP32AIControl.UWP
                 }
             });
 
-            var removeScenario = new Button {
-                Content = "Удалить сценарий", MinHeight = 44,
-                Margin = new Thickness(0, 14, 0, 0)
-            };
+            var removeScenario = AndroidOutlinedButton("Удалить сценарий");
+            removeScenario.Margin = new Thickness(0, 14, 0, 0);
             removeScenario.Click += (s, e) => {
                 dialog.Hide();
                 if (!_marfaScenarioStore.Delete(item.Id))
@@ -5538,9 +5575,10 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var actions = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 8) };
-            var refresh = new Button { Content = "Обновить", MinHeight = 40 };
+            var refresh = AndroidOutlinedButton("Обновить");
             refresh.Click += (sender, args) => RenderJournalEntries();
-            var clear = new Button { Content = "Очистить журнал", MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
+            var clear = AndroidOutlinedButton("Очистить журнал");
+            clear.Margin = new Thickness(8, 0, 0, 0);
             clear.Click += async (sender, args) =>
             {
                 var dialog = new ContentDialog { Title = "Очистить журнал?", Content = "Все диагностические записи будут удалены.", PrimaryButtonText = "Очистить", CloseButtonText = "Отмена" };
@@ -5657,7 +5695,8 @@ namespace ESP32AIControl.UWP
                 choose.Click += (sender, args) => { SaveSelectedMqttProfileId(profile.Id); ShowMqttSettings(); };
                 Grid.SetColumn(choose, 0);
                 row.Children.Add(choose);
-                var edit = new Button { Content = "Изменить", Tag = profile.Id, MinWidth = 82, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) };
+                var edit = AndroidOutlinedButton("Изменить");
+                edit.Tag = profile.Id; edit.MinWidth = 82; edit.VerticalAlignment = VerticalAlignment.Center; edit.Margin = new Thickness(4, 0, 8, 0);
                 edit.Click += async (sender, args) => await ShowMqttProfileEditorAsync(profile.Id);
                 Grid.SetColumn(edit, 1);
                 row.Children.Add(edit);
@@ -5675,9 +5714,10 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(profileList);
 
             var profileActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 12) };
-            var add = new Button { Content = "＋ Добавить", MinHeight = 42, Margin = new Thickness(0, 0, 6, 0) };
+            var add = AndroidOutlinedButton("＋ Добавить");
+            add.Margin = new Thickness(0, 0, 6, 0);
             add.Click += async (sender, args) => await ShowMqttProfileEditorAsync(null);
-            var remove = new Button { Content = "Удалить выбранный", MinHeight = 42 };
+            var remove = AndroidOutlinedButton("Удалить выбранный");
             remove.Click += async (sender, args) =>
             {
                 if (profiles.Count <= 1) {
@@ -5733,8 +5773,8 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(2, 0, 2, 8)
             });
 
-            var connect = new Button { Content = "Подключить выбранный профиль", MinHeight = 44,
-                HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 3, 0, 6) };
+            var connect = AndroidFilledButton("Подключить выбранный профиль");
+            connect.HorizontalAlignment = HorizontalAlignment.Stretch; connect.Margin = new Thickness(0, 3, 0, 6);
             connect.Click += async (sender, args) =>
             {
                 int portNumber;
@@ -5765,12 +5805,14 @@ namespace ESP32AIControl.UWP
                 }
                 catch (Exception ex) { StatusText.Text = "Ошибка MQTT: " + ex.Message; }
             };
-            var disconnect = new Button { Content = "Отключить", MinHeight = 42, Margin = new Thickness(0, 0, 6, 0) };
+            var disconnect = AndroidOutlinedButton("Отключить");
+            disconnect.Margin = new Thickness(0, 0, 6, 0);
             disconnect.Click += (sender, args) => {
                 _mqtt.Stop(); SaveMqttSetting(ActiveMqttProfileKey, "");
                 StatusText.Text = "MQTT отключён вручную."; ShowMqttSettings();
             };
-            var hello = new Button { Content = "HELLO", MinHeight = 42, IsEnabled = selectedProfileConnected };
+            var hello = AndroidOutlinedButton("HELLO");
+            hello.IsEnabled = selectedProfileConnected;
             hello.Click += async (sender, args) => {
                 bool sent = await _mqtt.SendHelloAsync();
                 StatusText.Text = sent ? "HELLO отправлен." : "HELLO не отправлен: нет соединения.";
@@ -5972,15 +6014,17 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var actions = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 6) };
-            var start = new Button { Content = "Запустить поиск", MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
+            var start = AndroidOutlinedButton("Запустить поиск");
+            start.Margin = new Thickness(0, 0, 8, 0);
             start.Click += async (sender, args) =>
             {
                 try { await _udpDiscovery.StartAsync(); StatusText.Text = "UDP-поиск запущен."; }
                 catch (Exception ex) { StatusText.Text = "Не удалось запустить UDP: " + ex.Message; }
             };
-            var stop = new Button { Content = "Остановить поиск", MinHeight = 40 };
+            var stop = AndroidOutlinedButton("Остановить поиск");
             stop.Click += (sender, args) => _udpDiscovery.Stop();
-            var refresh = new Button { Content = "Обновить список", MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
+            var refresh = AndroidOutlinedButton("Обновить список");
+            refresh.Margin = new Thickness(8, 0, 0, 0);
             refresh.Click += (sender, args) => RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
             actions.Children.Add(start); actions.Children.Add(stop); actions.Children.Add(refresh);
             DashboardHost.Children.Add(actions);
