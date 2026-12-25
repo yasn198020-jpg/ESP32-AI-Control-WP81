@@ -62,11 +62,14 @@ namespace ESP32AIControl.UWP
         public string CommandState { get; set; }
         public string CommandId { get; set; }
         public string ExpectedCommandValue { get; set; }
+        public string StatusInfo { get; set; }
+        public string StatusColor { get; set; }
+        public string StatusTopic { get; set; }
 
         public WidgetModel()
         {
             Id = ""; Title = ""; Type = "VALUE"; DefinitionName = "";
-            Value = ""; Unit = ""; Page = ""; ConfigJson = "{}"; CommandState = ""; CommandId = ""; ExpectedCommandValue = "";
+            Value = ""; Unit = ""; Page = ""; ConfigJson = "{}"; CommandState = ""; CommandId = ""; ExpectedCommandValue = ""; StatusInfo = ""; StatusColor = ""; StatusTopic = "";
         }
 
         public string EffectiveDefinition
@@ -157,6 +160,8 @@ namespace ESP32AIControl.UWP
             new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, Tuple<string, long, string>> _lastStatusEvents =
             new Dictionary<string, Tuple<string, long, string>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Tuple<string, string, string>> _pendingWidgetMetadata =
+            new Dictionary<string, Tuple<string, string, string>>(StringComparer.Ordinal);
         private Task _runTask = Task.CompletedTask;
         private bool _connected;
         private bool _disposed;
@@ -187,7 +192,8 @@ namespace ESP32AIControl.UWP
                             DefinitionName=w.DefinitionName ?? "", Value=w.Value ?? "", Unit=w.Unit ?? "",
                             Page=w.Page ?? "", Order=w.Order, LastUpdatedUnixMs=w.LastUpdatedUnixMs,
                             ConfigJson=w.ConfigJson ?? "{}", CommandState="", CommandId="",
-                            ExpectedCommandValue=""
+                            ExpectedCommandValue="", StatusInfo=w.StatusInfo ?? "",
+                            StatusColor=w.StatusColor ?? "", StatusTopic=w.StatusTopic ?? ""
                         }))
                 }).ToList();
         }
@@ -743,6 +749,27 @@ namespace ESP32AIControl.UWP
                 {
                     JObject json = null;
                     if (payload.TrimStart().StartsWith("{")) json = JObject.Parse(payload);
+                    if (leaf == "status" && parts.Length >= 3 && json != null &&
+                        json["info"] != null && json["status"] == null && json["val"] == null &&
+                        json.Properties().All(p => p.Name == "info" || p.Name == "color" || p.Name == "topic"))
+                    {
+                        string metadataWidgetId = parts[parts.Length - 2];
+                        string metadataKey = deviceId + "/" + metadataWidgetId;
+                        string info = ((string)json["info"] ?? "").Trim();
+                        string color = ((string)json["color"] ?? "").Trim();
+                        string metadataTopic = ((string)json["topic"] ?? "").Trim();
+                        var metadataWidget = device.Widgets.FirstOrDefault(x => x.Id == metadataWidgetId);
+                        if (metadataWidget == null)
+                            _pendingWidgetMetadata[metadataKey] = Tuple.Create(info, color, metadataTopic);
+                        else
+                        {
+                            metadataWidget.StatusInfo = info;
+                            metadataWidget.StatusColor = color;
+                            metadataWidget.StatusTopic = metadataTopic;
+                        }
+                        PublishSnapshotLocked();
+                        return;
+                    }
                     if (leaf == "config" && parts.Length == 2 && json != null)
                     {
                         string configTopic = (string)json["topic"] ?? "";
@@ -771,6 +798,15 @@ namespace ESP32AIControl.UWP
                         widget.Order = order;
                         widget.ConfigJson = json.ToString(Formatting.None);
                         widget.Unit = ((string)json["after"] ?? "").Trim();
+                        string metadataKey = deviceId + "/" + widgetId;
+                        Tuple<string, string, string> pendingMetadata;
+                        if (_pendingWidgetMetadata.TryGetValue(metadataKey, out pendingMetadata))
+                        {
+                            widget.StatusInfo = pendingMetadata.Item1;
+                            widget.StatusColor = pendingMetadata.Item2;
+                            widget.StatusTopic = pendingMetadata.Item3;
+                            _pendingWidgetMetadata.Remove(metadataKey);
+                        }
                     }
                     else if ((leaf == "status" || leaf == "event") && parts.Length >= 3)
                     {
