@@ -598,7 +598,9 @@ namespace ESP32AIControl.UWP
                     delay = 2000;
                     SetConnected(true);
                     WriteLog("MQTT: соединение установлено.");
-                    await SendPacketAsync(0x82, BuildSubscribe("/" + _settings.Prefix + "/#"), token);
+                    ushort subscribePacketId;
+                    await SendPacketAsync(0x82, BuildSubscribe("/" + _settings.Prefix + "/#", out subscribePacketId), token);
+                    await WaitForSubscribeAckAsync(subscribePacketId, token);
                     await PublishAsync("/" + _settings.Prefix, "HELLO");
                     using (var session = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
@@ -658,13 +660,55 @@ namespace ESP32AIControl.UWP
             return body.ToArray();
         }
 
-        private byte[] BuildSubscribe(string topic)
+        private byte[] BuildSubscribe(string topic, out ushort packetId)
         {
-            ushort packetId = NextPacketId();
+            packetId = NextPacketId();
             var body = new List<byte>();
             body.Add((byte)(packetId >> 8)); body.Add((byte)packetId);
             AddString(body, topic); body.Add(1);
             return body.ToArray();
+        }
+
+        private async Task WaitForSubscribeAckAsync(ushort expectedPacketId, CancellationToken token)
+        {
+            // SUBACK must be consumed before HELLO and before the normal receive
+            // loop starts. Retained PUBLISH packets may arrive around SUBACK, so
+            // process them here rather than dropping them during the handshake.
+            while (!token.IsCancellationRequested)
+            {
+                var packet = await ReadPacketAsync(token);
+                if (packet == null || packet.Length == 0)
+                    throw new InvalidOperationException("MQTT broker closed connection during SUBSCRIBE.");
+                int type = packet[0] >> 4;
+                if (type == 3)
+                {
+                    await HandlePublishAsync(packet, token);
+                    continue;
+                }
+                if (type == 9)
+                {
+                    int offset = 1;
+                    int remaining = 0, multiplier = 1, digit;
+                    do
+                    {
+                        if (offset >= packet.Length) throw new InvalidOperationException("Malformed MQTT SUBACK.");
+                        digit = packet[offset++];
+                        remaining += (digit & 127) * multiplier;
+                        multiplier *= 128;
+                    } while ((digit & 128) != 0 && offset < packet.Length);
+                    if (remaining < 3 || offset + remaining > packet.Length)
+                        throw new InvalidOperationException("Malformed MQTT SUBACK.");
+                    ushort packetId = (ushort)((packet[offset] << 8) | packet[offset + 1]);
+                    if (packetId != expectedPacketId)
+                        throw new InvalidOperationException("Unexpected MQTT SUBACK packet identifier.");
+                    if (packet[offset + 2] == 0x80)
+                        throw new InvalidOperationException("MQTT SUBSCRIBE was rejected by broker.");
+                    return;
+                }
+                if (type == 13) continue;
+                throw new InvalidOperationException("Unexpected MQTT packet during SUBSCRIBE handshake: " + type);
+            }
+            token.ThrowIfCancellationRequested();
         }
 
         private ushort NextPacketId()
