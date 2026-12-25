@@ -6353,14 +6353,14 @@ namespace ESP32AIControl.UWP
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var decrease = new Button {
                 Content = "−", Width = 32, Height = 32,
-                MinWidth = 32, MinHeight = 32,
-                Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+                MinWidth = 32, MinHeight = 32, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16", Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center
             };
             var increase = new Button {
                 Content = "+", Width = 32, Height = 32,
-                MinWidth = 32, MinHeight = 32,
-                Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right,
+                MinWidth = 32, MinHeight = 32, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16", Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
             slider.Margin = new Thickness(12, 0, 12, 0);
