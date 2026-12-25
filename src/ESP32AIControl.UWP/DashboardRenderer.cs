@@ -103,8 +103,25 @@ namespace ESP32AIControl.UWP
                     var selected = page == _activePage;
                     var hasGear = page.Contains("⚙") || page.Contains("⚙️") || page.Contains("⚙︎");
                     var displayPage = page.Replace("⚙️", "").Replace("⚙︎", "").Replace("⚙", "").Trim();
-                    var pageLabel = (hasGear ? "⚙  " : "") +
-                        (String.IsNullOrWhiteSpace(displayPage) ? page : displayPage);
+                    var pageContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    if (hasGear)
+                    {
+                        pageContent.Children.Add(new TextBlock {
+                            Text = "⚙️",
+                            Foreground = Primary,
+                            FontSize = AndroidDp.ToSp(18, FontScale),
+                            Tag = "AndroidSp:18",
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(0, 0, Scaled(6), 0)
+                        });
+                    }
+                    pageContent.Children.Add(new TextBlock {
+                        Text = String.IsNullOrWhiteSpace(displayPage) ? page : displayPage,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                        FontSize = AndroidDp.ToSp(14, FontScale),
+                        Tag = "AndroidSp:14",
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
                     var button = new Button {
                         Content = new Border {
                             Background = new SolidColorBrush(selected
@@ -112,13 +129,7 @@ namespace ESP32AIControl.UWP
                                 : Color.FromArgb(255, 48, 48, 48)),
                             CornerRadius = new CornerRadius(10),
                             Padding = new Thickness(Scaled(16), Scaled(12), Scaled(16), Scaled(12)),
-                            Child = new TextBlock {
-                                Text = pageLabel,
-                                Foreground = Primary,
-                                FontSize = AndroidDp.ToSp(14, FontScale),
-                                Tag = "AndroidSp:14",
-                                VerticalAlignment = VerticalAlignment.Center
-                            }
+                            Child = pageContent
                         },
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         Foreground = Primary,
