@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -2704,6 +2705,7 @@ namespace ESP32AIControl.UWP
         private int _retentionDays = 30;
         private long _displayPeriodMs = 86400000;
         private long _lastCompactAt;
+        private long _lastAutoExportCheckAt;
 
         private static string HistorySeriesKey(string deviceId, string widgetId)
         {
@@ -3165,6 +3167,7 @@ namespace ESP32AIControl.UWP
                     }
                 }
             }
+            await TryAutoExportWordAsync(now);
             if (points.Count == 0) return;
             foreach (var point in points)
             {
@@ -3176,6 +3179,106 @@ namespace ESP32AIControl.UWP
                 _lastCompactAt = now;
                 await CompactArchiveAsync();
             }
+        }
+
+        private async Task TryAutoExportWordAsync(long now)
+        {
+            if (now - _lastAutoExportCheckAt < 60000L) return;
+            _lastAutoExportCheckAt = now;
+            int period = 0;
+            long lastExportAt = 0;
+            try
+            {
+                object raw;
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("history_auto_word_export_period", out raw))
+                    Int32.TryParse(Convert.ToString(raw), out period);
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("history_auto_word_export_last_time", out raw))
+                    Int64.TryParse(Convert.ToString(raw), out lastExportAt);
+            }
+            catch { }
+            period = Math.Max(0, Math.Min(3, period));
+            if (period == 0) return;
+            long interval = period == 1 ? 86400000L : period == 2 ? 604800000L : 2592000000L;
+            if (lastExportAt > 0 && now - lastExportAt < interval) return;
+
+            long since = now - interval;
+            var points = await LoadRangeAsync(since, now);
+            if (points.Count == 0) return;
+            try
+            {
+                var folder = await ApplicationData.Current.LocalFolder.CreateFolderAsync(
+                    "history-word-exports", CreationCollisionOption.OpenIfExists);
+                string suffix = period == 1 ? "day" : period == 2 ? "week" : "month";
+                var file = await folder.CreateFileAsync(
+                    "history_" + suffix + "_" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".docx",
+                    CreationCollisionOption.GenerateUniqueName);
+                using (var stream = await file.OpenStreamForWriteAsync())
+                {
+                    stream.SetLength(0);
+                    using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+                    {
+                        WriteAutoDocxEntry(archive, "[Content_Types].xml",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+                            "</Types>");
+                        WriteAutoDocxEntry(archive, "_rels/.rels",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+                            "</Relationships>");
+                        WriteAutoDocxEntry(archive, "word/_rels/document.xml.rels",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>");
+                        var body = new StringBuilder();
+                        body.Append(AutoDocxParagraph("ESP32 AI Control — история измерений"));
+                        body.Append(AutoDocxParagraph("Автоматический экспорт: " + DateTimeOffset.FromUnixTimeMilliseconds(since).ToLocalTime().ToString("dd.MM.yyyy HH:mm") +
+                            " — " + DateTimeOffset.FromUnixTimeMilliseconds(now).ToLocalTime().ToString("dd.MM.yyyy HH:mm")));
+                        body.Append(AutoDocxParagraph("Измерений: " + points.Count.ToString(CultureInfo.InvariantCulture)));
+                        foreach (var group in points.GroupBy(point => Tuple.Create(point.DeviceId, point.WidgetId))
+                            .OrderBy(group => group.Key.Item1 + "/" + group.Key.Item2))
+                        {
+                            body.Append(AutoDocxParagraph("Устройство: " + group.Key.Item1));
+                            body.Append(AutoDocxParagraph("Элемент: " + group.Key.Item2));
+                            body.Append("<w:tbl><w:tblPr><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\"/><w:left w:val=\"single\" w:sz=\"4\"/><w:bottom w:val=\"single\" w:sz=\"4\"/><w:right w:val=\"single\" w:sz=\"4\"/><w:insideH w:val=\"single\" w:sz=\"4\"/><w:insideV w:val=\"single\" w:sz=\"4\"/></w:tblBorders></w:tblPr>");
+                            body.Append("<w:tr><w:tc>" + AutoDocxParagraph("Время") + "</w:tc><w:tc>" + AutoDocxParagraph("Значение") + "</w:tc></w:tr>");
+                            foreach (var point in group.OrderBy(point => point.Timestamp))
+                                body.Append("<w:tr><w:tc>" + AutoDocxParagraph(DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")) +
+                                    "</w:tc><w:tc>" + AutoDocxParagraph(String.IsNullOrEmpty(point.RawValue) ? point.Value.ToString("0.###", CultureInfo.InvariantCulture) : point.RawValue) +
+                                    "</w:tc></w:tr>");
+                            body.Append("</w:tbl>");
+                        }
+                        WriteAutoDocxEntry(archive, "word/document.xml",
+                            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
+                            body + "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/></w:sectPr>" +
+                            "</w:body></w:document>");
+                    }
+                }
+                ApplicationData.Current.LocalSettings.Values["history_auto_word_export_last_time"] = now;
+                MarfaCoreDiagnostics.Log("History Word auto export completed: " + file.Name + ", points=" + points.Count);
+            }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("History Word auto export failed: " + ex.Message);
+            }
+        }
+
+        private static void WriteAutoDocxEntry(ZipArchive archive, string name, string content)
+        {
+            var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+            using (var output = entry.Open())
+            using (var writer = new StreamWriter(output, new UTF8Encoding(false)))
+                writer.Write(content);
+        }
+
+        private static string AutoDocxParagraph(string value)
+        {
+            string escaped = (value ?? "").Replace("&", "&amp;").Replace("<", "&lt;")
+                .Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&apos;");
+            return "<w:p><w:r><w:t xml:space=\"preserve\">" + escaped + "</w:t></w:r></w:p>";
         }
 
         private async Task AppendPointAsync(HistoryPoint point)
