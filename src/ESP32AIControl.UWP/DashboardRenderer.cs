@@ -339,7 +339,7 @@ namespace ESP32AIControl.UWP
                         BorderThickness = new Thickness(0),
                         Content = new Border {
                             CornerRadius = new CornerRadius(20),
-                            Background = Card,
+                            Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                             BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
                             BorderThickness = new Thickness(1),
                             Padding = new Thickness(16, 8, 16, 8),
@@ -385,8 +385,11 @@ namespace ESP32AIControl.UWP
                         Foreground = Primary, BorderThickness = new Thickness(0),
                         Padding = new Thickness(16, 0, 16, 0),
                         MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
-                    var choose = ActionButton(definition == "inputdate" ? "📅" : "◷");
-                    choose.MinWidth = 48;
+                    var choose = new Button {
+                        Content = definition == "inputdate" ? "📅" : "◷",
+                        Style = (Style)Application.Current.Resources["AndroidOutlinedButtonStyle"],
+                        MinWidth = 48
+                    };
                     choose.Click += async (s, e) =>
                     {
                         string selectedText = dateTimeInput.Text;
