@@ -530,7 +530,10 @@ namespace ESP32AIControl.UWP
 
         private void DashboardHost_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (_dashboardRenderer == null || e.NewSize.Width <= 0) return;
+            if (e.NewSize.Width <= 0) return;
+            if (PageTitle.Text == "История" && _historyChart != null)
+                _historyChart.Width = Math.Max(AndroidDp.ToView(300), e.NewSize.Width - AndroidDp.ToView(20));
+            if (_dashboardRenderer == null) return;
 
             // Width and DPI scale are independent inputs. A display-scale change
             // or an orientation/height change can require a redraw even when the
