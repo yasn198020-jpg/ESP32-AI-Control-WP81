@@ -35,6 +35,7 @@ namespace ESP32AIControl.UWP
         private Canvas _historyChart;
         private ScrollViewer _historyChartScroll;
         private string _expandedHistoryGraphId;
+        private bool _historySettingsExpanded;
         private sealed class HistoryCompositeMember
         {
             public string DeviceId { get; set; }
@@ -3492,6 +3493,53 @@ namespace ESP32AIControl.UWP
                 .OrderBy(x => x.Item1.Name).ThenBy(x => x.Item2.Title).ToList();
         }
 
+        private List<HistoryCompositeGraph> MigrateHistorySensorGraphs(List<HistoryCompositeGraph> graphs)
+        {
+            if (_dashboardSnapshot.Devices.Count == 0) return graphs;
+            const string key = "history_migrated_sensor_keys";
+            var processed = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                object raw;
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out raw))
+                {
+                    var saved = JsonConvert.DeserializeObject<List<string>>(Convert.ToString(raw));
+                    if (saved != null) processed.UnionWith(saved);
+                }
+            }
+            catch { }
+            bool changed = false;
+            foreach (var device in _dashboardSnapshot.Devices)
+            {
+                foreach (var widget in device.Widgets.Where(IsHistoryNumericWidget))
+                {
+                    string sensorKey = device.Id + "\u001f" + widget.Id;
+                    if (!processed.Add(sensorKey)) continue;
+                    bool alreadyIncluded = graphs.Any(graph => graph.Members.Any(member =>
+                        member.DeviceId == device.Id && member.WidgetId == widget.Id));
+                    if (!alreadyIncluded)
+                    {
+                        graphs.Add(new HistoryCompositeGraph {
+                            Id = "sensor-" + device.Id.Length + "-" + device.Id + "-" + widget.Id,
+                            Title = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
+                            Members = new List<HistoryCompositeMember> {
+                                new HistoryCompositeMember { DeviceId = device.Id, WidgetId = widget.Id, YAxisGroup = 0 }
+                            }
+                        });
+                        changed = true;
+                    }
+                }
+            }
+            try
+            {
+                string json = JsonConvert.SerializeObject(processed.ToList());
+                if (json.Length <= 6000) ApplicationData.Current.LocalSettings.Values[key] = json;
+            }
+            catch { }
+            if (changed) SaveHistoryCompositeGraphs(graphs);
+            return graphs;
+        }
+
         private string HistoryMemberLabel(HistoryCompositeMember member)
         {
             var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == member.DeviceId);
@@ -3762,24 +3810,8 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
                 Margin = new Thickness(0, 2, 0, 8)
             });
-            var graphs = LoadHistoryCompositeGraphs();
+            var graphs = MigrateHistorySensorGraphs(LoadHistoryCompositeGraphs());
             var devices = _dashboardSnapshot.Devices.ToList();
-            // Migrate old single-sensor recording configurations to one-member graphs once.
-            if (graphs.Count == 0 && devices.Count > 0)
-            {
-                foreach (var config in _historyStore.GraphConfigs())
-                {
-                    if (!devices.Any(d => d.Id == config.DeviceId && d.Widgets.Any(w => w.Id == config.WidgetId))) continue;
-                    graphs.Add(new HistoryCompositeGraph {
-                        Id = "sensor-" + config.DeviceId + "-" + config.WidgetId,
-                        Title = devices.First(d => d.Id == config.DeviceId).Widgets.First(w => w.Id == config.WidgetId).Title,
-                        Members = new List<HistoryCompositeMember> {
-                            new HistoryCompositeMember { DeviceId = config.DeviceId, WidgetId = config.WidgetId, YAxisGroup = 0 }
-                        }
-                    });
-                }
-                if (graphs.Count > 0) SaveHistoryCompositeGraphs(graphs);
-            }
 
             root.Children.Add(new TextBlock { Text = "Составные графики", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var createGraph = AndroidOutlinedButton("＋ Создать график из элементов");
@@ -3838,6 +3870,8 @@ namespace ESP32AIControl.UWP
                         Tag = "AndroidDpScaled",
                         ManipulationMode = Windows.UI.Xaml.Input.ManipulationModes.TranslateX | Windows.UI.Xaml.Input.ManipulationModes.Scale
                     };
+                    _historyChart = chart;
+                    _historyChartScroll = null;
                     var chartInfo = new TextBlock { Text = "Выбери точку на временной шкале", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
                     var series = await LoadHistoryCompositeSeriesAsync(graph);
                     double zoom = 1.0; long pan = 0;
