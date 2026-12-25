@@ -2922,7 +2922,7 @@ namespace ESP32AIControl.UWP
                     var open = _offlineIntervals[openIndex];
                     open.EndedAt = Math.Max(open.StartedAt, timestamp);
                 }
-                int retention = RetentionDays();
+                int retention = RetentionDays;
                 long cutoff = retention > 0
                     ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - retention * 86400000L : 0L;
                 _offlineIntervals.RemoveAll(item => item.EndedAt.HasValue && cutoff > 0 && item.EndedAt.Value < cutoff);
