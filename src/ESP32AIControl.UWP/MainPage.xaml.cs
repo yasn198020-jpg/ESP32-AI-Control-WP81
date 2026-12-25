@@ -3693,6 +3693,22 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
+        private Tuple<long, long> GetHistoryCompositeTimeRange(IList<HistoryCompositeSeries> series)
+        {
+            var points = series.SelectMany(item => item.Points).ToList();
+            var intervals = series.SelectMany(item => item.OfflineIntervals ?? new List<HistoryOfflineInterval>()).ToList();
+            if (points.Count == 0 && intervals.Count == 0) return Tuple.Create(0L, 1L);
+            long first = points.Count > 0 ? points.Min(point => point.Timestamp) : intervals.Min(item => item.StartedAt);
+            if (intervals.Count > 0) first = Math.Min(first, intervals.Min(item => item.StartedAt));
+            long last = points.Count > 0 ? points.Max(point => point.Timestamp) : first;
+            foreach (var interval in intervals)
+                if (interval.EndedAt.HasValue) last = Math.Max(last, interval.EndedAt.Value);
+            if (intervals.Any(item => !item.EndedAt.HasValue))
+                last = Math.Max(last, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (last <= first) last = first + 1;
+            return Tuple.Create(first, last);
+        }
+
         private void DrawHistoryCompositeChart(Canvas chart, IList<HistoryCompositeSeries> series,
             double zoom, long panOffsetMs, long selectedTime)
         {
@@ -3710,9 +3726,9 @@ namespace ESP32AIControl.UWP
                 ApplyTextScaleToTree(chart);
                 return;
             }
-            long fullStart = all.Min(x => x.Timestamp);
-            long fullEnd = Math.Max(all.Max(x => x.Timestamp), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            if (fullEnd <= fullStart) fullEnd = fullStart + 1;
+            var timeRange = GetHistoryCompositeTimeRange(series);
+            long fullStart = timeRange.Item1;
+            long fullEnd = timeRange.Item2;
             long total = Math.Max(1L, fullEnd - fullStart);
             zoom = Math.Max(1.0, Math.Min(20.0, zoom));
             long visibleDuration = Math.Max(1L, (long)(total / zoom));
@@ -3754,22 +3770,24 @@ namespace ESP32AIControl.UWP
                 var values = groupSeries.SelectMany(x => x.Points).Select(x => x.Value).ToList();
                 if (values.Count == 0) continue;
                 double min = values.Min(), max = values.Max();
-                if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
+                double valueSpan = Math.Abs(max - min) < 0.000001 ? 1.0 : max - min;
                 int axisIndex = groups.IndexOf(group);
                 double axisX = AndroidDp.ToView(20 + axisIndex * 28);
                 var axisColor = new SolidColorBrush(groupSeries[0].Color);
-                for (int i = 0; i <= 4; i++)
+                foreach (var axisLabel in new[] {
+                    Tuple.Create(max.ToString("0.00", CultureInfo.InvariantCulture), top),
+                    Tuple.Create(min.ToString("0.00", CultureInfo.InvariantCulture), bottom - AndroidDp.ToView(12))
+                })
                 {
-                    double value = max - (max - min) * i / 4.0;
                     var label = new TextBlock {
-                        Text = value.ToString("0.##", CultureInfo.InvariantCulture),
+                        Text = axisLabel.Item1,
                         Width = AndroidDp.ToView(25),
                         TextAlignment = Windows.UI.Xaml.TextAlignment.Right,
                         FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility),
                         Foreground = axisColor
                     };
                     Canvas.SetLeft(label, axisX - AndroidDp.ToView(27));
-                    Canvas.SetTop(label, top + (bottom - top) * i / 4.0 - AndroidDp.ToView(7));
+                    Canvas.SetTop(label, axisLabel.Item2);
                     chart.Children.Add(label);
                 }
                 chart.Children.Add(new Line { X1 = axisX, X2 = axisX, Y1 = top, Y2 = bottom, Stroke = axisColor, StrokeThickness = density });
@@ -3792,7 +3810,7 @@ namespace ESP32AIControl.UWP
                         foreach (var point in points)
                         {
                             double x = left + (right - left) * (point.Timestamp - start) / (double)Math.Max(1L, end - start);
-                            double y = bottom - (point.Value - min) * (bottom - top) / (max - min);
+                            double y = bottom - (point.Value - min) * (bottom - top) / valueSpan;
                             polyline.Points.Add(new Windows.Foundation.Point(x, Math.Max(top, Math.Min(bottom, y))));
                         }
                         chart.Children.Add(polyline);
@@ -3800,12 +3818,29 @@ namespace ESP32AIControl.UWP
                     else if (points.Count == 1)
                     {
                         double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double y = bottom - (points[0].Value - min) * (bottom - top) / (max - min);
+                        double y = bottom - (points[0].Value - min) * (bottom - top) / valueSpan;
                         var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
                         Canvas.SetLeft(dot, x - dot.Width / 2);
                         Canvas.SetTop(dot, y - dot.Height / 2);
                         chart.Children.Add(dot);
                     }
+                }
+                foreach (var outage in item.OfflineIntervals ?? new List<HistoryOfflineInterval>())
+                {
+                    if (!outage.EndedAt.HasValue) continue;
+                    var before = item.Points.LastOrDefault(point => point.Timestamp <= outage.StartedAt);
+                    var after = item.Points.FirstOrDefault(point => point.Timestamp >= outage.EndedAt.Value);
+                    if (before == null || after == null || after.Timestamp <= before.Timestamp) continue;
+                    if (after.Timestamp < start || before.Timestamp > end) continue;
+                    double x1 = left + (right - left) * (before.Timestamp - start) / (double)Math.Max(1L, end - start);
+                    double x2 = left + (right - left) * (after.Timestamp - start) / (double)Math.Max(1L, end - start);
+                    double y1 = bottom - (before.Value - min) * (bottom - top) / valueSpan;
+                    double y2 = bottom - (after.Value - min) * (bottom - top) / valueSpan;
+                    chart.Children.Add(new Line {
+                        X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
+                        Stroke = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158)),
+                        StrokeThickness = AndroidDp.ToView(5)
+                    });
                 }
             }
             if (selectedTime >= start && selectedTime <= end)
@@ -3829,13 +3864,23 @@ namespace ESP32AIControl.UWP
             for (int i = 0; i < series.Count; i++)
             {
                 var item = series[i];
-                var legend = new TextBlock {
-                    Text = item.Label.Split('/').LastOrDefault() + (String.IsNullOrWhiteSpace(item.Unit) ? "" : " (" + item.Unit + ")"),
-                    FontSize = AndroidDp.ToSp(9, _uiScale * AndroidDp.TextScaleCompatibility),
-                    Foreground = new SolidColorBrush(item.Color),
-                    TextTrimming = Windows.UI.Xaml.TextTrimming.CharacterEllipsis
+                var marker = new Ellipse {
+                    Width = AndroidDp.ToView(7), Height = AndroidDp.ToView(7),
+                    Fill = new SolidColorBrush(item.Color)
                 };
-                Canvas.SetLeft(legend, left + i * AndroidDp.ToView(105)); Canvas.SetTop(legend, AndroidDp.ToView(7)); chart.Children.Add(legend);
+                Canvas.SetLeft(marker, AndroidDp.ToView(12) + i * AndroidDp.ToView(112));
+                Canvas.SetTop(marker, AndroidDp.ToView(19.5));
+                chart.Children.Add(marker);
+                var legend = new TextBlock {
+                    Text = item.Label.Split('/').LastOrDefault(),
+                    FontSize = AndroidDp.ToSp(9, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Foreground = muted,
+                    TextTrimming = Windows.UI.Xaml.TextTrimming.CharacterEllipsis,
+                    Width = AndroidDp.ToView(96)
+                };
+                Canvas.SetLeft(legend, AndroidDp.ToView(19) + i * AndroidDp.ToView(112));
+                Canvas.SetTop(legend, AndroidDp.ToView(12));
+                chart.Children.Add(legend);
             }
             ApplyTextScaleToTree(chart);
         }
@@ -4081,7 +4126,8 @@ namespace ESP32AIControl.UWP
                     updateSelectionInfo();
                     chart.ManipulationDelta += (sender, args) => {
                         if (allPoints.Count < 2) return;
-                        long span = Math.Max(1L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - allPoints.Min(x => x.Timestamp));
+                        var range = GetHistoryCompositeTimeRange(series);
+                        long span = Math.Max(1L, range.Item2 - range.Item1);
                         long visible = Math.Max(1L, (long)(span / zoom));
                         if (Math.Abs(args.Delta.Translation.X) > 0.1)
                             pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible),
@@ -4104,8 +4150,9 @@ namespace ESP32AIControl.UWP
                     chart.Tapped += (sender, args) => {
                         if (allPoints.Count == 0) return;
                         var position = args.GetPosition(chart);
-                        long first = allPoints.Min(x => x.Timestamp);
-                        long last = Math.Max(allPoints.Max(x => x.Timestamp), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                        var range = GetHistoryCompositeTimeRange(series);
+                        long first = range.Item1;
+                        long last = range.Item2;
                         long span = Math.Max(1L, last - first), visible = Math.Max(1L, (long)(span / zoom));
                         long end = last - pan, start = end - visible;
                         int axisCount = series.Select(x => x.YAxisGroup).Distinct().Count();
@@ -4126,10 +4173,11 @@ namespace ESP32AIControl.UWP
                         allPoints = series.SelectMany(x => x.Points).ToList();
                         if (allPoints.Count > 0)
                         {
-                            long first = allPoints.Min(x => x.Timestamp), last = allPoints.Max(x => x.Timestamp);
+                            var refreshedRange = GetHistoryCompositeTimeRange(series);
+                            long first = refreshedRange.Item1, last = refreshedRange.Item2;
                             if (selectedTime == 0) selectedTime = last;
                             selectedTime = Math.Max(first, Math.Min(last, selectedTime));
-                            long span = Math.Max(1L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - first);
+                            long span = Math.Max(1L, last - first);
                             long visible = Math.Max(1L, (long)(span / zoom));
                             pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible), pan));
                         }
