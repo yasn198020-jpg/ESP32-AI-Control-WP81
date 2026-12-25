@@ -917,9 +917,9 @@ namespace ESP32AIControl.UWP
                     {
                         var values = series[seriesIndex];
                         if (values.Count == 0) continue;
-                        int valueIndex = pointCount <= 1 ? 0 :
-                            (int)Math.Round(selectedPointIndex * (values.Count - 1.0) / (pointCount - 1.0));
-                        valuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[valueIndex]));
+                        if (selectedPointIndex >= values.Count ||
+                            Double.IsNaN(values[selectedPointIndex]) || Double.IsInfinity(values[selectedPointIndex])) continue;
+                        valuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[selectedPointIndex]));
                     }
                     selectedPointInfo.Text = timeText + "   •   " + String.Join("   ", valuesText);
                     DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
@@ -1024,7 +1024,7 @@ namespace ESP32AIControl.UWP
             double width = Math.Max(1, canvas.ActualWidth);
             double height = Math.Max(1, canvas.ActualHeight);
             double left = 42 * scale, rightPadding = 10 * scale, top = 30 * scale, bottom = 27 * scale;
-            var all = series.SelectMany(v => v).ToList();
+            var all = series.SelectMany(v => v).Where(value => !Double.IsNaN(value) && !Double.IsInfinity(value)).ToList();
             if (all.Count == 0) return;
             double min = all.Min(), max = all.Max();
             if (Math.Abs(max - min) < 0.000001) { max += 1; min -= 1; }
@@ -1062,6 +1062,7 @@ namespace ESP32AIControl.UWP
                     double barWidth = Math.Max(1.0, ((width - left - rightPadding) / Math.Max(1, count)) * 0.72);
                     for (int i = 0; i < count; i++)
                     {
+                        if (Double.IsNaN(values[i]) || Double.IsInfinity(values[i])) continue;
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
                         var bar = new Rectangle { Width = barWidth, Height = Math.Max(1, height - bottom - y), Fill = palette[s % palette.Length], Opacity = 0.85 };
                         Canvas.SetLeft(bar, left + i * ((width - left - rightPadding) / Math.Max(1, count)) );
@@ -1073,6 +1074,7 @@ namespace ESP32AIControl.UWP
                     var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = (count > width / Math.Max(1, scale) ? 4.4 : 2) * scale, StrokeLineJoin = PenLineJoin.Round };
                     for (int i = 0; i < count; i++)
                     {
+                        if (Double.IsNaN(values[i]) || Double.IsInfinity(values[i])) continue;
                         double x = left + i * step;
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
                         line.Points.Add(new Windows.Foundation.Point(x, y));
@@ -1085,15 +1087,15 @@ namespace ESP32AIControl.UWP
                     canvas.Children.Add(line);
                 }
             }
-            if (selectedIndex >= 0 && series.Count > 0 && series[0].Count > 0)
+            int selectedSeriesIndex = selectedIndex < 0 ? -1 :
+                series.FindIndex(values => selectedIndex < values.Count &&
+                    !Double.IsNaN(values[selectedIndex]) && !Double.IsInfinity(values[selectedIndex]));
+            if (selectedIndex >= 0 && selectedSeriesIndex >= 0)
             {
                 int pointCount = series.Max(values => values.Count);
-                var firstSeries = series[0];
-                int valueIndex = pointCount <= 1 ? 0 :
-                    (int)Math.Round(selectedIndex * (firstSeries.Count - 1.0) / (pointCount - 1.0));
-                valueIndex = Math.Max(0, Math.Min(firstSeries.Count - 1, valueIndex));
+                var selectedSeries = series[selectedSeriesIndex];
                 double x = left + selectedIndex * (width - left - rightPadding) / Math.Max(1, pointCount - 1);
-                double y = top + (max - firstSeries[valueIndex]) / (max - min) * (height - top - bottom);
+                double y = top + (max - selectedSeries[selectedIndex]) / (max - min) * (height - top - bottom);
                 var halo = new Rectangle { Width = 16 * scale, Height = height - top - bottom,
                     Fill = new SolidColorBrush(Color.FromArgb(75, 255, 59, 48)) };
                 Canvas.SetLeft(halo, x - 8 * scale); Canvas.SetTop(halo, top); canvas.Children.Add(halo);
