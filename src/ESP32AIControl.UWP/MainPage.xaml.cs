@@ -4330,27 +4330,65 @@ namespace ESP32AIControl.UWP
             settingsHeader.Children.Add(settingsLabel); settingsHeader.Children.Add(settingsToggle);
             root.Children.Add(settingsHeader);
             var settingsPanel = new StackPanel { Visibility = _historySettingsExpanded ? Visibility.Visible : Visibility.Collapsed };
-            var samplePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(samplePicker, "1 сек", 1000); AddChoice(samplePicker, "5 сек", 5000); AddChoice(samplePicker, "10 сек", 10000);
-            AddChoice(samplePicker, "30 сек", 30000); AddChoice(samplePicker, "1 мин", 60000); AddChoice(samplePicker, "5 мин", 300000);
-            AddChoice(samplePicker, "10 мин", 600000); AddChoice(samplePicker, "30 мин", 1800000); AddChoice(samplePicker, "1 час", 3600000);
-            SelectChoice(samplePicker, _historyStore.SamplePeriodMs);
-            samplePicker.SelectionChanged += (s, e) => { var item = samplePicker.SelectedItem as ComboBoxItem; if (item != null) _historyStore.SetSamplePeriod(Convert.ToInt32(item.Tag)); };
-            var periodPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(periodPicker, "1 час", 3600000L); AddChoice(periodPicker, "6 часов", 21600000L); AddChoice(periodPicker, "12 часов", 43200000L);
-            AddChoice(periodPicker, "Сегодня", 86400000L); AddChoice(periodPicker, "3 дня", 259200000L); AddChoice(periodPicker, "7 дней", 604800000L);
-            AddChoice(periodPicker, "30 дней", 2592000000L); AddChoice(periodPicker, "Весь срок", 0L);
-            SelectChoice(periodPicker, _historyStore.DisplayPeriodMs);
-            periodPicker.SelectionChanged += (s, e) => { var item = periodPicker.SelectedItem as ComboBoxItem; if (item != null) { _historyStore.SetDisplayPeriod(Convert.ToInt64(item.Tag)); ShowHistory(); } };
-            var retentionPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(retentionPicker, "1 день", 1); AddChoice(retentionPicker, "3 дня", 3); AddChoice(retentionPicker, "7 дней", 7);
-            AddChoice(retentionPicker, "14 дней", 14); AddChoice(retentionPicker, "30 дней", 30); AddChoice(retentionPicker, "90 дней", 90);
-            AddChoice(retentionPicker, "180 дней", 180); AddChoice(retentionPicker, "365 дней", 365); AddChoice(retentionPicker, "Всегда", 0);
-            SelectChoice(retentionPicker, _historyStore.RetentionDays);
-            retentionPicker.SelectionChanged += (s, e) => { var item = retentionPicker.SelectedItem as ComboBoxItem; if (item != null) _historyStore.SetRetentionDays(Convert.ToInt32(item.Tag)); };
-            settingsPanel.Children.Add(new TextBlock { Text = "Период измерения", FontSize = 14 }); settingsPanel.Children.Add(samplePicker);
-            settingsPanel.Children.Add(new TextBlock { Text = "Показывать на графике", FontSize = 14 }); settingsPanel.Children.Add(periodPicker);
-            settingsPanel.Children.Add(new TextBlock { Text = "Хранить историю", FontSize = 14 }); settingsPanel.Children.Add(retentionPicker);
+            Action<string, List<Tuple<long, string>>, long, Action<long>> addHistoryChoiceRow =
+                (title, choices, currentValue, onChoose) =>
+            {
+                var selected = choices.FirstOrDefault(item => item.Item1 == currentValue) ?? choices[0];
+                var row = new Grid { Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(new TextBlock {
+                    Text = title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                var choose = AndroidOutlinedButton(selected.Item2);
+                choose.HorizontalAlignment = HorizontalAlignment.Right;
+                choose.Click += async (sender, args) =>
+                {
+                    var picker = new ListView {
+                        SelectionMode = ListViewSelectionMode.Single,
+                        IsItemClickEnabled = true,
+                        MaxHeight = AndroidDp.ToView(420),
+                        HorizontalAlignment = HorizontalAlignment.Stretch
+                    };
+                    foreach (var choice in choices) picker.Items.Add(choice.Item2);
+                    var dialog = new ContentDialog { Title = title, Content = picker, CloseButtonText = "Отмена" };
+                    long? pickedValue = null;
+                    picker.ItemClick += (itemSender, itemArgs) =>
+                    {
+                        int index = picker.Items.IndexOf(itemArgs.ClickedItem);
+                        if (index >= 0 && index < choices.Count)
+                        {
+                            pickedValue = choices[index].Item1;
+                            dialog.Hide();
+                        }
+                    };
+                    await ShowAndroidDialogAsync(dialog);
+                    if (pickedValue.HasValue)
+                    {
+                        onChoose(pickedValue.Value);
+                        ShowHistory();
+                    }
+                };
+                Grid.SetColumn(choose, 1);
+                row.Children.Add(choose);
+                settingsPanel.Children.Add(row);
+            };
+            addHistoryChoiceRow("Период измерения:", new List<Tuple<long, string>> {
+                Tuple.Create(1000L, "1 сек"), Tuple.Create(5000L, "5 сек"), Tuple.Create(10000L, "10 сек"),
+                Tuple.Create(30000L, "30 сек"), Tuple.Create(60000L, "1 мин"), Tuple.Create(300000L, "5 мин"),
+                Tuple.Create(600000L, "10 мин"), Tuple.Create(1800000L, "30 мин"), Tuple.Create(3600000L, "1 час")
+            }, _historyStore.SamplePeriodMs, value => _historyStore.SetSamplePeriod(Convert.ToInt32(value)));
+            addHistoryChoiceRow("Показывать на графике:", new List<Tuple<long, string>> {
+                Tuple.Create(3600000L, "1 час"), Tuple.Create(21600000L, "6 часов"), Tuple.Create(43200000L, "12 часов"),
+                Tuple.Create(86400000L, "Сегодня"), Tuple.Create(259200000L, "3 дня"), Tuple.Create(604800000L, "7 дней"),
+                Tuple.Create(2592000000L, "30 дней"), Tuple.Create(0L, "Весь срок")
+            }, _historyStore.DisplayPeriodMs, value => _historyStore.SetDisplayPeriod(value));
+            addHistoryChoiceRow("Хранить историю:", new List<Tuple<long, string>> {
+                Tuple.Create(1L, "1 день"), Tuple.Create(3L, "3 дня"), Tuple.Create(7L, "7 дней"),
+                Tuple.Create(14L, "14 дней"), Tuple.Create(30L, "30 дней"), Tuple.Create(90L, "90 дней"),
+                Tuple.Create(180L, "180 дней"), Tuple.Create(365L, "365 дней"), Tuple.Create(0L, "Всегда")
+            }, _historyStore.RetentionDays, value => _historyStore.SetRetentionDays(Convert.ToInt32(value)));
             settingsPanel.Children.Add(new TextBlock {
                 Text = "История записывается в отдельный файл для каждого элемента и каждого календарного дня. По умолчанию хранение — 30 дней.",
                 FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4)
