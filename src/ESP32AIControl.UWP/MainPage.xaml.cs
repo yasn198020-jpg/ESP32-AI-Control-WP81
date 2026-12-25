@@ -185,6 +185,7 @@ namespace ESP32AIControl.UWP
         {
             App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
+            AttachMenuDismissHandlers();
             SizeChanged += MainPage_SizeChanged;
             DashboardHost.SizeChanged += DashboardHost_SizeChanged;
             DashboardHost.LayoutUpdated += DashboardHost_LayoutUpdated;
@@ -522,19 +523,12 @@ namespace ESP32AIControl.UWP
             SideMenu.Width = 280;
 
             bool wide = e.NewSize.Width >= 720 * _responsiveScale;
-            if (wide)
-            {
-                MenuColumn.Width = new GridLength(AndroidDp.ToView(280));
-                SideMenu.Visibility = Visibility.Visible;
-                BottomNavigation.Visibility = Visibility.Collapsed;
-                _menuOpen = true;
-            }
-            else
-            {
-                MenuColumn.Width = new GridLength(0);
-                SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
-                BottomNavigation.Visibility = Visibility.Visible;
-            }
+            // Android opens this navigation as a popup from the hamburger on every
+            // viewport size; it is never a permanently visible navigation column.
+            MenuColumn.Width = new GridLength(0);
+            SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
+            MenuDismissLayer.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
+            BottomNavigation.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
 
             // Apply the same dp-to-view-pixel conversion to every XAML and
             // dynamically-created page/control from immutable baseline dimensions.
@@ -576,16 +570,67 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private void AttachMenuDismissHandlers()
+        {
+            string[] keys = { "Management", "Connections", "Data", "Settings", "Maintenance", "About" };
+            foreach (string key in keys)
+            {
+                var group = FindName("MenuGroup" + key) as StackPanel;
+                if (group == null) continue;
+                foreach (var child in group.Children)
+                {
+                    var item = child as Button;
+                    if (item != null) item.Click += MenuItemInvoked;
+                }
+            }
+        }
+
+        private void MenuItemInvoked(object sender, RoutedEventArgs e)
+        {
+            CloseSideMenu();
+        }
+
+        private void MenuDismissLayer_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            CloseSideMenu();
+        }
+
+        private void CloseSideMenu()
+        {
+            _menuOpen = false;
+            SideMenu.Visibility = Visibility.Collapsed;
+            MenuDismissLayer.Visibility = Visibility.Collapsed;
+            ResetMenuGroups();
+        }
+
+        private void ResetMenuGroups()
+        {
+            string[] keys = { "Management", "Connections", "Data", "Settings", "Maintenance", "About" };
+            string[] titles = { "УПРАВЛЕНИЕ", "ПОДКЛЮЧЕНИЯ", "ДАННЫЕ И ЖУРНАЛЫ", "НАСТРОЙКИ", "ОБСЛУЖИВАНИЕ", "О ПРИЛОЖЕНИИ" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var group = FindName("MenuGroup" + keys[i]) as StackPanel;
+                var header = FindName("MenuHeader" + keys[i]) as Button;
+                if (group != null) group.Visibility = Visibility.Collapsed;
+                if (header != null) header.Content = titles[i] + "  ›";
+            }
+        }
+
         private void MenuButton_Click(object sender, RoutedEventArgs e)
         {
-            if (ActualWidth >= 720)
+            if (_menuOpen)
+            {
+                CloseSideMenu();
                 return;
+            }
 
-            _menuOpen = !_menuOpen;
-            // Do not resize the content column: the menu floats above the page,
-            // matching the compact Android navigation drawer.
+            // Android creates a fresh PopupMenu each time: start with all
+            // submenu groups closed on every opening.
+            ResetMenuGroups();
+            _menuOpen = true;
             MenuColumn.Width = new GridLength(0);
-            SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
+            SideMenu.Visibility = Visibility.Visible;
+            MenuDismissLayer.Visibility = Visibility.Visible;
         }
 
         private void SetSection(string title, string heading, string description)
@@ -602,12 +647,8 @@ namespace ESP32AIControl.UWP
             StatusText.Visibility = Visibility.Visible;
             StatusText.Text = "Раздел приложения";
             DashboardHost.Visibility = Visibility.Collapsed;
-            _menuOpen = false;
-            if (ActualWidth < 720)
-            {
-                MenuColumn.Width = new GridLength(0);
-                SideMenu.Visibility = Visibility.Collapsed;
-            }
+            CloseSideMenu();
+            MenuColumn.Width = new GridLength(0);
         }
 
         private void UpdateNavigation(Button selected)
