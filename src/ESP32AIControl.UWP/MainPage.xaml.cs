@@ -1135,6 +1135,59 @@ namespace ESP32AIControl.UWP
             };
         }
 
+
+        // Android 5.1.1 scenarioHub tabs are TextView chips inside a shared
+        // rounded container, not ordinary Android/Windows buttons.
+        private Border CreateScenarioHubTabs(Action<int> onSelect)
+        {
+            var tabs = new Grid();
+            tabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            tabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            for (int mode = 0; mode < 2; mode++)
+            {
+                int selectedMode = mode;
+                bool selected = _scenarioHubMode == mode;
+                var label = new TextBlock {
+                    Text = mode == 0 ? "Логика устройств" : "Мои правила",
+                    FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:14",
+                    Foreground = new SolidColorBrush(selected
+                        ? Color.FromArgb(255, 36, 27, 50)
+                        : Color.FromArgb(255, 188, 182, 200)),
+                    FontWeight = selected ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.Normal,
+                    TextAlignment = TextAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Padding = new Thickness(6, 12, 6, 12)
+                };
+                var chip = new Border {
+                    Background = selected
+                        ? new SolidColorBrush(Color.FromArgb(255, 208, 188, 255))
+                        : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                    CornerRadius = new CornerRadius(12),
+                    Child = label,
+                    IsTapEnabled = true
+                };
+                chip.Tapped += (sender, args) => {
+                    if (_scenarioHubMode != selectedMode && onSelect != null)
+                        onSelect(selectedMode);
+                };
+                if (mode == 0) chip.Margin = new Thickness(0, 0, 4, 0);
+                Grid.SetColumn(chip, mode);
+                tabs.Children.Add(chip);
+            }
+
+            return new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 37, 35, 42)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(4),
+                Child = tabs
+            };
+        }
+
         private void ShowMarfa()
         {
             SetSection("Марфа", "Марфа", "Управление устройствами с помощью текстовых и голосовых команд.");
@@ -4164,23 +4217,8 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 2, 0, 12)
             });
 
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            var deviceTab = new Button {
-                Content = "Логика устройств", MinHeight = 44,
-                Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
-                BorderThickness = new Thickness(0), Padding = new Thickness(14, 4, 14, 4),
-                HorizontalAlignment = HorizontalAlignment.Left
-            };
-            deviceTab.Click += (s, e) => { _scenarioHubMode = 0; ShowScenarios(); };
-            var rulesTab = new Button {
-                Content = "Мои правила", MinHeight = 44,
-                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
-                BorderThickness = new Thickness(0)
-            };
-            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
-            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = rulesTab });
+            var tabs = CreateScenarioHubTabs(mode => { _scenarioHubMode = mode; ShowScenarios(); });
+            tabs.Margin = new Thickness(0, 0, 0, 12);
             root.Children.Add(tabs);
 
             var top = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -4744,24 +4782,8 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
 
             var root = new StackPanel { Margin = new Thickness(12, 4, 12, 8) };
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            var deviceTab = new Button {
-                Content = "Логика устройств", MinHeight = 42,
-                Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 36, 27, 50)),
-                BorderThickness = new Thickness(0), Padding = new Thickness(14, 4, 14, 4),
-                HorizontalAlignment = HorizontalAlignment.Left
-            };
-            var rulesTab = new Button {
-                Content = "Мои правила", MinHeight = 42,
-                Background = new SolidColorBrush(Color.FromArgb(255, 57, 54, 64)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
-                BorderThickness = new Thickness(0), Padding = new Thickness(14, 4, 14, 4),
-                HorizontalAlignment = HorizontalAlignment.Left
-            };
-            rulesTab.Click += (s, e) => { _scenarioHubMode = 1; ShowScenarios(); };
-                        tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = deviceTab, Margin = new Thickness(0, 0, 8, 0) });
-            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(18), Child = rulesTab });
+            var tabs = CreateScenarioHubTabs(mode => { _scenarioHubMode = mode; ShowScenarios(); });
+            tabs.Margin = new Thickness(0, 0, 0, 12);
             root.Children.Add(tabs);
 
             root.Children.Add(new TextBlock {
