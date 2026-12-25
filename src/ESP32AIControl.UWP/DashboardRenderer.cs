@@ -427,12 +427,13 @@ namespace ESP32AIControl.UWP
                         Visibility = Visibility.Collapsed,
                         IsHitTestVisible = false
                     };
+                    bool validationError = false;
                     Action updateFloatingLabel = () =>
                     {
                         bool showLabel = dateTimeInput.FocusState != Windows.UI.Xaml.FocusState.Unfocused ||
                             !String.IsNullOrEmpty(dateTimeInput.Text);
                         floatingLabel.Visibility = showLabel ? Visibility.Visible : Visibility.Collapsed;
-                        if (fieldBorder.BorderBrush != ErrorBrush)
+                        if (!validationError)
                             fieldBorder.BorderBrush = new SolidColorBrush(
                                 dateTimeInput.FocusState != Windows.UI.Xaml.FocusState.Unfocused
                                     ? Color.FromArgb(255, 208, 188, 255)
@@ -525,6 +526,7 @@ namespace ESP32AIControl.UWP
                                     {
                                         selectedDate = day.Date;
                                         dateTimeInput.Text = selectedDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+                                        validationError = false;
                                         fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                                         _send(entry.Device, widget, dateTimeInput.Text);
                                         dateDialog.Hide();
@@ -570,11 +572,13 @@ namespace ESP32AIControl.UWP
                             if (!Int32.TryParse(hourInput.Text, out hour) || hour < 0 || hour > 23 ||
                                 !Int32.TryParse(minuteInput.Text, out minute) || minute < 0 || minute > 59)
                             {
+                                validationError = true;
                                 fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
                                 return;
                             }
                             dateTimeInput.Text = hour.ToString("00", CultureInfo.InvariantCulture) + ":" +
                                 minute.ToString("00", CultureInfo.InvariantCulture);
+                            validationError = false;
                             fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                             _send(entry.Device, widget, dateTimeInput.Text);
                         }
@@ -590,7 +594,11 @@ namespace ESP32AIControl.UWP
                             fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
                             _send(entry.Device, widget, parsed.ToString(format, CultureInfo.InvariantCulture));
                         }
-                        else fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
+                        else
+                        {
+                            validationError = true;
+                            fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
+                        }
                     };
                     Grid.SetColumn(fieldBorder, 0);
                     Grid.SetColumn(choose, 1);
