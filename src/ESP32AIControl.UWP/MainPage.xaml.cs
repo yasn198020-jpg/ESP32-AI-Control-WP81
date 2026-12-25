@@ -4241,7 +4241,7 @@ namespace ESP32AIControl.UWP
                 FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
             };
-            var settingsToggle = AndroidTextButton("⚙ Настройки");
+            var settingsToggle = AndroidTextButton(_historySettingsExpanded ? "Скрыть" : "⚙ Настройки");
             settingsToggle.Click += (s, e) => { _historySettingsExpanded = !_historySettingsExpanded; ShowHistory(); };
             settingsHeader.Children.Add(settingsLabel); settingsHeader.Children.Add(settingsToggle);
             root.Children.Add(settingsHeader);
@@ -4267,12 +4267,11 @@ namespace ESP32AIControl.UWP
             settingsPanel.Children.Add(new TextBlock { Text = "Период измерения", FontSize = 14 }); settingsPanel.Children.Add(samplePicker);
             settingsPanel.Children.Add(new TextBlock { Text = "Показывать на графике", FontSize = 14 }); settingsPanel.Children.Add(periodPicker);
             settingsPanel.Children.Add(new TextBlock { Text = "Хранить историю", FontSize = 14 }); settingsPanel.Children.Add(retentionPicker);
-            settingsPanel.Children.Add(new TextBlock { Text = "Точки записываются таймером независимо от частоты MQTT. По умолчанию — каждые 10 секунд.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
-            var autoExportPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AddChoice(autoExportPicker, "Никогда", 0);
-            AddChoice(autoExportPicker, "Каждый день", 1);
-            AddChoice(autoExportPicker, "Каждую неделю", 2);
-            AddChoice(autoExportPicker, "Каждый месяц", 3);
+            settingsPanel.Children.Add(new TextBlock {
+                Text = "История записывается в отдельный файл для каждого элемента и каждого календарного дня. По умолчанию хранение — 30 дней.",
+                FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4)
+            });
+            settingsPanel.Children.Add(new TextBlock { Text = "Точки записываются таймером независимо от частоты MQTT. По умолчанию — каждые 10 секунд.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
             int savedAutoExport = 0;
             try
             {
@@ -4282,17 +4281,43 @@ namespace ESP32AIControl.UWP
             }
             catch { }
             savedAutoExport = Math.Max(0, Math.Min(3, savedAutoExport));
-            SelectChoice(autoExportPicker, savedAutoExport);
-            autoExportPicker.SelectionChanged += (s, e) => {
-                var selectedAutoExport = autoExportPicker.SelectedItem as ComboBoxItem;
-                if (selectedAutoExport != null)
-                    ApplicationData.Current.LocalSettings.Values["history_auto_word_export_period"] = Convert.ToInt32(selectedAutoExport.Tag);
+            string[] autoExportNames = { "Никогда", "1 день", "Неделя", "Месяц" };
+            var autoExportButton = AndroidOutlinedButton(autoExportNames[savedAutoExport]);
+            autoExportButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+            autoExportButton.Click += async (s, e) => {
+                var choices = new StackPanel();
+                var radios = new List<RadioButton>();
+                for (int i = 0; i < autoExportNames.Length; i++)
+                {
+                    var radio = new RadioButton {
+                        Content = autoExportNames[i],
+                        IsChecked = i == savedAutoExport,
+                        GroupName = "HistoryAutoWordExport"
+                    };
+                    radios.Add(radio);
+                    choices.Children.Add(radio);
+                }
+                var dialog = new ContentDialog {
+                    Title = "Период автоматического экспорта Word",
+                    Content = choices,
+                    PrimaryButtonText = "Сохранить",
+                    CloseButtonText = "Отмена"
+                };
+                if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary)
+                {
+                    int selected = radios.FindIndex(item => item.IsChecked == true);
+                    if (selected >= 0)
+                    {
+                        ApplicationData.Current.LocalSettings.Values["history_auto_word_export_period"] = selected;
+                        ShowHistory();
+                    }
+                }
             };
             settingsPanel.Children.Add(new TextBlock { Text = "Период автоэкспорта Word", FontSize = 14 });
-            settingsPanel.Children.Add(autoExportPicker);
+            settingsPanel.Children.Add(autoExportButton);
             settingsPanel.Children.Add(new TextBlock {
                 Text = "Автоэкспорт сохраняет DOCX во внутреннюю папку приложения и выполняется, пока приложение активно. Приостановка Windows может отложить экспорт.",
-                FontSize = 12, TextWrapping = TextWrapping.Wrap
+                FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4)
             });
             var exportWord = AndroidOutlinedButton("Экспорт Word за выбранный период");
             exportWord.HorizontalAlignment = HorizontalAlignment.Stretch;
