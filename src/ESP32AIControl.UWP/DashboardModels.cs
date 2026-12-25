@@ -859,7 +859,15 @@ namespace ESP32AIControl.UWP
                             string statusKey = deviceId + "/" + widgetId;
                             _lastStatusEvents[statusKey] = Tuple.Create("status", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), value);
                         }
-                        if (widget == null) { widget = new WidgetModel { Id = widgetId, Title = widgetId }; device.Widgets.Add(widget); }
+                        // Android DeviceRepository.onStatusWithResult() ignores
+                        // STATUS/EVENT for widgets that have not been registered by
+                        // CONFIG yet. Do not create a temporary widget here: a later
+                        // CONFIG must be the operation that adds it to the inventory.
+                        if (widget == null)
+                        {
+                            if (!wasOnline) PublishSnapshotLocked();
+                            return;
+                        }
                         widget.Value = value;
                         widget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(widget);
                         if (leaf == "status")
