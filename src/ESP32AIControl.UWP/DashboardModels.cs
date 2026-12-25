@@ -157,6 +157,9 @@ namespace ESP32AIControl.UWP
         private long _commandCancellationVersion;
         private long _helloDiscoveryVersion;
         private ushort _packetId;
+        private readonly object _publishAckLock = new object();
+        private readonly Dictionary<ushort, TaskCompletionSource<bool>> _pendingPublishAcks =
+            new Dictionary<ushort, TaskCompletionSource<bool>>();
         private readonly Dictionary<string, long> _lastDeviceMessageAt =
             new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, Tuple<string, long, string>> _lastStatusEvents =
@@ -729,7 +732,7 @@ namespace ESP32AIControl.UWP
                 if (packet == null || packet.Length == 0) throw new InvalidOperationException("MQTT broker closed connection.");
                 int type = packet[0] >> 4;
                 if (type == 3) await HandlePublishAsync(packet, token);
-                else if (type == 4) { /* PUBACK for QoS 1 outbound messages */ }
+                else if (type == 4) HandlePublishAck(packet);
                 else if (type == 13) { /* PINGRESP */ }
                 else if (type == 14) throw new InvalidOperationException("MQTT broker sent DISCONNECT.");
             }
@@ -1096,16 +1099,44 @@ namespace ESP32AIControl.UWP
             var body = new List<byte>();
             AddString(body, topic);
             ushort packetId = NextPacketId();
+            var acknowledgement = new TaskCompletionSource<bool>();
+            lock (_publishAckLock) _pendingPublishAcks[packetId] = acknowledgement;
             // MQTT 3.1.1 QoS 1 PUBLISH: packet identifier precedes payload.
             body.Add((byte)(packetId >> 8));
             body.Add((byte)packetId);
             body.AddRange(Encoding.UTF8.GetBytes(payload ?? ""));
             try
             {
-                await SendPacketAsync(0x32, body.ToArray(), _lifetime.Token, commandCancellationVersion);
-                return true;
+                var token = _lifetime.Token;
+                await SendPacketAsync(0x32, body.ToArray(), token, commandCancellationVersion);
+                var completed = await Task.WhenAny(acknowledgement.Task, Task.Delay(TimeSpan.FromSeconds(5), token));
+                if (completed != acknowledgement.Task)
+                    throw new TimeoutException("MQTT PUBACK timeout for packet " + packetId);
+                return await acknowledgement.Task;
             }
             catch (Exception ex) { WriteLog("MQTT publish: " + ex.Message); return false; }
+            finally
+            {
+                lock (_publishAckLock) _pendingPublishAcks.Remove(packetId);
+            }
+        }
+
+        private void HandlePublishAck(byte[] packet)
+        {
+            int offset = 1;
+            int remaining = 0, multiplier = 1, digit;
+            do
+            {
+                if (offset >= packet.Length) return;
+                digit = packet[offset++];
+                remaining += (digit & 127) * multiplier;
+                multiplier *= 128;
+            } while ((digit & 128) != 0 && offset < packet.Length);
+            if (remaining != 2 || offset + 2 > packet.Length) return;
+            ushort packetId = (ushort)((packet[offset] << 8) | packet[offset + 1]);
+            TaskCompletionSource<bool> completion;
+            lock (_publishAckLock) _pendingPublishAcks.TryGetValue(packetId, out completion);
+            if (completion != null) completion.TrySetResult(true);
         }
 
         private async Task SendPacketAsync(byte header, byte[] body, CancellationToken token, long? commandCancellationVersion = null)
