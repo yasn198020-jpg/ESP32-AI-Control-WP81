@@ -34,6 +34,34 @@ namespace ESP32AIControl.UWP
         private AndroidLikeDimensions _androidDimensions;
         private Canvas _historyChart;
         private ScrollViewer _historyChartScroll;
+        private string _expandedHistoryGraphId;
+        private sealed class HistoryCompositeMember
+        {
+            public string DeviceId { get; set; }
+            public string WidgetId { get; set; }
+            public int YAxisGroup { get; set; }
+        }
+        private sealed class HistoryCompositeGraph
+        {
+            public string Id { get; set; }
+            public string Title { get; set; }
+            public List<HistoryCompositeMember> Members { get; set; }
+            public long ClearedBefore { get; set; }
+            public HistoryCompositeGraph()
+            {
+                Id = Guid.NewGuid().ToString("N");
+                Title = "График";
+                Members = new List<HistoryCompositeMember>();
+            }
+        }
+        private sealed class HistoryCompositeSeries
+        {
+            public string Label { get; set; }
+            public string Unit { get; set; }
+            public Color Color { get; set; }
+            public int YAxisGroup { get; set; }
+            public IList<HistoryPoint> Points { get; set; }
+        }
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
