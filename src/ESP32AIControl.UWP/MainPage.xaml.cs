@@ -3596,7 +3596,7 @@ namespace ESP32AIControl.UWP
                     if (!alreadyIncluded)
                     {
                         graphs.Add(new HistoryCompositeGraph {
-                            Id = "sensor-" + device.Id.Length + "-" + device.Id + "-" + widget.Id,
+                            Id = "sensor-" + device.Id.Length + ":" + device.Id + ":" + widget.Id,
                             Title = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
                             Members = new List<HistoryCompositeMember> {
                                 new HistoryCompositeMember { DeviceId = device.Id, WidgetId = widget.Id, YAxisGroup = 0 }
@@ -3839,8 +3839,9 @@ namespace ESP32AIControl.UWP
             string selectedAction = selectedIndex >= 0 && selectedIndex < actions.Count ? actions[selectedIndex] : "";
             if (selectedAction == "＋ Добавить элемент")
             {
-                var choices = GetHistoryWidgetChoices();
-                if (choices.Count == 0) { StatusText.Text = "Нет доступных числовых элементов."; return; }
+                var choices = GetHistoryWidgetChoices().Where(choice =>
+                    !graph.Members.Any(member => member.DeviceId == choice.Item1.Id && member.WidgetId == choice.Item2.Id)).ToList();
+                if (choices.Count == 0) { StatusText.Text = "Все доступные элементы уже добавлены в этот график."; return; }
                 var memberPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var choice in choices)
                     memberPicker.Items.Add(new ComboBoxItem {
