@@ -336,12 +336,8 @@ namespace ESP32AIControl.UWP
                     var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(14, FontScale),
                         Tag = "AndroidSp:14", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
-                    var selectButtonGrid = new Grid();
-                    selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition());
-                    selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    selectButtonGrid.Children.Add(selectedLabel);
-                    var chevron = Text("▾", 18, Muted, false);
-                    Grid.SetColumn(chevron, 1); selectButtonGrid.Children.Add(chevron);
+                    // Android's selector button centers the selected option text;
+                    // the native PopupMenu supplies the affordance, not an extra chevron.
                     var selectButton = new Button {
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -354,7 +350,7 @@ namespace ESP32AIControl.UWP
                             BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
                             BorderThickness = new Thickness(1),
                             Padding = new Thickness(16, 8, 16, 8),
-                            Child = selectButtonGrid
+                            Child = selectedLabel
                         }
                     };
                     var optionsPanel = new StackPanel { Background = Card, MinWidth = 160 };
