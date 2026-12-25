@@ -2870,6 +2870,35 @@ namespace ESP32AIControl.UWP
             lock (_sync) return _cache.Count;
         }
 
+        public async Task<int> PruneBeforeAsync(long cutoffTimestamp)
+        {
+            if (cutoffTimestamp <= 0) return 0;
+            await EnsureLoadedAsync();
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                var kept = new System.Collections.Generic.List<string>();
+                int removed = 0;
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        long timestamp = (long?)json["t"] ?? 0;
+                        if (timestamp > 0 && timestamp < cutoffTimestamp) { removed++; continue; }
+                        if (timestamp > 0) kept.Add(line);
+                    }
+                    catch { }
+                }
+                await Windows.Storage.FileIO.WriteTextAsync(_file,
+                    String.Join("\n", kept) + (kept.Count > 0 ? "\n" : ""));
+                lock (_sync) _cache.RemoveAll(point => point.Timestamp < cutoffTimestamp);
+                return removed;
+            }
+            finally { _fileGate.Release(); }
+        }
+
         public async Task ClearAsync()
         {
             await EnsureLoadedAsync();
