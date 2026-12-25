@@ -6266,32 +6266,45 @@ namespace ESP32AIControl.UWP
 
         private void ShowUdpSettings()
         {
-            SetSection("UDP", "Поиск устройств в сети", "ESP32 отправляет объявления по UDP broadcast. Данные датчиков и управление продолжают работать через MQTT.");
+            SetSection("UDP", "UDP устройства", "Обнаружение ESP32 в локальной сети. UDP передаёт сетевые сведения, а показания датчиков и управление продолжают работать через MQTT.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var actions = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 6) };
-            var start = AndroidOutlinedButton("Запустить поиск");
-            start.Margin = new Thickness(0, 0, 8, 0);
-            start.Click += async (sender, args) =>
-            {
-                try { await _udpDiscovery.StartAsync(); StatusText.Text = "UDP-поиск запущен."; }
-                catch (Exception ex) { StatusText.Text = "Не удалось запустить UDP: " + ex.Message; }
-            };
-            var stop = AndroidOutlinedButton("Остановить поиск");
-            stop.Click += (sender, args) => _udpDiscovery.Stop();
-            var refresh = AndroidOutlinedButton("Обновить список");
-            refresh.Margin = new Thickness(8, 0, 0, 0);
-            refresh.Click += (sender, args) => RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
-            actions.Children.Add(start); actions.Children.Add(stop); actions.Children.Add(refresh);
-            DashboardHost.Children.Add(actions);
-            DashboardHost.Children.Add(new TextBlock {
-                Text = "Порт UDP 4210 · broadcast 255.255.255.255 · срок актуальности устройства 5 минут",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153)),
+            var panel = new StackPanel { Margin = new Thickness(0) };
+            panel.Children.Add(new TextBlock {
+                Text = "UDP устройства", FontSize = 24,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
+            });
+            panel.Children.Add(new TextBlock {
+                Text = "Обнаружение ESP32 в локальной сети. Устройства объявляются примерно раз в минуту. UDP передаёт сетевые сведения, а не показания датчиков.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
                 Margin = new Thickness(0, 0, 0, 8)
             });
+            panel.Children.Add(new TextBlock {
+                Text = "UDP-приёмник работает независимо от этого экрана. Последние объявления обновляются автоматически.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249))
+            });
+            panel.Children.Add(new TextBlock {
+                Text = "Broadcast: 255.255.255.255 · UDP порт: 4210",
+                FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+            panel.Children.Add(new TextBlock {
+                Text = _udpDiagnostic ?? "",
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 193, 7)),
+                Margin = new Thickness(0, 4, 0, 8)
+            });
+
+            DashboardHost.Children.Add(panel);
             RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
-            ApplyTextScaleToTree(DashboardHost);
+            ApplyTextScaleToTree(panel);
             StatusText.Text = _udpDiagnostic;
         }
 
