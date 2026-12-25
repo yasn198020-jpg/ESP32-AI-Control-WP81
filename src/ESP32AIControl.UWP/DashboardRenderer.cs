@@ -26,6 +26,7 @@ namespace ESP32AIControl.UWP
         private readonly Action<DeviceModel, WidgetModel> _train;
         private readonly Func<string, string, long, Task<IList<HistoryPoint>>> _loadHistory;
         private readonly Action _applyLayout;
+        private readonly Func<ContentDialog, Task<ContentDialogResult>> _showDialog;
         private readonly HashSet<string> _historyLoads = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, IList<HistoryPoint>> _historyCache = new Dictionary<string, IList<HistoryPoint>>(StringComparer.Ordinal);
         private readonly Dictionary<string, DateTimeOffset> _historyCacheTimes = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
@@ -39,7 +40,7 @@ namespace ESP32AIControl.UWP
         public double AvailableWidth { get; set; }
         // Conversion factor from Android dp to UWP view pixels. AvailableWidth is in view pixels.
         public double LayoutScale { get; set; } = 1.0;
-        public double FontScale { get; set; } = 0.425;
+        public double FontScale { get; set; } = AndroidDp.TextScaleCompatibility;
         // Widget dimensions and spacing are authored in Android dp.
         // MainPage's baseline pass converts them once; keep this helper neutral to
         // prevent the dashboard from receiving the density/user scale twice.
@@ -56,13 +57,20 @@ namespace ESP32AIControl.UWP
             Action<string> selectPage, Action<DeviceModel, WidgetModel, string> send,
             Action<DeviceModel, WidgetModel> train = null,
             Func<string, string, long, Task<IList<HistoryPoint>>> loadHistory = null,
-            Action applyLayout = null)
+            Action applyLayout = null,
+            Func<ContentDialog, Task<ContentDialogResult>> showDialog = null)
         {
             _tabsHost = tabsHost; _host = host; _snapshot = snapshot; _selectPage = selectPage;
-            _send = send; _train = train; _loadHistory = loadHistory; _applyLayout = applyLayout;
+            _send = send; _train = train; _loadHistory = loadHistory; _applyLayout = applyLayout; _showDialog = showDialog;
         }
 
         public string ActivePage { get { return _activePage; } set { _activePage = value; } }
+
+        private async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
+        {
+            if (_showDialog != null) return await _showDialog(dialog);
+            return await dialog.ShowAsync();
+        }
 
         public void Render()
         {
@@ -347,6 +355,7 @@ namespace ESP32AIControl.UWP
                             HorizontalContentAlignment = HorizontalAlignment.Left,
                             Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                             Foreground = Primary, BorderThickness = new Thickness(0),
+                            FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14",
                             Padding = new Thickness(16, 8, 16, 8), MinHeight = 40,
                             HorizontalAlignment = HorizontalAlignment.Stretch };
                         optionButton.Click += (s, e) =>
@@ -460,7 +469,7 @@ namespace ESP32AIControl.UWP
                             previousMonth.Click += (sender, args) => { visibleMonth = visibleMonth.AddMonths(-1); paintCalendar(); };
                             nextMonth.Click += (sender, args) => { visibleMonth = visibleMonth.AddMonths(1); paintCalendar(); };
                             paintCalendar();
-                            await dateDialog.ShowAsync();
+                            await ShowDialogAsync(dateDialog);
                         }
                         else
                         {
@@ -487,7 +496,7 @@ namespace ESP32AIControl.UWP
                                 PrimaryButtonText = "Выбрать", CloseButtonText = "Отмена",
                                 DefaultButton = ContentDialogButton.Primary
                             };
-                            var result = await timeDialog.ShowAsync();
+                            var result = await ShowDialogAsync(timeDialog);
                             if (result != ContentDialogResult.Primary) return;
                             int hour, minute;
                             if (!Int32.TryParse(hourInput.Text, out hour) || hour < 0 || hour > 23 ||
