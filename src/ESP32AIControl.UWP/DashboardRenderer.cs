@@ -711,7 +711,7 @@ namespace ESP32AIControl.UWP
                         iconName == "water" ? "💧" : iconName == "walk" ? "🚶" :
                         iconName == "body" ? "◉" : iconName == "speedometer" ? "◌" :
                         iconName == "sunny" ? "☀" : "•";
-                    var valueBrush = WidgetValueBrush(config, hasNumber ? numericValue : Double.NaN);
+                    var valueBrush = WidgetValueBrush(config, hasNumber ? numericValue : Double.NaN, widget.StatusColor);
                     var sensorRow = new Grid {
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7))
@@ -776,6 +776,13 @@ namespace ESP32AIControl.UWP
                     body.Children.Add(genericRow);
                 }
 
+                if (!String.IsNullOrWhiteSpace(widget.StatusInfo))
+                {
+                    var statusInfo = Text(widget.StatusInfo, 12,
+                        String.IsNullOrWhiteSpace(widget.StatusColor) ? Muted : WidgetStatusBrush(widget.StatusColor), true);
+                    statusInfo.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(4));
+                    body.Children.Add(statusInfo);
+                }
                 if (_showLastUpdated && widget.LastUpdatedUnixMs > 0)
                 {
                     var age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
@@ -1340,8 +1347,9 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private static Brush WidgetValueBrush(IDictionary<string, object> config, double value)
+        private static Brush WidgetValueBrush(IDictionary<string, object> config, double value, string statusColor)
         {
+            if (!String.IsNullOrWhiteSpace(statusColor)) return WidgetStatusBrush(statusColor);
             object raw;
             string selected = null;
             double selectedLevel = Double.NegativeInfinity;
@@ -1369,6 +1377,20 @@ namespace ESP32AIControl.UWP
                 catch { }
             }
             return new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
+        }
+
+        private static Brush WidgetStatusBrush(string raw)
+        {
+            string value = (raw ?? "").Trim();
+            switch (value.ToLowerInvariant())
+            {
+                case "orange": return new SolidColorBrush(Color.FromArgb(255, 255, 152, 0));
+                case "red": return new SolidColorBrush(Color.FromArgb(255, 244, 67, 54));
+                case "green": return new SolidColorBrush(Color.FromArgb(255, 76, 175, 80));
+                default:
+                    try { return new SolidColorBrush(ParseColor(value)); }
+                    catch { return new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)); }
+            }
         }
 
         private TextBlock Text(string value, double size, Brush brush, bool wrap)
