@@ -755,6 +755,7 @@ namespace ESP32AIControl.UWP
             var config = widget.ReadConfig();
             var definition = widget.EffectiveDefinition ?? "";
             int visiblePointCount = 0;
+            int selectedPointIndex = -1;
             try
             {
                 var root = JObject.Parse(widget.Value ?? "{}");
@@ -836,8 +837,9 @@ namespace ESP32AIControl.UWP
 
                 var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
-                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
+                selectedPointIndex = Math.Max(0, visiblePointCount / 2);
+                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 canvas.IsHitTestVisible = true;
                 canvas.PointerPressed += (sender, args) =>
@@ -848,15 +850,15 @@ namespace ESP32AIControl.UWP
                     double left = 42 * scale;
                     double plotWidth = Math.Max(1, canvas.ActualWidth - left - 10 * scale);
                     double relative = Math.Max(0, Math.Min(1, (args.GetCurrentPoint(canvas).Position.X - left) / plotWidth));
-                    int selectedIndex = Math.Max(0, Math.Min(pointCount - 1,
+                    selectedPointIndex = Math.Max(0, Math.Min(pointCount - 1,
                         (int)Math.Round(relative * Math.Max(0, pointCount - 1))));
                     string timeText = "Время неизвестно";
-                    if (selectedIndex < pointTimes.Count && pointTimes[selectedIndex] > 0 &&
-                        pointTimes[selectedIndex] != Int64.MinValue)
+                    if (selectedPointIndex < pointTimes.Count && pointTimes[selectedPointIndex] > 0 &&
+                        pointTimes[selectedPointIndex] != Int64.MinValue)
                     {
                         try
                         {
-                            long stamp = pointTimes[selectedIndex];
+                            long stamp = pointTimes[selectedPointIndex];
                             var time = stamp > 100000000000L
                                 ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
                                 : DateTimeOffset.FromUnixTimeSeconds(stamp);
@@ -870,10 +872,11 @@ namespace ESP32AIControl.UWP
                         var values = series[seriesIndex];
                         if (values.Count == 0) continue;
                         int valueIndex = pointCount <= 1 ? 0 :
-                            (int)Math.Round(selectedIndex * (values.Count - 1.0) / (pointCount - 1.0));
+                            (int)Math.Round(selectedPointIndex * (values.Count - 1.0) / (pointCount - 1.0));
                         valuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[valueIndex]));
                     }
                     selectedPointInfo.Text = timeText + "   •   " + String.Join("   ", valuesText);
+                    DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
                 };
                 panel.Children.Add(canvas);
                 string chartDescription = definition == "chart1" ? "График без точек" :
@@ -953,8 +956,8 @@ namespace ESP32AIControl.UWP
             var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
             canvas.SizeChanged += (sender, args) =>
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
-            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale);
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1)
+            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1)
             panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
             panel.Children.Add(canvas);
 
@@ -967,7 +970,7 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(Text(chartDescription + " • локальная история", 12, Muted, false));
         }
 
-        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale, double fontScale)
+        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale, double fontScale, int selectedIndex)
         {
             canvas.Children.Clear();
             double scale = layoutScale > 0 ? layoutScale : 1.0;
@@ -1034,6 +1037,29 @@ namespace ESP32AIControl.UWP
                     }
                     canvas.Children.Add(line);
                 }
+            }
+            if (selectedIndex >= 0 && series.Count > 0 && series[0].Count > 0)
+            {
+                int pointCount = series.Max(values => values.Count);
+                var firstSeries = series[0];
+                int valueIndex = pointCount <= 1 ? 0 :
+                    (int)Math.Round(selectedIndex * (firstSeries.Count - 1.0) / (pointCount - 1.0));
+                valueIndex = Math.Max(0, Math.Min(firstSeries.Count - 1, valueIndex));
+                double x = left + selectedIndex * (width - left - rightPadding) / Math.Max(1, pointCount - 1);
+                double y = top + (max - firstSeries[valueIndex]) / (max - min) * (height - top - bottom);
+                var halo = new Rectangle { Width = 16 * scale, Height = height - top - bottom,
+                    Fill = new SolidColorBrush(Color.FromArgb(75, 255, 59, 48)) };
+                Canvas.SetLeft(halo, x - 8 * scale); Canvas.SetTop(halo, top); canvas.Children.Add(halo);
+                canvas.Children.Add(new Line { X1 = x, X2 = x, Y1 = top, Y2 = height - bottom,
+                    Stroke = new SolidColorBrush(Color.FromArgb(255, 255, 59, 48)), StrokeThickness = 2.5 * scale });
+                var selectedDot = new Ellipse { Width = 14 * scale, Height = 14 * scale,
+                    Fill = new SolidColorBrush(Color.FromArgb(255, 255, 59, 48)) };
+                Canvas.SetLeft(selectedDot, x - 7 * scale); Canvas.SetTop(selectedDot, y - 7 * scale);
+                canvas.Children.Add(selectedDot);
+                var centerDot = new Ellipse { Width = 6 * scale, Height = 6 * scale,
+                    Fill = new SolidColorBrush(Colors.White) };
+                Canvas.SetLeft(centerDot, x - 3 * scale); Canvas.SetTop(centerDot, y - 3 * scale);
+                canvas.Children.Add(centerDot);
             }
         }
 
