@@ -754,20 +754,32 @@ namespace ESP32AIControl.UWP
                         json.Properties().All(p => p.Name == "info" || p.Name == "color" || p.Name == "topic"))
                     {
                         string metadataWidgetId = parts[parts.Length - 2];
-                        string metadataKey = deviceId + "/" + metadataWidgetId;
+                        string metadataKey = deviceId + "\u001F" + metadataWidgetId;
                         string info = ((string)json["info"] ?? "").Trim();
                         string color = ((string)json["color"] ?? "").Trim();
                         string metadataTopic = ((string)json["topic"] ?? "").Trim();
+                        var metadata = Tuple.Create(info, color, metadataTopic);
                         var metadataWidget = device.Widgets.FirstOrDefault(x => x.Id == metadataWidgetId);
+                        bool snapshotChanged = !wasOnline;
                         if (metadataWidget == null)
-                            _pendingWidgetMetadata[metadataKey] = Tuple.Create(info, color, metadataTopic);
-                        else
+                        {
+                            Tuple<string, string, string> previousMetadata;
+                            if (!_pendingWidgetMetadata.TryGetValue(metadataKey, out previousMetadata) ||
+                                previousMetadata.Item1 != info ||
+                                previousMetadata.Item2 != color ||
+                                previousMetadata.Item3 != metadataTopic)
+                                _pendingWidgetMetadata[metadataKey] = metadata;
+                        }
+                        else if (metadataWidget.StatusInfo != info ||
+                                 metadataWidget.StatusColor != color ||
+                                 metadataWidget.StatusTopic != metadataTopic)
                         {
                             metadataWidget.StatusInfo = info;
                             metadataWidget.StatusColor = color;
                             metadataWidget.StatusTopic = metadataTopic;
+                            snapshotChanged = true;
                         }
-                        PublishSnapshotLocked();
+                        if (snapshotChanged) PublishSnapshotLocked();
                         return;
                     }
                     if (leaf == "config" && parts.Length == 2 && json != null)
@@ -798,7 +810,7 @@ namespace ESP32AIControl.UWP
                         widget.Order = order;
                         widget.ConfigJson = json.ToString(Formatting.None);
                         widget.Unit = ((string)json["after"] ?? "").Trim();
-                        string metadataKey = deviceId + "/" + widgetId;
+                        string metadataKey = deviceId + "\u001F" + widgetId;
                         Tuple<string, string, string> pendingMetadata;
                         if (_pendingWidgetMetadata.TryGetValue(metadataKey, out pendingMetadata))
                         {
