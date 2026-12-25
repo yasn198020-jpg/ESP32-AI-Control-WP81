@@ -313,18 +313,27 @@ namespace ESP32AIControl.UWP
                     var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(14, FontScale),
                         Tag = "AndroidSp:14", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
-                    var selectButton = new Button { HorizontalAlignment = HorizontalAlignment.Stretch,
-                        HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 40,
-                        Background = Card, BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
-                        BorderThickness = new Thickness(1), Padding = new Thickness(16, 8, 16, 8),
-                        CornerRadius = new CornerRadius(20) };
                     var selectButtonGrid = new Grid();
                     selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition());
                     selectButtonGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     selectButtonGrid.Children.Add(selectedLabel);
                     var chevron = Text("▾", 18, Muted, false);
                     Grid.SetColumn(chevron, 1); selectButtonGrid.Children.Add(chevron);
-                    selectButton.Content = selectButtonGrid;
+                    var selectButton = new Button {
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                        MinHeight = 40, Padding = new Thickness(0),
+                        Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                        BorderThickness = new Thickness(0),
+                        Content = new Border {
+                            CornerRadius = new CornerRadius(20),
+                            Background = Card,
+                            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
+                            BorderThickness = new Thickness(1),
+                            Padding = new Thickness(16, 8, 16, 8),
+                            Child = selectButtonGrid
+                        }
+                    };
                     var optionsPanel = new StackPanel { Background = Card, MinWidth = 160 };
                     var optionFlyout = new Flyout { Content = optionsPanel, Placement = FlyoutPlacementMode.Bottom };
                     for (int optionIndex = 0; optionIndex < options.Count; optionIndex++)
@@ -718,7 +727,7 @@ namespace ESP32AIControl.UWP
             var icon = Text("◉", 22, new SolidColorBrush(Color.FromArgb(255, 128, 101, 232)), false);
             icon.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(icon);
-            var label = Text(title, 18, Primary, false)
+            var label = Text(title, 18, Primary, false);
             label.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(label, 1);
             grid.Children.Add(label);
