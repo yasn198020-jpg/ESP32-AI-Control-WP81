@@ -37,6 +37,7 @@ namespace ESP32AIControl.UWP
         private string _expandedHistoryGraphId;
         private bool _historySettingsExpanded;
         private bool _historyInventoryWasEmpty;
+        private string _historyInventoryFingerprint = "";
         private DispatcherTimer _historyCompositeRefreshTimer;
         private readonly List<Func<Task>> _historyCompositeRefreshCallbacks = new List<Func<Task>>();
         private sealed class HistoryCompositeMember
@@ -3549,6 +3550,16 @@ namespace ESP32AIControl.UWP
                 .OrderBy(x => x.Item2.Page).ThenBy(x => x.Item2.Order).ThenBy(x => x.Item2.Title).ToList();
         }
 
+        private string BuildHistoryInventoryFingerprint()
+        {
+            return String.Join("|", _dashboardSnapshot.Devices
+                .OrderBy(device => device.Id)
+                .SelectMany(device => device.Widgets.OrderBy(widget => widget.Id)
+                    .Select(widget => device.Id + "/" + widget.Id + ":" +
+                        (IsHistorySensorWidget(widget) ? "S" : "-") +
+                        (IsHistoryGraphWidget(widget) ? "G" : "-"))));
+        }
+
         private List<HistoryCompositeGraph> MigrateHistorySensorGraphs(List<HistoryCompositeGraph> graphs)
         {
             if (_dashboardSnapshot.Devices.Count == 0) return graphs;
@@ -3908,6 +3919,7 @@ namespace ESP32AIControl.UWP
             var graphs = MigrateHistorySensorGraphs(LoadHistoryCompositeGraphs());
             var devices = _dashboardSnapshot.Devices.ToList();
             _historyInventoryWasEmpty = devices.Count == 0;
+            _historyInventoryFingerprint = BuildHistoryInventoryFingerprint();
 
             root.Children.Add(new TextBlock { Text = "Составные графики", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var createGraph = AndroidOutlinedButton("＋ Создать график из элементов");
@@ -4173,6 +4185,13 @@ namespace ESP32AIControl.UWP
             if (_historyInventoryWasEmpty && _dashboardSnapshot.Devices.Count > 0)
             {
                 _historyInventoryWasEmpty = false;
+                ShowHistory();
+                return;
+            }
+            string inventoryFingerprint = BuildHistoryInventoryFingerprint();
+            if (!String.Equals(inventoryFingerprint, _historyInventoryFingerprint, StringComparison.Ordinal))
+            {
+                _historyInventoryFingerprint = inventoryFingerprint;
                 ShowHistory();
                 return;
             }
