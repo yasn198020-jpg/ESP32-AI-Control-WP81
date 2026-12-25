@@ -68,6 +68,14 @@ namespace ESP32AIControl.UWP
             public bool IsOnline { get; set; }
             public IList<HistoryPoint> Points { get; set; }
         }
+        private sealed class HistoryViewportState
+        {
+            public double Zoom = 1.0;
+            public long PanOffsetMs;
+            public long SelectedTime;
+        }
+        private readonly Dictionary<string, HistoryViewportState> _historyViewportStates =
+            new Dictionary<string, HistoryViewportState>(StringComparer.Ordinal);
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
@@ -3855,6 +3863,7 @@ namespace ESP32AIControl.UWP
                 if (await ShowAndroidDialogAsync(confirm) == ContentDialogResult.Primary)
                 {
                     SaveHistoryCompositeGraphs(graphs.Where(x => x.Id != graphId).ToList());
+                    _historyViewportStates.Remove(graphId);
                     if (_expandedHistoryGraphId == graphId) _expandedHistoryGraphId = null;
                     refresh();
                 }
@@ -3988,9 +3997,25 @@ namespace ESP32AIControl.UWP
                     var chartInfo = new TextBlock { Text = "Выбери точку на временной шкале", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
                     chart.RightTapped += async (sender, args) => await ShowHistoryGraphSettingsAsync(graph.Id, ShowHistory);
                     List<HistoryCompositeSeries> series = await LoadHistoryCompositeSeriesAsync(graph);
-                    double zoom = 1.0; long pan = 0;
                     List<HistoryPoint> allPoints = series.SelectMany(x => x.Points).ToList();
-                    long selectedTime = allPoints.Count == 0 ? 0 : allPoints.Max(x => x.Timestamp);
+                    HistoryViewportState viewport;
+                    if (!_historyViewportStates.TryGetValue(graph.Id, out viewport))
+                    {
+                        viewport = new HistoryViewportState {
+                            Zoom = 1.0,
+                            PanOffsetMs = 0,
+                            SelectedTime = allPoints.Count == 0 ? 0 : allPoints.Max(x => x.Timestamp)
+                        };
+                        _historyViewportStates[graph.Id] = viewport;
+                    }
+                    double zoom = viewport.Zoom;
+                    long pan = viewport.PanOffsetMs;
+                    long selectedTime = viewport.SelectedTime;
+                    Action saveViewport = () => {
+                        viewport.Zoom = zoom;
+                        viewport.PanOffsetMs = pan;
+                        viewport.SelectedTime = selectedTime;
+                    };
                     Action redraw = () => DrawHistoryCompositeChart(chart, series, zoom, pan, selectedTime);
                     chart.SizeChanged += (sender, args) => redraw();
                     Action updateSelectionInfo = () => {
@@ -4015,6 +4040,7 @@ namespace ESP32AIControl.UWP
                                 pan + (long)(args.Delta.Translation.X / Math.Max(1.0, chart.Width) * visible)));
                         if (args.Delta.Scale > 0 && Math.Abs(args.Delta.Scale - 1.0) > 0.01)
                             zoom = Math.Max(1.0, Math.Min(20.0, zoom * args.Delta.Scale));
+                        saveViewport();
                         redraw();
                     };
                     chart.PointerWheelChanged += (sender, args) => {
@@ -4024,6 +4050,7 @@ namespace ESP32AIControl.UWP
                         zoom = Math.Max(1.0, Math.Min(20.0, zoom * factor));
                         long visible = Math.Max(1L, (long)(span / zoom));
                         pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible), pan));
+                        saveViewport();
                         redraw();
                     };
                     chart.Tapped += (sender, args) => {
@@ -4035,7 +4062,9 @@ namespace ESP32AIControl.UWP
                         int axisCount = series.Select(x => x.YAxisGroup).Distinct().Count();
                         double left = AndroidDp.ToView(28 + Math.Max(0, axisCount - 1) * 28), right = chart.Width - AndroidDp.ToView(12);
                         double fraction = Math.Max(0, Math.Min(1, (position.X - left) / Math.Max(1, right - left)));
+                        if (position.X < left || position.X > right) return;
                         selectedTime = start + (long)((end - start) * fraction);
+                        saveViewport();
                         updateSelectionInfo();
                         redraw();
                     };
@@ -4047,7 +4076,16 @@ namespace ESP32AIControl.UWP
                         if (updated.Count == 0 && series.Any(x => x.Points.Count > 0)) return;
                         series = updated;
                         allPoints = series.SelectMany(x => x.Points).ToList();
-                        if (selectedTime == 0 && allPoints.Count > 0) selectedTime = allPoints.Max(x => x.Timestamp);
+                        if (allPoints.Count > 0)
+                        {
+                            long first = allPoints.Min(x => x.Timestamp), last = allPoints.Max(x => x.Timestamp);
+                            if (selectedTime == 0) selectedTime = last;
+                            selectedTime = Math.Max(first, Math.Min(last, selectedTime));
+                            long span = Math.Max(1L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - first);
+                            long visible = Math.Max(1L, (long)(span / zoom));
+                            pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible), pan));
+                        }
+                        saveViewport();
                         updateSelectionInfo();
                         redraw();
                     });
