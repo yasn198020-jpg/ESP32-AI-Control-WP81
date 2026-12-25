@@ -37,6 +37,7 @@ namespace ESP32AIControl.UWP
         private string _expandedHistoryGraphId;
         private bool _historySettingsExpanded;
         private bool _historyInventoryWasEmpty;
+        private bool _historyCompositeRefreshRunning;
         private string _historyInventoryFingerprint = "";
         private DispatcherTimer _historyCompositeRefreshTimer;
         private readonly List<Func<Task>> _historyCompositeRefreshCallbacks = new List<Func<Task>>();
@@ -3893,7 +3894,11 @@ namespace ESP32AIControl.UWP
                 if (result == ContentDialogResult.Secondary)
                 {
                     current.Members.RemoveAll(x => x.DeviceId == member.DeviceId && x.WidgetId == member.WidgetId);
-                    if (current.Members.Count == 0) currentGraphs.Remove(current);
+                    if (current.Members.Count == 0)
+                    {
+                        currentGraphs.Remove(current);
+                        _historyViewportStates.Remove(graphId);
+                    }
                     SaveHistoryCompositeGraphs(currentGraphs);
                     refresh();
                 }
@@ -4216,29 +4221,35 @@ namespace ESP32AIControl.UWP
 
         private async void HistoryCompositeRefreshTimer_Tick(object sender, object e)
         {
-            if (PageTitle.Text != "История")
+            if (_historyCompositeRefreshRunning) return;
+            _historyCompositeRefreshRunning = true;
+            try
             {
-                if (_historyCompositeRefreshTimer != null) _historyCompositeRefreshTimer.Stop();
-                return;
+                if (PageTitle.Text != "История")
+                {
+                    if (_historyCompositeRefreshTimer != null) _historyCompositeRefreshTimer.Stop();
+                    return;
+                }
+                if (_historyInventoryWasEmpty && _dashboardSnapshot.Devices.Count > 0)
+                {
+                    _historyInventoryWasEmpty = false;
+                    ShowHistory();
+                    return;
+                }
+                string inventoryFingerprint = BuildHistoryInventoryFingerprint();
+                if (!String.Equals(inventoryFingerprint, _historyInventoryFingerprint, StringComparison.Ordinal))
+                {
+                    _historyInventoryFingerprint = inventoryFingerprint;
+                    ShowHistory();
+                    return;
+                }
+                foreach (var refresh in _historyCompositeRefreshCallbacks.ToList())
+                {
+                    try { await refresh(); }
+                    catch (Exception ex) { MarfaCoreDiagnostics.Log("History chart refresh failed: " + ex.Message); }
+                }
             }
-            if (_historyInventoryWasEmpty && _dashboardSnapshot.Devices.Count > 0)
-            {
-                _historyInventoryWasEmpty = false;
-                ShowHistory();
-                return;
-            }
-            string inventoryFingerprint = BuildHistoryInventoryFingerprint();
-            if (!String.Equals(inventoryFingerprint, _historyInventoryFingerprint, StringComparison.Ordinal))
-            {
-                _historyInventoryFingerprint = inventoryFingerprint;
-                ShowHistory();
-                return;
-            }
-            foreach (var refresh in _historyCompositeRefreshCallbacks.ToList())
-            {
-                try { await refresh(); }
-                catch (Exception ex) { MarfaCoreDiagnostics.Log("History chart refresh failed: " + ex.Message); }
-            }
+            finally { _historyCompositeRefreshRunning = false; }
         }
 
         private static string EscapeCsv(string value)
