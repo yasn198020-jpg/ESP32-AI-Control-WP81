@@ -5761,39 +5761,55 @@ namespace ESP32AIControl.UWP
                 bool selected = String.Equals(profile.Id, selectedId, StringComparison.Ordinal);
                 bool active = selected && _mqtt.IsConnected &&
                     String.Equals(ReadMqttSetting(ActiveMqttProfileKey, ""), profile.Id, StringComparison.Ordinal);
-                var row = new Grid { Margin = new Thickness(0, 3, 0, 3),
-                    Background = new SolidColorBrush(selected ? Color.FromArgb(255, 57, 52, 67) : Color.FromArgb(255, 38, 38, 44)) };
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var choose = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), BorderThickness = new Thickness(0),
-                    Padding = new Thickness(2, 4, 8, 4), Tag = profile.Id };
-                var details = new StackPanel();
-                details.Children.Add(new TextBlock { Text = (selected ? "✓  " : "") + profile.Name,
-                    FontSize = 16, FontWeight = selected ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250)) });
-                details.Children.Add(new TextBlock { Text = String.IsNullOrWhiteSpace(profile.Host) ? "Адрес не задан" : profile.Host + ":" + profile.Port,
-                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 174, 190)) });
-                choose.Content = details;
-                choose.Click += (sender, args) => { SaveSelectedMqttProfileId(profile.Id); ShowMqttSettings(); };
-                Grid.SetColumn(choose, 0);
-                row.Children.Add(choose);
-                var edit = AndroidOutlinedButton("Изменить");
-                edit.Tag = profile.Id; edit.MinWidth = 82; edit.VerticalAlignment = VerticalAlignment.Center; edit.Margin = new Thickness(4, 0, 8, 0);
-                edit.Click += async (sender, args) => await ShowMqttProfileEditorAsync(profile.Id);
-                Grid.SetColumn(edit, 1);
-                row.Children.Add(edit);
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+                var selectedMark = new TextBlock {
+                    Text = selected ? "✓" : "",
+                    FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 105, 240, 174)),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Left
+                };
+                Grid.SetColumn(selectedMark, 0);
+                row.Children.Add(selectedMark);
+                var details = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+                details.Children.Add(new TextBlock {
+                    Text = profile.Name, FontSize = 16,
+                    FontWeight = selected ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250))
+                });
+                details.Children.Add(new TextBlock {
+                    Text = String.IsNullOrWhiteSpace(profile.Host) ? "Адрес не задан" : profile.Host + ":" + profile.Port,
+                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(255, 180, 174, 190))
+                });
+                Grid.SetColumn(details, 1);
+                row.Children.Add(details);
                 var status = new TextBlock {
-                    Text = active ? "●" : selected && _mqtt.IsConnected ? "◌" : "○",
+                    Text = "☁",
                     Foreground = new SolidColorBrush(active ? Color.FromArgb(255, 105, 240, 174) :
                         Color.FromArgb(255, 150, 145, 160)),
-                    FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0)
+                    FontSize = 23, VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center
                 };
-                Grid.SetColumn(status, 1);
+                Grid.SetColumn(status, 2);
                 row.Children.Add(status);
-                profileList.Children.Add(row);
+                var rowCard = new Border {
+                    Background = selected
+                        ? new SolidColorBrush(Color.FromArgb(255, 43, 43, 43))
+                        : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+                    CornerRadius = new CornerRadius(selected ? 10 : 0),
+                    Padding = new Thickness(12, 10, 12, 10),
+                    Child = row,
+                    IsTapEnabled = true
+                };
+                rowCard.Tapped += async (sender, args) =>
+                {
+                    SaveSelectedMqttProfileId(profile.Id);
+                    await ShowMqttProfileEditorAsync(profile.Id);
+                };
+                profileList.Children.Add(rowCard);
             }
             panel.Children.Add(profileList);
 
