@@ -3419,8 +3419,15 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            root.Children.Add(new TextBlock { Text = "Выберите датчик", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+            // DashboardHost already applies Android's 10dp page inset.
+            var root = new StackPanel { Margin = new Thickness(0) };
+            root.Children.Add(new TextBlock {
+                Text = "История", FontSize = 24,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
+                Margin = new Thickness(0, 2, 0, 8)
+            });
+            root.Children.Add(new TextBlock { Text = "Выберите датчик", FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
             var devicePicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Устройство" };
             var widgetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "Датчик / значение" };
             var devices = _dashboardSnapshot.Devices.ToList();
