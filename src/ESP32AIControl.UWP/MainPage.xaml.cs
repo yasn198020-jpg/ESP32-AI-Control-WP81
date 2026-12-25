@@ -5813,11 +5813,17 @@ namespace ESP32AIControl.UWP
             }
             panel.Children.Add(profileList);
 
-            var profileActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 12) };
+            var profileActions = new Grid { Margin = new Thickness(0, 8, 0, 12) };
+            profileActions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            profileActions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var add = AndroidOutlinedButton("＋ Добавить");
+            add.HorizontalAlignment = HorizontalAlignment.Stretch;
             add.Margin = new Thickness(0, 0, 6, 0);
             add.Click += async (sender, args) => await ShowMqttProfileEditorAsync(null);
             var remove = AndroidOutlinedButton("Удалить выбранный");
+            remove.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Grid.SetColumn(add, 0);
+            Grid.SetColumn(remove, 1);
             remove.Click += async (sender, args) =>
             {
                 if (profiles.Count <= 1) {
