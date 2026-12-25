@@ -3202,6 +3202,12 @@ namespace ESP32AIControl.UWP
             if (lastExportAt > 0 && now - lastExportAt < interval) return;
 
             long since = now - interval;
+            if (period == 3)
+            {
+                DateTime localNow = DateTime.Now;
+                DateTime previousMonth = localNow.AddMonths(-1);
+                since = new DateTimeOffset(previousMonth, TimeZoneInfo.Local.GetUtcOffset(previousMonth)).ToUnixTimeMilliseconds();
+            }
             var points = await LoadRangeAsync(since, now);
             if (points.Count == 0) return;
             try
