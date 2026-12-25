@@ -451,7 +451,7 @@ namespace ESP32AIControl.UWP
                                         Foreground = day.Date == selectedDate.Date ?
                                             new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)) :
                                             (inMonth ? Primary : Muted),
-                                        BorderThickness = new Thickness(0), FontSize = 14
+                                        BorderThickness = new Thickness(0), FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14"
                                     };
                                     dayButton.Click += (sender, args) =>
                                     {
