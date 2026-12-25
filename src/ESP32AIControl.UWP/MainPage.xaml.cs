@@ -6406,17 +6406,46 @@ namespace ESP32AIControl.UWP
 
         private void Cleanup_Click(object sender, RoutedEventArgs e)
         {
-            SetSection("Очистка", "Очистка приложения",
-                "Очистка локальной истории, отложенных команд, сценариев и списка найденных UDP-устройств. Настройки MQTT и обученные голосовые команды сохраняются.");
+            SetSection("Очистка приложения", "Очистка приложения",
+                "Очистка локальных данных без изменения настроек подключения MQTT и обученных голосовых команд.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var panel = new StackPanel { Margin = new Thickness(0) };
             panel.Children.Add(new TextBlock {
-                Text = "Перед очисткой проверьте состав данных. Операция выполняется только после подтверждения.",
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
-                Margin = new Thickness(0, 0, 0, 14)
+                Text = "Очистка приложения", FontSize = 24,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
+            });
+            panel.Children.Add(new TextBlock {
+                Text = "Операция удаляет локальную историю, отложенные команды и сохранённые сценарии. Перед очисткой проверьте состав данных.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            var cardContent = new StackPanel();
+            cardContent.Children.Add(new TextBlock {
+                Text = "Что очищается", FontSize = 17,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold
+            });
+            cardContent.Children.Add(new TextBlock { Text = "• история телеметрии", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• отложенные команды", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• сценарии автоматизации и сценарии Марфы", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• список обнаруженных UDP-устройств", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock {
+                Text = "Настройки MQTT и обученные голосовые команды сохраняются.",
+                FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 6, 0, 0)
+            });
+            panel.Children.Add(new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(14),
+                Margin = new Thickness(0, 8, 0, 8),
+                Child = cardContent
             });
             var clear = AndroidFilledButton("Очистить локальные данные");
             clear.HorizontalAlignment = HorizontalAlignment.Stretch;
