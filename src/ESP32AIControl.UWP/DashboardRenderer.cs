@@ -613,7 +613,7 @@ namespace ESP32AIControl.UWP
                     var icon = Text(iconGlyph, 21, Primary, false);
                     icon.VerticalAlignment = VerticalAlignment.Center;
                     sensorRow.Children.Add(icon);
-                    var sensorName = Text(widget.Title, 17, Primary, true);
+                    var sensorName = Text(widget.Title, 17, Primary, false);
                     sensorName.VerticalAlignment = VerticalAlignment.Center;
                     sensorName.Margin = new Thickness(0, 0, Scaled(6), 0);
                     Grid.SetColumn(sensorName, 1);
@@ -632,7 +632,7 @@ namespace ESP32AIControl.UWP
                     };
                     var sensorValuePill = new Border {
                         CornerRadius = new CornerRadius(14),
-                        Padding = new Thickness(Scaled(10), Scaled(7), Scaled(10), Scaled(7)),
+                        Padding = new Thickness(Scaled(12), Scaled(8), Scaled(12), Scaled(8)),
                         HorizontalAlignment = HorizontalAlignment.Right,
                         Background = new SolidColorBrush(Color.FromArgb(46,
                             ((SolidColorBrush)valueBrush).Color.R,
