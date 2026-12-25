@@ -1370,8 +1370,12 @@ namespace ESP32AIControl.UWP
             Brush configuredBrush = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
             if (!String.IsNullOrWhiteSpace(selected))
             {
-                try { configuredBrush = new SolidColorBrush(ParseColor(selected)); }
-                catch { }
+                // Android Color.parseColor accepts only its supported named colors
+                // and #RRGGBB/#AARRGGBB forms; do not let the broader renderer
+                // parser silently accept extra names such as "orange" here.
+                Color thresholdColor;
+                if (TryParseAndroidWidgetColor(selected, out thresholdColor))
+                    configuredBrush = new SolidColorBrush(thresholdColor);
             }
             return String.IsNullOrWhiteSpace(statusColor)
                 ? configuredBrush : WidgetStatusBrush(statusColor, configuredBrush);
