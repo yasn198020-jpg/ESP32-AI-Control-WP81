@@ -2658,6 +2658,14 @@ namespace ESP32AIControl.UWP
         public double Value { get; set; }
     }
 
+    public sealed class HistoryOfflineInterval
+    {
+        public string DeviceId { get; set; }
+        public long StartedAt { get; set; }
+        public long? EndedAt { get; set; }
+    }
+
+
     public sealed class HistoryGraphConfig
     {
         public string DeviceId { get; set; }
@@ -2678,6 +2686,8 @@ namespace ESP32AIControl.UWP
             new System.Collections.Generic.List<HistoryPoint>();
         private readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HistoryPoint>> _seriesCache =
             new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HistoryPoint>>(StringComparer.Ordinal);
+        private List<HistoryOfflineInterval> _offlineIntervals;
+        private const string OfflineIntervalsKey = "history_offline_intervals_v1";
         private readonly System.Collections.Generic.Dictionary<string, long> _configuredLastRecorded =
             new System.Collections.Generic.Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         private readonly System.Collections.Generic.Dictionary<string, double> _configuredLastValue =
@@ -2880,6 +2890,70 @@ namespace ESP32AIControl.UWP
                 return result.OrderBy(p => p.Timestamp).TakeLastCompat(5000).ToList();
             }
             finally { _fileGate.Release(); }
+        }
+
+        public void RecordDeviceAvailability(string deviceId, bool online, long timestamp)
+        {
+            if (String.IsNullOrWhiteSpace(deviceId) || timestamp <= 0) return;
+            lock (_sync)
+            {
+                if (_offlineIntervals == null)
+                {
+                    try
+                    {
+                        object raw;
+                        string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(OfflineIntervalsKey, out raw)
+                            ? Convert.ToString(raw) : "[]";
+                        _offlineIntervals = JsonConvert.DeserializeObject<List<HistoryOfflineInterval>>(json) ??
+                            new List<HistoryOfflineInterval>();
+                    }
+                    catch { _offlineIntervals = new List<HistoryOfflineInterval>(); }
+                }
+                int openIndex = _offlineIntervals.FindLastIndex(item =>
+                    String.Equals(item.DeviceId, deviceId, StringComparison.Ordinal) && !item.EndedAt.HasValue);
+                if (!online)
+                {
+                    if (openIndex >= 0) return;
+                    _offlineIntervals.Add(new HistoryOfflineInterval { DeviceId = deviceId, StartedAt = timestamp });
+                }
+                else
+                {
+                    if (openIndex < 0) return;
+                    var open = _offlineIntervals[openIndex];
+                    open.EndedAt = Math.Max(open.StartedAt, timestamp);
+                }
+                int retention = RetentionDays();
+                long cutoff = retention > 0
+                    ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - retention * 86400000L : 0L;
+                _offlineIntervals.RemoveAll(item => item.EndedAt.HasValue && cutoff > 0 && item.EndedAt.Value < cutoff);
+                try { ApplicationData.Current.LocalSettings.Values[OfflineIntervalsKey] = JsonConvert.SerializeObject(_offlineIntervals); }
+                catch { }
+            }
+        }
+
+        public IList<HistoryOfflineInterval> OfflineIntervals(string deviceId, long since)
+        {
+            lock (_sync)
+            {
+                if (_offlineIntervals == null)
+                {
+                    try
+                    {
+                        object raw;
+                        string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(OfflineIntervalsKey, out raw)
+                            ? Convert.ToString(raw) : "[]";
+                        _offlineIntervals = JsonConvert.DeserializeObject<List<HistoryOfflineInterval>>(json) ??
+                            new List<HistoryOfflineInterval>();
+                    }
+                    catch { _offlineIntervals = new List<HistoryOfflineInterval>(); }
+                }
+                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                return _offlineIntervals.Where(item =>
+                    String.Equals(item.DeviceId, deviceId, StringComparison.Ordinal) &&
+                    (item.EndedAt ?? now) >= since).Select(item => new HistoryOfflineInterval {
+                        DeviceId = item.DeviceId, StartedAt = item.StartedAt, EndedAt = item.EndedAt
+                    }).ToList();
+            }
         }
 
         public async Task<IDictionary<Tuple<string, string>, IList<HistoryPoint>>> LoadManyAsync(
