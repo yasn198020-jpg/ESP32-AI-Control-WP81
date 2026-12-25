@@ -3289,13 +3289,13 @@ namespace ESP32AIControl.UWP
                         FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextWrapping = TextWrapping.Wrap
                     });
-                    content.Children.Add(new TextBlock {
+                    details.Children.Add(new TextBlock {
                         Text = deviceName + "  •  " + widgetName,
                         FontSize = 13, TextWrapping = TextWrapping.Wrap,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
                         Margin = new Thickness(0, 5, 0, 0)
                     });
-                    content.Children.Add(new TextBlock {
+                    details.Children.Add(new TextBlock {
                         Text = action, FontSize = 13,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 187, 134, 252)),
@@ -3303,7 +3303,7 @@ namespace ESP32AIControl.UWP
                     });
                     if (command.Variants != null && command.Variants.Count > 0)
                     {
-                        content.Children.Add(new TextBlock {
+                        details.Children.Add(new TextBlock {
                             Text = "Варианты: " + String.Join(", ", command.Variants),
                             FontSize = 12, TextWrapping = TextWrapping.Wrap,
                             Foreground = new SolidColorBrush(Color.FromArgb(255, 165, 165, 173)),
@@ -3311,7 +3311,7 @@ namespace ESP32AIControl.UWP
                         });
                     }
 
-                     var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
+                    var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
                     addVariant.Click += async (sender, args) =>
                     {
                         var input = new TextBox {
