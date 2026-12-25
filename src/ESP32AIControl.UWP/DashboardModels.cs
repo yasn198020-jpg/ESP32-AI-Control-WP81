@@ -2875,6 +2875,43 @@ namespace ESP32AIControl.UWP
             finally { _fileGate.Release(); }
         }
 
+        public async Task<IDictionary<Tuple<string, string>, IList<HistoryPoint>>> LoadManyAsync(
+            IEnumerable<Tuple<string, string>> members, long since, int limit = 1200)
+        {
+            await EnsureLoadedAsync();
+            var requested = new HashSet<Tuple<string, string>>(members ?? Enumerable.Empty<Tuple<string, string>>());
+            var result = requested.ToDictionary(key => key, key => (IList<HistoryPoint>)new System.Collections.Generic.List<HistoryPoint>());
+            if (requested.Count == 0) return result;
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                long cutoff = RetentionCutoff();
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        long timestamp = (long?)json["t"] ?? 0;
+                        if (timestamp <= 0 || (cutoff > 0 && timestamp < cutoff) || (since > 0 && timestamp < since)) continue;
+                        var key = Tuple.Create((string)json["d"] ?? "", (string)json["w"] ?? "");
+                        IList<HistoryPoint> points;
+                        if (!result.TryGetValue(key, out points)) continue;
+                        points.Add(new HistoryPoint {
+                            Timestamp = timestamp, DeviceId = key.Item1, WidgetId = key.Item2,
+                            RawValue = (string)json["r"] ?? "", Value = (double?)json["v"] ?? 0
+                        });
+                    }
+                    catch { }
+                }
+                int safeLimit = Math.Max(1, limit);
+                foreach (var key in requested.ToList())
+                    result[key] = result[key].OrderBy(point => point.Timestamp).TakeLastCompat(safeLimit).ToList();
+                return result;
+            }
+            finally { _fileGate.Release(); }
+        }
+
         public async Task<int> CountAsync()
         {
             await EnsureLoadedAsync();
