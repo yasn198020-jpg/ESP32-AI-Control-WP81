@@ -5405,9 +5405,24 @@ namespace ESP32AIControl.UWP
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("marfa_voice_preset", out value))
                 _marfaVoicePreset = Convert.ToString(value) ?? "custom";
 
-            var root = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-            root.Children.Add(new TextBlock { Text = "Голос Марфы", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-            root.Children.Add(new TextBlock { Text = "Выберите установленный голос Windows и настройте звучание ответов.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
+            // Android pageContent supplies the 10dp outer inset; match its 24sp title and 14sp subtitle.
+            var root = new StackPanel { Margin = new Thickness(0) };
+            root.Children.Add(new TextBlock {
+                Text = "Голос", FontSize = 24,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
+            });
+            root.Children.Add(new TextBlock {
+                Text = "Настройте звучание Марфы. Доступные голоса зависят от установленного в Windows синтезатора речи.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            root.Children.Add(new Border {
+                Height = 1,
+                Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
             var voice = new ComboBox { Header = "Голос Windows", HorizontalAlignment = HorizontalAlignment.Stretch };
             var voices = SpeechSynthesizer.AllVoices.OrderBy(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(v => v.DisplayName).ToList();
