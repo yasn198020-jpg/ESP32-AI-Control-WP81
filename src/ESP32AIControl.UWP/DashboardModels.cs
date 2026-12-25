@@ -2676,6 +2676,8 @@ namespace ESP32AIControl.UWP
             new System.Collections.Generic.Dictionary<string, HistoryPoint>(StringComparer.OrdinalIgnoreCase);
         private readonly System.Collections.Generic.List<HistoryPoint> _cache =
             new System.Collections.Generic.List<HistoryPoint>();
+        private readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HistoryPoint>> _seriesCache =
+            new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HistoryPoint>>(StringComparer.Ordinal);
         private readonly System.Collections.Generic.Dictionary<string, long> _configuredLastRecorded =
             new System.Collections.Generic.Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         private readonly System.Collections.Generic.Dictionary<string, double> _configuredLastValue =
@@ -2692,6 +2694,11 @@ namespace ESP32AIControl.UWP
         private int _retentionDays = 30;
         private long _displayPeriodMs = 86400000;
         private long _lastCompactAt;
+
+        private static string HistorySeriesKey(string deviceId, string widgetId)
+        {
+            return (deviceId ?? "") + "\u001f" + (widgetId ?? "");
+        }
 
         public HistoryStore()
         {
@@ -2880,38 +2887,24 @@ namespace ESP32AIControl.UWP
         {
             await EnsureLoadedAsync();
             var requested = new HashSet<Tuple<string, string>>(members ?? Enumerable.Empty<Tuple<string, string>>());
-            var buffers = requested.ToDictionary(key => key, key => new Queue<HistoryPoint>());
             var result = requested.ToDictionary(key => key, key => (IList<HistoryPoint>)new System.Collections.Generic.List<HistoryPoint>());
             if (requested.Count == 0) return result;
             int safeLimit = Math.Max(1, limit);
-            await _fileGate.WaitAsync();
-            try
+            long cutoff = RetentionCutoff();
+            lock (_sync)
             {
-                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
-                long cutoff = RetentionCutoff();
-                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (var member in requested)
                 {
-                    try
-                    {
-                        JObject json = JObject.Parse(line);
-                        long timestamp = (long?)json["t"] ?? 0;
-                        if (timestamp <= 0 || (cutoff > 0 && timestamp < cutoff) || (since > 0 && timestamp < since)) continue;
-                        var key = Tuple.Create((string)json["d"] ?? "", (string)json["w"] ?? "");
-                        Queue<HistoryPoint> points;
-                        if (!buffers.TryGetValue(key, out points)) continue;
-                        points.Enqueue(new HistoryPoint {
-                            Timestamp = timestamp, DeviceId = key.Item1, WidgetId = key.Item2,
-                            RawValue = (string)json["r"] ?? "", Value = (double?)json["v"] ?? 0
-                        });
-                        while (points.Count > safeLimit) points.Dequeue();
-                    }
-                    catch { }
+                    System.Collections.Generic.List<HistoryPoint> cached;
+                    if (!_seriesCache.TryGetValue(HistorySeriesKey(member.Item1, member.Item2), out cached)) continue;
+                    result[member] = cached
+                        .Where(point => (cutoff <= 0 || point.Timestamp >= cutoff) &&
+                            (since <= 0 || point.Timestamp >= since))
+                        .OrderBy(point => point.Timestamp)
+                        .TakeLastCompat(safeLimit).ToList();
                 }
-                foreach (var key in requested)
-                    result[key] = buffers[key].OrderBy(point => point.Timestamp).ToList();
-                return result;
             }
-            finally { _fileGate.Release(); }
+            return result;
         }
 
         public async Task<int> CountAsync()
@@ -2943,7 +2936,12 @@ namespace ESP32AIControl.UWP
                 }
                 await Windows.Storage.FileIO.WriteTextAsync(_file,
                     String.Join("\n", kept) + (kept.Count > 0 ? "\n" : ""));
-                lock (_sync) _cache.RemoveAll(point => point.Timestamp < cutoffTimestamp);
+                lock (_sync)
+                {
+                    _cache.RemoveAll(point => point.Timestamp < cutoffTimestamp);
+                    foreach (var series in _seriesCache.Values)
+                        series.RemoveAll(point => point.Timestamp < cutoffTimestamp);
+                }
                 return removed;
             }
             finally { _fileGate.Release(); }
@@ -2955,7 +2953,7 @@ namespace ESP32AIControl.UWP
             await _fileGate.WaitAsync();
             try
             {
-                lock (_sync) { _cache.Clear(); _latest.Clear(); }
+                lock (_sync) { _cache.Clear(); _latest.Clear(); _seriesCache.Clear(); }
                 if (_file != null) await Windows.Storage.FileIO.WriteTextAsync(_file, "");
             }
             finally { _fileGate.Release(); }
@@ -2991,7 +2989,14 @@ namespace ESP32AIControl.UWP
                     }
                     catch { }
                 }
-                lock (_sync) { _cache.Clear(); _cache.AddRange(loaded.OrderBy(p => p.Timestamp).TakeLastCompat(5000)); }
+                lock (_sync)
+                {
+                    _cache.Clear();
+                    _cache.AddRange(loaded.OrderBy(p => p.Timestamp).TakeLastCompat(5000));
+                    _seriesCache.Clear();
+                    foreach (var group in loaded.GroupBy(point => HistorySeriesKey(point.DeviceId, point.WidgetId)))
+                        _seriesCache[group.Key] = group.OrderBy(point => point.Timestamp).TakeLastCompat(1200).ToList();
+                }
                 if (cutoff > 0)
                 {
                     var compacted = loaded.OrderBy(p => p.Timestamp).Select(point => new JObject {
@@ -3070,6 +3075,16 @@ namespace ESP32AIControl.UWP
                 {
                     _cache.Add(point);
                     if (_cache.Count > 5000) _cache.RemoveRange(0, _cache.Count - 5000);
+                    string seriesKey = HistorySeriesKey(point.DeviceId, point.WidgetId);
+                    System.Collections.Generic.List<HistoryPoint> series;
+                    if (!_seriesCache.TryGetValue(seriesKey, out series))
+                    {
+                        series = new System.Collections.Generic.List<HistoryPoint>();
+                        _seriesCache[seriesKey] = series;
+                    }
+                    series.Add(point);
+                    series.Sort((left, right) => left.Timestamp.CompareTo(right.Timestamp));
+                    if (series.Count > 1200) series.RemoveRange(0, series.Count - 1200);
                 }
                 JObject json = new JObject {
                     ["t"] = point.Timestamp, ["d"] = point.DeviceId,
@@ -3117,6 +3132,8 @@ namespace ESP32AIControl.UWP
             {
                 _cache.RemoveAll(p => p.Timestamp < cutoff);
                 if (_cache.Count > 5000) _cache.RemoveRange(0, _cache.Count - 5000);
+                foreach (var series in _seriesCache.Values)
+                    series.RemoveAll(point => point.Timestamp < cutoff);
             }
             // The archive is filtered again when it is loaded; runtime cache stays bounded.
         }
