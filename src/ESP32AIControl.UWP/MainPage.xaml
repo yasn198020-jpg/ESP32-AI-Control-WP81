@@ -165,7 +165,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                            <TextBlock Text="▲" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="Главная" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
@@ -176,7 +176,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                            <TextBlock Text="🎙" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="Марфа" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
@@ -187,7 +187,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                            <TextBlock Text="🎤" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="Фразы" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
@@ -198,7 +198,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                            <TextBlock Text="▥" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="История" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
@@ -209,7 +209,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                            <TextBlock Text="⏱" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="Отлож." FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
