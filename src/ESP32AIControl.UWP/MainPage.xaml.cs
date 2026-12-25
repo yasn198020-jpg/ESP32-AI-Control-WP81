@@ -4368,7 +4368,7 @@ namespace ESP32AIControl.UWP
                     foreach (var item in graphSeries)
                     {
                         string key = (item.Points.FirstOrDefault() == null ? "" : item.Points.FirstOrDefault().DeviceId) +
-                            "\\u001f" + (item.Points.FirstOrDefault() == null ? item.Label : item.Points.FirstOrDefault().WidgetId);
+                            "\u001f" + (item.Points.FirstOrDefault() == null ? item.Label : item.Points.FirstOrDefault().WidgetId);
                         if (!seriesByKey.ContainsKey(key)) seriesByKey.Add(key, item);
                     }
                 }
@@ -4438,7 +4438,7 @@ namespace ESP32AIControl.UWP
                 }
                 await ShowAndroidDialogAsync(new ContentDialog {
                     Title = "Экспорт готов",
-                    Content = "Измерений: " + pointCount + "\\nФайл: " + file.Name,
+                    Content = "Измерений: " + pointCount + "\nФайл: " + file.Name,
                     CloseButtonText = "Закрыть"
                 });
             }
