@@ -6318,24 +6318,16 @@ namespace ESP32AIControl.UWP
             {
                 if (button.Background == null)
                     button.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                // Android's base button() uses the panel surface and normal text color.
+                // Filled/outlined/text variants provide their own dimensions and appearance.
                 if (button.BorderBrush == null)
-                    button.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
-                if (button.BorderThickness.Left == 0 && button.BorderThickness.Top == 0 &&
-                    button.BorderThickness.Right == 0 && button.BorderThickness.Bottom == 0)
-                    button.BorderThickness = new Thickness(1);
-                // Preserve Android-authored dimensions on fixed-size controls
-                // (32dp step buttons, the 40dp menu target and custom widget buttons).
-                // Only provide defaults for otherwise unconstrained UWP buttons.
+                    button.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
+                // Do not impose the filled/outlined variant's 14x8dp padding on every button.
+                // Variant-specific controls (including calendar and widget buttons) keep their authored sizes.
                 if (button.Style == null && (Double.IsNaN(button.Width) || button.Width <= 0) &&
                     (Double.IsNaN(button.Height) || button.Height <= 0) &&
-                    !(button.Content is Border))
-                {
-                    if (button.Padding.Left == 0 && button.Padding.Top == 0 &&
-                        button.Padding.Right == 0 && button.Padding.Bottom == 0)
-                        button.Padding = new Thickness(14, 8, 14, 8);
-                    if (button.MinHeight <= 0)
-                        button.MinHeight = 40;
-                }
+                    !(button.Content is Border) && button.MinHeight <= 0)
+                    button.MinHeight = 48;
             }
 
             var textBox = element as TextBox;
