@@ -6365,7 +6365,7 @@ namespace ESP32AIControl.UWP
                 comboBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 comboBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 comboBox.BorderThickness = new Thickness(1);
-                comboBox.Padding = new Thickness(12, 8, 12, 8);
+                comboBox.Padding = new Thickness(12, 10, 12, 10);
                 comboBox.MinHeight = Math.Max(comboBox.MinHeight, 48);
             }
 
@@ -6373,6 +6373,7 @@ namespace ESP32AIControl.UWP
             if (checkBox != null)
             {
                 checkBox.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244));
+                checkBox.Padding = new Thickness(8);
                 checkBox.MinHeight = Math.Max(checkBox.MinHeight, 48);
             }
 
