@@ -591,7 +591,7 @@ namespace ESP32AIControl.UWP
             if (_historyChart != null)
             {
                 _historyChart.Height = AndroidDp.ToView(dimensions.ChartHeightDp);
-                _historyChart.Width = Math.Max(AndroidDp.ToView(300), e.NewSize.Width - AndroidDp.ToView(40));
+                _historyChart.Width = Math.Max(1, DashboardHost.ActualWidth - AndroidDp.ToView(24));
             }
             if (_historyChartScroll != null)
                 _historyChartScroll.Height = AndroidDp.ToView(dimensions.ChartHeightDp + 10);
