@@ -741,8 +741,19 @@ namespace ESP32AIControl.UWP
                 int type = packet[0] >> 4;
                 if (type == 3) await HandlePublishAsync(packet, token);
                 else if (type == 4) HandlePublishAck(packet);
-                else if (type == 13) { /* PINGRESP */ }
-                else if (type == 14) throw new InvalidOperationException("MQTT broker sent DISCONNECT.");
+                else if (type == 13)
+                {
+                    int bodyOffset, bodyLength;
+                    ValidateFixedPacket(packet, 13, 0, out bodyOffset, out bodyLength);
+                    if (bodyLength != 0) throw new InvalidOperationException("Malformed MQTT PINGRESP.");
+                }
+                else if (type == 14)
+                {
+                    int bodyOffset, bodyLength;
+                    ValidateFixedPacket(packet, 14, 0, out bodyOffset, out bodyLength);
+                    throw new InvalidOperationException("MQTT broker sent DISCONNECT.");
+                }
+                else throw new InvalidOperationException("Unexpected MQTT packet from broker: " + type);
             }
         }
 
@@ -796,20 +807,67 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
+        private static void ValidateFixedPacket(byte[] packet, int expectedType, int expectedFlags,
+            out int bodyOffset, out int bodyLength)
+        {
+            bodyOffset = 0;
+            bodyLength = 0;
+            if (packet == null || packet.Length < 2 || (packet[0] >> 4) != expectedType ||
+                (packet[0] & 0x0F) != expectedFlags)
+                throw new InvalidOperationException("Malformed MQTT control packet.");
+            int offset = 1, multiplier = 1, remaining = 0, digit, count = 0;
+            do
+            {
+                if (offset >= packet.Length || count++ >= 4)
+                    throw new InvalidOperationException("Malformed MQTT remaining length.");
+                digit = packet[offset++];
+                remaining += (digit & 0x7F) * multiplier;
+                multiplier *= 128;
+            } while ((digit & 0x80) != 0);
+            if (remaining != packet.Length - offset)
+                throw new InvalidOperationException("MQTT packet length does not match payload.");
+            bodyOffset = offset;
+            bodyLength = remaining;
+        }
+
         private async Task HandlePublishAsync(byte[] packet, CancellationToken token)
         {
-            int offset = 1;
-            int remaining = 0, multiplier = 1, digit;
-            do { digit = packet[offset++]; remaining += (digit & 127) * multiplier; multiplier *= 128; } while ((digit & 128) != 0);
-            int topicLength = (packet[offset++] << 8) | packet[offset++];
-            string topic = Encoding.UTF8.GetString(packet, offset, topicLength); offset += topicLength;
+            if (packet == null || packet.Length < 2 || (packet[0] >> 4) != 3)
+                throw new InvalidOperationException("Malformed MQTT PUBLISH packet.");
             int qos = (packet[0] >> 1) & 3;
+            bool duplicate = (packet[0] & 0x08) != 0;
+            if (qos == 2 || qos == 3)
+                throw new InvalidOperationException("Unsupported MQTT PUBLISH QoS: " + qos);
+            if (qos == 0 && duplicate)
+                throw new InvalidOperationException("MQTT PUBLISH QoS 0 cannot set DUP.");
+
+            int offset, remaining;
+            ValidateFixedPacket(packet, 3, packet[0] & 0x0F, out offset, out remaining);
+            if (remaining < 2) throw new InvalidOperationException("MQTT PUBLISH has no topic.");
+            int topicLength = (packet[offset++] << 8) | packet[offset++];
+            remaining -= 2;
+            if (topicLength == 0 || topicLength > remaining)
+                throw new InvalidOperationException("Invalid MQTT PUBLISH topic length.");
+            string topic = Encoding.UTF8.GetString(packet, offset, topicLength);
+            offset += topicLength;
+            remaining -= topicLength;
+            if (topic.IndexOfAny(new[] { '+', '#' }) >= 0)
+                throw new InvalidOperationException("MQTT PUBLISH topic contains wildcard characters.");
+
             ushort id = 0;
-            if (qos > 0) { id = (ushort)((packet[offset++] << 8) | packet[offset++]); }
-            string payload = Encoding.UTF8.GetString(packet, offset, packet.Length - offset);
+            if (qos == 1)
+            {
+                if (remaining < 2) throw new InvalidOperationException("MQTT QoS 1 PUBLISH has no packet identifier.");
+                id = (ushort)((packet[offset++] << 8) | packet[offset++]);
+                remaining -= 2;
+                if (id == 0) throw new InvalidOperationException("MQTT PUBLISH packet identifier cannot be zero.");
+            }
+
+            string payload = Encoding.UTF8.GetString(packet, offset, remaining);
             bool retained = (packet[0] & 0x01) != 0;
             ProcessMessage(topic, payload, retained);
-            if (qos == 1) await SendPacketAsync(0x40, new byte[] { (byte)(id >> 8), (byte)id }, token);
+            if (qos == 1)
+                await SendPacketAsync(0x40, new byte[] { (byte)(id >> 8), (byte)id }, token);
         }
 
         private void ProcessMessage(string topic, string payload, bool retained = false)
@@ -1131,17 +1189,11 @@ namespace ESP32AIControl.UWP
 
         private void HandlePublishAck(byte[] packet)
         {
-            int offset = 1;
-            int remaining = 0, multiplier = 1, digit;
-            do
-            {
-                if (offset >= packet.Length) return;
-                digit = packet[offset++];
-                remaining += (digit & 127) * multiplier;
-                multiplier *= 128;
-            } while ((digit & 128) != 0 && offset < packet.Length);
-            if (remaining != 2 || offset + 2 > packet.Length) return;
+            int offset, length;
+            ValidateFixedPacket(packet, 4, 0, out offset, out length);
+            if (length != 2) throw new InvalidOperationException("Malformed MQTT PUBACK.");
             ushort packetId = (ushort)((packet[offset] << 8) | packet[offset + 1]);
+            if (packetId == 0) throw new InvalidOperationException("MQTT PUBACK packet identifier cannot be zero.");
             TaskCompletionSource<bool> completion;
             lock (_publishAckLock) _pendingPublishAcks.TryGetValue(packetId, out completion);
             if (completion != null) completion.TrySetResult(true);
