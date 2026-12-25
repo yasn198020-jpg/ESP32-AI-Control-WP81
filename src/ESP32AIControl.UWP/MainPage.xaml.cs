@@ -4033,7 +4033,7 @@ namespace ESP32AIControl.UWP
                     updateSelectionInfo();
                     chart.ManipulationDelta += (sender, args) => {
                         if (allPoints.Count < 2) return;
-                        long span = Math.Max(1L, allPoints.Max(x => x.Timestamp) - allPoints.Min(x => x.Timestamp));
+                        long span = Math.Max(1L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - allPoints.Min(x => x.Timestamp));
                         long visible = Math.Max(1L, (long)(span / zoom));
                         if (Math.Abs(args.Delta.Translation.X) > 0.1)
                             pan = Math.Max(0L, Math.Min(Math.Max(0L, span - visible),
@@ -4056,7 +4056,8 @@ namespace ESP32AIControl.UWP
                     chart.Tapped += (sender, args) => {
                         if (allPoints.Count == 0) return;
                         var position = args.GetPosition(chart);
-                        long first = allPoints.Min(x => x.Timestamp), last = allPoints.Max(x => x.Timestamp);
+                        long first = allPoints.Min(x => x.Timestamp);
+                        long last = Math.Max(allPoints.Max(x => x.Timestamp), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                         long span = Math.Max(1L, last - first), visible = Math.Max(1L, (long)(span / zoom));
                         long end = last - pan, start = end - visible;
                         int axisCount = series.Select(x => x.YAxisGroup).Distinct().Count();
