@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Threading.Tasks;
 using System.Text;
 using System.Globalization;
@@ -4267,6 +4268,10 @@ namespace ESP32AIControl.UWP
             settingsPanel.Children.Add(new TextBlock { Text = "Показывать на графике", FontSize = 14 }); settingsPanel.Children.Add(periodPicker);
             settingsPanel.Children.Add(new TextBlock { Text = "Хранить историю", FontSize = 14 }); settingsPanel.Children.Add(retentionPicker);
             settingsPanel.Children.Add(new TextBlock { Text = "Точки записываются таймером независимо от частоты MQTT. По умолчанию — каждые 10 секунд.", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            var exportWord = AndroidOutlinedButton("Экспорт Word за выбранный период");
+            exportWord.HorizontalAlignment = HorizontalAlignment.Stretch;
+            exportWord.Click += async (s, e) => await ExportHistoryToWordAsync();
+            settingsPanel.Children.Add(exportWord);
             var recordConfig = AndroidOutlinedButton("＋ Настроить запись датчика");
             recordConfig.HorizontalAlignment = HorizontalAlignment.Stretch;
             recordConfig.Click += async (s, e) => {
@@ -4349,6 +4354,146 @@ namespace ESP32AIControl.UWP
                 }
             }
             finally { _historyCompositeRefreshRunning = false; }
+        }
+
+        private async Task ExportHistoryToWordAsync()
+        {
+            try
+            {
+                var graphs = LoadHistoryCompositeGraphs();
+                var seriesByKey = new Dictionary<string, HistoryCompositeSeries>(StringComparer.Ordinal);
+                foreach (var graph in graphs)
+                {
+                    var graphSeries = await LoadHistoryCompositeSeriesAsync(graph);
+                    foreach (var item in graphSeries)
+                    {
+                        string key = (item.Points.FirstOrDefault() == null ? "" : item.Points.FirstOrDefault().DeviceId) +
+                            "\\u001f" + (item.Points.FirstOrDefault() == null ? item.Label : item.Points.FirstOrDefault().WidgetId);
+                        if (!seriesByKey.ContainsKey(key)) seriesByKey.Add(key, item);
+                    }
+                }
+                var series = seriesByKey.Values.ToList();
+                int pointCount = series.Sum(item => item.Points == null ? 0 : item.Points.Count);
+                if (pointCount == 0)
+                {
+                    await ShowAndroidDialogAsync(new ContentDialog {
+                        Title = "Экспорт Word",
+                        Content = "За выбранный период пока нет данных.",
+                        CloseButtonText = "Закрыть"
+                    });
+                    return;
+                }
+
+                var picker = new Windows.Storage.Pickers.FileSavePicker();
+                picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
+                picker.FileTypeChoices.Add("Документ Word", new List<string> { ".docx" });
+                picker.SuggestedFileName = "history_" + DateTime.Now.ToString("yyyyMMdd-HHmm");
+                var file = await picker.PickSaveFileAsync();
+                if (file == null) return;
+
+                using (var stream = await file.OpenStreamForWriteAsync())
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+                {
+                    WriteDocxEntry(archive, "[Content_Types].xml",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                        "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                        "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                        "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                        "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+                        "</Types>");
+                    WriteDocxEntry(archive, "_rels/.rels",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+                        "</Relationships>");
+                    WriteDocxEntry(archive, "word/_rels/document.xml.rels",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>");
+
+                    var body = new StringBuilder();
+                    body.Append(DocxParagraph("ESP32 AI Control — история измерений"));
+                    body.Append(DocxParagraph("Период: " + _historyStore.DisplayPeriodMs.ToString(CultureInfo.InvariantCulture) + " мс"));
+                    body.Append(DocxParagraph("Измерений: " + pointCount.ToString(CultureInfo.InvariantCulture)));
+                    foreach (var item in series)
+                    {
+                        body.Append(DocxParagraph("Элемент: " + item.Label));
+                        var rows = new List<List<string>> { new List<string> { "Время", "Значение", "Единица" } };
+                        foreach (var point in (item.Points ?? new List<HistoryPoint>()).OrderBy(point => point.Timestamp))
+                        {
+                            rows.Add(new List<string> {
+                                DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
+                                point.RawValue ?? point.Value.ToString("0.###", CultureInfo.InvariantCulture),
+                                item.Unit ?? ""
+                            });
+                        }
+                        body.Append(DocxTable(rows));
+                        body.Append(DocxParagraph(" "));
+                    }
+                    string document = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>" +
+                        body +
+                        "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\"/></w:sectPr>" +
+                        "</w:body></w:document>";
+                    WriteDocxEntry(archive, "word/document.xml", document);
+                }
+                await ShowAndroidDialogAsync(new ContentDialog {
+                    Title = "Экспорт готов",
+                    Content = "Измерений: " + pointCount + "\\nФайл: " + file.Name,
+                    CloseButtonText = "Закрыть"
+                });
+            }
+            catch (Exception ex)
+            {
+                await ShowAndroidDialogAsync(new ContentDialog {
+                    Title = "Ошибка экспорта Word",
+                    Content = ex.Message,
+                    CloseButtonText = "Закрыть"
+                });
+            }
+        }
+
+        private static void WriteDocxEntry(ZipArchive archive, string name, string content)
+        {
+            var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+            using (var output = entry.Open())
+            using (var writer = new StreamWriter(output, new UTF8Encoding(false)))
+                writer.Write(content);
+        }
+
+        private static string DocxParagraph(string value)
+        {
+            return "<w:p><w:r><w:t xml:space=\"preserve\">" + DocxEscape(value) +
+                "</w:t></w:r></w:p>";
+        }
+
+        private static string DocxTable(IList<List<string>> rows)
+        {
+            var xml = new StringBuilder();
+            xml.Append("<w:tbl><w:tblPr><w:tblBorders>" +
+                "<w:top w:val=\"single\" w:sz=\"4\"/><w:left w:val=\"single\" w:sz=\"4\"/>" +
+                "<w:bottom w:val=\"single\" w:sz=\"4\"/><w:right w:val=\"single\" w:sz=\"4\"/>" +
+                "<w:insideH w:val=\"single\" w:sz=\"4\"/><w:insideV w:val=\"single\" w:sz=\"4\"/>" +
+                "</w:tblBorders></w:tblPr>");
+            foreach (var row in rows)
+            {
+                xml.Append("<w:tr>");
+                foreach (var cell in row)
+                {
+                    xml.Append("<w:tc><w:p><w:r>");
+                    if (Object.ReferenceEquals(row, rows[0])) xml.Append("<w:rPr><w:b/></w:rPr>");
+                    xml.Append("<w:t xml:space=\"preserve\">").Append(DocxEscape(cell)).Append("</w:t>");
+                    xml.Append("</w:r></w:p></w:tc>");
+                }
+                xml.Append("</w:tr>");
+            }
+            xml.Append("</w:tbl>");
+            return xml.ToString();
+        }
+
+        private static string DocxEscape(string value)
+        {
+            return (value ?? "").Replace("&", "&amp;").Replace("<", "&lt;")
+                .Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&apos;");
         }
 
         private static string EscapeCsv(string value)
