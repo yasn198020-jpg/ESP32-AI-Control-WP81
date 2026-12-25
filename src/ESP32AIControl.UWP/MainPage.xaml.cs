@@ -4212,7 +4212,11 @@ namespace ESP32AIControl.UWP
                 root.Children.Add(new TextBlock { Text = "Нет числовых виджетов. Подключитесь к MQTT и дождитесь CONFIG/STATE.", TextWrapping = TextWrapping.Wrap, FontSize = 14 });
 
             var settingsHeader = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var settingsLabel = new TextBlock { Text = "Настройки графиков", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) };
+            var settingsLabel = new TextBlock {
+                Text = _historySettingsExpanded ? "Настройки графиков" : "Настройки скрыты",
+                FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+            };
             var settingsToggle = AndroidTextButton("⚙ Настройки");
             settingsToggle.Click += (s, e) => { _historySettingsExpanded = !_historySettingsExpanded; ShowHistory(); };
             settingsHeader.Children.Add(settingsLabel); settingsHeader.Children.Add(settingsToggle);
