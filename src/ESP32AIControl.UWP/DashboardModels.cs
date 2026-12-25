@@ -181,7 +181,8 @@ namespace ESP32AIControl.UWP
             lock (_stateLock) return CloneDevices(_devices.Values);
         }
 
-        private static IList<DeviceModel> CloneDevices(IEnumerable<DeviceModel> devices)
+        private static IList<DeviceModel> CloneDevices(
+            IEnumerable<DeviceModel> devices, bool includeCommandState = true)
         {
             return (devices ?? Enumerable.Empty<DeviceModel>()).Where(d => d != null)
                 .Select(d => new DeviceModel {
@@ -191,9 +192,12 @@ namespace ESP32AIControl.UWP
                             Id=w.Id ?? "", Title=w.Title ?? "", Type=w.Type ?? "STATUS",
                             DefinitionName=w.DefinitionName ?? "", Value=w.Value ?? "", Unit=w.Unit ?? "",
                             Page=w.Page ?? "", Order=w.Order, LastUpdatedUnixMs=w.LastUpdatedUnixMs,
-                            ConfigJson=w.ConfigJson ?? "{}", CommandState="", CommandId="",
-                            ExpectedCommandValue="", StatusInfo=w.StatusInfo ?? "",
-                            StatusColor=w.StatusColor ?? "", StatusTopic=w.StatusTopic ?? ""
+                            ConfigJson=w.ConfigJson ?? "{}",
+                            CommandState=includeCommandState ? (w.CommandState ?? "") : "",
+                            CommandId=includeCommandState ? (w.CommandId ?? "") : "",
+                            ExpectedCommandValue=includeCommandState ? (w.ExpectedCommandValue ?? "") : "",
+                            StatusInfo=w.StatusInfo ?? "", StatusColor=w.StatusColor ?? "",
+                            StatusTopic=w.StatusTopic ?? ""
                         }))
                 }).ToList();
         }
@@ -241,7 +245,8 @@ namespace ESP32AIControl.UWP
             if (now - _lastSnapshotPersistAt < TimeSpan.FromSeconds(3)) return;
             try
             {
-                string json = JsonConvert.SerializeObject(CloneDevices(_devices.Values));
+                // Persist the dashboard data, but never restore an in-flight command as pending.
+                string json = JsonConvert.SerializeObject(CloneDevices(_devices.Values, includeCommandState: false));
                 if (json.Length > DashboardSnapshotMaxChars)
                 {
                     WriteLog("MQTT: локальный снимок слишком велик; предыдущая сохранённая копия оставлена без изменений.");
