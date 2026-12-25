@@ -779,22 +779,34 @@ namespace ESP32AIControl.UWP
                     // last maxCount points afterwards, wasting CPU and allocations.
                     foreach (var point in status.OfType<JObject>().Skip(Math.Max(0, status.Count - maxCount)))
                     {
-                        bool hasPointValue = false;
+                        var pointValues = new double?[3];
+                        int requiredSeries = 0;
                         for (int n = 1; n <= 3; n++)
                         {
                             var token = point["y" + n];
                             double number;
-                            if (token != null && Double.TryParse(Convert.ToString(token, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out number))
+                            if (token != null &&
+                                Double.TryParse(Convert.ToString(token, CultureInfo.InvariantCulture),
+                                    NumberStyles.Any, CultureInfo.InvariantCulture, out number) &&
+                                !Double.IsNaN(number) && !Double.IsInfinity(number))
                             {
-                                while (series.Count < n) series.Add(new List<double>());
-                                series[n - 1].Add(number);
-                                hasPointValue = true;
+                                pointValues[n - 1] = number;
+                                requiredSeries = n;
                             }
                         }
-                        if (hasPointValue) pointTimes.Add((long?)point["x"] ?? long.MinValue);
+                        if (requiredSeries == 0) continue;
+
+                        // Keep one x-position per source point. Missing y2/y3 values
+                        // remain gaps instead of shifting the later samples left.
+                        while (series.Count < requiredSeries)
+                            series.Add(Enumerable.Repeat(Double.NaN, pointTimes.Count).ToList());
+                        for (int n = 0; n < series.Count; n++)
+                            series[n].Add(pointValues[n] ?? Double.NaN);
+                        pointTimes.Add((long?)point["x"] ?? long.MinValue);
                     }
                 }
-                series = series.Select(values => values.Skip(Math.Max(0, values.Count - maxCount)).ToList()).Where(v => v.Count > 0).ToList();
+                series = series.Select(values => values.Skip(Math.Max(0, values.Count - maxCount)).ToList()).ToList();
+                pointTimes = pointTimes.Skip(Math.Max(0, pointTimes.Count - maxCount)).ToList();
                 string historyKey = (device.Id ?? "") + "/" + (widget.Id ?? "");
                 if (series.Count == 0)
                 {
