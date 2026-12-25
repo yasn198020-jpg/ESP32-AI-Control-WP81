@@ -535,7 +535,7 @@ namespace ESP32AIControl.UWP
         {
             if (e.NewSize.Width <= 0) return;
             if (PageTitle.Text == "История" && _historyChart != null)
-                _historyChart.Width = Math.Max(AndroidDp.ToView(300), e.NewSize.Width - AndroidDp.ToView(20));
+                _historyChart.Width = Math.Max(1, e.NewSize.Width - AndroidDp.ToView(24));
             if (_dashboardRenderer == null) return;
 
             // Width and DPI scale are independent inputs. A display-scale change
@@ -3740,7 +3740,7 @@ namespace ESP32AIControl.UWP
             double top = AndroidDp.ToView(34), bottom = height - AndroidDp.ToView(28);
             if (right <= left || bottom <= top) return;
             var muted = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189));
-            var grid = new SolidColorBrush(Color.FromArgb(70, 190, 190, 200));
+            var grid = new SolidColorBrush(Color.FromArgb(255, 80, 80, 80));
             for (int i = 0; i <= 4; i++)
             {
                 double y = top + (bottom - top) * i / 4.0;
@@ -4057,7 +4057,7 @@ namespace ESP32AIControl.UWP
                 if (_expandedHistoryGraphId == graph.Id)
                 {
                     var chart = new Canvas {
-                        Width = Math.Max(AndroidDp.ToView(300), DashboardHost.ActualWidth - AndroidDp.ToView(20)),
+                        Width = Math.Max(1, DashboardHost.ActualWidth - AndroidDp.ToView(24)),
                         Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220),
                         Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                         Tag = "AndroidDpScaled",
