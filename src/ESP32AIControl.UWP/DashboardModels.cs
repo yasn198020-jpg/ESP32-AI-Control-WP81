@@ -3027,7 +3027,12 @@ namespace ESP32AIControl.UWP
             await _fileGate.WaitAsync();
             try
             {
-                lock (_sync) { _cache.Clear(); _latest.Clear(); _seriesCache.Clear(); }
+                lock (_sync)
+                {
+                    _cache.Clear(); _latest.Clear(); _seriesCache.Clear();
+                    _offlineIntervals = new List<HistoryOfflineInterval>();
+                    try { ApplicationData.Current.LocalSettings.Values.Remove(OfflineIntervalsKey); } catch { }
+                }
                 if (_file != null) await Windows.Storage.FileIO.WriteTextAsync(_file, "");
             }
             finally { _fileGate.Release(); }
