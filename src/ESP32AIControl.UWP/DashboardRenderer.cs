@@ -182,15 +182,15 @@ namespace ESP32AIControl.UWP
                     };
                     var toggleVisual = new Grid { Width = Scaled(52), Height = Scaled(32) };
                     var toggleTrack = new Border {
-                        Width = Scaled(34), Height = Scaled(14), CornerRadius = new CornerRadius(8),
+                        Width = Scaled(36), Height = Scaled(20), CornerRadius = new CornerRadius(10),
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     var toggleThumb = new Ellipse {
-                        Width = Scaled(20), Height = Scaled(20),
+                        Width = Scaled(16), Height = Scaled(16),
                         VerticalAlignment = VerticalAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Left,
-                        Margin = new Thickness(Scaled(9), 0, 0, 0)
+                        Margin = new Thickness(Scaled(10), 0, 0, 0)
                     };
                     Action<bool> paintToggle = isOn => {
                         toggleTrack.Background = new SolidColorBrush(isOn
@@ -199,10 +199,12 @@ namespace ESP32AIControl.UWP
                         toggleThumb.Fill = new SolidColorBrush(isOn
                             ? Color.FromArgb(255, 208, 188, 255)
                             : Color.FromArgb(255, 190, 190, 190));
+                        toggleThumb.Width = isOn ? Scaled(24) : Scaled(16);
+                        toggleThumb.Height = isOn ? Scaled(24) : Scaled(16);
                         toggleThumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                         toggleThumb.Margin = isOn
-                            ? new Thickness(0, 0, Scaled(9), 0)
-                            : new Thickness(Scaled(9), 0, 0, 0);
+                            ? new Thickness(0, 0, Scaled(6), 0)
+                            : new Thickness(Scaled(10), 0, 0, 0);
                     };
                     paintToggle(toggle.IsChecked == true);
                     toggleVisual.Children.Add(toggleTrack);
@@ -537,8 +539,8 @@ namespace ESP32AIControl.UWP
                     double fraction = Math.Max(0, Math.Min(1, value / max));
                     double strokeDp = Math.Max(2, widget.ConfigNumber("stroke", 10));
                     double stroke = strokeDp * (LayoutScale > 0 ? LayoutScale : 1.0);
-                    var progressCanvas = new Canvas { Height = (strokeDp + 10) * LayoutScale, MinHeight = (strokeDp + 10) * LayoutScale,
-                        Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6 * LayoutScale, 0, 0) };
+                    var progressCanvas = new Canvas { Height = (strokeDp + 8) * LayoutScale, MinHeight = (strokeDp + 8) * LayoutScale,
+                        Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 5 * LayoutScale, 0, 0) };
                     Action paintProgress = () =>
                     {
                         progressCanvas.Children.Clear();
@@ -812,7 +814,7 @@ namespace ESP32AIControl.UWP
                 {
                     var names = namesRaw as JArray;
                     if (names != null && names.Count > 0)
-                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 13, Muted, true));
+                        panel.Children.Add(Text(String.Join(" • ", names.Select(x => Convert.ToString(x))), 12, Muted, true));
                 }
                 var selectedPointInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
