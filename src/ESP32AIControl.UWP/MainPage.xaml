@@ -21,9 +21,10 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Padding" Value="16,11"/>
+            <Setter Property="Padding" Value="16,0"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
     </Page.Resources>
@@ -69,22 +70,16 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
+            <Border x:Name="MenuDismissLayer" Grid.Column="0" Grid.ColumnSpan="2"
+                    Background="#01000000" Visibility="Collapsed"
+                    Tapped="MenuDismissLayer_Tapped"/>
             <Border x:Name="SideMenu" Grid.Column="0" Grid.ColumnSpan="2"
-                    Width="280" HorizontalAlignment="Left"
+                    Width="280" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Background="{StaticResource PanelBrush}" Canvas.ZIndex="10"
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
                     Visibility="Collapsed">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
-                        <Border Background="#FF202127" Padding="20,22,16,20">
-                            <StackPanel>
-                                <TextBlock Text="ESP32-AI-Control" Foreground="{StaticResource PrimaryTextBrush}"
-                                           FontSize="20" FontWeight="SemiBold"/>
-                                <TextBlock Text="УПРАВЛЕНИЕ УСТРОЙСТВАМИ" Foreground="{StaticResource SecondaryTextBrush}"
-                                           FontSize="11" Margin="0,5,0,0"/>
-                            </StackPanel>
-                        </Border>
-
                         <Button x:Name="MenuHeaderManagement" Content="УПРАВЛЕНИЕ  ›"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Management"/>
                         <StackPanel x:Name="MenuGroupManagement" Visibility="Collapsed">
