@@ -371,7 +371,7 @@ namespace ESP32AIControl.UWP
                     if (String.IsNullOrWhiteSpace(initialValue))
                         initialValue = definition == "inputdate" ? DateTime.Now.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
                             : DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
-                    var dateTimeInput = new TextBox { Text = initialValue, FontSize = AndroidDp.ToSp(16, FontScale),
+                    var dateTimeInput = new TextBox { Name = "AndroidWidgetInput", Text = initialValue, FontSize = AndroidDp.ToSp(16, FontScale),
                         Tag = "AndroidSp:16", Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         Foreground = Primary, BorderThickness = new Thickness(0),
                         Padding = new Thickness(16, 0, 16, 0),
@@ -531,7 +531,7 @@ namespace ESP32AIControl.UWP
                     var draftKey = entry.Device.Id + "/" + widget.Id;
                     string draft; _inputDrafts.TryGetValue(draftKey, out draft);
                     if (draft != null && draft == (widget.Value ?? "")) { _inputDrafts.Remove(draftKey); draft = null; }
-                    var input = new TextBox { PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""),
+                    var input = new TextBox { Name = "AndroidWidgetInput", PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""),
                         FontSize = AndroidDp.ToSp(16, FontScale), Tag = "AndroidSp:16",
                         Foreground = Primary, Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         BorderThickness = new Thickness(0), Padding = new Thickness(16, 0, 16, 0),
