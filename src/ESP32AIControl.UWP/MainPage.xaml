@@ -85,38 +85,50 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="УПРАВЛЕНИЕ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
-                        <Button Content="Марфа" Style="{StaticResource MenuItemButtonStyle}" Click="MenuMarfa_Click"/>
-                        <Button Content="Сценарии" Style="{StaticResource MenuItemButtonStyle}" Click="Scenarios_Click"/>
-                        <Button Content="Обученные фразы" Style="{StaticResource MenuItemButtonStyle}" Click="Commands_Click"/>
-                        <Button Content="Отложенные команды" Style="{StaticResource MenuItemButtonStyle}" Click="Pending_Click"/>
+                        <Button x:Name="MenuHeaderManagement" Content="УПРАВЛЕНИЕ  ›"
+                                Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Management"/>
+                        <StackPanel x:Name="MenuGroupManagement" Visibility="Collapsed">
+                            <Button Content="Марфа" Style="{StaticResource MenuItemButtonStyle}" Click="MenuMarfa_Click"/>
+                            <Button Content="Сценарии" Style="{StaticResource MenuItemButtonStyle}" Click="Scenarios_Click"/>
+                            <Button Content="Обученные фразы" Style="{StaticResource MenuItemButtonStyle}" Click="Commands_Click"/>
+                            <Button Content="Отложенные команды" Style="{StaticResource MenuItemButtonStyle}" Click="Pending_Click"/>
+                        </StackPanel>
 
-                        <TextBlock Text="ПОДКЛЮЧЕНИЯ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
-                        <Button Content="MQTT-брокеры и фоновая работа" Style="{StaticResource MenuItemButtonStyle}" Click="MqttSettings_Click"/>
-                        <Button Content="UDP-устройства" Style="{StaticResource MenuItemButtonStyle}" Click="UdpSettings_Click"/>
+                        <Button x:Name="MenuHeaderConnections" Content="ПОДКЛЮЧЕНИЯ  ›"
+                                Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Connections"/>
+                        <StackPanel x:Name="MenuGroupConnections" Visibility="Collapsed">
+                            <Button Content="MQTT-брокеры и фоновая работа" Style="{StaticResource MenuItemButtonStyle}" Click="MqttSettings_Click"/>
+                            <Button Content="UDP-устройства" Style="{StaticResource MenuItemButtonStyle}" Click="UdpSettings_Click"/>
+                        </StackPanel>
 
-                        <TextBlock Text="ДАННЫЕ И ЖУРНАЛЫ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
-                        <Button Content="История и графики" Style="{StaticResource MenuItemButtonStyle}" Click="History_Click"/>
-                        <Button Content="Журнал событий" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
+                        <Button x:Name="MenuHeaderData" Content="ДАННЫЕ И ЖУРНАЛЫ  ›"
+                                Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Data"/>
+                        <StackPanel x:Name="MenuGroupData" Visibility="Collapsed">
+                            <Button Content="История и графики" Style="{StaticResource MenuItemButtonStyle}" Click="History_Click"/>
+                            <Button Content="Журнал событий" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
+                        </StackPanel>
 
-                        <TextBlock Text="НАСТРОЙКИ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
-                        <Button Content="Распознавание речи и голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
-                        <Button Content="Размер текста" Style="{StaticResource MenuItemButtonStyle}" Click="TextSize_Click"/>
-                        <Button Content="Рабочий стол и разрешения" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+                        <Button x:Name="MenuHeaderSettings" Content="НАСТРОЙКИ  ›"
+                                Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Settings"/>
+                        <StackPanel x:Name="MenuGroupSettings" Visibility="Collapsed">
+                            <Button Content="Распознавание речи и голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
+                            <Button Content="Размер текста" Style="{StaticResource MenuItemButtonStyle}" Click="TextSize_Click"/>
+                            <Button Content="Рабочий стол и разрешения" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+                        </StackPanel>
 
-                        <TextBlock Text="ОБСЛУЖИВАНИЕ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
-                        <Button Content="Очистка приложения" Style="{StaticResource MenuItemButtonStyle}" Click="Cleanup_Click"/>
-                        <Button Content="Очистить журналы" Style="{StaticResource MenuItemButtonStyle}" Click="ClearLogs_Click"/>
+                        <Button x:Name="MenuHeaderMaintenance" Content="ОБСЛУЖИВАНИЕ  ›"
+                                Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Maintenance"/>
+                        <StackPanel x:Name="MenuGroupMaintenance" Visibility="Collapsed">
+                            <Button Content="Очистка приложения" Style="{StaticResource MenuItemButtonStyle}" Click="Cleanup_Click"/>
+                            <Button Content="Очистить журналы" Style="{StaticResource MenuItemButtonStyle}" Click="ClearLogs_Click"/>
+                        </StackPanel>
 
-                        <TextBlock Text="О ПРИЛОЖЕНИИ" Foreground="{StaticResource SecondaryTextBrush}"
-                                   Margin="18,20,0,7" FontSize="11" FontWeight="SemiBold"/>
-                        <Button Content="Проверить обновление" Style="{StaticResource MenuItemButtonStyle}" Click="Update_Click"/>
-                        <Button Content="Информация о приложении" Style="{StaticResource MenuItemButtonStyle}" Click="InfoButton_Click"/>
+                        <Button x:Name="MenuHeaderAbout" Content="О ПРИЛОЖЕНИИ  ›"
+                                Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="About"/>
+                        <StackPanel x:Name="MenuGroupAbout" Visibility="Collapsed">
+                            <Button Content="Проверить обновление" Style="{StaticResource MenuItemButtonStyle}" Click="Update_Click"/>
+                            <Button Content="Информация о приложении" Style="{StaticResource MenuItemButtonStyle}" Click="InfoButton_Click"/>
+                        </StackPanel>
                         <Border Height="14" Background="Transparent"/>
                     </StackPanel>
                 </ScrollViewer>
