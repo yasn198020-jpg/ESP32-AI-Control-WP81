@@ -260,8 +260,8 @@ namespace ESP32AIControl.UWP
                     App.SetStartupStage("Первичная отрисовка интерфейса");
                     await System.Threading.Tasks.Task.Yield();
                     ApplyTextScaleToTree(this);
-            ApplyBottomNavigationTextScale();
-            ApplyMenuButtonMetrics();
+                    ApplyBottomNavigationTextScale();
+                    ApplyMenuButtonMetrics();
                     if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                     {
                         App.SetStartupStage("Автозапуск голосового помощника Марфа");
@@ -597,6 +597,7 @@ namespace ESP32AIControl.UWP
             // Apply the same dp-to-view-pixel conversion to every XAML and
             // dynamically-created page/control from immutable baseline dimensions.
             ApplyTextScaleToTree(this);
+            ApplyBottomNavigationTextScale();
             ApplyMenuButtonMetrics();
 
             // These are updated after the baseline pass because the Android
