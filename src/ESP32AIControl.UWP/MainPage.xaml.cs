@@ -5190,15 +5190,21 @@ namespace ESP32AIControl.UWP
                     bool removed = _delayedCommandStore.RemoveGroup(selected.CommandGroupId, selected.Id);
                     if (!removed)
                     {
-                        var latest = _delayedCommandStore.GetAll();
-                        bool stillPresent = latest.Any(item => String.Equals(item.Id, selected.Id, StringComparison.Ordinal));
-                        bool dispatchClaimed = latest.Any(item =>
-                            String.Equals(item.CommandGroupId ?? "", selected.CommandGroupId ?? "", StringComparison.Ordinal) &&
-                            String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase));
-                        StatusText.Text = dispatchClaimed
-                            ? "Отмена невозможна: отправка этой команды уже зафиксирована."
-                            : stillPresent ? "Не удалось сохранить отмену. Очередь не изменена."
-                            : "Команда уже удалена из очереди.";
+                        try
+                        {
+                            var latest = _delayedCommandStore.GetAll();
+                            bool stillPresent = latest.Any(item => String.Equals(item.Id, selected.Id, StringComparison.Ordinal));
+                            bool dispatchClaimed = latest.Any(item =>
+                                (String.IsNullOrWhiteSpace(selected.CommandGroupId)
+                                    ? String.Equals(item.Id, selected.Id, StringComparison.Ordinal)
+                                    : String.Equals(item.CommandGroupId, selected.CommandGroupId, StringComparison.Ordinal)) &&
+                                String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase));
+                            StatusText.Text = dispatchClaimed
+                                ? "Отмена невозможна: отправка этой команды уже зафиксирована."
+                                : stillPresent ? "Не удалось сохранить отмену. Очередь не изменена."
+                                : "Команда уже удалена из очереди.";
+                        }
+                        catch (Exception ex) { StatusText.Text = "Не удалось проверить результат отмены: " + ex.Message; }
                     }
                     else StatusText.Text = "Отложенная команда отменена.";
                     RefreshPendingCommandList(panel);
