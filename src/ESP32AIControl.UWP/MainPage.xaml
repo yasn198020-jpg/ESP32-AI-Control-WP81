@@ -45,20 +45,20 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Button x:Name="MenuButton" Grid.Column="0" Content="&#xE700;"
-                        Click="MenuButton_Click" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                        Click="MenuButton_Click" FontFamily="Segoe MDL2 Assets" FontSize="20" Tag="AndroidSp:20"
                         Width="40" Height="40" MinWidth="40" MinHeight="40"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="Transparent" BorderThickness="0"
                         Foreground="{StaticResource PrimaryTextBrush}" Padding="0"/>
                 <TextBlock x:Name="PageTitle" Grid.Column="1" Text="Главная"
-                           VerticalAlignment="Center" FontSize="18" FontWeight="Normal"
+                           VerticalAlignment="Center" FontSize="18" Tag="AndroidSp:18" FontWeight="Normal"
                            Foreground="{StaticResource PrimaryTextBrush}"
                            TextTrimming="CharacterEllipsis" Margin="4,0,0,0"/>
                 <Button Grid.Column="2" Content="ⓘ" Click="ToggleLastUpdated_Click"
-                        FontSize="21" Background="Transparent" BorderThickness="0"
+                        FontSize="21" Tag="AndroidSp:21" Background="Transparent" BorderThickness="0"
                         Foreground="{StaticResource PrimaryTextBrush}" Padding="6,0" Margin="0,0,12,0"/>
                 <TextBlock x:Name="ConnectionIndicator" Grid.Column="3" Text="☁"
-                           Foreground="#FFF05A5A" FontSize="25"
+                           Foreground="#FFF05A5A" FontSize="25" Tag="AndroidSp:25"
                            VerticalAlignment="Center" HorizontalAlignment="Center"
                            IsHitTestVisible="True" Tapped="ConnectionIndicator_Tapped"/>
             </Grid>
@@ -146,16 +146,16 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="ContentStack">
                         <TextBlock x:Name="SectionHeading" Text="ESP32-AI-Control"
-                                   FontSize="22" FontWeight="SemiBold"
+                                   FontSize="22" Tag="AndroidSp:22" FontWeight="SemiBold"
                                    Foreground="{StaticResource PrimaryTextBrush}"/>
                         <TextBlock x:Name="SectionDescription" Visibility="Collapsed"
                                    Text="Основное приложение ESP32-AI-Control"
-                                   FontSize="14" Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="14" Tag="AndroidSp:14" Foreground="{StaticResource SecondaryTextBrush}"
                                    TextWrapping="Wrap"/>
                         <TextBlock x:Name="StatusText" Visibility="Collapsed" Text="Ожидание конфигурации устройств."
-                                   Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,4"/>
+                                   Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" Tag="AndroidSp:13" TextWrapping="Wrap" Margin="0,6,0,4"/>
                         <ProgressBar x:Name="UpdateProgressBar" Minimum="0" Maximum="100" Value="0" Height="6" Visibility="Collapsed" Margin="0,8,0,2"/>
-                        <TextBlock x:Name="UpdateProgressText" Text="" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed"/>
+                        <TextBlock x:Name="UpdateProgressText" Text="" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" Tag="AndroidSp:13" TextWrapping="Wrap" Visibility="Collapsed"/>
                         <Button x:Name="UpdateDownloadButton" Content="Скачать и установить"
                                 Visibility="Collapsed" HorizontalAlignment="Left"
                                 Margin="0,12,0,0" Click="DownloadUpdate_Click"/>
@@ -178,10 +178,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="HomeNavIcon" Text="▲" FontSize="22"
+                            <TextBlock x:Name="HomeNavIcon" Text="▲" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="HomeNavLabel" Text="Главная" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="HomeNavLabel" Text="Главная" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
@@ -189,10 +189,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="MarfaNavIcon" Text="🎙" FontSize="22"
+                            <TextBlock x:Name="MarfaNavIcon" Text="🎙" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="MarfaNavLabel" Text="Марфа" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="MarfaNavLabel" Text="Марфа" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
@@ -200,10 +200,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="CommandsNavIcon" Text="🎤" FontSize="22"
+                            <TextBlock x:Name="CommandsNavIcon" Text="🎤" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="CommandsNavLabel" Text="Фразы" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="CommandsNavLabel" Text="Фразы" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
@@ -211,10 +211,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="HistoryNavIcon" Text="▥" FontSize="22"
+                            <TextBlock x:Name="HistoryNavIcon" Text="▥" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="HistoryNavLabel" Text="История" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="HistoryNavLabel" Text="История" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
@@ -222,10 +222,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="PendingNavIcon" Text="⏱" FontSize="22"
+                            <TextBlock x:Name="PendingNavIcon" Text="⏱" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="PendingNavLabel" Text="Отлож." FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="PendingNavLabel" Text="Отлож." FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
@@ -235,10 +235,10 @@
             <Border Background="{StaticResource PanelBrush}" Margin="16" Padding="16" VerticalAlignment="Center">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560">
                     <StackPanel>
-                        <TextBlock Text="Установка обновления" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,16"/>
+                        <TextBlock Text="Установка обновления" FontSize="22" Tag="AndroidSp:22" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,16"/>
                         <TextBlock Text="IP-адрес Lumia (HTTP)" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,4"/>
                         <TextBox x:Name="PortalAddressBox" PlaceholderText="Например, 192.168.1.58"/>
-                        <TextBlock Text="Логин и пароль не требуются. На Lumia отключите Authentication в настройках Device Portal. Телефон и приложение должны находиться в одной локальной сети." TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,12,0,16"/>
+                        <TextBlock Text="Логин и пароль не требуются. На Lumia отключите Authentication в настройках Device Portal. Телефон и приложение должны находиться в одной локальной сети." TextWrapping="Wrap" FontSize="13" Tag="AndroidSp:13" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,12,0,16"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="Отмена" Click="PortalCancel_Click" Margin="0,0,8,0"/>
                             <Button Content="Продолжить" Click="PortalContinue_Click"/>
