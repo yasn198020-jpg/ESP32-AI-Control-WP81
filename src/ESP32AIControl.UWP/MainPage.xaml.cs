@@ -6196,14 +6196,23 @@ namespace ESP32AIControl.UWP
                 FullSizeDesired = true,
                 CloseButtonText = "Закрыть"
             };
-            var root = new StackPanel { Margin = new Thickness(8) };
+            var root = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
             root.Children.Add(new TextBlock {
-                Text = "Все сохранённые scenario.txt для устройств.",
+                Text = "Управление контролем выполнения и сохранёнными файлами scenario.txt.",
                 FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200)),
                 Margin = new Thickness(0, 0, 0, 8)
             });
             var list = new StackPanel();
             var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            root.Children.Add(scroll);
+            var summary = new TextBlock {
+                Text = "",
+                FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:12",
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0)
+            };
+            root.Children.Add(summary);
             Action refresh = null;
             refresh = () => {
                 list.Children.Clear();
@@ -6219,18 +6228,36 @@ namespace ESP32AIControl.UWP
                 foreach (var item in items) {
                     var body = new StackPanel();
                     body.Children.Add(new TextBlock { Text = item.Title, FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-                    body.Children.Add(new TextBlock { Text = "ID датчиков/виджетов: " + item.SensorIds.Count, FontSize = 13 });
                     body.Children.Add(new TextBlock {
-                        Text = String.Join(", ", item.SensorIds.Take(8)) + (item.SensorIds.Count > 8 ? " …" : ""),
-                        FontSize = 12, TextWrapping = TextWrapping.Wrap,
-                        Foreground = new SolidColorBrush(Color.FromArgb(255, 188, 182, 200))
+                        Text = "ID датчиков/виджетов: " + item.SensorIds.Count,
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
+                        Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
                     });
+                    string preview = String.Join(", ", item.SensorIds.Take(8)) +
+                        (item.SensorIds.Count > 8 ? " …" : "");
+                    if (!String.IsNullOrWhiteSpace(preview))
+                        body.Children.Add(new TextBlock {
+                            Text = preview,
+                            FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                            Tag = "AndroidSp:12",
+                            TextWrapping = TextWrapping.Wrap,
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
+                            Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(5))
+                        });
                     var stateRow = new Grid { Margin = new Thickness(0, 8, 0, 4) };
                     stateRow.ColumnDefinitions.Add(new ColumnDefinition());
                     stateRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     stateRow.Children.Add(new TextBlock {
                         Text = item.Enabled ? "Контроль включён" : "Контроль выключен",
-                        FontSize = 13, VerticalAlignment = VerticalAlignment.Center
+                        FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:13",
+                        Foreground = new SolidColorBrush(item.Enabled
+                            ? Color.FromArgb(255, 143, 214, 168)
+                            : Color.FromArgb(255, 176, 176, 176)),
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        VerticalAlignment = VerticalAlignment.Center
                     });
                     var toggle = new ToggleSwitch { IsOn = item.Enabled, OnContent = "Вкл", OffContent = "Выкл" };
                     toggle.Toggled += (s, e) => {
@@ -6244,14 +6271,22 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(toggle, 1); stateRow.Children.Add(toggle); body.Children.Add(stateRow);
 
                     var buttons = new Grid { Margin = new Thickness(0, 6, 0, 0) };
-                    buttons.ColumnDefinitions.Add(new ColumnDefinition());
-                    buttons.ColumnDefinitions.Add(new ColumnDefinition());
+                    buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+                    buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star) });
                     var open = AndroidFilledButton("Открыть сценарий");
                     open.Margin = new Thickness(0, 0, 4, 0);
                     open.Click += (s, e) => { dialog.Hide(); ShowMarfaScenarioDetails(item.Id); };
                     var remove = AndroidOutlinedButton("Удалить сценарий");
                     remove.Margin = new Thickness(4, 0, 0, 0);
-                    remove.Click += (s, e) => {
+                    remove.Click += async (s, e) => {
+                        var confirmation = new ContentDialog {
+                            Content = "Удалить сценарий «" + item.Title + "»?",
+                            PrimaryButtonText = "Удалить",
+                            CloseButtonText = "Отмена",
+                            DefaultButton = ContentDialogButton.Close
+                        };
+                        var result = await ShowAndroidDialogAsync(confirmation);
+                        if (result != ContentDialogResult.Primary) return;
                         if (!_marfaScenarioStore.Delete(item.Id)) {
                             StatusText.Text = "Не удалось удалить сценарий из хранилища.";
                             return;
@@ -6260,11 +6295,13 @@ namespace ESP32AIControl.UWP
                     };
                     Grid.SetColumn(remove, 1); buttons.Children.Add(open); buttons.Children.Add(remove);
                     body.Children.Add(buttons);
-                    list.Children.Add(ScenarioCard(body, 14, 14, 14, 14));
+                    var card = ScenarioCard(body, 14, 14, 14, 14);
+                    card.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8));
+                    list.Children.Add(card);
                 }
+                summary.Text = "Сохранено: " + items.Count;
             };
             refresh();
-            root.Children.Add(scroll);
             dialog.Content = root;
             _ = ShowAndroidDialogAsync(dialog);
         }
