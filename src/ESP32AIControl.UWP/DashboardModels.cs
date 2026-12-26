@@ -207,7 +207,7 @@ namespace ESP32AIControl.UWP
                 _pendingCommands.Remove(deviceId + "/" + widgetId);
                 _lastStatusEvents.Remove(deviceId + "/" + widgetId);
                 _pendingWidgetMetadata.Remove(deviceId + "\u001F" + widgetId);
-                PublishSnapshotLocked();
+                PublishSnapshotLocked(true);
                 return true;
             }
         }
@@ -275,10 +275,10 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private void PersistSnapshotLocked()
+        private void PersistSnapshotLocked(bool force = false)
         {
             var now = DateTimeOffset.UtcNow;
-            if (now - _lastSnapshotPersistAt < TimeSpan.FromSeconds(3)) return;
+            if (!force && now - _lastSnapshotPersistAt < TimeSpan.FromSeconds(3)) return;
             try
             {
                 // Persist the dashboard data, but never restore an in-flight command as pending.
@@ -1303,9 +1303,9 @@ namespace ESP32AIControl.UWP
             if (changed && ConnectionChanged != null) ConnectionChanged(value);
         }
 
-        private void PublishSnapshotLocked()
+        private void PublishSnapshotLocked(bool forcePersist = false)
         {
-            PersistSnapshotLocked();
+            PersistSnapshotLocked(forcePersist);
             var handler = DevicesChanged;
             if (handler == null) return;
             handler(CloneDevices(_devices.Values));
