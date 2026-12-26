@@ -8453,14 +8453,16 @@ namespace ESP32AIControl.UWP
                     },
                     screen = new
                     {
+                        // UWP view units are not Android dp. Keep the coordinate
+                        // systems explicit instead of exporting misleading dp values.
+                        coordinateSystem = "Windows effective view pixels",
                         widthViewPixels = bounds.Width,
                         heightViewPixels = bounds.Height,
+                        orientation = bounds.Width >= bounds.Height ? "landscape" : "portrait",
                         rawPixelsPerViewPixel = scale,
                         widthPixels = (int)Math.Round(bounds.Width * scale),
                         heightPixels = (int)Math.Round(bounds.Height * scale),
-                        widthDp = (int)Math.Round(bounds.Width),
-                        heightDp = (int)Math.Round(bounds.Height),
-                        densityDpiEquivalent = (int)Math.Round(scale * 160.0)
+                        windowsDisplayScalePercent = (int)Math.Round(scale * 100.0)
                     },
                     dashboard = new
                     {
@@ -8482,9 +8484,17 @@ namespace ESP32AIControl.UWP
                             }).ToList()
                         }).ToList()
                     },
+                    capabilities = new
+                    {
+                        androidAppWidgetProviderMetricsAvailable = false,
+                        androidSystemWidgetCornerRadiusAvailable = false,
+                        dashboardWidgetInventoryAvailable = true
+                    },
                     notes = new[]
                     {
-                        "Windows device profile; Android AppWidget provider metrics are not available on this platform.",
+                        "Windows effective view pixels are not Android dp; no dp values are inferred from them.",
+                        "Windows does not expose Android AppWidget provider instances, provider min/max sizes, or the Android system widget corner radius.",
+                        "Dashboard inventory contains app-managed MQTT widgets, not launcher widgets.",
                         "No MQTT broker credentials, passwords or connection secrets are included."
                     }
                 };
