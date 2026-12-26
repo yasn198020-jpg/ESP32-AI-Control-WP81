@@ -1582,7 +1582,8 @@ namespace ESP32AIControl.UWP
             var statusCard = addCard("Состояние Марфы", null);
             if (_marfaOutput == null) _marfaOutput = new TextBlock();
             _marfaOutput.TextWrapping = TextWrapping.Wrap;
-            _marfaOutput.FontSize = 14;
+            _marfaOutput.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
+                _marfaOutput.Tag = "AndroidSp:14";
             _marfaOutput.Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
             if (String.IsNullOrWhiteSpace(_marfaOutput.Text))
                 _marfaOutput.Text = "Ожидаю команду.";
