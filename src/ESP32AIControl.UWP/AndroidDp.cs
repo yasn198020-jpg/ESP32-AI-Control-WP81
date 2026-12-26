@@ -8,8 +8,8 @@ namespace ESP32AIControl.UWP
     /// </summary>
     internal static class AndroidDp
     {
-        // Half of Android's default 0.85 text preference at Windows 100%.
-        public const double TextScaleCompatibility = 0.425;
+        // Render every existing sp value at half its current size without changing dp geometry.
+        public const double TextScaleCompatibility = 0.2125;
         public static double DensityScale
         {
             get { return AndroidLikeDimensions.DpToViewScale; }
