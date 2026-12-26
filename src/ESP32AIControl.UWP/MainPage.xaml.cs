@@ -5352,6 +5352,13 @@ namespace ESP32AIControl.UWP
             top.ColumnDefinitions.Add(new ColumnDefinition());
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var sectionTitle = new TextBlock {
+                Text = "Сценарии", FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:22", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(sectionTitle, 0);
+            top.Children.Add(sectionTitle);
             var test = AndroidOutlinedButton("🔔 Тест");
             test.Margin = new Thickness(0, 0, 6, 0);
             test.Click += (s, e) =>
@@ -5373,7 +5380,8 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = "Тестовое уведомление отправлено.";
                 } catch (Exception ex) { StatusText.Text = "Не удалось показать тестовое уведомление: " + ex.Message; }
             };
-            Grid.SetColumn(test, 0);
+            Grid.SetColumn(test, 1);
+            test.Margin = new Thickness(0, 0, 4, 0);
             var add = AndroidFilledButton("＋ Добавить");
             add.Click += (s, e) => ShowScenarioEditor(null);
             Grid.SetColumn(add, 2);
@@ -5444,6 +5452,7 @@ namespace ESP32AIControl.UWP
                 Grid.SetColumn(dot, 1); heading.Children.Add(name); heading.Children.Add(dot);
                 body.Children.Add(heading);
                 var status = new Border {
+                    CornerRadius = new CornerRadius(8),
                     Background = new SolidColorBrush(scenario.Enabled
                         ? Color.FromArgb(255, 32, 59, 45) : Color.FromArgb(255, 57, 54, 64)),
                     Padding = new Thickness(10, 6, 10, 6),
@@ -5518,7 +5527,7 @@ namespace ESP32AIControl.UWP
                 var edit = AndroidOutlinedButton("Изменить");
                 edit.Margin = new Thickness(4, 0, 0, 0);
                 edit.Click += (s, e) => ShowScenarioEditor(_scenarioStore.GetAll().FirstOrDefault(x => x.Id == scenario.Id));
-                Grid.SetColumn(edit, 2); primary.Children.Add(toggle); primary.Children.Add(edit);
+                Grid.SetColumn(edit, 1); primary.Children.Add(toggle); primary.Children.Add(edit);
                 body.Children.Add(primary);
 
                 var secondary = new Grid { Margin = new Thickness(0, 6, 0, 0) };
@@ -5538,7 +5547,15 @@ namespace ESP32AIControl.UWP
                 };
                 var remove = AndroidOutlinedButton("Удалить");
                 remove.Margin = new Thickness(4, 0, 0, 0);
-                remove.Click += (s, e) => {
+                remove.Click += async (s, e) => {
+                    var confirmation = new ContentDialog {
+                        Content = "Удалить правило «" + scenario.Title + "»?",
+                        PrimaryButtonText = "Удалить",
+                        CloseButtonText = "Отмена",
+                        DefaultButton = ContentDialogButton.Close
+                    };
+                    var result = await ShowAndroidDialogAsync(confirmation);
+                    if (result != ContentDialogResult.Primary) return;
                     if (!_scenarioStore.Delete(scenario.Id)) {
                         StatusText.Text = "Не удалось удалить сценарий. Предыдущие данные сохранены.";
                         return;
@@ -5559,10 +5576,10 @@ namespace ESP32AIControl.UWP
             return new Border {
                 Margin = new Thickness(0, 0, 0, 12),
                 Padding = new Thickness(left, top, right, bottom),
-                CornerRadius = new CornerRadius(18),
-                Background = new SolidColorBrush(Color.FromArgb(255, 48, 46, 54)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
-                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                BorderBrush = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
                 Child = content
             };
         }
