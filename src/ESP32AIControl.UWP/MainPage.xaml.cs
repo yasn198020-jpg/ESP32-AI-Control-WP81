@@ -4561,7 +4561,7 @@ namespace ESP32AIControl.UWP
             var clearHistory = AndroidOutlinedButton("Очистить историю");
             clearHistory.HorizontalAlignment = HorizontalAlignment.Stretch;
             clearHistory.Click += async (s, e) => {
-                var dialog = new ContentDialog { Title = "Очистить историю?", Content = "Удалить сохранённую историю измерений?", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
+                var dialog = new ContentDialog { Content = "Удалить сохранённую историю измерений?", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
                 if (await ShowAndroidDialogAsync(dialog) == ContentDialogResult.Primary) { await _historyStore.ClearAsync(); ShowHistory(); }
             };
             settingsPanel.Children.Add(clearHistory);
