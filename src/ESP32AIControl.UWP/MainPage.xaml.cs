@@ -4945,9 +4945,9 @@ namespace ESP32AIControl.UWP
             });
             root.Children.Add(new TextBlock {
                 Text = "Здесь отображаются команды, которые Марфа уже приняла и ожидает к выполнению.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, 8)
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
             });
             // Windows may suspend foreground work; keep this platform limitation visible
             // without wrapping the Android-style page header in a decorative card.
@@ -6753,9 +6753,9 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 0, 0, 8)
             });
             root.Children.Add(new Border {
-                Height = 1,
+                Height = AndroidDp.ToView(1),
                 Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
-                Margin = new Thickness(0, 0, 0, 8)
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
             });
             var voice = new ComboBox { Header = "Голос Windows", HorizontalAlignment = HorizontalAlignment.Stretch };
             var voices = SpeechSynthesizer.AllVoices.OrderBy(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
@@ -6827,9 +6827,9 @@ namespace ESP32AIControl.UWP
                 row.Children.Add(preview);
                 presets.Children.Add(new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
-                    CornerRadius = new CornerRadius(12),
-                    Padding = new Thickness(12),
-                    Margin = new Thickness(0, 0, 0, 5),
+                    CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
+                    Padding = new Thickness(AndroidDp.ToView(12)),
+                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(5)),
                     Child = row
                 });
             };
