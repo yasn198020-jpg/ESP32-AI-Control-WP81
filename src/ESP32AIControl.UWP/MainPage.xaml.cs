@@ -6925,25 +6925,29 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            var header = new Grid { Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var titleColumn = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
             titleColumn.Children.Add(new TextBlock {
-                Text = "Основной лог", FontSize = 18,
+                Text = "Основной лог",
+                FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:18",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold
             });
             titleColumn.Children.Add(new TextBlock {
-                Text = "Сохранённые события диагностики", FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                Text = "Сохранено: " + _diagnostics.GetAll().Count + " событий",
+                FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:12",
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176))
             });
             Grid.SetColumn(titleColumn, 0);
             header.Children.Add(titleColumn);
 
             var clear = AndroidOutlinedButton("Очистить");
-            clear.Margin = new Thickness(4, 0, 4, 0);
+            clear.Margin = new Thickness(AndroidDp.ToView(4), 0, AndroidDp.ToView(4), 0);
             clear.Click += async (sender, args) =>
             {
                 var dialog = new ContentDialog {
@@ -6962,7 +6966,7 @@ namespace ESP32AIControl.UWP
             header.Children.Add(clear);
 
             var copy = AndroidOutlinedButton("Копировать");
-            copy.Margin = new Thickness(4, 0, 0, 0);
+            copy.Margin = new Thickness(AndroidDp.ToView(4), 0, 0, 0);
             copy.Click += (sender, args) =>
             {
                 var lines = _diagnostics.GetAll().Select(entry =>
@@ -6993,7 +6997,8 @@ namespace ESP32AIControl.UWP
                 entry.Source + Environment.NewLine + entry.Message);
             var text = new TextBlock {
                 Text = entries.Count == 0 ? "Записей по выбранному журналу нет." : String.Join(Environment.NewLine + Environment.NewLine, lines),
-                FontSize = 11,
+                FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:11",
                 FontFamily = new Windows.UI.Xaml.Media.FontFamily("Consolas"),
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
@@ -7002,10 +7007,10 @@ namespace ESP32AIControl.UWP
             var scroll = new ScrollViewer {
                 Content = new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
-                    Padding = new Thickness(6, 6, 6, 8),
+                    Padding = new Thickness(AndroidDp.ToView(6), AndroidDp.ToView(6), AndroidDp.ToView(6), AndroidDp.ToView(8)),
                     Child = text
                 },
-                Height = 460,
+                Height = AndroidDp.ToView(460),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
             };
