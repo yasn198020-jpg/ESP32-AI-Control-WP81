@@ -7755,6 +7755,39 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private async void DownloadWidgetDesigner_Click(object sender, RoutedEventArgs e)
+        {
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+
+            var dialog = new ContentDialog
+            {
+                Title = "Скачать редактор виджетов?",
+                Content = "Откроется официальная страница загрузки Marfa Widget Designer для Windows. ZIP-архив нужно сохранить на компьютере с Windows и распаковать перед запуском.",
+                PrimaryButtonText = "Перейти к загрузке",
+                CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Primary
+            };
+            if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
+
+            try
+            {
+                var downloadUri = new Uri("https://github.com/yasn198020-jpg/DevBridge/releases/latest/download/MarfaWidgetDesigner-win-x64.zip");
+                bool launched = await Windows.System.Launcher.LaunchUriAsync(downloadUri);
+                StatusText.Text = launched
+                    ? "Открыта загрузка Marfa Widget Designer для Windows."
+                    : "Windows не смогла открыть страницу загрузки редактора.";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Не удалось открыть загрузку редактора: " + ex.Message;
+            }
+        }
+
         private async void ClearLogs_Click(object sender, RoutedEventArgs e)
         {
             // Android dismisses the overflow menu as soon as this action is selected,
