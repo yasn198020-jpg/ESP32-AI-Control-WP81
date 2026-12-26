@@ -184,6 +184,34 @@ namespace ESP32AIControl.UWP
             LoadPersistedSnapshot();
         }
 
+        /// <summary>
+        /// Removes a widget from this app's local MQTT inventory only.
+        /// No MQTT command is sent to the ESP32. STATUS/EVENT packets cannot
+        /// recreate the record; a later CONFIG packet registers it again.
+        /// </summary>
+        public bool RemoveWidgetLocally(string deviceId, string widgetId)
+        {
+            if (String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId))
+                return false;
+
+            lock (_stateLock)
+            {
+                DeviceModel device;
+                if (!_devices.TryGetValue(deviceId, out device))
+                    return false;
+                var widget = device.Widgets.FirstOrDefault(item =>
+                    String.Equals(item.Id, widgetId, StringComparison.Ordinal));
+                if (widget == null) return false;
+
+                device.Widgets.Remove(widget);
+                _pendingCommands.Remove(deviceId + "/" + widgetId);
+                _lastStatusEvents.Remove(deviceId + "/" + widgetId);
+                _pendingWidgetMetadata.Remove(deviceId + "\\u001F" + widgetId);
+                PublishSnapshotLocked();
+                return true;
+            }
+        }
+
         public IList<DeviceModel> GetSnapshot()
         {
             lock (_stateLock) return CloneDevices(_devices.Values);
