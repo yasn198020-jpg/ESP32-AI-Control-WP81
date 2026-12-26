@@ -7951,6 +7951,101 @@ namespace ESP32AIControl.UWP
             ApplyTextScaleToTree(panel, false);
         }
 
+        private async void ExportDeviceProfile_Click(object sender, RoutedEventArgs e)
+        {
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+
+            try
+            {
+                var deviceInfo = new Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation();
+                var display = Windows.Graphics.Display.DisplayInformation.GetForCurrentView();
+                var bounds = Window.Current.Bounds;
+                double scale = display.RawPixelsPerViewPixel > 0 ? display.RawPixelsPerViewPixel : 1.0;
+                var snapshot = _mqtt.GetSnapshot();
+                var profile = new
+                {
+                    schemaVersion = 1,
+                    generatedAtUtc = DateTimeOffset.UtcNow.ToString("o"),
+                    platform = "Windows",
+                    device = new
+                    {
+                        manufacturer = deviceInfo.SystemManufacturer ?? "",
+                        model = deviceInfo.SystemProductName ?? "",
+                        sku = deviceInfo.SystemSku ?? "",
+                        family = Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily,
+                        familyVersion = Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamilyVersion
+                    },
+                    application = new
+                    {
+                        name = "ESP32-AI-Control",
+                        version = Package.Current.Id.Version.Major + "." +
+                            Package.Current.Id.Version.Minor + "." +
+                            Package.Current.Id.Version.Build + "." +
+                            Package.Current.Id.Version.Revision,
+                        userInterfaceScale = _uiScale
+                    },
+                    screen = new
+                    {
+                        widthViewPixels = bounds.Width,
+                        heightViewPixels = bounds.Height,
+                        rawPixelsPerViewPixel = scale,
+                        widthPixels = (int)Math.Round(bounds.Width * scale),
+                        heightPixels = (int)Math.Round(bounds.Height * scale),
+                        widthDp = (int)Math.Round(bounds.Width),
+                        heightDp = (int)Math.Round(bounds.Height),
+                        densityDpiEquivalent = (int)Math.Round(scale * 160.0)
+                    },
+                    dashboard = new
+                    {
+                        deviceCount = snapshot.Count,
+                        widgetCount = snapshot.Sum(device => device.Widgets.Count),
+                        devices = snapshot.Select(device => new
+                        {
+                            id = device.Id,
+                            name = device.Name,
+                            online = device.Online,
+                            widgets = device.Widgets.Select(widget => new
+                            {
+                                id = widget.Id,
+                                title = widget.Title,
+                                type = widget.Type,
+                                page = widget.Page,
+                                order = widget.Order,
+                                unit = widget.Unit
+                            }).ToList()
+                        }).ToList()
+                    },
+                    notes = new[]
+                    {
+                        "Windows device profile; Android AppWidget provider metrics are not available on this platform.",
+                        "No MQTT broker credentials, passwords or connection secrets are included."
+                    }
+                };
+
+                var picker = new Windows.Storage.Pickers.FileSavePicker
+                {
+                    SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
+                    SuggestedFileName = "marfa-device-profile"
+                };
+                picker.FileTypeChoices.Add("JSON profile", new List<string> { ".json" });
+                var file = await picker.PickSaveFileAsync();
+                if (file == null) return;
+
+                await Windows.Storage.FileIO.WriteTextAsync(file,
+                    JsonConvert.SerializeObject(profile, Formatting.Indented), UnicodeEncoding.Utf8);
+                StatusText.Text = "Профиль устройства сохранён: " + file.Name;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Не удалось создать профиль устройства: " + ex.Message;
+            }
+        }
+
         private async void ClearLogs_Click(object sender, RoutedEventArgs e)
         {
             // Android dismisses the overflow menu as soon as this action is selected,
