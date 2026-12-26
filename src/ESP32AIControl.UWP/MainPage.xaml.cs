@@ -240,6 +240,24 @@ namespace ESP32AIControl.UWP
             // waiting for Loaded would allow the unscaled layout to flash.
             RestoreSavedUiScale();
             _responsiveScale = AndroidDp.DensityScale;
+
+            // XAML root rows are deliberately excluded from the generic tree
+            // scaler, so calculate their Android dp sizes from the active view
+            // before the first layout pass as well.
+            var initialBounds = Window.Current.Bounds;
+            if (initialBounds.Width > 0 && initialBounds.Height > 0)
+            {
+                bool initialLandscape = AndroidLikeDimensions.GetIsLandscape(
+                    initialBounds.Width, initialBounds.Height);
+                _androidDimensions = AndroidLikeDimensions.Calculate(
+                    initialBounds.Height, _responsiveScale, initialLandscape);
+                AppBarRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.HeaderHeightDp));
+                BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.NavigationBarHeightDp));
+                SideMenu.Width = Math.Min(AndroidDp.ToView(200), initialBounds.Width * 0.90);
+                BottomNavigation.Visibility = initialBounds.Width >= 720 * _responsiveScale
+                    ? Visibility.Collapsed : Visibility.Visible;
+            }
+
             ApplyTextScaleToTree(this);
             ApplyBottomNavigationTextScale();
             ApplyMenuButtonMetrics();
