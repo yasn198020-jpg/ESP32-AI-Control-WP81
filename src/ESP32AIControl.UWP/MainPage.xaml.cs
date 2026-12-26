@@ -7997,8 +7997,13 @@ namespace ESP32AIControl.UWP
             string intro = String.Join("\\n", lines.Take(firstSection)).Trim();
             var document = new StackPanel
             {
+                Background = new SolidColorBrush(Colors.White)
+            };
+            var documentContainer = new Border
+            {
                 Background = new SolidColorBrush(Colors.White),
-                Padding = new Thickness(AndroidDp.ToView(18))
+                Padding = new Thickness(AndroidDp.ToView(18)),
+                Child = document
             };
 
             var introText = new TextBlock
@@ -8030,7 +8035,7 @@ namespace ESP32AIControl.UWP
                 Background = new SolidColorBrush(Colors.White),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = document
+                Content = documentContainer
             };
 
             var sections = new List<StackPanel>();
