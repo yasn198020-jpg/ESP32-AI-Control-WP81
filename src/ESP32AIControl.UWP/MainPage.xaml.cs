@@ -4046,7 +4046,7 @@ namespace ESP32AIControl.UWP
             string title, List<Tuple<DeviceModel, WidgetModel>> choices)
         {
             if (choices == null || choices.Count == 0) return null;
-            var content = new StackPanel { Spacing = AndroidDp.ToView(6) };
+            var content = new StackPanel();
             var sorted = choices
                 .OrderBy(x => String.IsNullOrWhiteSpace(x.Item2.Page) ? "Основная" : x.Item2.Page)
                 .ThenBy(x => x.Item2.Order).ThenBy(x => x.Item2.Title).ThenBy(x => x.Item1.Id).ToList();
@@ -4068,10 +4068,11 @@ namespace ESP32AIControl.UWP
                     string type = (widget.Type ?? "").Trim().ToUpperInvariant();
                     string glyph = type == "TOGGLE" ? "◉" : type == "BUTTON" ? "●" :
                         type == "INPUT" ? "⌨" : type == "STATUS" ? "◉" : "🌡";
-                    var details = new StackPanel { Spacing = AndroidDp.ToView(2) };
+                    var details = new StackPanel();
                     details.Children.Add(new TextBlock {
                         Text = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
                         FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(2)),
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
                         TextWrapping = TextWrapping.Wrap
                     });
@@ -4249,7 +4250,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private void ShowHistory()
+        private async void ShowHistory()
         {
             if (_historyCompositeRefreshTimer != null)
             {
@@ -5674,10 +5675,10 @@ namespace ESP32AIControl.UWP
                 };
                 body.Children.Add(status);
 
-                Action<string, Color, List<string>> addSection = (sectionTitle, accent, lines) => {
+                Action<string, Color, List<string>> addSection = (sectionHeading, accent, lines) => {
                     if (lines == null || lines.Count == 0) return;
                     body.Children.Add(new TextBlock {
-                        Text = sectionTitle, FontSize = 13, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Text = sectionHeading, FontSize = 13, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(accent), Margin = new Thickness(0, 5, 0, 5)
                     });
                     foreach (var line in lines)
@@ -6814,8 +6815,8 @@ namespace ESP32AIControl.UWP
                 preview.Click += async (sender, args) =>
                 {
                     applyPreset(id, rateValue, pitchValue);
-                    var selectedVoice = voice.SelectedItem as ComboBoxItem;
-                    if (selectedVoice != null) _marfaVoiceId = Convert.ToString(selectedVoice.Tag);
+                    var selectedVoiceItem = voice.SelectedItem as ComboBoxItem;
+                    if (selectedVoiceItem != null) _marfaVoiceId = Convert.ToString(selectedVoiceItem.Tag);
                     SaveMarfaVoiceSettings();
                     await SpeakMarfaAsync("Здравствуйте! Я готова помочь.");
                 };
@@ -7891,10 +7892,11 @@ namespace ESP32AIControl.UWP
                     var cardContent = new Grid();
                     cardContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     cardContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var details = new StackPanel { Spacing = AndroidDp.ToView(3) };
+                    var details = new StackPanel();
                     details.Children.Add(new TextBlock
                     {
                         Text = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
+                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(3)),
                         FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                         Tag = "AndroidSp:16",
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
@@ -7915,6 +7917,7 @@ namespace ESP32AIControl.UWP
                     details.Children.Add(new TextBlock
                     {
                         Text = "Тип: " + kind,
+                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(3)),
                         FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
                         Tag = "AndroidSp:12",
                         Foreground = muted,
@@ -8447,10 +8450,10 @@ namespace ESP32AIControl.UWP
                     application = new
                     {
                         name = "ESP32-AI-Control",
-                        version = Package.Current.Id.Version.Major + "." +
-                            Package.Current.Id.Version.Minor + "." +
-                            Package.Current.Id.Version.Build + "." +
-                            Package.Current.Id.Version.Revision,
+                        version = Windows.ApplicationModel.Package.Current.Id.Version.Major + "." +
+                            Windows.ApplicationModel.Package.Current.Id.Version.Minor + "." +
+                            Windows.ApplicationModel.Package.Current.Id.Version.Build + "." +
+                            Windows.ApplicationModel.Package.Current.Id.Version.Revision,
                         userInterfaceScale = _uiScale
                     },
                     screen = new
@@ -8511,7 +8514,7 @@ namespace ESP32AIControl.UWP
                 if (file == null) return;
 
                 await Windows.Storage.FileIO.WriteTextAsync(file,
-                    JsonConvert.SerializeObject(profile, Formatting.Indented), UnicodeEncoding.Utf8);
+                    JsonConvert.SerializeObject(profile, Formatting.Indented), Windows.Storage.Streams.UnicodeEncoding.Utf8);
                 StatusText.Text = "Профиль устройства сохранён: " + file.Name;
             }
             catch (Exception ex)
@@ -9326,9 +9329,10 @@ namespace ESP32AIControl.UWP
             string versionText = version.Major + "." + version.Minor + "." +
                 version.Build + "." + version.Revision;
 
-            var details = new StackPanel { Spacing = AndroidDp.ToView(8) };
+            var details = new StackPanel();
             var appName = new TextBlock {
                 Text = "ESP32-AI-Control",
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
                 FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility),
                 Tag = "AndroidSp:18",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
@@ -9346,6 +9350,7 @@ namespace ESP32AIControl.UWP
 
             var versionLabel = new TextBlock {
                 Text = "Версия пакета: " + versionText,
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
                 Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 220, 220, 220)),
@@ -9355,6 +9360,7 @@ namespace ESP32AIControl.UWP
 
             var platformLabel = new TextBlock {
                 Text = "Платформа: Windows 10 Mobile",
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
                 Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
