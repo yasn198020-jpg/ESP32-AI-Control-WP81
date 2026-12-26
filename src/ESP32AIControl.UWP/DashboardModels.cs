@@ -3022,7 +3022,7 @@ namespace ESP32AIControl.UWP
                 string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
                 long cutoff = RetentionCutoff();
                 var result = new System.Collections.Generic.List<HistoryPoint>();
-                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     try
                     {
