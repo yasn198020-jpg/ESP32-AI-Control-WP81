@@ -175,6 +175,7 @@ namespace ESP32AIControl.UWP
         private readonly DispatcherTimer _udpPruneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         private readonly DispatcherTimer _dashboardRenderTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         private string _udpDiagnostic = "UDP-приёмник ещё не запускался.";
+        private TextBlock _udpDiagnosticLabel;
         private readonly HistoryStore _historyStore = new HistoryStore();
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
@@ -380,6 +381,7 @@ namespace ESP32AIControl.UWP
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                 {
                     _udpDiagnostic = message;
+                    if (_udpDiagnosticLabel != null) _udpDiagnosticLabel.Text = message;
                     if (PageTitle.Text == "UDP") StatusText.Text = message;
                 });
             };
@@ -7444,35 +7446,44 @@ namespace ESP32AIControl.UWP
 
             var panel = new StackPanel { Margin = new Thickness(0) };
             panel.Children.Add(new TextBlock {
-                Text = "UDP устройства", FontSize = 24,
+                Text = "UDP устройства",
+                FontSize = AndroidDp.ToSp(24, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:24",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
             });
             panel.Children.Add(new TextBlock {
                 Text = "Обнаружение ESP32 в локальной сети. Устройства объявляются примерно раз в минуту. UDP передаёт сетевые сведения, а не показания датчиков.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, 8)
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
             });
             panel.Children.Add(new TextBlock {
                 Text = "UDP-приёмник работает независимо от этого экрана. Последние объявления обновляются автоматически.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249))
             });
             panel.Children.Add(new TextBlock {
                 Text = "Broadcast: 255.255.255.255 · UDP порт: 4210",
-                FontSize = 12,
+                FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:12",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 4, 0, 0)
+                Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
             });
-            panel.Children.Add(new TextBlock {
+            _udpDiagnosticLabel = new TextBlock {
                 Text = _udpDiagnostic ?? "",
-                FontSize = 12,
+                FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:12",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 193, 7)),
-                Margin = new Thickness(0, 4, 0, 8)
-            });
+                Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8))
+            };
+            panel.Children.Add(_udpDiagnosticLabel);
 
             DashboardHost.Children.Add(panel);
             RenderUdpDeviceList(_udpDiscovery.GetSnapshot());
@@ -7489,14 +7500,18 @@ namespace ESP32AIControl.UWP
             var list = new StackPanel { Tag = "udp-device-list", Margin = new Thickness(0, 4, 0, 0) };
             list.Children.Add(new TextBlock {
                 Text = "Найдено устройств: " + devices.Count,
-                FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, 4)
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4))
             });
             if (devices.Count == 0)
             {
                 list.Children.Add(new TextBlock {
                     Text = "Пока нет сохранённых объявлений. Приём UDP продолжается; список заполнится после пакета от ESP32.",
-                    FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                    FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:13",
+                    TextWrapping = TextWrapping.Wrap,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
                 });
             }
@@ -7509,13 +7524,17 @@ namespace ESP32AIControl.UWP
                         Text = String.IsNullOrWhiteSpace(device.Name)
                             ? (String.IsNullOrWhiteSpace(device.Id) ? device.Wg : device.Id)
                             : device.Name,
-                        FontSize = 17, FontWeight = Windows.UI.Text.FontWeights.SemiBold
+                        FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:17",
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold
                     });
                     var ipRow = new Grid { Margin = new Thickness(0, 2, 0, 0) };
                     ipRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     ipRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     var ip = new TextBlock {
-                        Text = "IP: " + device.Ip, FontSize = 14,
+                        Text = "IP: " + device.Ip,
+                        FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:14",
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)),
                         VerticalAlignment = VerticalAlignment.Center
                     };
@@ -7533,34 +7552,49 @@ namespace ESP32AIControl.UWP
                     ipRow.Children.Add(copyIp);
                     cardBody.Children.Add(ipRow);
                     if (!String.IsNullOrWhiteSpace(device.Id))
-                        cardBody.Children.Add(new TextBlock { Text = "ID: " + device.Id, FontSize = 13 });
+                        cardBody.Children.Add(new TextBlock {
+                            Text = "ID: " + device.Id,
+                            FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                            Tag = "AndroidSp:13",
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                        });
                     if (!String.IsNullOrWhiteSpace(device.Wg))
-                        cardBody.Children.Add(new TextBlock { Text = "WG: " + device.Wg, FontSize = 13 });
+                        cardBody.Children.Add(new TextBlock {
+                            Text = "WG: " + device.Wg,
+                            FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                            Tag = "AndroidSp:13",
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                        });
                     if (!String.IsNullOrWhiteSpace(device.Status))
-                        cardBody.Children.Add(new TextBlock { Text = "Статус: " + device.Status, FontSize = 13 });
+                        cardBody.Children.Add(new TextBlock {
+                            Text = "Статус: " + device.Status,
+                            FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                            Tag = "AndroidSp:13",
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                        });
                     if (!String.IsNullOrWhiteSpace(device.FirmwareVersion))
-                        cardBody.Children.Add(new TextBlock { Text = "Версия прошивки: " + device.FirmwareVersion, FontSize = 13 });
+                        cardBody.Children.Add(new TextBlock {
+                            Text = "Версия прошивки: " + device.FirmwareVersion,
+                            FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                            Tag = "AndroidSp:13",
+                            Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
+                        });
                     cardBody.Children.Add(new TextBlock {
                         Text = "Последнее объявление: " + device.LastSeenAt.ToLocalTime().ToString("HH:mm:ss"),
-                        FontSize = 12,
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
                     });
                     list.Children.Add(new Border {
-                        Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
-                        CornerRadius = new CornerRadius(10),
-                        BorderThickness = new Thickness(1),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
-                        Padding = new Thickness(12, 10, 12, 10),
-                        Margin = new Thickness(0, 6, 0, 2),
+                        Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                        CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(10), AndroidDp.ToView(12), AndroidDp.ToView(10)),
+                        Margin = new Thickness(0, AndroidDp.ToView(6), 0, AndroidDp.ToView(2)),
                         Child = cardBody
                     });
                 }
             }
-            list.Children.Add(new TextBlock {
-                Text = "Диагностика: " + _udpDiagnostic, TextWrapping = TextWrapping.Wrap,
-                FontSize = 13, Margin = new Thickness(0, 10, 0, 8),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 153, 153, 153))
-            });
             DashboardHost.Children.Add(list);
             ApplyTextScaleToTree(list);
         }
