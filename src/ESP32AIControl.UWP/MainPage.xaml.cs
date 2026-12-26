@@ -3932,7 +3932,7 @@ namespace ESP32AIControl.UWP
                 {
                     var label = new TextBlock {
                         Text = axisLabel.Item1,
-                        Width = AndroidDp.ToView(25),
+                        Width = 25,
                         TextAlignment = Windows.UI.Xaml.TextAlignment.Right,
                         FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:8", Foreground = axisColor
                     };
@@ -3973,7 +3973,7 @@ namespace ESP32AIControl.UWP
                         double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
                         double y = Math.Max(top, Math.Min(bottom,
                             bottom - (points[0].Value - min) * (bottom - top) / valueSpan + yOffset));
-                        var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
+                        var dot = new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(item.Color) };
                         Canvas.SetLeft(dot, x - dot.Width / 2);
                         Canvas.SetTop(dot, y - dot.Height / 2);
                         chart.Children.Add(dot);
@@ -4021,7 +4021,7 @@ namespace ESP32AIControl.UWP
             {
                 var item = series[i];
                 var marker = new Ellipse {
-                    Width = AndroidDp.ToView(7), Height = AndroidDp.ToView(7),
+                    Width = 7, Height = 7,
                     Fill = new SolidColorBrush(item.Color)
                 };
                 Canvas.SetLeft(marker, AndroidDp.ToView(12) + i * AndroidDp.ToView(112));
@@ -4032,7 +4032,7 @@ namespace ESP32AIControl.UWP
                         (String.IsNullOrWhiteSpace(item.Unit) ? "" : " (" + item.Unit + ")"),
                     FontSize = AndroidDp.ToSp(9, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:9", Foreground = muted,
                     TextTrimming = Windows.UI.Xaml.TextTrimming.CharacterEllipsis,
-                    Width = AndroidDp.ToView(96)
+                    Width = 96
                 };
                 Canvas.SetLeft(legend, AndroidDp.ToView(19) + i * AndroidDp.ToView(112));
                 Canvas.SetTop(legend, AndroidDp.ToView(17));
@@ -7718,9 +7718,9 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(new Border {
                 Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
                 BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
-                Padding = new Thickness(AndroidDp.ToView(14)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(6)),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14),
+                Margin = new Thickness(0, 8, 0, 6),
                 Child = cardContent
             });
 
@@ -7728,21 +7728,21 @@ namespace ESP32AIControl.UWP
                 Text = "Очистка ещё не выполнялась.",
                 FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0)
+                Margin = new Thickness(0, 8, 0, 0)
             };
             var clear = AndroidFilledButton("Очистить временные данные");
             clear.HorizontalAlignment = HorizontalAlignment.Stretch;
             clear.Click += async (sender2, args) => await RunSafeCleanupAsync(false, result);
             var clearWithLogs = AndroidOutlinedButton("Очистить временные данные и журналы");
             clearWithLogs.HorizontalAlignment = HorizontalAlignment.Stretch;
-            clearWithLogs.Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0);
+            clearWithLogs.Margin = new Thickness(0, 4, 0, 0);
             clearWithLogs.Click += async (sender2, args) => await RunSafeCleanupAsync(true, result);
             panel.Children.Add(clear);
             panel.Children.Add(clearWithLogs);
             panel.Children.Add(new Border {
-                Height = AndroidDp.ToView(1),
+                Height = 1,
                 Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 8, 0, 8)
             });
             panel.Children.Add(result);
             DashboardHost.Children.Add(panel);
@@ -7847,7 +7847,7 @@ namespace ESP32AIControl.UWP
                     FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 187, 198)),
-                    Margin = new Thickness(0, AndroidDp.ToView(12), 0, AndroidDp.ToView(12))
+                    Margin = new Thickness(0, 12, 0, 12)
                 });
             }
             else
@@ -7863,7 +7863,7 @@ namespace ESP32AIControl.UWP
                     details.Children.Add(new TextBlock
                     {
                         Text = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
-                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(3)),
+                        Margin = new Thickness(0, 0, 0, 3),
                         FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
@@ -7883,7 +7883,7 @@ namespace ESP32AIControl.UWP
                     details.Children.Add(new TextBlock
                     {
                         Text = "Тип: " + kind,
-                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(3)),
+                        Margin = new Thickness(0, 0, 0, 3),
                         FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                         Foreground = muted,
                         TextWrapping = TextWrapping.Wrap
@@ -7915,7 +7915,7 @@ namespace ESP32AIControl.UWP
 
                     var remove = AndroidOutlinedButton("Удалить");
                     remove.VerticalAlignment = VerticalAlignment.Center;
-                    remove.Margin = new Thickness(AndroidDp.ToView(8), 0, 0, 0);
+                    remove.Margin = new Thickness(8, 0, 0, 0);
                     Grid.SetColumn(remove, 1);
                     cardContent.Children.Add(remove);
 
@@ -7950,17 +7950,17 @@ namespace ESP32AIControl.UWP
                     {
                         Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
                         BorderThickness = new Thickness(0),
-                        CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
-                        Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(10),
-                            AndroidDp.ToView(12), AndroidDp.ToView(10)),
-                        Margin = new Thickness(0, AndroidDp.ToView(5), 0, AndroidDp.ToView(5)),
+                        CornerRadius = new CornerRadius(10),
+                        Padding = new Thickness(12, 10,
+                            12, 10),
+                        Margin = new Thickness(0, 5, 0, 5),
                         Child = cardContent
                     });
                 }
             }
 
             var refresh = AndroidOutlinedButton("Обновить список");
-            refresh.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            refresh.Margin = new Thickness(0, 8, 0, 0);
             refresh.Click += (sender, args) =>
             {
                 SetDeviceSnapshot(_mqtt.GetSnapshot(), false);
@@ -8544,16 +8544,16 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(12))
+                Margin = new Thickness(0, 0, 0, 12)
             });
 
             Action<string, string, string, Color> addPermissionCard = (title, status, detail, statusColor) =>
             {
                 var card = new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
-                    CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
-                    Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12), AndroidDp.ToView(14), AndroidDp.ToView(12)),
-                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(14, 12, 14, 12),
+                    Margin = new Thickness(0, 0, 0, 8)
                 };
                 var content = new StackPanel();
                 content.Children.Add(new TextBlock {
@@ -8568,7 +8568,7 @@ namespace ESP32AIControl.UWP
                     FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(statusColor),
-                    Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(3))
+                    Margin = new Thickness(0, 3, 0, 3)
                 });
                 content.Children.Add(new TextBlock {
                     Text = detail,
@@ -8599,7 +8599,7 @@ namespace ESP32AIControl.UWP
                 Text = "ПРОВЕРКА НЕ ВЫПОЛНЕНА",
                 FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:11", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(neutralColor),
-                Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(3))
+                Margin = new Thickness(0, 3, 0, 3)
             };
             var microphoneDetail = new TextBlock {
                 Text = "microphone — возможность объявлена в манифесте. Фактический доступ может быть запрещён в настройках конфиденциальности Windows.",
@@ -8608,9 +8608,9 @@ namespace ESP32AIControl.UWP
             };
             var microphoneCard = new Border {
                 Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
-                CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
-                Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12), AndroidDp.ToView(14), AndroidDp.ToView(12)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 12, 14, 12),
+                Margin = new Thickness(0, 0, 0, 8)
             };
             var microphoneContent = new StackPanel();
             microphoneContent.Children.Add(new TextBlock {
@@ -8621,7 +8621,7 @@ namespace ESP32AIControl.UWP
             microphoneContent.Children.Add(microphoneStatus);
             microphoneContent.Children.Add(microphoneDetail);
             var checkMicrophone = AndroidOutlinedButton("Проверить доступ к микрофону");
-            checkMicrophone.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            checkMicrophone.Margin = new Thickness(0, 8, 0, 0);
             checkMicrophone.Click += async (sender, args) =>
             {
                 checkMicrophone.IsEnabled = false;
@@ -8666,7 +8666,7 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 145, 145, 145)),
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
+                Margin = new Thickness(0, 4, 0, 0)
             });
 
             DashboardHost.Children.Add(panel);
@@ -8708,7 +8708,7 @@ namespace ESP32AIControl.UWP
                 Text = "Выберите размер текста. Геометрия интерфейса остаётся в Android dp, меняется только текст в sp.",
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(16))
+                Margin = new Thickness(0, 0, 0, 16)
             });
 
             var valueText = new TextBlock {
@@ -8716,7 +8716,7 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:22",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 4, 0, 8)
             };
 
             // Every dimension below is Android dp converted only by display density.
@@ -8725,7 +8725,7 @@ namespace ESP32AIControl.UWP
                 Minimum = 50, Maximum = 110, StepFrequency = 5,
                 Value = Math.Max(50, Math.Min(110, Math.Round(_uiScale * 100))),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Height = AndroidDp.ToView(40)
+                Height = 40
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
@@ -8744,16 +8744,16 @@ namespace ESP32AIControl.UWP
             };
 
             var scaleButtons = new Grid {
-                Margin = new Thickness(AndroidDp.ToView(8), AndroidDp.ToView(8), 0, 0),
-                Height = AndroidDp.ToView(48)
+                Margin = new Thickness(8, 8, 0, 0),
+                Height = 48
             };
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition());
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var decrease = new Button {
                 Content = "−",
-                Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
-                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                Width = 32, Height = 32,
+                MinWidth = 32, MinHeight = 32,
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -8761,14 +8761,14 @@ namespace ESP32AIControl.UWP
             };
             var increase = new Button {
                 Content = "+",
-                Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
-                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                Width = 32, Height = 32,
+                MinWidth = 32, MinHeight = 32,
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            slider.Margin = new Thickness(AndroidDp.ToView(12), 0, AndroidDp.ToView(12), 0);
+            slider.Margin = new Thickness(12, 0, 12, 0);
             Grid.SetColumn(slider, 1);
             Grid.SetColumn(increase, 2);
             scaleButtons.Children.Add(decrease);
@@ -8793,7 +8793,7 @@ namespace ESP32AIControl.UWP
                 Content = "Сбросить масштаб",
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, AndroidDp.ToView(18), 0, 0)
+                Margin = new Thickness(0, 18, 0, 0)
             };
             reset.Click += (resetSender, args) => slider.Value = 100;
             panel.Children.Add(reset);
@@ -8801,7 +8801,7 @@ namespace ESP32AIControl.UWP
                 Text = "Размер текста: 50–110%. По умолчанию 100%. При 100% используется половина стандартного масштаба Android 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
                 FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0)
+                Margin = new Thickness(0, 12, 0, 0)
             });
             DashboardHost.Children.Add(panel);
 
