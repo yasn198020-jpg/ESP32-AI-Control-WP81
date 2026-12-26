@@ -178,10 +178,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="▲" FontSize="22"
+                            <TextBlock x:Name="HomeNavIcon" Text="▲" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Главная" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="HomeNavLabel" Text="Главная" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
@@ -189,10 +189,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="🎙" FontSize="22"
+                            <TextBlock x:Name="MarfaNavIcon" Text="🎙" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Марфа" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="MarfaNavLabel" Text="Марфа" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
@@ -200,10 +200,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="🎤" FontSize="22"
+                            <TextBlock x:Name="CommandsNavIcon" Text="🎤" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Фразы" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="CommandsNavLabel" Text="Фразы" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
@@ -211,10 +211,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="▥" FontSize="22"
+                            <TextBlock x:Name="HistoryNavIcon" Text="▥" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="История" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="HistoryNavLabel" Text="История" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
@@ -222,10 +222,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="⏱" FontSize="22"
+                            <TextBlock x:Name="PendingNavIcon" Text="⏱" FontSize="22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="Отлож." FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="PendingNavLabel" Text="Отлож." FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
