@@ -6748,9 +6748,9 @@ namespace ESP32AIControl.UWP
             });
             root.Children.Add(new TextBlock {
                 Text = "Настройте звучание Марфы. Доступные голоса зависят от установленного в Windows синтезатора речи.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, 8)
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
             });
             root.Children.Add(new Border {
                 Height = AndroidDp.ToView(1),
