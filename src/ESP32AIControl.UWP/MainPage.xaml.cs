@@ -1378,11 +1378,11 @@ namespace ESP32AIControl.UWP
             {
                 var card = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
                 var frame = new Border {
-                    Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 55, 55, 62)),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(14),
-                    Padding = new Thickness(14, 12, 14, 12),
+                    Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(AndroidDp.ToView(14)),
+                    Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12),
+                        AndroidDp.ToView(14), AndroidDp.ToView(12)),
                     Child = card
                 };
                 card.Children.Add(new TextBlock {
@@ -1451,6 +1451,101 @@ namespace ESP32AIControl.UWP
                 finally { voiceInput.IsEnabled = true; }
             };
             commandCard.Children.Add(voiceInput);
+
+            var previewPlan = AndroidOutlinedButton("Проверить план (без выполнения)");
+            previewPlan.HorizontalAlignment = HorizontalAlignment.Stretch;
+            previewPlan.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(7));
+            previewPlan.Click += async (sender, args) =>
+            {
+                string phrase = (commandInput.Text ?? "").Trim();
+                if (phrase.Length == 0)
+                {
+                    var emptyDialog = new ContentDialog {
+                        Title = "Проверка плана Марфы",
+                        Content = "Сначала введите команду для проверки.",
+                        CloseButtonText = "Закрыть"
+                    };
+                    await ShowAndroidDialogAsync(emptyDialog);
+                    return;
+                }
+
+                try
+                {
+                    var snapshot = BuildMarfaDeviceSnapshot();
+                    var engine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
+                    var parsed = engine.Parse(phrase, snapshot);
+                    var report = new StringBuilder();
+                    report.AppendLine("Марфа: " + parsed.Reply);
+
+                    if (parsed.Action != LocalCommandAction.CONTROL ||
+                        parsed.ActionItems == null || parsed.ActionItems.Count == 0)
+                    {
+                        report.AppendLine();
+                        report.AppendLine("План управления не построен.");
+                    }
+                    else
+                    {
+                        var plan = IoTScenarioCommandPlanner.Plan(
+                            parsed.ActionItems, snapshot, _marfaScenarioStore.GetAll());
+                        if (!String.IsNullOrWhiteSpace(plan.BlockedReason))
+                        {
+                            report.AppendLine();
+                            report.AppendLine("НЕ БУДЕТ ВЫПОЛНЕНО:");
+                            report.AppendLine(plan.BlockedReason);
+                        }
+                        else
+                        {
+                            if (plan.Prerequisites.Count > 0)
+                            {
+                                report.AppendLine();
+                                report.AppendLine("СНАЧАЛА — ЗАВИСИМОСТИ:");
+                                foreach (var item in plan.Prerequisites)
+                                    report.AppendLine("• " + item.WidgetId + " = " + item.Value);
+                            }
+
+                            report.AppendLine();
+                            report.AppendLine("ПОРЯДОК ДЕЙСТВИЙ:");
+                            foreach (var item in plan.Actions)
+                            {
+                                var device = snapshot.FirstOrDefault(x => x.Id == item.DeviceId);
+                                var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == item.WidgetId);
+                                string title = widget == null ? item.WidgetId : widget.Title;
+                                report.AppendLine("• " + title + " = " + item.Value +
+                                    " [ID: " + item.WidgetId + "]");
+                            }
+                            if (plan.Actions.Count == 0)
+                                report.AppendLine("Действий не найдено.");
+                        }
+                    }
+
+                    report.AppendLine();
+                    report.AppendLine("Это только предпросмотр. MQTT-команды не отправлялись.");
+                    var dialog = new ContentDialog {
+                        Title = "План Марфы — без выполнения",
+                        Content = new ScrollViewer {
+                            Content = new TextBlock {
+                                Text = report.ToString(),
+                                TextWrapping = TextWrapping.Wrap,
+                                IsTextSelectionEnabled = true
+                            },
+                            MaxHeight = AndroidDp.ToView(420),
+                            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                        },
+                        CloseButtonText = "Закрыть"
+                    };
+                    await ShowAndroidDialogAsync(dialog);
+                }
+                catch (Exception ex)
+                {
+                    var errorDialog = new ContentDialog {
+                        Title = "Проверка плана Марфы",
+                        Content = "Не удалось построить план: " + ex.Message,
+                        CloseButtonText = "Закрыть"
+                    };
+                    await ShowAndroidDialogAsync(errorDialog);
+                }
+            };
+            commandCard.Children.Add(previewPlan);
 
             var send = AndroidFilledButton("Отправить команду");
             send.HorizontalAlignment = HorizontalAlignment.Stretch;
