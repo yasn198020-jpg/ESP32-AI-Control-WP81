@@ -239,7 +239,7 @@ namespace ESP32AIControl.UWP
             // presented. The constructor runs before the first XAML frame;
             // waiting for Loaded would allow the unscaled layout to flash.
             RestoreSavedUiScale();
-            AndroidDp.DensityScale; // Capture the active view's dp conversion now.
+            _responsiveScale = AndroidDp.DensityScale;
             ApplyTextScaleToTree(this);
             ApplyBottomNavigationTextScale();
             ApplyMenuButtonMetrics();
