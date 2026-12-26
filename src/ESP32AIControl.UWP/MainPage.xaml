@@ -128,6 +128,7 @@
                             <Button Content="Проверить обновление" Style="{StaticResource MenuItemButtonStyle}" Click="Update_Click"/>
                             <Button Content="README — руководство по приложению" Style="{StaticResource MenuItemButtonStyle}" Click="ApplicationReadme_Click"/>
                             <Button Content="Информация о приложении" Style="{StaticResource MenuItemButtonStyle}" Click="InfoButton_Click"/>
+                            <Button Content="🔬 Проверка Марфы" Style="{StaticResource MenuItemButtonStyle}" Click="MarfaTest_Click"/>
                         </StackPanel>
                         <Border Height="14" Background="Transparent"/>
                     </StackPanel>
