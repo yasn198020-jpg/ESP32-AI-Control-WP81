@@ -1079,6 +1079,7 @@ namespace ESP32AIControl.UWP
             StatusText.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
             StatusText.Tag = "AndroidSp:14";
             StatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
+            StatusText.Text = "Проверяю последнюю версию…";
             StatusText.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4));
             UpdateProgressBar.Height = AndroidDp.ToView(8);
             UpdateProgressBar.Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4));
@@ -1130,7 +1131,9 @@ namespace ESP32AIControl.UWP
         {
             UpdateDownloadButton.IsEnabled = false;
             StatusText.Text = "Загрузка обновления и проверка контрольной суммы…";
-            UpdateProgressBar.Visibility = Visibility.Visible;
+            try
+            {
+                UpdateProgressBar.Visibility = Visibility.Visible;
                 UpdateProgressText.Visibility = Visibility.Visible;
                 UpdateProgressBar.IsIndeterminate = true;
                 UpdateProgressBar.Value = 0;
