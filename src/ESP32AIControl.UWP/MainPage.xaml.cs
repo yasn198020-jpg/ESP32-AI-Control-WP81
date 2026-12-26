@@ -260,6 +260,7 @@ namespace ESP32AIControl.UWP
                     App.SetStartupStage("Первичная отрисовка интерфейса");
                     await System.Threading.Tasks.Task.Yield();
                     ApplyTextScaleToTree(this);
+            ApplyBottomNavigationTextScale();
             ApplyMenuButtonMetrics();
                     if ((IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaRecognizer == null)
                     {
@@ -8802,6 +8803,7 @@ namespace ESP32AIControl.UWP
                     _dashboardRenderer.FontScale = _uiScale * AndroidDp.TextScaleCompatibility;
                 }
                 ApplyTextScaleToTree(this, false);
+                ApplyBottomNavigationTextScale();
             };
 
             var scaleButtons = new Grid {
@@ -9058,6 +9060,27 @@ namespace ESP32AIControl.UWP
                         border.CornerRadius = new CornerRadius(12);
                 }
             }
+        }
+
+        private void ApplyBottomNavigationTextScale()
+        {
+            double scale = _uiScale * AndroidDp.TextScaleCompatibility;
+
+            // Bottom navigation is declared in XAML and has fixed dp geometry.
+            // Set each text element explicitly so the text-size slider updates
+            // both labels and icons without changing the 64dp navigation bar,
+            // 32dp icon slots, button widths, or touch targets.
+            if (HomeNavIcon != null) HomeNavIcon.FontSize = AndroidDp.ToSp(22, scale);
+            if (MarfaNavIcon != null) MarfaNavIcon.FontSize = AndroidDp.ToSp(22, scale);
+            if (CommandsNavIcon != null) CommandsNavIcon.FontSize = AndroidDp.ToSp(22, scale);
+            if (HistoryNavIcon != null) HistoryNavIcon.FontSize = AndroidDp.ToSp(22, scale);
+            if (PendingNavIcon != null) PendingNavIcon.FontSize = AndroidDp.ToSp(22, scale);
+
+            if (HomeNavLabel != null) HomeNavLabel.FontSize = AndroidDp.ToSp(12, scale);
+            if (MarfaNavLabel != null) MarfaNavLabel.FontSize = AndroidDp.ToSp(12, scale);
+            if (CommandsNavLabel != null) CommandsNavLabel.FontSize = AndroidDp.ToSp(12, scale);
+            if (HistoryNavLabel != null) HistoryNavLabel.FontSize = AndroidDp.ToSp(12, scale);
+            if (PendingNavLabel != null) PendingNavLabel.FontSize = AndroidDp.ToSp(12, scale);
         }
 
         private void ApplyMenuButtonMetrics()
