@@ -174,6 +174,7 @@ namespace ESP32AIControl.UWP
         private readonly AppDiagnosticsStore _diagnostics = new AppDiagnosticsStore();
         private readonly DispatcherTimer _udpPruneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         private readonly DispatcherTimer _dashboardRenderTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+        private readonly DispatcherTimer _dashboardAgeRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private string _udpDiagnostic = "UDP-приёмник ещё не запускался.";
         private TextBlock _udpDiagnosticLabel;
         private readonly HistoryStore _historyStore = new HistoryStore();
@@ -237,6 +238,11 @@ namespace ESP32AIControl.UWP
             SizeChanged += MainPage_SizeChanged;
             DashboardHost.SizeChanged += DashboardHost_SizeChanged;
             DashboardHost.LayoutUpdated += DashboardHost_LayoutUpdated;
+            _dashboardAgeRefreshTimer.Tick += (sender, args) =>
+            {
+                if (PageTitle.Text == "Главная" && _dashboardRenderer != null)
+                    _dashboardRenderer.RefreshLastUpdatedAges();
+            };
             Loaded += async (sender, args) =>
             {
                 // Loaded may be raised again when the page is reattached. Do not
@@ -308,8 +314,8 @@ namespace ESP32AIControl.UWP
                     (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
                 () => ApplyTextScaleToTree(DashboardHost), dialog => ShowAndroidDialogAsync(dialog))
                 { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale * AndroidDp.TextScaleCompatibility };
-            _dashboardRenderTimer.Tick += (sender, args) =>
-            {
+            if (_dashboardRenderer.ShowLastUpdated) _dashboardAgeRefreshTimer.Start();
+            _dashboardRenderTimer.Tick += (sender, args) => {
                 _dashboardRenderTimer.Stop();
                 if (PageTitle.Text == "Главная" && _dashboardRenderer != null)
                 {
@@ -7786,10 +7792,8 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Clear();
             var panel = new StackPanel { Margin = new Thickness(0) };
             var lastUpdated = new CheckBox { Content = "Показывать время последнего обновления виджетов", IsChecked = _dashboardRenderer.ShowLastUpdated };
-            lastUpdated.Checked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = true; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = true; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
-            ApplyTextScaleToTree(DashboardHost); };
-            lastUpdated.Unchecked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = false; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = false; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
-            ApplyTextScaleToTree(DashboardHost); };
+            lastUpdated.Checked += (sender, args) => SetLastUpdatedVisibility(true);
+            lastUpdated.Unchecked += (sender, args) => SetLastUpdatedVisibility(false);
             panel.Children.Add(lastUpdated);
             panel.Children.Add(new TextBlock { Text = "Локальные данные", FontSize = 16, Margin = new Thickness(0, 18, 0, 6) });
             var clear = AndroidFilledButton("Очистить историю и служебные очереди");
@@ -8492,14 +8496,22 @@ namespace ESP32AIControl.UWP
                 : "MQTT не подключено — HELLO не отправлен.";
         }
 
-        private void ToggleLastUpdated_Click(object sender, RoutedEventArgs e)
+        private void SetLastUpdatedVisibility(bool enabled)
         {
-            _dashboardRenderer.ShowLastUpdated = !_dashboardRenderer.ShowLastUpdated;
-            StatusText.Text = _dashboardRenderer.ShowLastUpdated
-                ? "Показано время последнего обновления элементов."
-                : "Время последнего обновления скрыто.";
+            _dashboardRenderer.ShowLastUpdated = enabled;
+            ApplicationData.Current.LocalSettings.Values["show_last_updated"] = enabled;
+            if (enabled) _dashboardAgeRefreshTimer.Start();
+            else _dashboardAgeRefreshTimer.Stop();
             if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost);
+            StatusText.Text = enabled
+                ? "Показано время последнего обновления элементов."
+                : "Время последнего обновления скрыто.";
+        }
+
+        private void ToggleLastUpdated_Click(object sender, RoutedEventArgs e)
+        {
+            SetLastUpdatedVisibility(!_dashboardRenderer.ShowLastUpdated);
         }
 
         private async void InfoButton_Click(object sender, RoutedEventArgs e)
