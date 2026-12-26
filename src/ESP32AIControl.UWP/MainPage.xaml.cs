@@ -3932,7 +3932,7 @@ namespace ESP32AIControl.UWP
                 {
                     var label = new TextBlock {
                         Text = axisLabel.Item1,
-                        Width = 25,
+                        Width = AndroidDp.ToView(25),
                         TextAlignment = Windows.UI.Xaml.TextAlignment.Right,
                         FontSize = AndroidDp.ToSp(8, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:8", Foreground = axisColor
                     };
@@ -3973,7 +3973,7 @@ namespace ESP32AIControl.UWP
                         double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
                         double y = Math.Max(top, Math.Min(bottom,
                             bottom - (points[0].Value - min) * (bottom - top) / valueSpan + yOffset));
-                        var dot = new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(item.Color) };
+                        var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
                         Canvas.SetLeft(dot, x - dot.Width / 2);
                         Canvas.SetTop(dot, y - dot.Height / 2);
                         chart.Children.Add(dot);
@@ -4021,7 +4021,7 @@ namespace ESP32AIControl.UWP
             {
                 var item = series[i];
                 var marker = new Ellipse {
-                    Width = 7, Height = 7,
+                    Width = AndroidDp.ToView(7), Height = AndroidDp.ToView(7),
                     Fill = new SolidColorBrush(item.Color)
                 };
                 Canvas.SetLeft(marker, AndroidDp.ToView(12) + i * AndroidDp.ToView(112));
@@ -4032,7 +4032,7 @@ namespace ESP32AIControl.UWP
                         (String.IsNullOrWhiteSpace(item.Unit) ? "" : " (" + item.Unit + ")"),
                     FontSize = AndroidDp.ToSp(9, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:9", Foreground = muted,
                     TextTrimming = Windows.UI.Xaml.TextTrimming.CharacterEllipsis,
-                    Width = 96
+                    Width = AndroidDp.ToView(96)
                 };
                 Canvas.SetLeft(legend, AndroidDp.ToView(19) + i * AndroidDp.ToView(112));
                 Canvas.SetTop(legend, AndroidDp.ToView(17));
@@ -4312,8 +4312,8 @@ namespace ESP32AIControl.UWP
                 if (_expandedHistoryGraphId == graph.Id)
                 {
                     var chart = new Canvas {
-                        Width = Math.Max(1, DashboardHost.ActualWidth - 24),
-                        Height = _androidDimensions != null ? _androidDimensions.ChartHeightDp : 220,
+                        Width = Math.Max(1, DashboardHost.ActualWidth - AndroidDp.ToView(24)),
+                        Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220),
                         Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                         Tag = "AndroidDpScaled",
                         ManipulationMode = Windows.UI.Xaml.Input.ManipulationModes.TranslateX | Windows.UI.Xaml.Input.ManipulationModes.Scale
