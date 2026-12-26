@@ -7982,7 +7982,7 @@ namespace ESP32AIControl.UWP
 
         private async Task ShowApplicationReadmeAsync(string content)
         {
-            var lines = (content ?? "").Replace("\\r", "").Split('\\n');
+            var lines = (content ?? "").Replace("\r", "").Split('\n');
             var sectionStarts = new List<int>();
             for (int i = 0; i < lines.Length; i++)
             {
@@ -7994,7 +7994,7 @@ namespace ESP32AIControl.UWP
             }
 
             int firstSection = sectionStarts.Count > 0 ? sectionStarts[0] : lines.Length;
-            string intro = String.Join("\\n", lines.Take(firstSection)).Trim();
+            string intro = String.Join("\n", lines.Take(firstSection)).Trim();
             var document = new StackPanel
             {
                 Background = new SolidColorBrush(Colors.White)
@@ -8044,7 +8044,7 @@ namespace ESP32AIControl.UWP
                 int start = sectionStarts[index];
                 int end = index + 1 < sectionStarts.Count ? sectionStarts[index + 1] : lines.Length;
                 string heading = lines[start].Trim();
-                string body = String.Join("\\n", lines.Skip(start + 1).Take(end - start - 1)).Trim();
+                string body = String.Join("\n", lines.Skip(start + 1).Take(end - start - 1)).Trim();
 
                 var section = new StackPanel
                 {
