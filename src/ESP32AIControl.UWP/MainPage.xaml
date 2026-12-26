@@ -115,6 +115,7 @@
                         <Button x:Name="MenuHeaderMaintenance" Content="ОБСЛУЖИВАНИЕ  ›"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Maintenance"/>
                         <StackPanel x:Name="MenuGroupMaintenance" Visibility="Collapsed">
+                            <Button Content="Скачать редактор виджетов (Windows)" Style="{StaticResource MenuItemButtonStyle}" Click="DownloadWidgetDesigner_Click"/>
                             <Button Content="Очистка приложения" Style="{StaticResource MenuItemButtonStyle}" Click="Cleanup_Click"/>
                             <Button Content="Очистить журналы" Style="{StaticResource MenuItemButtonStyle}" Click="ClearLogs_Click"/>
                         </StackPanel>
