@@ -9006,17 +9006,17 @@ namespace ESP32AIControl.UWP
             // Set each text element explicitly so the text-size slider updates
             // both labels and icons without changing the 64dp navigation bar,
             // 32dp icon slots, button widths, or touch targets.
-            if (HomeNavIcon != null) HomeNavIcon.FontSize = AndroidDp.ToSp(22, scale);
-            if (MarfaNavIcon != null) MarfaNavIcon.FontSize = AndroidDp.ToSp(22, scale);
-            if (CommandsNavIcon != null) CommandsNavIcon.FontSize = AndroidDp.ToSp(22, scale);
-            if (HistoryNavIcon != null) HistoryNavIcon.FontSize = AndroidDp.ToSp(22, scale);
-            if (PendingNavIcon != null) PendingNavIcon.FontSize = AndroidDp.ToSp(22, scale);
+            if (HomeNavIcon != null) { HomeNavIcon.FontSize = AndroidDp.ToSp(22, scale); HomeNavIcon.Tag = "AndroidSp:22"; }
+            if (MarfaNavIcon != null) { MarfaNavIcon.FontSize = AndroidDp.ToSp(22, scale); MarfaNavIcon.Tag = "AndroidSp:22"; }
+            if (CommandsNavIcon != null) { CommandsNavIcon.FontSize = AndroidDp.ToSp(22, scale); CommandsNavIcon.Tag = "AndroidSp:22"; }
+            if (HistoryNavIcon != null) { HistoryNavIcon.FontSize = AndroidDp.ToSp(22, scale); HistoryNavIcon.Tag = "AndroidSp:22"; }
+            if (PendingNavIcon != null) { PendingNavIcon.FontSize = AndroidDp.ToSp(22, scale); PendingNavIcon.Tag = "AndroidSp:22"; }
 
-            if (HomeNavLabel != null) HomeNavLabel.FontSize = AndroidDp.ToSp(12, scale);
-            if (MarfaNavLabel != null) MarfaNavLabel.FontSize = AndroidDp.ToSp(12, scale);
-            if (CommandsNavLabel != null) CommandsNavLabel.FontSize = AndroidDp.ToSp(12, scale);
-            if (HistoryNavLabel != null) HistoryNavLabel.FontSize = AndroidDp.ToSp(12, scale);
-            if (PendingNavLabel != null) PendingNavLabel.FontSize = AndroidDp.ToSp(12, scale);
+            if (HomeNavLabel != null) { HomeNavLabel.FontSize = AndroidDp.ToSp(12, scale); HomeNavLabel.Tag = "AndroidSp:12"; }
+            if (MarfaNavLabel != null) { MarfaNavLabel.FontSize = AndroidDp.ToSp(12, scale); MarfaNavLabel.Tag = "AndroidSp:12"; }
+            if (CommandsNavLabel != null) { CommandsNavLabel.FontSize = AndroidDp.ToSp(12, scale); CommandsNavLabel.Tag = "AndroidSp:12"; }
+            if (HistoryNavLabel != null) { HistoryNavLabel.FontSize = AndroidDp.ToSp(12, scale); HistoryNavLabel.Tag = "AndroidSp:12"; }
+            if (PendingNavLabel != null) { PendingNavLabel.FontSize = AndroidDp.ToSp(12, scale); PendingNavLabel.Tag = "AndroidSp:12"; }
         }
 
         private void ApplyMenuButtonMetrics()
@@ -9033,6 +9033,7 @@ namespace ESP32AIControl.UWP
             MenuButton.MinWidth = buttonSize;
             MenuButton.MinHeight = buttonSize;
             MenuButton.FontSize = AndroidDp.ToSp(20, _uiScale * AndroidDp.TextScaleCompatibility);
+            MenuButton.Tag = "AndroidSp:20";
 
             var menuGrid = MenuButton.Parent as Grid;
             if (menuGrid != null && menuGrid.ColumnDefinitions.Count > 0)
