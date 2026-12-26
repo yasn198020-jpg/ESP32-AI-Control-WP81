@@ -7728,7 +7728,7 @@ namespace ESP32AIControl.UWP
 
         private void ShowAppSettings()
         {
-            SetSection("Настройки", "Служебные настройки", "Состояние приложения, разрешения и управление локальными данными.");
+            SetSection("Настройки", "Рабочий стол", "Параметры отображения и локальные данные приложения.");
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
             var panel = new StackPanel { Margin = new Thickness(0) };
@@ -7738,22 +7738,6 @@ namespace ESP32AIControl.UWP
             lastUpdated.Unchecked += (sender, args) => { _dashboardRenderer.ShowLastUpdated = false; ApplicationData.Current.LocalSettings.Values["show_last_updated"] = false; if (PageTitle.Text == "Главная") _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost); };
             panel.Children.Add(lastUpdated);
-            panel.Children.Add(new TextBlock { Text = "Разрешения пакета", FontSize = 16, Margin = new Thickness(0, 18, 0, 6) });
-            panel.Children.Add(new TextBlock { Text = "Интернет (internetClient) — MQTT и проверка обновлений. Частная сеть (privateNetworkClientServer) — поиск ESP32 по UDP. Микрофон — голосовые функции. Разрешения объявлены в манифесте приложения; Windows может дополнительно управлять доступом к микрофону в настройках конфиденциальности.", TextWrapping = TextWrapping.Wrap });
-            var permissionButton = AndroidOutlinedButton("Проверить доступ к микрофону");
-            permissionButton.Margin = new Thickness(0, 8, 0, 0);
-            permissionButton.Click += async (sender, args) =>
-            {
-                try
-                {
-                    var capture = new Windows.Media.Capture.MediaCapture();
-                    await capture.InitializeAsync();
-                    StatusText.Text = "Микрофон доступен приложению.";
-                    capture.Dispose();
-                }
-                catch (Exception ex) { StatusText.Text = "Микрофон недоступен: " + ex.Message; }
-            };
-            panel.Children.Add(permissionButton);
             panel.Children.Add(new TextBlock { Text = "Локальные данные", FontSize = 16, Margin = new Thickness(0, 18, 0, 6) });
             var clear = AndroidFilledButton("Очистить историю и служебные очереди");
             clear.Click += ClearLocalData_Click;
@@ -7765,6 +7749,153 @@ namespace ESP32AIControl.UWP
             DashboardHost.Children.Add(panel);
             ApplyTextScaleToTree(panel);
             StatusText.Text = "Локальные данные хранятся на устройстве.";
+        }
+
+        private void GrantedPermissions_Click(object sender, RoutedEventArgs e) { ShowGrantedPermissions(); }
+
+        private void ShowGrantedPermissions()
+        {
+            SetSection("Настройки", "Выданные разрешения", "Состояние возможностей, объявленных в манифесте Windows.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+
+            var panel = new StackPanel { Margin = new Thickness(0) };
+            panel.Children.Add(new TextBlock {
+                Text = "Windows не предоставляет приложению универсальный список разрешений и системных ограничений, как Android. Здесь показаны возможности из манифеста и фактическая проверка микрофона.",
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(12))
+            });
+
+            Action<string, string, string, Color> addPermissionCard = (title, status, detail, statusColor) =>
+            {
+                var card = new Border {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                    CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
+                    Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12), AndroidDp.ToView(14), AndroidDp.ToView(12)),
+                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                };
+                var content = new StackPanel();
+                content.Children.Add(new TextBlock {
+                    Text = title,
+                    FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility),
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Colors.White),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                content.Children.Add(new TextBlock {
+                    Text = status,
+                    FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility),
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(statusColor),
+                    Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(3))
+                });
+                content.Children.Add(new TextBlock {
+                    Text = detail,
+                    FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                card.Child = content;
+                panel.Children.Add(card);
+            };
+
+            var grantedColor = Color.FromArgb(255, 76, 175, 80);
+            var neutralColor = Color.FromArgb(255, 170, 170, 170);
+            addPermissionCard(
+                "Интернет",
+                "ЗАЯВЛЕНО В МАНИФЕСТЕ",
+                "internetClient — используется для MQTT-подключений и проверки обновлений. Для этой возможности Windows не показывает отдельный переключатель доступа в приложении.",
+                grantedColor
+            );
+            addPermissionCard(
+                "Частная сеть",
+                "ЗАЯВЛЕНО В МАНИФЕСТЕ",
+                "privateNetworkClientServer — используется для поиска ESP32 и обмена данными по UDP в локальной сети.",
+                grantedColor
+            );
+
+            var microphoneStatus = new TextBlock {
+                Text = "ПРОВЕРКА НЕ ВЫПОЛНЕНА",
+                FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility),
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(neutralColor),
+                Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(3))
+            };
+            var microphoneDetail = new TextBlock {
+                Text = "microphone — возможность объявлена в манифесте. Фактический доступ может быть запрещён в настройках конфиденциальности Windows.",
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
+                TextWrapping = TextWrapping.Wrap
+            };
+            var microphoneCard = new Border {
+                Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
+                Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12), AndroidDp.ToView(14), AndroidDp.ToView(12)),
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+            };
+            var microphoneContent = new StackPanel();
+            microphoneContent.Children.Add(new TextBlock {
+                Text = "Микрофон",
+                FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility),
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Colors.White)
+            });
+            microphoneContent.Children.Add(microphoneStatus);
+            microphoneContent.Children.Add(microphoneDetail);
+            var checkMicrophone = AndroidOutlinedButton("Проверить доступ к микрофону");
+            checkMicrophone.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            checkMicrophone.Click += async (sender, args) =>
+            {
+                checkMicrophone.IsEnabled = false;
+                microphoneStatus.Text = "ПРОВЕРЯЮ ДОСТУП…";
+                microphoneStatus.Foreground = new SolidColorBrush(neutralColor);
+                try
+                {
+                    using (var capture = new Windows.Media.Capture.MediaCapture())
+                    {
+                        await capture.InitializeAsync();
+                    }
+                    microphoneStatus.Text = "ДОСТУП РАЗРЕШЁН";
+                    microphoneStatus.Foreground = new SolidColorBrush(grantedColor);
+                    microphoneDetail.Text = "Windows разрешила приложению инициализировать устройство захвата звука.";
+                    StatusText.Text = "Доступ к микрофону подтверждён.";
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    microphoneStatus.Text = "ДОСТУП ЗАПРЕЩЁН";
+                    microphoneStatus.Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 67, 54));
+                    microphoneDetail.Text = "Windows не разрешила доступ к микрофону. Проверьте настройки конфиденциальности и доступ приложений к микрофону.";
+                    StatusText.Text = "Доступ к микрофону запрещён.";
+                }
+                catch (Exception ex)
+                {
+                    microphoneStatus.Text = "НЕ УДАЛОСЬ ПРОВЕРИТЬ";
+                    microphoneStatus.Foreground = new SolidColorBrush(neutralColor);
+                    microphoneDetail.Text = "Проверка не завершена: " + ex.Message;
+                    StatusText.Text = "Не удалось проверить доступ к микрофону.";
+                }
+                finally
+                {
+                    checkMicrophone.IsEnabled = true;
+                }
+            };
+            microphoneContent.Children.Add(checkMicrophone);
+            microphoneCard.Child = microphoneContent;
+            panel.Children.Add(microphoneCard);
+
+            panel.Children.Add(new TextBlock {
+                Text = "Статус «Заявлено в манифесте» подтверждает наличие capability в пакете, но не гарантирует доступность сети или оборудования в данный момент.",
+                FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 145, 145, 145)),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
+            });
+
+            DashboardHost.Children.Add(panel);
+            ApplyTextScaleToTree(panel);
+            StatusText.Text = "Показаны возможности, объявленные приложением.";
         }
 
         private async void ClearLocalData_Click(object sender, RoutedEventArgs e)
