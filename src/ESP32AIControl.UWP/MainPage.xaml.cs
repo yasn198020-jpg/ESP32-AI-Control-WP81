@@ -8741,6 +8741,7 @@ namespace ESP32AIControl.UWP
                 }
                 ApplyTextScaleToTree(this, false);
                 ApplyBottomNavigationTextScale();
+                ApplyMenuButtonMetrics();
             };
 
             var scaleButtons = new Grid {
