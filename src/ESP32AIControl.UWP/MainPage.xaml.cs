@@ -9106,6 +9106,11 @@ namespace ESP32AIControl.UWP
                         if (applyDpLayout)
                             ApplyAndroidControlStyle(element);
                         var control = element as Control;
+                        if (applyDpLayout)
+                        {
+                        // Text-only passes must not even seed geometry baselines:
+                        // a later dp pass could otherwise treat already-converted
+                        // view pixels as raw dp and multiply them by density again.
                         ResponsiveLayoutBaseline layout;
                         if (!_responsiveBaselines.TryGetValue(element, out layout))
                         {
@@ -9113,8 +9118,6 @@ namespace ESP32AIControl.UWP
                             _responsiveBaselines.Add(element, layout);
                         }
 
-                        if (applyDpLayout)
-                        {
                         element.Margin = ScaleThickness(layout.Margin, layoutScale);
                         // The side menu is constrained by the live viewport. Its
                         // final width is already in view pixels, so never feed it
