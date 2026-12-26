@@ -8504,11 +8504,61 @@ namespace ESP32AIControl.UWP
 
         private async void InfoButton_Click(object sender, RoutedEventArgs e)
         {
+            var version = Windows.ApplicationModel.Package.Current.Id.Version;
+            string versionText = version.Major + "." + version.Minor + "." +
+                version.Build + "." + version.Revision;
+
+            var details = new StackPanel { Spacing = AndroidDp.ToView(8) };
+            var appName = new TextBlock {
+                Text = "ESP32-AI-Control",
+                FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:18",
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                TextWrapping = TextWrapping.Wrap
+            };
+            details.Children.Add(appName);
+
+            var divider = new Border {
+                Height = AndroidDp.ToView(1),
+                Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
+                Margin = new Thickness(0, AndroidDp.ToView(2), 0, AndroidDp.ToView(2))
+            };
+            details.Children.Add(divider);
+
+            var versionLabel = new TextBlock {
+                Text = "Версия пакета: " + versionText,
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 220, 220, 220)),
+                TextWrapping = TextWrapping.Wrap
+            };
+            details.Children.Add(versionLabel);
+
+            var platformLabel = new TextBlock {
+                Text = "Платформа: Windows 10 Mobile",
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
+                TextWrapping = TextWrapping.Wrap
+            };
+            details.Children.Add(platformLabel);
+
+            var compatibilityLabel = new TextBlock {
+                Text = "Минимальная версия Windows: 10.0.10586.0",
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
+                TextWrapping = TextWrapping.Wrap
+            };
+            details.Children.Add(compatibilityLabel);
+
             var dialog = new ContentDialog
             {
-                Title = "ESP32-AI-Control",
-                Content = "ESP32-AI-Control для Windows 10 Mobile. Перенос основных разделов выполняется поэтапно.",
-                PrimaryButtonText = "Закрыть"
+                Title = "Информация о приложении",
+                Content = details,
+                PrimaryButtonText = "Закрыть",
+                DefaultButton = ContentDialogButton.Primary
             };
             await ShowAndroidDialogAsync(dialog);
         }
