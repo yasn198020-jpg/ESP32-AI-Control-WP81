@@ -1460,7 +1460,7 @@ namespace ESP32AIControl.UWP
         private TextBlock Text(string value, double size, Brush brush, bool wrap)
         {
             return new TextBlock { Text = value, FontSize = AndroidDp.ToSp(size, FontScale), Tag = "AndroidSp:" + size.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Tag = "AndroidSp:" + size, Foreground = brush,
+                Foreground = brush,
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
