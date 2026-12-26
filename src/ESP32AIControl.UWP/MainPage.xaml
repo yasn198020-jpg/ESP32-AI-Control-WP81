@@ -108,7 +108,8 @@
                         <StackPanel x:Name="MenuGroupSettings" Visibility="Collapsed">
                             <Button Content="Распознавание речи и голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
                             <Button Content="Размер текста" Style="{StaticResource MenuItemButtonStyle}" Click="TextSize_Click"/>
-                            <Button Content="Рабочий стол и разрешения" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+                            <Button Content="Рабочий стол" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+                            <Button Content="Выданные разрешения" Style="{StaticResource MenuItemButtonStyle}" Click="GrantedPermissions_Click"/>
                         </StackPanel>
 
                         <Button x:Name="MenuHeaderMaintenance" Content="ОБСЛУЖИВАНИЕ  ›"
