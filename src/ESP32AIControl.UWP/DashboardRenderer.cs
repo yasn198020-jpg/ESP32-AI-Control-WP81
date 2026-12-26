@@ -573,10 +573,10 @@ namespace ESP32AIControl.UWP
                             var hourColumn = new StackPanel { Width = 86 };
                             var minuteColumn = new StackPanel { Width = 86, Margin = new Thickness(12, 0, 0, 0) };
                             var hourInput = new TextBox { Text = parsedTime.ToString("HH", CultureInfo.InvariantCulture),
-                                FontSize = 24, TextAlignment = TextAlignment.Center, MinHeight = 48,
+                                FontSize = AndroidDp.ToSp(24, FontScale), TextAlignment = TextAlignment.Center, MinHeight = 48,
                                 InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } } };
                             var minuteInput = new TextBox { Text = parsedTime.ToString("mm", CultureInfo.InvariantCulture),
-                                FontSize = 24, TextAlignment = TextAlignment.Center, MinHeight = 48,
+                                FontSize = AndroidDp.ToSp(24, FontScale), TextAlignment = TextAlignment.Center, MinHeight = 48,
                                 InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } } };
                             hourColumn.Children.Add(Text("Часы", 13, Muted, false));
                             hourColumn.Children.Add(hourInput);
