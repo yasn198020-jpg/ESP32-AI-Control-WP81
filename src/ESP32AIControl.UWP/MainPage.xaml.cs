@@ -4983,31 +4983,35 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
-            var devicePicker = new ComboBox { Header = "Устройство", HorizontalAlignment = HorizontalAlignment.Stretch };
-            foreach (var device in devices.Where(d => eligible.Any(x => x.Device.Id == d.Id)))
-                devicePicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name, Tag = device.Id });
-            if (devicePicker.Items.Count > 0) devicePicker.SelectedIndex = 0;
-            var widgetPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
-            Action refreshWidgets = () =>
+            var choices = eligible.Select(x => Tuple.Create(x.Device, x.Widget)).ToList();
+            var selectedChoice = choices.FirstOrDefault();
+            var choiceButton = AndroidOutlinedButton("");
+            choiceButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Action refreshChoiceLabel = () =>
             {
-                widgetPicker.Items.Clear();
-                var selected = devicePicker.SelectedItem as ComboBoxItem;
-                string deviceId = selected == null ? "" : Convert.ToString(selected.Tag);
-                foreach (var item in eligible.Where(x => x.Device.Id == deviceId))
-                    widgetPicker.Items.Add(new ComboBoxItem { Content = String.IsNullOrWhiteSpace(item.Widget.Title) ? item.Widget.Id : item.Widget.Title, Tag = item.Widget.Id });
-                if (widgetPicker.Items.Count > 0) widgetPicker.SelectedIndex = 0;
+                if (selectedChoice == null) { choiceButton.Content = "Выбрать элемент"; return; }
+                choiceButton.Content = (String.IsNullOrWhiteSpace(selectedChoice.Item2.Title)
+                    ? selectedChoice.Item2.Id : selectedChoice.Item2.Title) + "\n" +
+                    selectedChoice.Item2.Id + "  •  " +
+                    (String.IsNullOrWhiteSpace(selectedChoice.Item1.Name) ? "ESP32" : selectedChoice.Item1.Name);
             };
-            devicePicker.SelectionChanged += (sender, args) => refreshWidgets();
-            refreshWidgets();
+            choiceButton.Click += async (sender, args) =>
+            {
+                var selected = await ShowHistoryWidgetChoiceDialogAsync("Выбери элемент", choices);
+                if (selected == null) return;
+                selectedChoice = selected;
+                refreshChoiceLabel();
+                refreshAction();
+            };
+            refreshChoiceLabel();
 
             var actionPicker = new ComboBox { Header = "Действие", HorizontalAlignment = HorizontalAlignment.Stretch };
             var valueBox = new TextBox { Header = "Значение поля", PlaceholderText = "Введите значение" };
             Action refreshAction = () =>
             {
                 actionPicker.Items.Clear();
-                var d = devicePicker.SelectedItem as ComboBoxItem;
-                var w = widgetPicker.SelectedItem as ComboBoxItem;
-                var item = d == null || w == null ? null : eligible.FirstOrDefault(x => x.Device.Id == Convert.ToString(d.Tag) && x.Widget.Id == Convert.ToString(w.Tag));
+                var item = selectedChoice == null ? null : eligible.FirstOrDefault(x =>
+                    x.Device.Id == selectedChoice.Item1.Id && x.Widget.Id == selectedChoice.Item2.Id);
                 valueBox.Visibility = item != null && item.Widget.Type == "INPUT" ? Visibility.Visible : Visibility.Collapsed;
                 if (item == null) return;
                 if (item.Widget.Type == "BUTTON") actionPicker.Items.Add(new ComboBoxItem { Content = "Нажать", Tag = "1" });
@@ -5018,7 +5022,6 @@ namespace ESP32AIControl.UWP
                 }
                 actionPicker.SelectedIndex = 0;
             };
-            widgetPicker.SelectionChanged += (sender, args) => refreshAction();
             refreshAction();
 
             var modePicker = new ComboBox { Header = "Когда выполнить", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -5045,7 +5048,7 @@ namespace ESP32AIControl.UWP
             };
             absolutePanel.Visibility = Visibility.Collapsed;
             var form = new StackPanel();
-            form.Children.Add(devicePicker); form.Children.Add(widgetPicker); form.Children.Add(actionPicker); form.Children.Add(valueBox);
+            form.Children.Add(new TextBlock { Text = "Выбери элемент", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });\n            form.Children.Add(choiceButton); form.Children.Add(actionPicker); form.Children.Add(valueBox);
             form.Children.Add(modePicker); form.Children.Add(delayBox); form.Children.Add(unitPicker); form.Children.Add(absolutePanel);
             foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 8); }
             var dialog = new ContentDialog { Title = "Добавить отложенную команду",
@@ -5053,11 +5056,10 @@ namespace ESP32AIControl.UWP
                 PrimaryButtonText = "Добавить", SecondaryButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary };
             dialog.PrimaryButtonClick += (sender, args) =>
             {
-                var d = devicePicker.SelectedItem as ComboBoxItem;
-                var w = widgetPicker.SelectedItem as ComboBoxItem;
                 var a = actionPicker.SelectedItem as ComboBoxItem;
-                var item = d == null || w == null ? null : eligible.FirstOrDefault(x => x.Device.Id == Convert.ToString(d.Tag) && x.Widget.Id == Convert.ToString(w.Tag));
-                if (item == null || a == null) { args.Cancel = true; StatusText.Text = "Выберите устройство, элемент и действие."; return; }
+                var item = selectedChoice == null ? null : eligible.FirstOrDefault(x =>
+                    x.Device.Id == selectedChoice.Item1.Id && x.Widget.Id == selectedChoice.Item2.Id);
+                if (item == null || a == null) { args.Cancel = true; StatusText.Text = "Выберите элемент и действие."; return; }
                 string value = Convert.ToString(a.Tag);
                 if (item.Widget.Type == "INPUT") {
                     value = (valueBox.Text ?? "").Trim();
@@ -5185,7 +5187,19 @@ namespace ESP32AIControl.UWP
                         StatusText.Text = "Часть этой группы уже отправляется устройству; отменить её нельзя."; return;
                     }
                     bool removed = _delayedCommandStore.RemoveGroup(selected.CommandGroupId, selected.Id);
-                    if (!removed) StatusText.Text = "Не удалось сохранить отмену. Очередь не изменена.";
+                    if (!removed)
+                    {
+                        var latest = _delayedCommandStore.GetAll();
+                        bool stillPresent = latest.Any(item => String.Equals(item.Id, selected.Id, StringComparison.Ordinal));
+                        bool dispatchClaimed = latest.Any(item =>
+                            String.Equals(item.CommandGroupId ?? "", selected.CommandGroupId ?? "", StringComparison.Ordinal) &&
+                            String.Equals(item.ExecutionState, "DISPATCHING", StringComparison.OrdinalIgnoreCase));
+                        StatusText.Text = dispatchClaimed
+                            ? "Отмена невозможна: отправка этой команды уже зафиксирована."
+                            : stillPresent ? "Не удалось сохранить отмену. Очередь не изменена."
+                            : "Команда уже удалена из очереди.";
+                    }
+                    else StatusText.Text = "Отложенная команда отменена.";
                     RefreshPendingCommandList(panel);
                 };
                 cardContent.Children.Add(cancel);
