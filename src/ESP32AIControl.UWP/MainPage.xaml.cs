@@ -240,8 +240,13 @@ namespace ESP32AIControl.UWP
             DashboardHost.LayoutUpdated += DashboardHost_LayoutUpdated;
             _dashboardAgeRefreshTimer.Tick += (sender, args) =>
             {
-                if (PageTitle.Text == "Главная" && _dashboardRenderer != null)
-                    _dashboardRenderer.RefreshLastUpdatedAges();
+                if (PageTitle.Text != "Главная" || _dashboardRenderer == null ||
+                    !_dashboardRenderer.ShowLastUpdated)
+                {
+                    _dashboardAgeRefreshTimer.Stop();
+                    return;
+                }
+                _dashboardRenderer.RefreshLastUpdatedAges();
             };
             Loaded += async (sender, args) =>
             {
@@ -762,6 +767,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             _dashboardRenderer.Render();
             ApplyTextScaleToTree(DashboardHost);
+            if (_dashboardRenderer.ShowLastUpdated) _dashboardAgeRefreshTimer.Start();
             _menuOpen = false;
             if (ActualWidth < 720)
             {
