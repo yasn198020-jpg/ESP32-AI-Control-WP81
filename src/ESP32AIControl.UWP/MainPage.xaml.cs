@@ -584,7 +584,7 @@ namespace ESP32AIControl.UWP
 
             AppBarRow.Height = new GridLength(AndroidDp.ToView(dimensions.HeaderHeightDp));
             BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(dimensions.NavigationBarHeightDp));
-            SideMenu.Width = 280;
+            SideMenu.Width = AndroidDp.ToView(200);
 
             bool wide = e.NewSize.Width >= 720 * _responsiveScale;
             // Android opens this navigation as a popup from the hamburger on every
@@ -602,7 +602,7 @@ namespace ESP32AIControl.UWP
 
             // These are updated after the baseline pass because the Android
             // orientation helper returns final view-pixel values for this viewport.
-            SideMenu.Width = Math.Min(AndroidDp.ToView(280), e.NewSize.Width * 0.86);
+            SideMenu.Width = Math.Min(AndroidDp.ToView(200), e.NewSize.Width * 0.90);
             if (_historyChart != null)
             {
                 _historyChart.Height = AndroidDp.ToView(dimensions.ChartHeightDp);
@@ -631,7 +631,7 @@ namespace ESP32AIControl.UWP
                 bool isOpen = String.Equals(keys[i], selected, StringComparison.Ordinal) &&
                     group.Visibility != Visibility.Visible;
                 group.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
-                header.Content = titles[i] + (isOpen ? "  ⌄" : "  ›");
+                header.Content = titles[i];
             }
         }
 
@@ -677,7 +677,7 @@ namespace ESP32AIControl.UWP
                 var group = FindName("MenuGroup" + keys[i]) as StackPanel;
                 var header = FindName("MenuHeader" + keys[i]) as Button;
                 if (group != null) group.Visibility = Visibility.Collapsed;
-                if (header != null) header.Content = titles[i] + "  ›";
+                if (header != null) header.Content = titles[i];
             }
         }
 
@@ -9020,6 +9020,32 @@ namespace ESP32AIControl.UWP
             // Keep its 40dp hit target and glyph readable even when the global
             // interface scale is reduced; do not let the generic tree scaler shrink it.
             if (MenuButton == null) return;
+
+            // Match Android's compact PopupMenu: light surface, 14sp labels and
+            // compact 40dp rows. The category Tag values remain reserved for routing.
+            string[] menuKeys = { "Management", "Connections", "Data", "Settings", "Maintenance", "About" };
+            foreach (string key in menuKeys)
+            {
+                var header = FindName("MenuHeader" + key) as Button;
+                var group = FindName("MenuGroup" + key) as StackPanel;
+                var buttons = new List<Button>();
+                if (header != null) buttons.Add(header);
+                if (group != null)
+                    foreach (var child in group.Children)
+                    {
+                        var item = child as Button;
+                        if (item != null) buttons.Add(item);
+                    }
+                foreach (var item in buttons)
+                {
+                    item.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
+                    item.Foreground = new SolidColorBrush(Color.FromArgb(255, 33, 33, 33));
+                    item.MinHeight = AndroidDp.ToView(40);
+                    item.Padding = new Thickness(AndroidDp.ToView(16), 0, AndroidDp.ToView(16), 0);
+                    item.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                    item.VerticalContentAlignment = VerticalAlignment.Center;
+                }
+            }
 
             double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
             double buttonSize = 40.0 * density;
