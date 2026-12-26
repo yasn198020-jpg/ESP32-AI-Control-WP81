@@ -3436,10 +3436,10 @@ namespace ESP32AIControl.UWP
             if (commands.Count == 0)
             {
                 root.VerticalAlignment = VerticalAlignment.Center;
-                root.Margin = new Thickness(20, 40, 20, 40);
+                root.Margin = new Thickness(AndroidDp.ToView(20), AndroidDp.ToView(40), AndroidDp.ToView(20), AndroidDp.ToView(40));
                 root.Children.Add(new TextBlock {
                     Text = "Пока нет обученных команд.\n\nЗажмите переключатель виджета на главном экране и запишите фразу.",
-                    FontSize = 16, TextWrapping = TextWrapping.Wrap,
+                    FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", TextWrapping = TextWrapping.Wrap,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176))
@@ -3452,7 +3452,7 @@ namespace ESP32AIControl.UWP
                 header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var count = new TextBlock {
                     Text = "Записанные команды: " + commands.Count,
-                    FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(count, 0);
@@ -3494,44 +3494,48 @@ namespace ESP32AIControl.UWP
                     content.Children.Add(details);
                     details.Children.Add(new TextBlock {
                         Text = "«" + command.Phrase + "»",
-                        FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:18", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextWrapping = TextWrapping.Wrap
                     });
                     details.Children.Add(new TextBlock {
                         Text = deviceName + "  •  " + widgetName,
-                        FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                        FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", TextWrapping = TextWrapping.Wrap,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
-                        Margin = new Thickness(0, 5, 0, 0)
+                        Margin = new Thickness(0, AndroidDp.ToView(5), 0, 0)
                     });
                     details.Children.Add(new TextBlock {
-                        Text = action, FontSize = 13,
+                        Text = action, FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
                         Margin = new Thickness(0, 0, 0, 0)
                     });
 
-                    var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
+                    var addVariant = AndroidOutlinedButton("➕ Добавить вариант фразы");
                     addVariant.Click += async (sender, args) =>
                     {
                         var input = new TextBox {
                             PlaceholderText = "Другой вариант этой фразы",
-                            MinWidth = 240,
-                            Margin = new Thickness(0, 8, 0, 4)
+                            MinWidth = AndroidDp.ToView(240),
+                            Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4))
                         };
                         var speak = AndroidOutlinedButton("🎤 Произнести вариант");
                         speak.HorizontalAlignment = HorizontalAlignment.Stretch;
-                        speak.Margin = new Thickness(0, 4, 0, 0);
-                        var dialogContent = new StackPanel();
+                        speak.Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0);
+                        var dialogContent = new StackPanel {
+                            Margin = new Thickness(AndroidDp.ToView(20), AndroidDp.ToView(8),
+                                AndroidDp.ToView(20), AndroidDp.ToView(4))
+                        };
                         dialogContent.Children.Add(new TextBlock {
                             Text = "Команда: «" + command.Phrase + "»",
+                            FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                             TextWrapping = TextWrapping.Wrap
                         });
                         dialogContent.Children.Add(new TextBlock {
                             Text = "Произнесите или введите другой вариант этой команды.",
                             TextWrapping = TextWrapping.Wrap,
-                            FontSize = 13,
+                            FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                             Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                            Margin = new Thickness(0, 6, 0, 0)
+                            Margin = new Thickness(0, AndroidDp.ToView(6), 0, 0)
                         });
                         dialogContent.Children.Add(input);
                         dialogContent.Children.Add(speak);
@@ -3569,11 +3573,11 @@ namespace ESP32AIControl.UWP
                         await ShowAndroidDialogAsync(dialog);
                     };
                     addVariant.HorizontalAlignment = HorizontalAlignment.Left;
-                    addVariant.Margin = new Thickness(0, 8, 0, 0);
+                    addVariant.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
                     details.Children.Add(addVariant);
 
                     var remove = AndroidTextButton("🗑");
-                    remove.Margin = new Thickness(8, 0, 0, 0);
+                    remove.Margin = new Thickness(AndroidDp.ToView(8), 0, 0, 0);
                     remove.VerticalAlignment = VerticalAlignment.Center;
                     remove.Click += async (sender, args) =>
                     {
@@ -3593,9 +3597,10 @@ namespace ESP32AIControl.UWP
 
                     root.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
-                        CornerRadius = new CornerRadius(14),
-                        Padding = new Thickness(14, 14, 8, 14),
-                        Margin = new Thickness(0, 0, 0, 8),
+                        BorderThickness = new Thickness(0),
+                        CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
+                        Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(14), AndroidDp.ToView(8), AndroidDp.ToView(14)),
+                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
                         Child = content
                     });
                 }
