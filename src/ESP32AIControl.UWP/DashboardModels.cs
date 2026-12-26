@@ -206,7 +206,7 @@ namespace ESP32AIControl.UWP
                 device.Widgets.Remove(widget);
                 _pendingCommands.Remove(deviceId + "/" + widgetId);
                 _lastStatusEvents.Remove(deviceId + "/" + widgetId);
-                _pendingWidgetMetadata.Remove(deviceId + "\\u001F" + widgetId);
+                _pendingWidgetMetadata.Remove(deviceId + "\u001F" + widgetId);
                 PublishSnapshotLocked();
                 return true;
             }
