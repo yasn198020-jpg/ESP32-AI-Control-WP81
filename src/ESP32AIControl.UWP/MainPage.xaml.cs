@@ -7763,6 +7763,7 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(new TextBlock {
                 Text = "Windows не предоставляет приложению универсальный список разрешений и системных ограничений, как Android. Здесь показаны возможности из манифеста и фактическая проверка микрофона.",
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
                 Margin = new Thickness(0, 0, 0, AndroidDp.ToView(12))
@@ -7780,6 +7781,7 @@ namespace ESP32AIControl.UWP
                 content.Children.Add(new TextBlock {
                     Text = title,
                     FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:17",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Colors.White),
                     TextWrapping = TextWrapping.Wrap
@@ -7787,6 +7789,7 @@ namespace ESP32AIControl.UWP
                 content.Children.Add(new TextBlock {
                     Text = status,
                     FontSize = AndroidDp.ToSp(11, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:11",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(statusColor),
                     Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(3))
@@ -7794,6 +7797,7 @@ namespace ESP32AIControl.UWP
                 content.Children.Add(new TextBlock {
                     Text = detail,
                     FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:13",
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 170)),
                     TextWrapping = TextWrapping.Wrap
                 });
@@ -7888,13 +7892,14 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(new TextBlock {
                 Text = "Статус «Заявлено в манифесте» подтверждает наличие capability в пакете, но не гарантирует доступность сети или оборудования в данный момент.",
                 FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:12",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 145, 145, 145)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
             });
 
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(panel);
+            ApplyTextScaleToTree(panel, false);
             StatusText.Text = "Показаны возможности, объявленные приложением.";
         }
 
