@@ -8751,20 +8751,28 @@ namespace ESP32AIControl.UWP
             _scaleEditorPanel = panel;
             panel.Children.Add(new TextBlock {
                 Text = "Выберите размер текста. Геометрия интерфейса остаётся в Android dp, меняется только текст в sp.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16)
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(16))
             });
 
             var valueText = new TextBlock {
                 Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%",
-                FontSize = 22, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 8)
+                FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:22",
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8))
             };
-            // Android slider row: 32dp step buttons, 40dp slider and 12dp gaps.
+
+            // Every dimension below is Android dp converted only by display density.
+            // User text scale is applied exclusively to FontSize values.
             var slider = new Slider {
                 Minimum = 50, Maximum = 110, StepFrequency = 5,
                 Value = Math.Max(50, Math.Min(110, Math.Round(_uiScale * 100))),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Height = 40
+                Height = AndroidDp.ToView(40)
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
@@ -8774,33 +8782,41 @@ namespace ESP32AIControl.UWP
                 valueText.Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
                 if (_dashboardRenderer != null)
                 {
-                    // The text slider changes sp only. dp geometry is fixed at
-                    // initial screen measurement and is not recalculated here.
+                    // Updating the font factor never changes widget dimensions,
+                    // chart geometry, or the screen's initial dp measurements.
                     _dashboardRenderer.FontScale = _uiScale * AndroidDp.TextScaleCompatibility;
                 }
                 ApplyTextScaleToTree(this, false);
             };
 
             var scaleButtons = new Grid {
-                Margin = new Thickness(8, 8, 8, 0),
-                Height = 48
+                Margin = new Thickness(AndroidDp.ToView(8), AndroidDp.ToView(8), 0, 0),
+                Height = AndroidDp.ToView(48)
             };
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition());
             scaleButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var decrease = new Button {
-                Content = "−", Width = 32, Height = 32,
-                MinWidth = 32, MinHeight = 32, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
-                Tag = "AndroidSp:16", Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+                Content = "−",
+                Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
+                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center
             };
             var increase = new Button {
-                Content = "+", Width = 32, Height = 32,
-                MinWidth = 32, MinHeight = 32, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
-                Tag = "AndroidSp:16", Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right,
+                Content = "+",
+                Width = AndroidDp.ToView(32), Height = AndroidDp.ToView(32),
+                MinWidth = AndroidDp.ToView(32), MinHeight = AndroidDp.ToView(32),
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            slider.Margin = new Thickness(12, 0, 12, 0);
+            slider.Margin = new Thickness(AndroidDp.ToView(12), 0, AndroidDp.ToView(12), 0);
             Grid.SetColumn(slider, 1);
             Grid.SetColumn(increase, 2);
             scaleButtons.Children.Add(decrease);
@@ -8810,23 +8826,39 @@ namespace ESP32AIControl.UWP
             increase.Click += (buttonSender, args) => slider.Value = Math.Min(110, slider.Value + 5);
             panel.Children.Add(valueText);
             panel.Children.Add(scaleButtons);
-            panel.Children.Add(new TextBlock { Text = "Минимум: 50%", FontSize = 13 });
-            panel.Children.Add(new TextBlock { Text = "Максимум: 110%", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right });
+
+            panel.Children.Add(new TextBlock {
+                Text = "Минимум: 50%",
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13"
+            });
+            panel.Children.Add(new TextBlock {
+                Text = "Максимум: 110%",
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
+                HorizontalAlignment = HorizontalAlignment.Right
+            });
 
             var reset = new Button {
                 Content = "Сбросить масштаб",
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 18, 0, 0)
+                Margin = new Thickness(0, AndroidDp.ToView(18), 0, 0)
             };
             reset.Click += (resetSender, args) => slider.Value = 100;
             panel.Children.Add(reset);
             panel.Children.Add(new TextBlock {
                 Text = "Размер текста: 50–110%. По умолчанию 100%. При 100% используется половина стандартного масштаба Android 85%. Шаг — 5%. Размеры карточек и элементов управления не меняются.",
-                FontSize = 13, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 12, 0, 0)
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0)
             });
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(this);
+
+            // The editor is already authored in dp/sp; this pass may touch fonts only.
+            ApplyTextScaleToTree(this, false);
             ApplyMenuButtonMetrics();
             StatusText.Text = "Размер текста: " + Math.Round(_uiScale * 100) + "%.";
         }
