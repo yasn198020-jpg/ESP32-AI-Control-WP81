@@ -4996,7 +4996,7 @@ namespace ESP32AIControl.UWP
                     Margin = new Thickness(0, AndroidDp.ToView(3), 0, 0)
                 });
                 cardContent.Children.Add(new TextBlock {
-                    Text = "через " + FormatPendingRemaining(remaining),
+                    Text = FormatPendingRemaining(remaining),
                     FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
                     Tag = "AndroidSp:13",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
