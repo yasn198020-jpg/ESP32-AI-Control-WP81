@@ -7788,6 +7788,169 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private void DeleteWidgets_Click(object sender, RoutedEventArgs e)
+        {
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+            ShowDeleteWidgets();
+        }
+
+        private void ShowDeleteWidgets()
+        {
+            SetSection("Обслуживание", "Удаление элемента",
+                "Удаление выполняется только локально. Команды удаления на ESP32 не отправляются. Если элемент снова передаст CONFIG, он автоматически появится в приложении.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+
+            var panel = new StackPanel { Margin = new Thickness(0) };
+            var widgets = _mqtt.GetSnapshot()
+                .SelectMany(device => device.Widgets.Select(widget => new { Device = device, Widget = widget }))
+                .OrderBy(item => item.Device.Name)
+                .ThenBy(item => item.Widget.Page)
+                .ThenBy(item => item.Widget.Order)
+                .ThenBy(item => item.Widget.Title)
+                .ToList();
+
+            if (widgets.Count == 0)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "Сейчас нет обнаруженных элементов. Они появятся здесь после получения CONFIG от ESP32.",
+                    FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:14",
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 187, 198)),
+                    Margin = new Thickness(0, AndroidDp.ToView(12), 0, AndroidDp.ToView(12))
+                });
+            }
+            else
+            {
+                foreach (var item in widgets)
+                {
+                    var device = item.Device;
+                    var widget = item.Widget;
+                    var cardContent = new Grid();
+                    cardContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    cardContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    var details = new StackPanel { Spacing = AndroidDp.ToView(3) };
+                    details.Children.Add(new TextBlock
+                    {
+                        Text = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
+                        FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:16",
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+
+                    string kind;
+                    switch ((widget.Type ?? "").Trim().ToUpperInvariant())
+                    {
+                        case "TOGGLE": kind = "Переключатель / реле"; break;
+                        case "BUTTON": kind = "Кнопка"; break;
+                        case "INPUT": kind = "Поле ввода"; break;
+                        case "VALUE": kind = "Датчик / значение"; break;
+                        default: kind = "Статус"; break;
+                    }
+                    var muted = new SolidColorBrush(Color.FromArgb(255, 185, 187, 198));
+                    details.Children.Add(new TextBlock
+                    {
+                        Text = "Тип: " + kind,
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
+                        Foreground = muted,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    details.Children.Add(new TextBlock
+                    {
+                        Text = "ID: " + widget.Id,
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
+                        Foreground = muted,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    details.Children.Add(new TextBlock
+                    {
+                        Text = "Устройство: " + (String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name),
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
+                        Foreground = muted,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    details.Children.Add(new TextBlock
+                    {
+                        Text = "Значение: " + (String.IsNullOrWhiteSpace(widget.Value) ? "нет значения" : widget.Value) +
+                            " · " + (device.Online ? "онлайн" : "офлайн"),
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
+                        Foreground = device.Online
+                            ? new SolidColorBrush(Color.FromArgb(255, 129, 199, 132)) : muted,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    cardContent.Children.Add(details);
+
+                    var remove = AndroidOutlinedButton("Удалить");
+                    remove.VerticalAlignment = VerticalAlignment.Center;
+                    remove.Margin = new Thickness(AndroidDp.ToView(8), 0, 0, 0);
+                    Grid.SetColumn(remove, 1);
+                    cardContent.Children.Add(remove);
+
+                    string deviceId = device.Id;
+                    string widgetId = widget.Id;
+                    string widgetTitle = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title;
+                    remove.Click += async (sender, args) =>
+                    {
+                        var confirm = new ContentDialog
+                        {
+                            Title = "Удалить элемент?",
+                            Content = "«" + widgetTitle + "» будет удалён только из локального списка приложения. ESP32 продолжит работать как прежде.",
+                            PrimaryButtonText = "Удалить",
+                            CloseButtonText = "Отмена",
+                            DefaultButton = ContentDialogButton.Primary
+                        };
+                        if (await ShowAndroidDialogAsync(confirm) != ContentDialogResult.Primary) return;
+
+                        if (_mqtt.RemoveWidgetLocally(deviceId, widgetId))
+                        {
+                            SetDeviceSnapshot(_mqtt.GetSnapshot(), false);
+                            ShowDeleteWidgets();
+                            StatusText.Text = "Элемент удалён локально. Настройки ESP32 и сохранённая история не изменены.";
+                        }
+                        else
+                        {
+                            StatusText.Text = "Не удалось удалить элемент из локального списка.";
+                        }
+                    };
+
+                    panel.Children.Add(new Border
+                    {
+                        Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                        BorderThickness = new Thickness(0),
+                        CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
+                        Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(10),
+                            AndroidDp.ToView(12), AndroidDp.ToView(10)),
+                        Margin = new Thickness(0, AndroidDp.ToView(5), 0, AndroidDp.ToView(5)),
+                        Child = cardContent
+                    });
+                }
+            }
+
+            var refresh = AndroidOutlinedButton("Обновить список");
+            refresh.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            refresh.Click += (sender, args) =>
+            {
+                SetDeviceSnapshot(_mqtt.GetSnapshot(), false);
+                ShowDeleteWidgets();
+            };
+            panel.Children.Add(refresh);
+            DashboardHost.Children.Add(panel);
+            ApplyTextScaleToTree(panel, false);
+        }
+
         private async void ClearLogs_Click(object sender, RoutedEventArgs e)
         {
             // Android dismisses the overflow menu as soon as this action is selected,
