@@ -7746,7 +7746,7 @@ namespace ESP32AIControl.UWP
             });
             panel.Children.Add(result);
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(panel, false);
+            ApplyTextScaleToTree(panel);
         }
 
         private async Task RunSafeCleanupAsync(bool clearLogs, TextBlock result)
@@ -7968,7 +7968,7 @@ namespace ESP32AIControl.UWP
             };
             panel.Children.Add(refresh);
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(panel, false);
+            ApplyTextScaleToTree(panel);
         }
 
         private void MarfaTest_Click(object sender, RoutedEventArgs e)
@@ -8670,7 +8670,7 @@ namespace ESP32AIControl.UWP
             });
 
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(panel, false);
+            ApplyTextScaleToTree(panel);
             StatusText.Text = "Показаны возможности, объявленные приложением.";
         }
 
@@ -8805,8 +8805,8 @@ namespace ESP32AIControl.UWP
             });
             DashboardHost.Children.Add(panel);
 
-            // The editor is already authored in dp/sp; this pass may touch fonts only.
-            ApplyTextScaleToTree(this, false);
+            // Initial render converts the newly-created dp geometry once; slider updates below are text-only.
+            ApplyTextScaleToTree(this);
             ApplyMenuButtonMetrics();
             StatusText.Text = "Размер текста: " + Math.Round(_uiScale * 100) + "%.";
         }
