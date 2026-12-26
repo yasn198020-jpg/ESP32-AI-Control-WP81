@@ -1083,30 +1083,30 @@ namespace ESP32AIControl.UWP
             SectionHeading.Visibility = Visibility.Visible;
             SectionHeading.FontSize = AndroidDp.ToSp(24, _uiScale * AndroidDp.TextScaleCompatibility);
             SectionHeading.Tag = "AndroidSp:24";
-            SectionHeading.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4));
+            SectionHeading.Margin = new Thickness(0, 0, 0, 4);
             SectionDescription.Visibility = Visibility.Visible;
             SectionDescription.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
             SectionDescription.Tag = "AndroidSp:14";
             SectionDescription.Text = "Проверка канала Windows 10 Mobile…";
-            SectionDescription.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8));
+            SectionDescription.Margin = new Thickness(0, 0, 0, 8);
             StatusText.Visibility = Visibility.Visible;
             StatusText.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
             StatusText.Tag = "AndroidSp:14";
             StatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
             StatusText.Text = "Проверяю последнюю версию…";
-            StatusText.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4));
-            UpdateProgressBar.Height = AndroidDp.ToView(8);
-            UpdateProgressBar.Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4));
+            StatusText.Margin = new Thickness(0, 0, 0, 4);
+            UpdateProgressBar.Height = 8;
+            UpdateProgressBar.Margin = new Thickness(0, 8, 0, 4);
             UpdateProgressText.FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility);
             UpdateProgressText.Tag = "AndroidSp:12";
             UpdateProgressText.Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193));
-            UpdateProgressText.Margin = new Thickness(0, AndroidDp.ToView(2), 0, 0);
+            UpdateProgressText.Margin = new Thickness(0, 2, 0, 0);
             UpdateDownloadButton.Style = (Style)Application.Current.Resources["AndroidFilledButtonStyle"];
             UpdateDownloadButton.Content = "Скачать и установить";
             UpdateDownloadButton.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
             UpdateDownloadButton.Tag = "AndroidSp:14";
             UpdateDownloadButton.HorizontalAlignment = HorizontalAlignment.Stretch;
-            UpdateDownloadButton.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            UpdateDownloadButton.Margin = new Thickness(0, 8, 0, 0);
             UpdateDownloadButton.Visibility = Visibility.Collapsed;
             UpdateProgressBar.Visibility = Visibility.Collapsed;
             UpdateProgressText.Visibility = Visibility.Collapsed;
@@ -1381,9 +1381,9 @@ namespace ESP32AIControl.UWP
                 var frame = new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
                     BorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(AndroidDp.ToView(14)),
-                    Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12),
-                        AndroidDp.ToView(14), AndroidDp.ToView(12)),
+                    CornerRadius = new CornerRadius(14),
+                    Padding = new Thickness(14, 12,
+                        14, 12),
                     Child = card
                 };
                 card.Children.Add(new TextBlock {
@@ -1455,7 +1455,7 @@ namespace ESP32AIControl.UWP
 
             var previewPlan = AndroidOutlinedButton("Проверить план (без выполнения)");
             previewPlan.HorizontalAlignment = HorizontalAlignment.Stretch;
-            previewPlan.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(7));
+            previewPlan.Margin = new Thickness(0, 0, 0, 7);
             previewPlan.Click += async (sender, args) =>
             {
                 string phrase = (commandInput.Text ?? "").Trim();
@@ -1529,7 +1529,7 @@ namespace ESP32AIControl.UWP
                                 TextWrapping = TextWrapping.Wrap,
                                 IsTextSelectionEnabled = true
                             },
-                            MaxHeight = AndroidDp.ToView(420),
+                            MaxHeight = 420,
                             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
                         },
                         CloseButtonText = "Закрыть"
@@ -3438,7 +3438,7 @@ namespace ESP32AIControl.UWP
             if (commands.Count == 0)
             {
                 root.VerticalAlignment = VerticalAlignment.Center;
-                root.Margin = new Thickness(AndroidDp.ToView(20), AndroidDp.ToView(40), AndroidDp.ToView(20), AndroidDp.ToView(40));
+                root.Margin = new Thickness(20, 40, 20, 40);
                 root.Children.Add(new TextBlock {
                     Text = "Пока нет обученных команд.\n\nЗажмите переключатель виджета на главном экране и запишите фразу.",
                     FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", TextWrapping = TextWrapping.Wrap,
@@ -3503,7 +3503,7 @@ namespace ESP32AIControl.UWP
                         Text = deviceName + "  •  " + widgetName,
                         FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", TextWrapping = TextWrapping.Wrap,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
-                        Margin = new Thickness(0, AndroidDp.ToView(5), 0, 0)
+                        Margin = new Thickness(0, 5, 0, 0)
                     });
                     details.Children.Add(new TextBlock {
                         Text = action, FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
@@ -3517,15 +3517,15 @@ namespace ESP32AIControl.UWP
                     {
                         var input = new TextBox {
                             PlaceholderText = "Другой вариант этой фразы",
-                            MinWidth = AndroidDp.ToView(240),
-                            Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4))
+                            MinWidth = 240,
+                            Margin = new Thickness(0, 8, 0, 4)
                         };
                         var speak = AndroidOutlinedButton("🎤 Произнести вариант");
                         speak.HorizontalAlignment = HorizontalAlignment.Stretch;
-                        speak.Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0);
+                        speak.Margin = new Thickness(0, 4, 0, 0);
                         var dialogContent = new StackPanel {
-                            Margin = new Thickness(AndroidDp.ToView(20), AndroidDp.ToView(8),
-                                AndroidDp.ToView(20), AndroidDp.ToView(4))
+                            Margin = new Thickness(20, 8,
+                                20, 4)
                         };
                         dialogContent.Children.Add(new TextBlock {
                             Text = "Команда: «" + command.Phrase + "»",
@@ -3537,7 +3537,7 @@ namespace ESP32AIControl.UWP
                             TextWrapping = TextWrapping.Wrap,
                             FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                             Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                            Margin = new Thickness(0, AndroidDp.ToView(6), 0, 0)
+                            Margin = new Thickness(0, 6, 0, 0)
                         });
                         dialogContent.Children.Add(input);
                         dialogContent.Children.Add(speak);
@@ -3575,11 +3575,11 @@ namespace ESP32AIControl.UWP
                         await ShowAndroidDialogAsync(dialog);
                     };
                     addVariant.HorizontalAlignment = HorizontalAlignment.Left;
-                    addVariant.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+                    addVariant.Margin = new Thickness(0, 8, 0, 0);
                     details.Children.Add(addVariant);
 
                     var remove = AndroidTextButton("🗑");
-                    remove.Margin = new Thickness(AndroidDp.ToView(8), 0, 0, 0);
+                    remove.Margin = new Thickness(8, 0, 0, 0);
                     remove.VerticalAlignment = VerticalAlignment.Center;
                     remove.Click += async (sender, args) =>
                     {
@@ -3600,9 +3600,9 @@ namespace ESP32AIControl.UWP
                     root.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
                         BorderThickness = new Thickness(0),
-                        CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
-                        Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(14), AndroidDp.ToView(8), AndroidDp.ToView(14)),
-                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
+                        CornerRadius = new CornerRadius(12),
+                        Padding = new Thickness(14, 14, 8, 14),
+                        Margin = new Thickness(0, 0, 0, 8),
                         Child = content
                     });
                 }
@@ -4058,7 +4058,7 @@ namespace ESP32AIControl.UWP
                     Text = pageGroup.Key, FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189)),
-                    Margin = new Thickness(AndroidDp.ToView(4), AndroidDp.ToView(8), AndroidDp.ToView(4), AndroidDp.ToView(6))
+                    Margin = new Thickness(4, 8, 4, 6)
                 });
                 foreach (var choice in pageGroup)
                 {
@@ -4071,7 +4071,7 @@ namespace ESP32AIControl.UWP
                     details.Children.Add(new TextBlock {
                         Text = String.IsNullOrWhiteSpace(widget.Title) ? widget.Id : widget.Title,
                         FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                        Margin = new Thickness(0, 0, 0, AndroidDp.ToView(2)),
+                        Margin = new Thickness(0, 0, 0, 2),
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
                         TextWrapping = TextWrapping.Wrap
                     });
@@ -4084,7 +4084,7 @@ namespace ESP32AIControl.UWP
                         TextWrapping = TextWrapping.Wrap
                     });
                     var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(AndroidDp.ToView(38)) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     var iconText = new TextBlock {
                         Text = glyph, FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:22",
@@ -4097,9 +4097,9 @@ namespace ESP32AIControl.UWP
                     row.Children.Add(details);
                     var card = new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 41, 46, 54)),
-                        CornerRadius = new CornerRadius(AndroidDp.ToView(14)),
-                        Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(10),
-                            AndroidDp.ToView(14), AndroidDp.ToView(10)),
+                        CornerRadius = new CornerRadius(14),
+                        Padding = new Thickness(14, 10,
+                            14, 10),
                         Child = row
                     };
                     card.Tapped += (sender, args) => { selectedChoice = choice; dialog.Hide(); };
@@ -4107,7 +4107,7 @@ namespace ESP32AIControl.UWP
                 }
             }
             dialog.Content = new ScrollViewer {
-                Content = content, MaxHeight = AndroidDp.ToView(420),
+                Content = content, MaxHeight = 420,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
@@ -4129,7 +4129,7 @@ namespace ESP32AIControl.UWP
             var picker = new ListView {
                 SelectionMode = ListViewSelectionMode.Single,
                 IsItemClickEnabled = false,
-                MaxHeight = AndroidDp.ToView(320),
+                MaxHeight = 320,
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
             foreach (var action in actions) picker.Items.Add(action);
@@ -4198,7 +4198,7 @@ namespace ESP32AIControl.UWP
                 var memberActions = new ListView {
                     SelectionMode = ListViewSelectionMode.Single,
                     IsItemClickEnabled = false,
-                    MaxHeight = AndroidDp.ToView(160),
+                    MaxHeight = 160,
                     HorizontalAlignment = HorizontalAlignment.Stretch
                 };
                 memberActions.Items.Add("Убрать элемент");
@@ -4226,7 +4226,7 @@ namespace ESP32AIControl.UWP
                         var axisChoices = new ListView {
                             SelectionMode = ListViewSelectionMode.Single,
                             IsItemClickEnabled = false,
-                            MaxHeight = AndroidDp.ToView(180),
+                            MaxHeight = 180,
                             HorizontalAlignment = HorizontalAlignment.Stretch
                         };
                         for (int n = 0; n < 3; n++) axisChoices.Items.Add("Ось " + (n + 1));
@@ -4312,8 +4312,8 @@ namespace ESP32AIControl.UWP
                 if (_expandedHistoryGraphId == graph.Id)
                 {
                     var chart = new Canvas {
-                        Width = Math.Max(1, DashboardHost.ActualWidth - AndroidDp.ToView(24)),
-                        Height = AndroidDp.ToView(_androidDimensions != null ? _androidDimensions.ChartHeightDp : 220),
+                        Width = Math.Max(1, DashboardHost.ActualWidth - 24),
+                        Height = _androidDimensions != null ? _androidDimensions.ChartHeightDp : 220,
                         Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                         Tag = "AndroidDpScaled",
                         ManipulationMode = Windows.UI.Xaml.Input.ManipulationModes.TranslateX | Windows.UI.Xaml.Input.ManipulationModes.Scale
@@ -4389,7 +4389,7 @@ namespace ESP32AIControl.UWP
                         long span = Math.Max(1L, last - first), visible = Math.Max(1L, (long)(span / zoom));
                         long end = last - pan, start = end - visible;
                         int axisCount = series.Select(x => x.YAxisGroup).Distinct().Count();
-                        double left = AndroidDp.ToView(28 + Math.Max(0, axisCount - 1) * 28), right = chart.Width - AndroidDp.ToView(12);
+                        double left = 28 + Math.Max(0, axisCount - 1) * 28, right = chart.Width - 12;
                         double fraction = Math.Max(0, Math.Min(1, (position.X - left) / Math.Max(1, right - left)));
                         if (position.X < left || position.X > right) return;
                         selectedTime = start + (long)((end - start) * fraction);
@@ -4456,9 +4456,9 @@ namespace ESP32AIControl.UWP
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                     BorderBrush = new SolidColorBrush(Color.FromArgb(255, 102, 102, 102)),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(AndroidDp.ToView(12)),
-                    Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(9), AndroidDp.ToView(12), AndroidDp.ToView(9)),
-                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(12, 9, 12, 9),
+                    Margin = new Thickness(0, 0, 0, 8),
                     Child = cardContent
                 };
                 root.Children.Add(card);
@@ -4481,7 +4481,7 @@ namespace ESP32AIControl.UWP
                 (title, choices, currentValue, onChoose) =>
             {
                 var selected = choices.FirstOrDefault(item => item.Item1 == currentValue) ?? choices[0];
-                var row = new Grid { Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0) };
+                var row = new Grid { Margin = new Thickness(0, 4, 0, 0) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(new TextBlock {
@@ -4495,7 +4495,7 @@ namespace ESP32AIControl.UWP
                     var picker = new ListView {
                         SelectionMode = ListViewSelectionMode.Single,
                         IsItemClickEnabled = true,
-                        MaxHeight = AndroidDp.ToView(420),
+                        MaxHeight = 420,
                         HorizontalAlignment = HorizontalAlignment.Stretch
                     };
                     foreach (var choice in choices) picker.Items.Add(choice.Item2);
@@ -4557,7 +4557,7 @@ namespace ESP32AIControl.UWP
                 var picker = new ListView {
                     SelectionMode = ListViewSelectionMode.Single,
                     IsItemClickEnabled = true,
-                    MaxHeight = AndroidDp.ToView(220),
+                    MaxHeight = 220,
                     HorizontalAlignment = HorizontalAlignment.Stretch
                 };
                 foreach (var name in autoExportNames) picker.Items.Add(name);
@@ -4634,7 +4634,7 @@ namespace ESP32AIControl.UWP
                 panel.Children.Add(new TextBlock {
                     Text = "Устройство: " + (String.IsNullOrWhiteSpace(selected.Item1.Name) ? selected.Item1.Id : selected.Item1.Name),
                     FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6))
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6)
                 });
                 panel.Children.Add(new TextBlock {
                     Text = "Режим записи", FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
@@ -4644,11 +4644,11 @@ namespace ESP32AIControl.UWP
                 panel.Children.Add(new TextBlock {
                     Text = "Интервал для периодической записи", FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                    Margin = new Thickness(0, AndroidDp.ToView(6), 0, 0)
+                    Margin = new Thickness(0, 6, 0, 0)
                 });
                 panel.Children.Add(interval);
                 var form = new Border {
-                    Padding = new Thickness(AndroidDp.ToView(20), AndroidDp.ToView(8), AndroidDp.ToView(20), AndroidDp.ToView(4)),
+                    Padding = new Thickness(20, 8, 20, 4),
                     Child = panel
                 };
                 var dialog = new ContentDialog {
@@ -4678,7 +4678,7 @@ namespace ESP32AIControl.UWP
                     Text = "Настройки записи датчиков",
                     FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                    Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(2))
+                    Margin = new Thickness(0, 8, 0, 2)
                 });
                 foreach (var config in configuredGraphConfigs)
                 {
@@ -4701,7 +4701,7 @@ namespace ESP32AIControl.UWP
                         FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
                         TextWrapping = TextWrapping.Wrap,
-                        Margin = new Thickness(0, AndroidDp.ToView(2), 0, AndroidDp.ToView(2))
+                        Margin = new Thickness(0, 2, 0, 2)
                     });
                 }
             }
@@ -4946,7 +4946,7 @@ namespace ESP32AIControl.UWP
                 Text = "Здесь отображаются команды, которые Марфа уже приняла и ожидает к выполнению.",
                 TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 0, 0, 8)
             });
             // Windows may suspend foreground work; keep this platform limitation visible
             // without wrapping the Android-style page header in a decorative card.
@@ -5107,7 +5107,7 @@ namespace ESP32AIControl.UWP
                 panel.Children.Add(new TextBlock {
                     Text = "Сейчас отложенных команд нет.",
                     FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
-                    Margin = new Thickness(AndroidDp.ToView(2), AndroidDp.ToView(8), AndroidDp.ToView(2), AndroidDp.ToView(8)),
+                    Margin = new Thickness(2, 8, 2, 8),
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176))
                 });
                 return;
@@ -5115,9 +5115,9 @@ namespace ESP32AIControl.UWP
             foreach (var command in commands) {
                 var cardContent = new StackPanel();
                 var card = new Border {
-                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
-                    Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12), AndroidDp.ToView(14), AndroidDp.ToView(12)),
-                    CornerRadius = new CornerRadius(AndroidDp.ToView(14)),
+                    Margin = new Thickness(0, 0, 0, 8),
+                    Padding = new Thickness(14, 12, 14, 12),
+                    CornerRadius = new CornerRadius(14),
                     BorderThickness = new Thickness(0),
                     Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
                     Child = cardContent
@@ -5142,14 +5142,14 @@ namespace ESP32AIControl.UWP
                     Text = "Выполнение: " + when,
                     FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)),
-                    Margin = new Thickness(0, AndroidDp.ToView(3), 0, 0)
+                    Margin = new Thickness(0, 3, 0, 0)
                 });
                 cardContent.Children.Add(new TextBlock {
                     Text = FormatPendingRemaining(remaining),
                     FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 129, 199, 132)),
-                    Margin = new Thickness(0, AndroidDp.ToView(3), 0, 0)
+                    Margin = new Thickness(0, 3, 0, 0)
                 });
                 if (!String.IsNullOrWhiteSpace(executionLabel))
                     cardContent.Children.Add(new TextBlock {
@@ -5157,7 +5157,7 @@ namespace ESP32AIControl.UWP
                         FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                         TextWrapping = TextWrapping.Wrap,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
-                        Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
+                        Margin = new Thickness(0, 4, 0, 0)
                     });
                 var group = String.IsNullOrWhiteSpace(command.CommandGroupId) ? new List<DelayedDeviceCommand> { command } :
                     commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
@@ -6409,7 +6409,7 @@ namespace ESP32AIControl.UWP
                 Text = "",
                 FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0)
+                Margin = new Thickness(0, 8, 0, 0)
             };
             root.Children.Add(summary);
             Action refresh = null;
@@ -6431,7 +6431,7 @@ namespace ESP32AIControl.UWP
                         Text = "ID датчиков/виджетов: " + item.SensorIds.Count,
                         FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
-                        Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
+                        Margin = new Thickness(0, 4, 0, 0)
                     });
                     string preview = String.Join(", ", item.SensorIds.Take(8)) +
                         (item.SensorIds.Count > 8 ? " …" : "");
@@ -6441,7 +6441,7 @@ namespace ESP32AIControl.UWP
                             FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                             TextWrapping = TextWrapping.Wrap,
                             Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
-                            Margin = new Thickness(0, AndroidDp.ToView(3), 0, AndroidDp.ToView(5))
+                            Margin = new Thickness(0, 3, 0, 5)
                         });
                     var stateRow = new Grid { Margin = new Thickness(0, 8, 0, 4) };
                     stateRow.ColumnDefinitions.Add(new ColumnDefinition());
@@ -6492,7 +6492,7 @@ namespace ESP32AIControl.UWP
                     Grid.SetColumn(remove, 1); buttons.Children.Add(open); buttons.Children.Add(remove);
                     body.Children.Add(buttons);
                     var card = ScenarioCard(body, 14, 14, 14, 14);
-                    card.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8));
+                    card.Margin = new Thickness(0, 0, 0, 8);
                     list.Children.Add(card);
                 }
                 summary.Text = "Сохранено: " + items.Count;
@@ -6739,12 +6739,12 @@ namespace ESP32AIControl.UWP
                 Text = "Настройте звучание Марфы. Доступные голоса зависят от установленного в Windows синтезатора речи.",
                 TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 0, 0, 8)
             });
             root.Children.Add(new Border {
-                Height = AndroidDp.ToView(1),
+                Height = 1,
                 Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 0, 0, 8)
             });
             var voice = new ComboBox { Header = "Голос Windows", HorizontalAlignment = HorizontalAlignment.Stretch };
             var voices = SpeechSynthesizer.AllVoices.OrderBy(v => v.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
@@ -6761,7 +6761,7 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(voice);
 
-            root.Children.Add(new TextBlock { Text = "Пресет", FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, AndroidDp.ToView(14), 0, AndroidDp.ToView(6)) });
+            root.Children.Add(new TextBlock { Text = "Пресет", FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
             var presets = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch };
             var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
             var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
@@ -6814,9 +6814,9 @@ namespace ESP32AIControl.UWP
                 row.Children.Add(preview);
                 presets.Children.Add(new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
-                    CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
-                    Padding = new Thickness(AndroidDp.ToView(12)),
-                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(5)),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(12),
+                    Margin = new Thickness(0, 0, 0, 5),
                     Child = row
                 });
             };
@@ -6826,14 +6826,14 @@ namespace ESP32AIControl.UWP
             addPreset("assistant", "🤖 Ассистент", "Чёткий и спокойный", 0.94, 0.96);
             root.Children.Add(presets);
 
-            var rateLabel = new TextBlock { Text = "Скорость: " + rate.Value.ToString("0.00", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(15, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:15", Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0) };
+            var rateLabel = new TextBlock { Text = "Скорость: " + rate.Value.ToString("0.00", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(15, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:15", Margin = new Thickness(0, 12, 0, 0) };
             rate.ValueChanged += (s, args) => { _marfaSpeechRate = args.NewValue; _marfaVoicePreset = "custom"; rateLabel.Text = "Скорость речи: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(rateLabel); root.Children.Add(rate);
-            var pitchLabel = new TextBlock { Text = "Высота голоса: " + pitch.Value.ToString("0.00", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(15, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:15", Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0) };
+            var pitchLabel = new TextBlock { Text = "Высота голоса: " + pitch.Value.ToString("0.00", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(15, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:15", Margin = new Thickness(0, 8, 0, 0) };
             pitch.ValueChanged += (s, args) => { _marfaSpeechPitch = args.NewValue; _marfaVoicePreset = "custom"; pitchLabel.Text = "Высота голоса: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(pitchLabel); root.Children.Add(pitch);
 
-            var buttons = new Grid { Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0) };
+            var buttons = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             buttons.ColumnDefinitions.Add(new ColumnDefinition());
             buttons.ColumnDefinitions.Add(new ColumnDefinition());
             var save = AndroidFilledButton("Сохранить настройки");
@@ -6846,7 +6846,7 @@ namespace ESP32AIControl.UWP
                 StatusText.Text = "Настройки голоса сохранены.";
             };
             var test = AndroidOutlinedButton("Прослушать Марфу");
-            test.Margin = new Thickness(AndroidDp.ToView(8), 0, 0, 0);
+            test.Margin = new Thickness(8, 0, 0, 0);
             test.Click += async (s, args) =>
             {
                 var selected = voice.SelectedItem as ComboBoxItem;
@@ -6859,11 +6859,11 @@ namespace ESP32AIControl.UWP
             root.Children.Add(new TextBlock {
                 Text = voices.Count == 0 ? "Системные голоса не найдены." :
                     "Установлено голосов Windows: " + voices.Count + ". Для русского языка нужен установленный пакет речи ru-RU.",
-                TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", Margin = new Thickness(0, AndroidDp.ToView(10), 0, 0)
+                TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", Margin = new Thickness(0, 10, 0, 0)
             });
 
             var diagnosticButton = AndroidFilledButton("🔬 Проверка Марфы");
-            diagnosticButton.Margin = new Thickness(0, AndroidDp.ToView(10), 0, 0);
+            diagnosticButton.Margin = new Thickness(0, 10, 0, 0);
             diagnosticButton.Click += (sender, args) => MarfaTest_Click(sender, args);
             root.Children.Add(diagnosticButton);
 
@@ -6872,7 +6872,7 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0)
+                Margin = new Thickness(0, 8, 0, 0)
             });
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
@@ -7016,7 +7016,7 @@ namespace ESP32AIControl.UWP
             DashboardHost.Visibility = Visibility.Visible;
             DashboardHost.Children.Clear();
 
-            var header = new Grid { Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)) };
+            var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -7036,7 +7036,7 @@ namespace ESP32AIControl.UWP
             header.Children.Add(titleColumn);
 
             var clear = AndroidOutlinedButton("Очистить");
-            clear.Margin = new Thickness(AndroidDp.ToView(4), 0, AndroidDp.ToView(4), 0);
+            clear.Margin = new Thickness(4, 0, 4, 0);
             clear.Click += async (sender, args) =>
             {
                 var dialog = new ContentDialog {
@@ -7055,7 +7055,7 @@ namespace ESP32AIControl.UWP
             header.Children.Add(clear);
 
             var copy = AndroidOutlinedButton("Копировать");
-            copy.Margin = new Thickness(AndroidDp.ToView(4), 0, 0, 0);
+            copy.Margin = new Thickness(4, 0, 0, 0);
             copy.Click += (sender, args) =>
             {
                 var lines = _diagnostics.GetAll().Select(entry =>
@@ -7093,17 +7093,17 @@ namespace ESP32AIControl.UWP
                 IsTextSelectionEnabled = true
             };
             list.Children.Add(new Border {
-                Height = AndroidDp.ToView(1),
+                Height = 1,
                 Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
-                Margin = new Thickness(0, AndroidDp.ToView(2), 0, AndroidDp.ToView(4))
+                Margin = new Thickness(0, 2, 0, 4)
             });
             var scroll = new ScrollViewer {
                 Content = new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
-                    Padding = new Thickness(AndroidDp.ToView(6), AndroidDp.ToView(6), AndroidDp.ToView(6), AndroidDp.ToView(8)),
+                    Padding = new Thickness(6, 6, 6, 8),
                     Child = text
                 },
-                Height = AndroidDp.ToView(460),
+                Height = 460,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
             };
@@ -7542,7 +7542,7 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 0, 0, 8)
             });
             panel.Children.Add(new TextBlock {
                 Text = "UDP-приёмник работает независимо от этого экрана. Последние объявления обновляются автоматически.",
@@ -7555,14 +7555,14 @@ namespace ESP32AIControl.UWP
                 Text = "Broadcast: 255.255.255.255 · UDP порт: 4210",
                 FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
+                Margin = new Thickness(0, 4, 0, 0)
             });
             _udpDiagnosticLabel = new TextBlock {
                 Text = _udpDiagnostic ?? "",
                 FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 193, 7)),
-                Margin = new Thickness(0, AndroidDp.ToView(4), 0, AndroidDp.ToView(8))
+                Margin = new Thickness(0, 4, 0, 8)
             };
             panel.Children.Add(_udpDiagnosticLabel);
 
@@ -7583,7 +7583,7 @@ namespace ESP32AIControl.UWP
                 Text = "Найдено устройств: " + devices.Count,
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4))
+                Margin = new Thickness(0, 0, 0, 4)
             });
             if (devices.Count == 0)
             {
@@ -7659,10 +7659,10 @@ namespace ESP32AIControl.UWP
                     });
                     list.Children.Add(new Border {
                         Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
-                        CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
+                        CornerRadius = new CornerRadius(10),
                         BorderThickness = new Thickness(0),
-                        Padding = new Thickness(AndroidDp.ToView(12), AndroidDp.ToView(10), AndroidDp.ToView(12), AndroidDp.ToView(10)),
-                        Margin = new Thickness(0, AndroidDp.ToView(6), 0, AndroidDp.ToView(2)),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Margin = new Thickness(0, 6, 0, 2),
                         Child = cardBody
                     });
                 }
@@ -8004,7 +8004,7 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 175, 183)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(10))
+                Margin = new Thickness(0, 0, 0, 10)
             };
             root.Children.Add(description);
 
@@ -8014,7 +8014,7 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 120, 210, 140)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4))
+                Margin = new Thickness(0, 8, 0, 4)
             };
             root.Children.Add(speechTitle);
             var speechOutput = new TextBlock
@@ -8025,7 +8025,7 @@ namespace ESP32AIControl.UWP
                 IsTextSelectionEnabled = true
             };
             var speechButton = AndroidOutlinedButton("Проверить системный русский (ru-RU)");
-            speechButton.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6));
+            speechButton.Margin = new Thickness(0, 0, 0, 6);
             speechButton.Click += async (sender, args) =>
             {
                 speechButton.IsEnabled = false;
@@ -8047,7 +8047,7 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 120, 210, 140)),
-                Margin = new Thickness(0, AndroidDp.ToView(16), 0, AndroidDp.ToView(4))
+                Margin = new Thickness(0, 16, 0, 4)
             };
             root.Children.Add(commandTitle);
 
@@ -8057,7 +8057,7 @@ namespace ESP32AIControl.UWP
                 Text = "Выключи автомат управления",
                 AcceptsReturn = true,
                 TextWrapping = TextWrapping.Wrap,
-                MinHeight = AndroidDp.ToView(54)
+                MinHeight = 54
             };
             var followUpInput = new TextBox
             {
@@ -8065,7 +8065,7 @@ namespace ESP32AIControl.UWP
                 PlaceholderText = "Например: теплица",
                 AcceptsReturn = true,
                 TextWrapping = TextWrapping.Wrap,
-                MinHeight = AndroidDp.ToView(42)
+                MinHeight = 42
             };
             root.Children.Add(commandInput);
             root.Children.Add(followUpInput);
@@ -8080,20 +8080,20 @@ namespace ESP32AIControl.UWP
             var reportSurface = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(255, 35, 35, 35)),
-                CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
-                Padding = new Thickness(AndroidDp.ToView(12)),
-                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(8)),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12),
+                Margin = new Thickness(0, 8, 0, 8),
                 Child = new ScrollViewer
                 {
                     Content = reportOutput,
-                    Height = AndroidDp.ToView(190),
+                    Height = 190,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
                 }
             };
 
             var runCommand = AndroidFilledButton("Проверить команду Марфы");
-            runCommand.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            runCommand.Margin = new Thickness(0, 8, 0, 0);
             runCommand.Click += (sender, args) =>
             {
                 string command = (commandInput.Text ?? "").Trim();
@@ -8166,12 +8166,12 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 120, 210, 140)),
-                Margin = new Thickness(0, AndroidDp.ToView(12), 0, AndroidDp.ToView(4))
+                Margin = new Thickness(0, 12, 0, 4)
             };
             root.Children.Add(selfTestTitle);
 
             var scenarioTests = AndroidOutlinedButton("Тесты сценарного ядра (без MQTT)");
-            scenarioTests.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6));
+            scenarioTests.Margin = new Thickness(0, 0, 0, 6);
             scenarioTests.Click += (sender, args) => reportOutput.Text = MarfaScenarioSelfTests.Run();
             root.Children.Add(scenarioTests);
 
@@ -8185,7 +8185,7 @@ namespace ESP32AIControl.UWP
                 FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:12",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0)
+                Margin = new Thickness(0, 12, 0, 0)
             };
             root.Children.Add(note);
 
@@ -8244,7 +8244,7 @@ namespace ESP32AIControl.UWP
             var documentContainer = new Border
             {
                 Background = new SolidColorBrush(Colors.White),
-                Padding = new Thickness(AndroidDp.ToView(18)),
+                Padding = new Thickness(18),
                 Child = document
             };
 
@@ -8254,7 +8254,7 @@ namespace ESP32AIControl.UWP
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(14))
+                Margin = new Thickness(0, 0, 0, 14)
             };
             introText.Tag = "AndroidSp:14";
             document.Children.Add(introText);
@@ -8264,14 +8264,14 @@ namespace ESP32AIControl.UWP
                 Text = "СОДЕРЖАНИЕ",
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", FontWeight = Windows.UI.Text.FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6))
+                Margin = new Thickness(0, 0, 0, 6)
             };
             contentsTitle.Tag = "AndroidSp:16";
             document.Children.Add(contentsTitle);
 
             var scroll = new ScrollViewer
             {
-                Height = AndroidDp.ToView(420),
+                Height = 420,
                 Background = new SolidColorBrush(Colors.White),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -8288,7 +8288,7 @@ namespace ESP32AIControl.UWP
 
                 var section = new StackPanel
                 {
-                    Margin = new Thickness(0, AndroidDp.ToView(12), 0, AndroidDp.ToView(6)),
+                    Margin = new Thickness(0, 12, 0, 6),
                     Tag = heading
                 };
                 var headingText = new TextBlock
@@ -8297,7 +8297,7 @@ namespace ESP32AIControl.UWP
                     TextWrapping = TextWrapping.Wrap,
                     FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:17", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
-                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(5))
+                    Margin = new Thickness(0, 0, 0, 5)
                 };
                 headingText.Tag = "AndroidSp:17";
                 var bodyText = new TextBlock
@@ -8323,8 +8323,8 @@ namespace ESP32AIControl.UWP
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Background = new SolidColorBrush(Colors.Transparent),
                     BorderThickness = new Thickness(0),
-                    Padding = new Thickness(AndroidDp.ToView(6), AndroidDp.ToView(5),
-                        AndroidDp.ToView(6), AndroidDp.ToView(5)),
+                    Padding = new Thickness(6, 5,
+                        6, 5),
                     FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 49, 95, 168))
                 };
                 link.Tag = "AndroidSp:14";
@@ -8343,7 +8343,7 @@ namespace ESP32AIControl.UWP
             {
                 Content = "К содержанию",
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6))
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Margin = new Thickness(0, 0, 0, 6)
             };
             topButton.Tag = "AndroidSp:14";
             topButton.Click += (sender, args) => scroll.ChangeView(null, 0, null);
@@ -8351,7 +8351,7 @@ namespace ESP32AIControl.UWP
             var layout = new StackPanel
             {
                 Background = new SolidColorBrush(Colors.White),
-                Width = Math.Max(1, Math.Min(ActualWidth - AndroidDp.ToView(48), AndroidDp.ToView(520)))
+                Width = Math.Max(1, Math.Min(ActualWidth - 48, 520))
             };
             layout.Children.Add(topButton);
             layout.Children.Add(scroll);
@@ -9287,7 +9287,7 @@ namespace ESP32AIControl.UWP
             var details = new StackPanel();
             var appName = new TextBlock {
                 Text = "ESP32-AI-Control",
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
+                Margin = new Thickness(0, 0, 0, 8),
                 FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:18",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
@@ -9296,15 +9296,15 @@ namespace ESP32AIControl.UWP
             details.Children.Add(appName);
 
             var divider = new Border {
-                Height = AndroidDp.ToView(1),
+                Height = 1,
                 Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
-                Margin = new Thickness(0, AndroidDp.ToView(2), 0, AndroidDp.ToView(2))
+                Margin = new Thickness(0, 2, 0, 2)
             };
             details.Children.Add(divider);
 
             var versionLabel = new TextBlock {
                 Text = "Версия пакета: " + versionText,
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
+                Margin = new Thickness(0, 0, 0, 8),
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 220, 220, 220)),
                 TextWrapping = TextWrapping.Wrap
@@ -9313,7 +9313,7 @@ namespace ESP32AIControl.UWP
 
             var platformLabel = new TextBlock {
                 Text = "Платформа: Windows 10 Mobile",
-                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
+                Margin = new Thickness(0, 0, 0, 8),
                 FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193)),
                 TextWrapping = TextWrapping.Wrap
