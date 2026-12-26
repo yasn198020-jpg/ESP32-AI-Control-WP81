@@ -182,7 +182,7 @@
                             <TextBlock x:Name="HomeNavIcon" Text="▲" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="HomeNavLabel" Text="Главная" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="HomeNavLabel" Text="Главная" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="MarfaNav" Grid.Column="1" Style="{StaticResource NavButtonStyle}"
@@ -193,7 +193,7 @@
                             <TextBlock x:Name="MarfaNavIcon" Text="🎙" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="MarfaNavLabel" Text="Марфа" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="MarfaNavLabel" Text="Марфа" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CommandsNav" Grid.Column="2" Style="{StaticResource NavButtonStyle}"
@@ -204,7 +204,7 @@
                             <TextBlock x:Name="CommandsNavIcon" Text="🎤" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="CommandsNavLabel" Text="Фразы" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="CommandsNavLabel" Text="Фразы" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="HistoryNav" Grid.Column="3" Style="{StaticResource NavButtonStyle}"
@@ -215,7 +215,7 @@
                             <TextBlock x:Name="HistoryNavIcon" Text="▥" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="HistoryNavLabel" Text="История" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="HistoryNavLabel" Text="История" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="PendingNav" Grid.Column="4" Style="{StaticResource NavButtonStyle}"
@@ -226,7 +226,7 @@
                             <TextBlock x:Name="PendingNavIcon" Text="⏱" FontSize="22" Tag="AndroidSp:22"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="PendingNavLabel" Text="Отлож." FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        <TextBlock x:Name="PendingNavLabel" Text="Отлож." FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
                 </Button>
             </Grid>
