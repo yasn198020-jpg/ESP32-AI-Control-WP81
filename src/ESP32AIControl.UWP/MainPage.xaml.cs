@@ -7951,6 +7951,236 @@ namespace ESP32AIControl.UWP
             ApplyTextScaleToTree(panel, false);
         }
 
+        private void MarfaTest_Click(object sender, RoutedEventArgs e)
+        {
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+            ShowMarfaDiagnostics();
+        }
+
+        private void ShowMarfaDiagnostics()
+        {
+            SetSection("Марфа", "Проверка Марфы",
+                "Диагностика понимания команд и системного распознавания речи Windows. Тесты не отправляют MQTT-команды.");
+            DashboardHost.Visibility = Visibility.Visible;
+            DashboardHost.Children.Clear();
+
+            var root = new StackPanel { Margin = new Thickness(0) };
+            var title = new TextBlock
+            {
+                Text = "Диагностика Марфы",
+                FontSize = AndroidDp.ToSp(24, _uiScale * AndroidDp.TextScaleCompatibility),
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold
+            };
+            title.Tag = "AndroidSp:24";
+            root.Children.Add(title);
+
+            var description = new TextBlock
+            {
+                Text = "Проверьте системный речевой движок, разбор команды и сценарное ядро. Все проверки выполняются локально: команды ESP32 не отправляются, настройки устройств не меняются.",
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 175, 175, 183)),
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(10))
+            };
+            root.Children.Add(description);
+
+            var speechTitle = new TextBlock
+            {
+                Text = "ПРОВЕРКА РЕЧЕВОГО ДВИЖКА",
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 120, 210, 140)),
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4))
+            };
+            root.Children.Add(speechTitle);
+            var speechOutput = new TextBlock
+            {
+                Text = "Диагностика ещё не запускалась.",
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true
+            };
+            var speechButton = AndroidOutlinedButton("Проверить системный русский (ru-RU)");
+            speechButton.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6));
+            speechButton.Click += async (sender, args) =>
+            {
+                speechButton.IsEnabled = false;
+                speechButton.Content = "Проверка…";
+                speechOutput.Text = "Проверяю системный речевой движок Windows…";
+                try { await RunSpeechEngineDiagnosticsAsync(speechOutput); }
+                finally
+                {
+                    speechButton.IsEnabled = true;
+                    speechButton.Content = "Проверить системный русский (ru-RU)";
+                }
+            };
+            root.Children.Add(speechButton);
+            root.Children.Add(speechOutput);
+
+            var commandTitle = new TextBlock
+            {
+                Text = "ПРОВЕРКА ПОНИМАНИЯ КОМАНД",
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 120, 210, 140)),
+                Margin = new Thickness(0, AndroidDp.ToView(16), 0, AndroidDp.ToView(4))
+            };
+            root.Children.Add(commandTitle);
+
+            var commandInput = new TextBox
+            {
+                Header = "Команда Марфе",
+                Text = "Выключи автомат управления",
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                MinHeight = AndroidDp.ToView(54)
+            };
+            var followUpInput = new TextBox
+            {
+                Header = "Ответ на уточнение (необязательно)",
+                PlaceholderText = "Например: теплица",
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                MinHeight = AndroidDp.ToView(42)
+            };
+            root.Children.Add(commandInput);
+            root.Children.Add(followUpInput);
+
+            var reportOutput = new TextBlock
+            {
+                Text = "Результат проверки появится здесь.",
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true
+            };
+            var reportSurface = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(255, 35, 35, 35)),
+                CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
+                Padding = new Thickness(AndroidDp.ToView(12)),
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(8)),
+                Child = new ScrollViewer
+                {
+                    Content = reportOutput,
+                    Height = AndroidDp.ToView(190),
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+                }
+            };
+
+            var runCommand = AndroidFilledButton("Проверить команду Марфы");
+            runCommand.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
+            runCommand.Click += (sender, args) =>
+            {
+                string command = (commandInput.Text ?? "").Trim();
+                if (command.Length == 0)
+                {
+                    reportOutput.Text = "Введите команду для проверки.";
+                    return;
+                }
+
+                var started = DateTimeOffset.UtcNow;
+                var snapshot = BuildMarfaDeviceSnapshot();
+                var engine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
+                var candidateTrace = engine.DiagnoseControlResolution(command, snapshot);
+                var first = engine.Parse(command, snapshot);
+                var report = new StringBuilder();
+                report.AppendLine("КОМАНДА: " + command);
+                report.AppendLine(candidateTrace);
+                report.AppendLine("РЕЗУЛЬТАТ: " + first.Action);
+                report.AppendLine("ОТВЕТ: " + first.Reply);
+                report.AppendLine("ЦЕЛИ: " + String.Join(", ",
+                    (first.ActionItems ?? new List<LocalCommandActionItem>())
+                    .Select(item => item.DeviceId + "/" + item.WidgetId + "=" + item.Value)));
+                if (first.Action == LocalCommandAction.CONTROL &&
+                    first.ActionItems != null && first.ActionItems.Count > 0)
+                {
+                    var plan = IoTScenarioCommandPlanner.Plan(
+                        first.ActionItems, snapshot, _marfaScenarioStore.GetAll());
+                    report.AppendLine("ЗАВИСИМОСТИ: " + String.Join(", ",
+                        plan.Prerequisites.Select(item => item.WidgetId + "=" + item.Value)));
+                    report.AppendLine("ПОРЯДОК: " + String.Join(", ",
+                        plan.Actions.Select(item => item.WidgetId + "=" + item.Value)));
+                    report.AppendLine("БЛОКИРОВКА: " + (plan.BlockedReason ?? "нет"));
+                }
+
+                string followUp = (followUpInput.Text ?? "").Trim();
+                if (followUp.Length > 0)
+                {
+                    report.AppendLine();
+                    report.AppendLine("ПРОДОЛЖЕНИЕ ДИАЛОГА: " + followUp);
+                    var follow = engine.Parse(followUp, snapshot);
+                    report.AppendLine("РЕЗУЛЬТАТ: " + follow.Action);
+                    report.AppendLine("ОТВЕТ: " + follow.Reply);
+                    report.AppendLine("ЦЕЛИ: " + String.Join(", ",
+                        (follow.ActionItems ?? new List<LocalCommandActionItem>())
+                        .Select(item => item.DeviceId + "/" + item.WidgetId + "=" + item.Value)));
+                    if (follow.Action == LocalCommandAction.CONTROL &&
+                        follow.ActionItems != null && follow.ActionItems.Count > 0)
+                    {
+                        var plan = IoTScenarioCommandPlanner.Plan(
+                            follow.ActionItems, snapshot, _marfaScenarioStore.GetAll());
+                        report.AppendLine("ЗАВИСИМОСТИ: " + String.Join(", ",
+                            plan.Prerequisites.Select(item => item.WidgetId + "=" + item.Value)));
+                        report.AppendLine("ПОРЯДОК: " + String.Join(", ",
+                            plan.Actions.Select(item => item.WidgetId + "=" + item.Value)));
+                        report.AppendLine("БЛОКИРОВКА: " + (plan.BlockedReason ?? "нет"));
+                    }
+                }
+                report.AppendLine();
+                report.AppendLine("ВРЕМЯ: " +
+                    (DateTimeOffset.UtcNow - started).TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " мс");
+                report.AppendLine("MQTT: НЕ ОТПРАВЛЯЛСЯ");
+                reportOutput.Text = report.ToString();
+            };
+            root.Children.Add(runCommand);
+            root.Children.Add(reportSurface);
+
+            var selfTestTitle = new TextBlock
+            {
+                Text = "АВТОМАТИЧЕСКИЕ ТЕСТЫ",
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 120, 210, 140)),
+                Margin = new Thickness(0, AndroidDp.ToView(12), 0, AndroidDp.ToView(4))
+            };
+            root.Children.Add(selfTestTitle);
+
+            var scenarioTests = AndroidOutlinedButton("Тесты сценарного ядра (без MQTT)");
+            scenarioTests.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6));
+            scenarioTests.Click += (sender, args) => reportOutput.Text = MarfaScenarioSelfTests.Run();
+            root.Children.Add(scenarioTests);
+
+            var languageTests = AndroidOutlinedButton("Тесты языка, уточнений и обученных команд");
+            languageTests.Click += (sender, args) => reportOutput.Text = MarfaCoreSelfTests.Run();
+            root.Children.Add(languageTests);
+
+            var note = new TextBlock
+            {
+                Text = "Ограничение Windows: Android-тесты AudioRecord для переключения VOICE_RECOGNITION / MIC / CAMCORDER здесь неприменимы. Эта страница проверяет доступный Windows речевой движок и локальную логику Марфы; она не переключает физический аудиотракт.",
+                FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:12",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0)
+            };
+            root.Children.Add(note);
+
+            DashboardHost.Children.Add(root);
+            ApplyTextScaleToTree(root);
+        }
+
         private async void ApplicationReadme_Click(object sender, RoutedEventArgs e)
         {
             _menuOpen = false;
