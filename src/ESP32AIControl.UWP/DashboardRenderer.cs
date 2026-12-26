@@ -434,18 +434,20 @@ namespace ESP32AIControl.UWP
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
                     };
                     var fieldContent = new Grid();
-                    var floatingLabel = new TextBlock {
-                        Text = widget.Title,
-                        FontSize = AndroidDp.ToSp(12, FontScale),
-                        Tag = "AndroidSp:12",
-                        Foreground = Muted,
+                    var floatingLabel = new Border {
                         Background = Card,
                         Padding = new Thickness(4, 0, 4, 0),
                         HorizontalAlignment = HorizontalAlignment.Left,
                         VerticalAlignment = VerticalAlignment.Top,
                         Margin = new Thickness(12, -8, 0, 0),
                         Visibility = Visibility.Collapsed,
-                        IsHitTestVisible = false
+                        IsHitTestVisible = false,
+                        Child = new TextBlock {
+                            Text = widget.Title,
+                            FontSize = AndroidDp.ToSp(12, FontScale),
+                            Tag = "AndroidSp:12",
+                            Foreground = Muted
+                        }
                     };
                     bool validationError = false;
                     Action updateFloatingLabel = () =>
