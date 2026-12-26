@@ -33,6 +33,8 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, StackPanel> _historyPendingPanels = new Dictionary<string, StackPanel>(StringComparer.Ordinal);
         private string _activePage;
         private bool _showLastUpdated;
+        private readonly List<Tuple<TextBlock, long>> _dashboardAgeLabels =
+            new List<Tuple<TextBlock, long>>();
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
         // UWP layout dimensions are already effective pixels (the OS applies display
@@ -72,8 +74,26 @@ namespace ESP32AIControl.UWP
             return await dialog.ShowAsync();
         }
 
+        public void RefreshLastUpdatedAges()
+        {
+            if (!_showLastUpdated) return;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            foreach (var item in _dashboardAgeLabels)
+            {
+                if (item.Item1 == null) continue;
+                long seconds = Math.Max(0, (now - item.Item2) / 1000);
+                string ageText = seconds < 60
+                    ? Math.Max(1, seconds) + " сек назад"
+                    : seconds < 3600 ? (seconds / 60) + " мин назад"
+                    : seconds < 86400 ? (seconds / 3600) + " ч назад"
+                    : (seconds / 86400) + " дн назад";
+                item.Item1.Text = "обновлено " + ageText;
+            }
+        }
+
         public void Render()
         {
+            _dashboardAgeLabels.Clear();
             _host.Children.Clear();
             _tabsHost.Children.Clear();
             var devices = _snapshot.Devices.ToList();
@@ -785,11 +805,12 @@ namespace ESP32AIControl.UWP
                 }
                 if (_showLastUpdated && widget.LastUpdatedUnixMs > 0)
                 {
-                    var age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
-                    string ageText = age < 60 ? age + " сек назад" : age < 3600 ? (age/60) + " мин назад" : age < 86400 ? (age/3600) + " ч назад" : (age/86400) + " дн назад";
+                    long age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
+                    string ageText = age < 60 ? Math.Max(1, age) + " сек назад" : age < 3600 ? (age / 60) + " мин назад" : age < 86400 ? (age / 3600) + " ч назад" : (age / 86400) + " дн назад";
                     var ageLabel = Text("обновлено " + ageText, 10, Muted, false);
                     ageLabel.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(2));
                     body.Children.Add(ageLabel);
+                    _dashboardAgeLabels.Add(Tuple.Create(ageLabel, widget.LastUpdatedUnixMs));
                 }
                 if (!entry.Device.Online)
                 {
