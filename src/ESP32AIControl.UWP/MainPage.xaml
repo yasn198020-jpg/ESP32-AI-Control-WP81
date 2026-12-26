@@ -19,11 +19,12 @@
         </Style>
         <Style x:Key="MenuItemButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+            <Setter Property="Foreground" Value="#FF212121"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Padding" Value="16,0"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinWidth" Value="0"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
@@ -74,13 +75,13 @@
                     Canvas.ZIndex="9" Background="#01000000" Visibility="Collapsed"
                     Tapped="MenuDismissLayer_Tapped"/>
             <Border x:Name="SideMenu" Grid.Column="0" Grid.ColumnSpan="2"
-                    Width="280" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Background="{StaticResource PanelBrush}" Canvas.ZIndex="10"
-                    BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
+                    Width="200" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Background="#FFFAFAFA" Canvas.ZIndex="10"
+                    BorderBrush="#FFE0E0E0" BorderThickness="0,0,1,0"
                     Visibility="Collapsed">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
-                        <Button x:Name="MenuHeaderManagement" Content="УПРАВЛЕНИЕ  ›"
+                        <Button x:Name="MenuHeaderManagement" Content="УПРАВЛЕНИЕ"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Management"/>
                         <StackPanel x:Name="MenuGroupManagement" Visibility="Collapsed">
                             <Button Content="Марфа" Style="{StaticResource MenuItemButtonStyle}" Click="MenuMarfa_Click"/>
@@ -89,21 +90,21 @@
                             <Button Content="Отложенные команды" Style="{StaticResource MenuItemButtonStyle}" Click="Pending_Click"/>
                         </StackPanel>
 
-                        <Button x:Name="MenuHeaderConnections" Content="ПОДКЛЮЧЕНИЯ  ›"
+                        <Button x:Name="MenuHeaderConnections" Content="ПОДКЛЮЧЕНИЯ"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Connections"/>
                         <StackPanel x:Name="MenuGroupConnections" Visibility="Collapsed">
                             <Button Content="MQTT-брокеры и фоновая работа" Style="{StaticResource MenuItemButtonStyle}" Click="MqttSettings_Click"/>
                             <Button Content="UDP-устройства" Style="{StaticResource MenuItemButtonStyle}" Click="UdpSettings_Click"/>
                         </StackPanel>
 
-                        <Button x:Name="MenuHeaderData" Content="ДАННЫЕ И ЖУРНАЛЫ  ›"
+                        <Button x:Name="MenuHeaderData" Content="ДАННЫЕ И ЖУРНАЛЫ"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Data"/>
                         <StackPanel x:Name="MenuGroupData" Visibility="Collapsed">
                             <Button Content="История и графики" Style="{StaticResource MenuItemButtonStyle}" Click="History_Click"/>
                             <Button Content="Журнал событий" Style="{StaticResource MenuItemButtonStyle}" Click="Journal_Click"/>
                         </StackPanel>
 
-                        <Button x:Name="MenuHeaderSettings" Content="НАСТРОЙКИ  ›"
+                        <Button x:Name="MenuHeaderSettings" Content="НАСТРОЙКИ"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Settings"/>
                         <StackPanel x:Name="MenuGroupSettings" Visibility="Collapsed">
                             <Button Content="Распознавание речи и голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
@@ -112,7 +113,7 @@
                             <Button Content="Профиль телефона" Style="{StaticResource MenuItemButtonStyle}" Click="ExportDeviceProfile_Click"/>
                         </StackPanel>
 
-                        <Button x:Name="MenuHeaderMaintenance" Content="ОБСЛУЖИВАНИЕ  ›"
+                        <Button x:Name="MenuHeaderMaintenance" Content="ОБСЛУЖИВАНИЕ"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="Maintenance"/>
                         <StackPanel x:Name="MenuGroupMaintenance" Visibility="Collapsed">
                             <Button Content="Скачать редактор виджетов (Windows)" Style="{StaticResource MenuItemButtonStyle}" Click="DownloadWidgetDesigner_Click"/>
@@ -122,7 +123,7 @@
                             <Button Content="Очистка приложения" Style="{StaticResource MenuItemButtonStyle}" Click="Cleanup_Click"/>
                         </StackPanel>
 
-                        <Button x:Name="MenuHeaderAbout" Content="О ПРИЛОЖЕНИИ  ›"
+                        <Button x:Name="MenuHeaderAbout" Content="О ПРИЛОЖЕНИИ"
                                 Style="{StaticResource MenuItemButtonStyle}" Click="MenuGroup_Click" Tag="About"/>
                         <StackPanel x:Name="MenuGroupAbout" Visibility="Collapsed">
                             <Button Content="Проверить обновление" Style="{StaticResource MenuItemButtonStyle}" Click="Update_Click"/>
