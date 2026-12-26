@@ -101,7 +101,7 @@ namespace ESP32AIControl.UWP
                 panel.Children.Add(new TextBlock
                 {
                     Text = "ESP32-AI-Control",
-                    FontSize = 24,
+                    FontSize = AndroidDp.ToSp(24, AndroidDp.TextScaleCompatibility),
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Colors.White),
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -110,7 +110,7 @@ namespace ESP32AIControl.UWP
                 _startupStageText = new TextBlock
                 {
                     Text = "Подготовка запуска…",
-                    FontSize = 18,
+                    FontSize = AndroidDp.ToSp(18, AndroidDp.TextScaleCompatibility),
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 195, 210)),
                     HorizontalAlignment = HorizontalAlignment.Center,
