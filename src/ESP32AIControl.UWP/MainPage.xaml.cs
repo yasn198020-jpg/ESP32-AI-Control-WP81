@@ -234,6 +234,16 @@ namespace ESP32AIControl.UWP
         {
             App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
+
+            // Establish the Android dp/sp contract before the page can be
+            // presented. The constructor runs before the first XAML frame;
+            // waiting for Loaded would allow the unscaled layout to flash.
+            RestoreSavedUiScale();
+            AndroidDp.DensityScale; // Capture the active view's dp conversion now.
+            ApplyTextScaleToTree(this);
+            ApplyBottomNavigationTextScale();
+            ApplyMenuButtonMetrics();
+
             AttachMenuDismissHandlers();
             SizeChanged += MainPage_SizeChanged;
             DashboardHost.SizeChanged += DashboardHost_SizeChanged;
@@ -284,24 +294,24 @@ namespace ESP32AIControl.UWP
             };
         }
 
+        private void RestoreSavedUiScale()
+        {
+            object savedUiScale;
+            if (!ApplicationData.Current.LocalSettings.Values.TryGetValue("ui_scale", out savedUiScale))
+                return;
+
+            double parsedUiScale;
+            if (Double.TryParse(Convert.ToString(savedUiScale, CultureInfo.InvariantCulture),
+                NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale) &&
+                !Double.IsNaN(parsedUiScale) && !Double.IsInfinity(parsedUiScale))
+                _uiScale = Math.Max(0.50, Math.Min(1.10, parsedUiScale));
+        }
+
         private async Task InitializePageAsync()
         {
             App.SetStartupStage("Чтение сохранённых настроек интерфейса");
-            // Restore the saved text scale before the first asynchronous yield.
-            // Otherwise XAML's default 100% fonts can be shown during startup.
-            object savedUiScale;
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue("ui_scale", out savedUiScale))
-            {
-                double parsedUiScale;
-                if (Double.TryParse(Convert.ToString(savedUiScale, CultureInfo.InvariantCulture),
-                    NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale) &&
-                    !Double.IsNaN(parsedUiScale) && !Double.IsInfinity(parsedUiScale))
-                    _uiScale = Math.Max(0.50, Math.Min(1.10, parsedUiScale));
-            }
-            // Apply only text here: geometry remains untouched until the normal
-            // dp layout pass after initialization. This also covers XAML labels.
-            ApplyTextScaleToTree(this, false);
-            ApplyBottomNavigationTextScale();
+            // The saved ui_scale and the initial dp/sp layout are already
+            // restored synchronously in the constructor, before first presentation.
             await System.Threading.Tasks.Task.Yield();
             App.SetStartupStage("Подготовка аудиосистемы Марфы");
             await System.Threading.Tasks.Task.Yield();
