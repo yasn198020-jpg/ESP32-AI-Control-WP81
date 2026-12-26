@@ -7004,6 +7004,11 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244)),
                 IsTextSelectionEnabled = true
             };
+            list.Children.Add(new Border {
+                Height = AndroidDp.ToView(1),
+                Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
+                Margin = new Thickness(0, AndroidDp.ToView(2), 0, AndroidDp.ToView(4))
+            });
             var scroll = new ScrollViewer {
                 Content = new Border {
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
