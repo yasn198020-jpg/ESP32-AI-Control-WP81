@@ -130,7 +130,6 @@ namespace ESP32AIControl.UWP
                             Text = "⚙️",
                             Foreground = Primary,
                             FontSize = AndroidDp.ToSp(18, FontScale), Tag = "AndroidSp:18",
-                            Tag = "AndroidSp:18",
                             VerticalAlignment = VerticalAlignment.Center,
                             Margin = new Thickness(0, 0, Scaled(6), 0)
                         });
@@ -139,7 +138,6 @@ namespace ESP32AIControl.UWP
                         Text = String.IsNullOrWhiteSpace(displayPage) ? page : displayPage,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
                         FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14",
-                        Tag = "AndroidSp:14",
                         VerticalAlignment = VerticalAlignment.Center
                     });
                     var button = new Button {
@@ -353,8 +351,7 @@ namespace ESP32AIControl.UWP
                     if (options.Count == 0) { options.Add("Выключен"); options.Add("Включен"); }
                     int selected; if (!Int32.TryParse(widget.Value, out selected)) selected = (int)widget.ConfigNumber("status", 0);
                     selected = Math.Max(0, Math.Min(options.Count - 1, selected));
-                    var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14",
-                        Tag = "AndroidSp:14", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center,
+                    var selectedLabel = new TextBlock { Text = options[selected], FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14", Foreground = Primary, VerticalAlignment = VerticalAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
                     // Android's selector button centers the selected option text;
                     // the native PopupMenu supplies the affordance, not an extra chevron.
@@ -382,7 +379,7 @@ namespace ESP32AIControl.UWP
                             HorizontalContentAlignment = HorizontalAlignment.Left,
                             Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                             Foreground = Primary, BorderThickness = new Thickness(0),
-                            FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14", Tag = "AndroidSp:14",
+                            FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14",
                             Padding = new Thickness(16, 8, 16, 8), MinHeight = 40,
                             HorizontalAlignment = HorizontalAlignment.Stretch };
                         optionButton.Click += (s, e) =>
@@ -418,7 +415,6 @@ namespace ESP32AIControl.UWP
                         Text = draft ?? (widget.Value ?? ""),
                         PlaceholderText = widget.Title,
                         FontSize = AndroidDp.ToSp(16, FontScale), Tag = "AndroidSp:16",
-                        Tag = "AndroidSp:16",
                         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         Foreground = Primary,
                         BorderThickness = new Thickness(0),
@@ -445,7 +441,6 @@ namespace ESP32AIControl.UWP
                         Child = new TextBlock {
                             Text = widget.Title,
                             FontSize = AndroidDp.ToSp(12, FontScale), Tag = "AndroidSp:12",
-                            Tag = "AndroidSp:12",
                             Foreground = Muted
                         }
                     };
@@ -542,7 +537,7 @@ namespace ESP32AIControl.UWP
                                         Foreground = day.Date == selectedDate.Date ?
                                             new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)) :
                                             (inMonth ? Primary : Muted),
-                                        BorderThickness = new Thickness(0), FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14", Tag = "AndroidSp:14"
+                                        BorderThickness = new Thickness(0), FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14"
                                     };
                                     dayButton.Click += (sender, args) =>
                                     {
@@ -641,7 +636,7 @@ namespace ESP32AIControl.UWP
                     string draft; _inputDrafts.TryGetValue(draftKey, out draft);
                     if (draft != null && draft == (widget.Value ?? "")) { _inputDrafts.Remove(draftKey); draft = null; }
                     var input = new TextBox { Name = "AndroidWidgetInput", PlaceholderText = widget.Title, Text = draft ?? (widget.Value ?? ""),
-                        FontSize = AndroidDp.ToSp(16, FontScale), Tag = "AndroidSp:16", Tag = "AndroidSp:16",
+                        FontSize = AndroidDp.ToSp(16, FontScale), Tag = "AndroidSp:16",
                         Foreground = Primary, Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         BorderThickness = new Thickness(0), Padding = new Thickness(16, 0, 16, 0),
                         MinWidth = 80, MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
@@ -754,7 +749,6 @@ namespace ESP32AIControl.UWP
                     var sensorValue = new TextBlock {
                         Text = valueText,
                         FontSize = AndroidDp.ToSp(20, FontScale), Tag = "AndroidSp:20",
-                        Tag = "AndroidSp:20",
                         Foreground = valueBrush,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         TextAlignment = TextAlignment.Right,
@@ -1158,7 +1152,6 @@ namespace ESP32AIControl.UWP
                     Text = (max - (max - min) * tick / 4.0).ToString("0.0", CultureInfo.InvariantCulture),
                     Width = 38 * scale, Height = 14 * scale,
                     FontSize = AndroidDp.ToSp(9, fontScale), Tag = "AndroidSp:9",
-                    Tag = "AndroidSp:9",
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 211, 211, 211)),
                     TextAlignment = TextAlignment.Right,
                     TextTrimming = TextTrimming.CharacterEllipsis
@@ -1479,7 +1472,6 @@ namespace ESP32AIControl.UWP
                     Text = caption,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)),
                     FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14",
-                    Tag = "AndroidSp:14",
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Center
                 }
