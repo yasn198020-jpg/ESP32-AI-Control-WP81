@@ -5048,7 +5048,8 @@ namespace ESP32AIControl.UWP
             };
             absolutePanel.Visibility = Visibility.Collapsed;
             var form = new StackPanel();
-            form.Children.Add(new TextBlock { Text = "Выбери элемент", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });\n            form.Children.Add(choiceButton); form.Children.Add(actionPicker); form.Children.Add(valueBox);
+            form.Children.Add(new TextBlock { Text = "Выбери элемент", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });
+            form.Children.Add(choiceButton); form.Children.Add(actionPicker); form.Children.Add(valueBox);
             form.Children.Add(modePicker); form.Children.Add(delayBox); form.Children.Add(unitPicker); form.Children.Add(absolutePanel);
             foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 8); }
             var dialog = new ContentDialog { Title = "Добавить отложенную команду",
