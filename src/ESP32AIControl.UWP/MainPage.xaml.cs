@@ -4787,7 +4787,9 @@ namespace ESP32AIControl.UWP
             // Match Android pageContent: the host already supplies the 10dp top inset.
             var root = new StackPanel { Margin = new Thickness(0) };
             root.Children.Add(new TextBlock {
-                Text = "Отложенные голосовые команды", FontSize = 22,
+                Text = "Отложенные голосовые команды",
+                FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:22",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
             });
@@ -4805,7 +4807,7 @@ namespace ESP32AIControl.UWP
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)),
                 Margin = new Thickness(0, 0, 0, 8)
             });
-            var addButton = AndroidOutlinedButton("＋ Добавить команду вручную");
+            var addButton = AndroidFilledButton("＋ Добавить команду вручную");
             addButton.HorizontalAlignment = HorizontalAlignment.Stretch;
             addButton.Margin = new Thickness(0, 0, 0, 8);
             addButton.Click += async (sender, args) => await ShowAddPendingCommandDialogAsync();
@@ -4950,35 +4952,70 @@ namespace ESP32AIControl.UWP
                 return;
             }
             if (commands.Count == 0) {
-                panel.Children.Add(new TextBlock { Text = "Сейчас отложенных команд нет.", FontSize = 14, Margin = new Thickness(2, 8, 2, 8),
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 180, 193)) });
+                panel.Children.Add(new TextBlock {
+                    Text = "Сейчас отложенных команд нет.",
+                    FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:16",
+                    Margin = new Thickness(AndroidDp.ToView(2), AndroidDp.ToView(8), AndroidDp.ToView(2), AndroidDp.ToView(8)),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176))
+                });
                 return;
             }
             foreach (var command in commands) {
                 var cardContent = new StackPanel();
-                var card = new Border { Margin = new Thickness(0, 4, 0, 7), Padding = new Thickness(14, 12, 14, 12),
-                    CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(90, 112, 96, 132)),
-                    Background = new SolidColorBrush(Color.FromArgb(255, 42, 38, 48)), Child = cardContent };
+                var card = new Border {
+                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8)),
+                    Padding = new Thickness(AndroidDp.ToView(14), AndroidDp.ToView(12), AndroidDp.ToView(14), AndroidDp.ToView(12)),
+                    CornerRadius = new CornerRadius(AndroidDp.ToView(14)),
+                    BorderThickness = new Thickness(0),
+                    Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                    Child = cardContent
+                };
                 long remaining = Math.Max(0, command.ExecuteAtUnixMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 string when = DateTimeOffset.FromUnixTimeMilliseconds(command.ExecuteAtUnixMs).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
                 string state = command.ExecutionState ?? "";
-                string executionLabel = String.Equals(state, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase)
+                bool needsReview = String.Equals(state, "NEEDS_REVIEW", StringComparison.OrdinalIgnoreCase);
+                bool dispatching = String.Equals(state, "DISPATCHING", StringComparison.OrdinalIgnoreCase);
+                string executionLabel = needsReview
                     ? "Требует проверки: отправка была прервана. Автоматический повтор заблокирован."
-                    : String.Equals(state, "DISPATCHING", StringComparison.OrdinalIgnoreCase)
-                        ? "Отправка начата; ожидается подтверждение."
-                        : remaining <= 0 ? "Ожидает отправки" : "Осталось: " + FormatPendingRemaining(remaining);
-                cardContent.Children.Add(new TextBlock { Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value,
-                    FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 240, 250)) });
-                cardContent.Children.Add(new TextBlock { Text = "Выполнение: " + when, FontSize = 13,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)) });
-                cardContent.Children.Add(new TextBlock { Text = executionLabel, FontSize = 13, TextWrapping = TextWrapping.Wrap,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 184, 200)) });
+                    : dispatching ? "Отправка начата; ожидается подтверждение."
+                    : remaining <= 0 ? "Ожидает отправки" : "";
+                cardContent.Children.Add(new TextBlock {
+                    Text = command.DeviceName + " • " + command.WidgetName + " = " + command.Value,
+                    FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:18",
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
+                });
+                cardContent.Children.Add(new TextBlock {
+                    Text = "Выполнение: " + when,
+                    FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:13",
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)),
+                    Margin = new Thickness(0, AndroidDp.ToView(3), 0, 0)
+                });
+                cardContent.Children.Add(new TextBlock {
+                    Text = "через " + FormatPendingRemaining(remaining),
+                    FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Tag = "AndroidSp:13",
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 129, 199, 132)),
+                    Margin = new Thickness(0, AndroidDp.ToView(3), 0, 0)
+                });
+                if (!String.IsNullOrWhiteSpace(executionLabel))
+                    cardContent.Children.Add(new TextBlock {
+                        Text = executionLabel,
+                        FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility),
+                        Tag = "AndroidSp:12",
+                        TextWrapping = TextWrapping.Wrap,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176)),
+                        Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0)
+                    });
                 var group = String.IsNullOrWhiteSpace(command.CommandGroupId) ? new List<DelayedDeviceCommand> { command } :
                     commands.Where(item => String.Equals(item.CommandGroupId, command.CommandGroupId, StringComparison.Ordinal)).ToList();
                 bool inFlight = group.Any(item => _delayedCommandsInFlight.Contains(item.Id));
-                var cancel = AndroidOutlinedButton(inFlight ? "Группа уже выполняется" :
+                var cancel = AndroidTextButton(inFlight ? "Группа уже выполняется" :
                     group.Count > 1 ? "Отменить оставшиеся части (" + group.Count + ")" : "Удалить");
                 cancel.Tag = command.Id;
                 cancel.HorizontalAlignment = HorizontalAlignment.Left;
@@ -5002,7 +5039,6 @@ namespace ESP32AIControl.UWP
                     RefreshPendingCommandList(panel);
                 };
                 cardContent.Children.Add(cancel);
-                foreach (var child in cardContent.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 5); }
                 panel.Children.Add(card);
             }
             ApplyTextScaleToTree(panel);
