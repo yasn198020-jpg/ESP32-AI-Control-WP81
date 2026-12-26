@@ -1064,10 +1064,41 @@ namespace ESP32AIControl.UWP
         private async void Update_Click(object sender, RoutedEventArgs e)
         {
             SetSection("Обновление", "Обновление приложения", "Проверка канала Windows 10 Mobile…");
+            // Android update UI contract: 24sp heading, 14sp description/status,
+            // compact progress indicator and one prominent download action.
+            SectionHeading.Visibility = Visibility.Visible;
+            SectionHeading.FontSize = AndroidDp.ToSp(24, _uiScale * AndroidDp.TextScaleCompatibility);
+            SectionHeading.Tag = "AndroidSp:24";
+            SectionHeading.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4));
+            SectionDescription.Visibility = Visibility.Visible;
+            SectionDescription.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
+            SectionDescription.Tag = "AndroidSp:14";
+            SectionDescription.Text = "Проверка канала Windows 10 Mobile…";
+            SectionDescription.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(8));
+            StatusText.Visibility = Visibility.Visible;
+            StatusText.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
+            StatusText.Tag = "AndroidSp:14";
+            StatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 144, 202, 249));
+            StatusText.Margin = new Thickness(0, 0, 0, AndroidDp.ToView(4));
+            UpdateProgressBar.Height = AndroidDp.ToView(8);
+            UpdateProgressBar.Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(4));
+            UpdateProgressText.FontSize = AndroidDp.ToSp(12, _uiScale * AndroidDp.TextScaleCompatibility);
+            UpdateProgressText.Tag = "AndroidSp:12";
+            UpdateProgressText.Foreground = new SolidColorBrush(Color.FromArgb(255, 185, 185, 193));
+            UpdateProgressText.Margin = new Thickness(0, AndroidDp.ToView(2), 0, 0);
+            UpdateDownloadButton.Style = (Style)Application.Current.Resources["AndroidFilledButtonStyle"];
+            UpdateDownloadButton.Content = "Скачать и установить";
+            UpdateDownloadButton.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
+            UpdateDownloadButton.Tag = "AndroidSp:14";
+            UpdateDownloadButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+            UpdateDownloadButton.Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0);
             UpdateDownloadButton.Visibility = Visibility.Collapsed;
             UpdateProgressBar.Visibility = Visibility.Collapsed;
             UpdateProgressText.Visibility = Visibility.Collapsed;
             UpdateProgressBar.Value = 0;
+            _pendingUpdateManifest = null;
+            DashboardHost.Visibility = Visibility.Collapsed;
+            ApplyTextScaleToTree(ContentStack);
             try
             {
                 var result = await UpdateService.CheckAsync();
@@ -1087,6 +1118,7 @@ namespace ESP32AIControl.UWP
                 StatusText.Text = "Текущая версия: " + result.CurrentVersion +
                     ". Перед загрузкой будет проверена SHA-256.";
                 UpdateDownloadButton.Visibility = Visibility.Visible;
+                ApplyTextScaleToTree(ContentStack);
             }
             catch (Exception ex)
             {
@@ -1097,9 +1129,8 @@ namespace ESP32AIControl.UWP
         private async void DownloadUpdate_Click(object sender, RoutedEventArgs e)
         {
             UpdateDownloadButton.IsEnabled = false;
-            try
-            {
-                UpdateProgressBar.Visibility = Visibility.Visible;
+            StatusText.Text = "Загрузка обновления и проверка контрольной суммы…";
+            UpdateProgressBar.Visibility = Visibility.Visible;
                 UpdateProgressText.Visibility = Visibility.Visible;
                 UpdateProgressBar.IsIndeterminate = true;
                 UpdateProgressBar.Value = 0;
@@ -1161,13 +1192,15 @@ namespace ESP32AIControl.UWP
                     details += "\nВнутренняя ошибка: " + ex.InnerException.GetType().FullName +
                         " (HRESULT 0x" + ex.InnerException.HResult.ToString("X8") + "): " +
                         ex.InnerException.Message;
-                StatusText.Text = "Не удалось установить обновление. " + details;
+                StatusText.Text = "Не удалось установить обновление.";
+                StatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 154, 154));
                 UpdateProgressText.Text = details;
                 UpdateProgressText.Visibility = Visibility.Visible;
             }
             finally
             {
                 UpdateDownloadButton.IsEnabled = true;
+                ApplyTextScaleToTree(ContentStack);
             }
         }
 
