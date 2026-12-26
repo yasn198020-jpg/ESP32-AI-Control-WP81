@@ -6846,7 +6846,9 @@ namespace ESP32AIControl.UWP
             pitch.ValueChanged += (s, args) => { _marfaSpeechPitch = args.NewValue; _marfaVoicePreset = "custom"; pitchLabel.Text = "Высота голоса: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(pitchLabel); root.Children.Add(pitch);
 
-            var buttons = new Grid { Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0) };\n            buttons.ColumnDefinitions.Add(new ColumnDefinition());\n            buttons.ColumnDefinitions.Add(new ColumnDefinition());
+            var buttons = new Grid { Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0) };
+            buttons.ColumnDefinitions.Add(new ColumnDefinition());
+            buttons.ColumnDefinitions.Add(new ColumnDefinition());
             var save = AndroidFilledButton("Сохранить настройки");
             save.Click += (s, args) =>
             {
