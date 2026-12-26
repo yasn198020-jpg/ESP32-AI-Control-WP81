@@ -3291,13 +3291,13 @@ namespace ESP32AIControl.UWP
             if (commands.Count == 0)
             {
                 root.VerticalAlignment = VerticalAlignment.Center;
-                root.Margin = new Thickness(20, 24, 20, 24);
+                root.Margin = new Thickness(20, 40, 20, 40);
                 root.Children.Add(new TextBlock {
                     Text = "Пока нет обученных команд.\n\nЗажмите переключатель виджета на главном экране и запишите фразу.",
                     FontSize = 16, TextWrapping = TextWrapping.Wrap,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 190, 190, 198))
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 176, 176, 176))
                 });
             }
             else
@@ -3361,24 +3361,15 @@ namespace ESP32AIControl.UWP
                     details.Children.Add(new TextBlock {
                         Text = action, FontSize = 13,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush(Color.FromArgb(255, 187, 134, 252)),
-                        Margin = new Thickness(0, 5, 0, 0)
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)),
+                        Margin = new Thickness(0, 0, 0, 0)
                     });
-                    if (command.Variants != null && command.Variants.Count > 0)
-                    {
-                        details.Children.Add(new TextBlock {
-                            Text = "Варианты: " + String.Join(", ", command.Variants),
-                            FontSize = 12, TextWrapping = TextWrapping.Wrap,
-                            Foreground = new SolidColorBrush(Color.FromArgb(255, 165, 165, 173)),
-                            Margin = new Thickness(0, 5, 0, 0)
-                        });
-                    }
 
                     var addVariant = AndroidOutlinedButton("＋ Добавить вариант фразы");
                     addVariant.Click += async (sender, args) =>
                     {
                         var input = new TextBox {
-                            PlaceholderText = "Новый вариант фразы",
+                            PlaceholderText = "Другой вариант этой фразы",
                             MinWidth = 240,
                             Margin = new Thickness(0, 8, 0, 4)
                         };
@@ -3400,9 +3391,9 @@ namespace ESP32AIControl.UWP
                         dialogContent.Children.Add(input);
                         dialogContent.Children.Add(speak);
                         var dialog = new ContentDialog {
-                            Title = "Добавить вариант фразы",
+                            Title = "Добавить вариант",
                             Content = dialogContent,
-                            PrimaryButtonText = "Добавить",
+                            PrimaryButtonText = "Сохранить",
                             CloseButtonText = "Отмена"
                         };
                         speak.Click += async (s, a) =>
@@ -3439,18 +3430,24 @@ namespace ESP32AIControl.UWP
                     var remove = AndroidTextButton("🗑");
                     remove.Margin = new Thickness(8, 0, 0, 0);
                     remove.VerticalAlignment = VerticalAlignment.Center;
-                    remove.Click += (sender, args) =>
+                    remove.Click += async (sender, args) =>
                     {
-                        _trainedCommandStore.Remove(command);
-                        ShowCommands();
+                        var confirm = new ContentDialog {
+                            Content = "Удалить фразу «" + command.Phrase + "» для этого виджета?",
+                            PrimaryButtonText = "Удалить",
+                            CloseButtonText = "Отмена"
+                        };
+                        if (await ShowAndroidDialogAsync(confirm) == ContentDialogResult.Primary)
+                        {
+                            _trainedCommandStore.Remove(command);
+                            ShowCommands();
+                        }
                     };
                     Grid.SetColumn(remove, 1);
                     content.Children.Add(remove);
 
                     root.Children.Add(new Border {
-                        Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 55, 55, 62)),
-                        BorderThickness = new Thickness(1),
+                        Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
                         CornerRadius = new CornerRadius(14),
                         Padding = new Thickness(14, 14, 8, 14),
                         Margin = new Thickness(0, 0, 0, 8),
