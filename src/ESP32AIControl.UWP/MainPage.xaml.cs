@@ -287,15 +287,22 @@ namespace ESP32AIControl.UWP
         private async Task InitializePageAsync()
         {
             App.SetStartupStage("Чтение сохранённых настроек интерфейса");
-            await System.Threading.Tasks.Task.Yield();
+            // Restore the saved text scale before the first asynchronous yield.
+            // Otherwise XAML's default 100% fonts can be shown during startup.
             object savedUiScale;
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("ui_scale", out savedUiScale))
             {
                 double parsedUiScale;
                 if (Double.TryParse(Convert.ToString(savedUiScale, CultureInfo.InvariantCulture),
-                    NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale))
+                    NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale) &&
+                    !Double.IsNaN(parsedUiScale) && !Double.IsInfinity(parsedUiScale))
                     _uiScale = Math.Max(0.50, Math.Min(1.10, parsedUiScale));
             }
+            // Apply only text here: geometry remains untouched until the normal
+            // dp layout pass after initialization. This also covers XAML labels.
+            ApplyTextScaleToTree(this, false);
+            ApplyBottomNavigationTextScale();
+            await System.Threading.Tasks.Task.Yield();
             App.SetStartupStage("Подготовка аудиосистемы Марфы");
             await System.Threading.Tasks.Task.Yield();
             _marfaAudio = MarfaAudio;
