@@ -4520,17 +4520,43 @@ namespace ESP32AIControl.UWP
                 ShowHistory();
             };
             settingsPanel.Children.Add(recordConfig);
-            foreach (var config in _historyStore.GraphConfigs().Where(config => {
+            var configuredGraphConfigs = _historyStore.GraphConfigs().Where(config => {
                 var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == config.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
                 return IsHistorySensorWidget(widget);
-            }))
+            }).ToList();
+            if (configuredGraphConfigs.Count > 0)
             {
-                var row = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
-                row.Children.Add(new TextBlock { Text = HistoryMemberLabel(new HistoryCompositeMember { DeviceId = config.DeviceId, WidgetId = config.WidgetId }) + " • " + config.Mode, FontSize = 13, TextWrapping = TextWrapping.Wrap });
-                var remove = AndroidTextButton("Удалить настройку записи");
-                remove.Click += (s, e) => { _historyStore.RemoveGraphConfig(config.DeviceId, config.WidgetId); ShowHistory(); };
-                row.Children.Add(remove); settingsPanel.Children.Add(row);
+                settingsPanel.Children.Add(new TextBlock {
+                    Text = "Настройки записи датчиков",
+                    FontSize = 14,
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(2))
+                });
+                foreach (var config in configuredGraphConfigs)
+                {
+                    var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == config.DeviceId);
+                    var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
+                    string widgetName = widget == null || String.IsNullOrWhiteSpace(widget.Title)
+                        ? config.WidgetId : widget.Title;
+                    string recordingSummary;
+                    if (String.Equals(config.Mode, "change", StringComparison.Ordinal))
+                        recordingSummary = "при изменении";
+                    else
+                    {
+                        long intervalMs = Math.Max(60000L, config.IntervalMs);
+                        recordingSummary = "каждые " + (intervalMs >= 3600000L && intervalMs % 3600000L == 0
+                            ? (intervalMs / 3600000L) + " ч"
+                            : Math.Max(1L, intervalMs / 60000L) + " мин");
+                    }
+                    settingsPanel.Children.Add(new TextBlock {
+                        Text = "• " + widgetName + " — " + recordingSummary,
+                        FontSize = 12,
+                        Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, AndroidDp.ToView(2), 0, AndroidDp.ToView(2))
+                    });
+                }
             }
             var clearHistory = AndroidOutlinedButton("Очистить историю");
             clearHistory.HorizontalAlignment = HorizontalAlignment.Stretch;
