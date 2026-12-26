@@ -7709,22 +7709,35 @@ namespace ESP32AIControl.UWP
 
         private async void ClearLogs_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new ContentDialog {
-                Title = "Очистить журналы?",
-                Content = "Будут удалены записи журнала событий, сохранённые приложением WP10.",
-                PrimaryButtonText = "Очистить",
-                CloseButtonText = "Отмена"
-            };
-            if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
-
-            _diagnostics.Clear();
-            StatusText.Text = "Журнал событий приложения очищен.";
-            if (PageTitle.Text == "Журнал") RenderJournalEntries();
+            // Android dismisses the overflow menu as soon as this action is selected,
+            // before displaying its confirmation AlertDialog.
             _menuOpen = false;
             if (ActualWidth < 720)
             {
                 MenuColumn.Width = new GridLength(0);
                 SideMenu.Visibility = Visibility.Collapsed;
+            }
+
+            var dialog = new ContentDialog {
+                Title = "Очистить журналы",
+                Content = "Удалить записи журнала событий, сохранённые приложением Windows?",
+                PrimaryButtonText = "Очистить",
+                CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Primary
+            };
+            if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
+
+            try
+            {
+                // WP10 has one persisted application journal; it has no separate
+                // Android background-diagnostics store to clear.
+                _diagnostics.Clear();
+                StatusText.Text = "Журнал событий приложения очищен.";
+                if (PageTitle.Text == "Журнал") RenderJournalEntries();
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Не удалось очистить журнал событий: " + ex.Message;
             }
         }
 
