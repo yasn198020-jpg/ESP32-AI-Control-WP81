@@ -7619,58 +7619,62 @@ namespace ESP32AIControl.UWP
 
             var panel = new StackPanel { Margin = new Thickness(0) };
             panel.Children.Add(new TextBlock {
-                Text = "Очистка приложения", FontSize = 24,
+                Text = "Очистка приложения", FontSize = AndroidDp.ToSp(24, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:24",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
             });
             panel.Children.Add(new TextBlock {
                 Text = "Удаляются только временные данные и устаревшие точки истории. Настройки MQTT, сценарии, обученные команды и текущие настройки виджетов не затрагиваются.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178))
             });
 
             var cardContent = new StackPanel();
             cardContent.Children.Add(new TextBlock {
-                Text = "Что очищается", FontSize = 17,
+                Text = "Что очищается", FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:17",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold
             });
-            cardContent.Children.Add(new TextBlock { Text = "• временные файлы в LocalCacheFolder", FontSize = 14 });
-            cardContent.Children.Add(new TextBlock { Text = "• точки истории старше 7 дней", FontSize = 14 });
-            cardContent.Children.Add(new TextBlock { Text = "• журналы — только при выборе второй кнопки", FontSize = 14 });
+            cardContent.Children.Add(new TextBlock { Text = "• временные файлы в LocalCacheFolder", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });
+            cardContent.Children.Add(new TextBlock { Text = "• точки истории старше 7 дней", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });
+            cardContent.Children.Add(new TextBlock { Text = "• журналы — только при выборе второй кнопки", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });
             cardContent.Children.Add(new TextBlock {
                 Text = "Сценарии, MQTT-профили и обученные голосовые команды сохраняются.",
-                FontSize = 13,
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13",
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
                 Margin = new Thickness(0, 6, 0, 0)
             });
             panel.Children.Add(new Border {
-                Background = new SolidColorBrush(Color.FromArgb(255, 31, 31, 36)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 69, 65, 77)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(14),
-                Margin = new Thickness(0, 8, 0, 8),
+                Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43)),
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(AndroidDp.ToView(10)),
+                Padding = new Thickness(AndroidDp.ToView(14)),
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(6)),
                 Child = cardContent
             });
 
             var result = new TextBlock {
                 Text = "Очистка ещё не выполнялась.",
-                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
-                Margin = new Thickness(0, 8, 0, 0)
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0)
             };
             var clear = AndroidFilledButton("Очистить временные данные");
             clear.HorizontalAlignment = HorizontalAlignment.Stretch;
             clear.Click += async (sender2, args) => await RunSafeCleanupAsync(false, result);
             var clearWithLogs = AndroidOutlinedButton("Очистить временные данные и журналы");
             clearWithLogs.HorizontalAlignment = HorizontalAlignment.Stretch;
-            clearWithLogs.Margin = new Thickness(0, 6, 0, 0);
+            clearWithLogs.Margin = new Thickness(0, AndroidDp.ToView(4), 0, 0);
             clearWithLogs.Click += async (sender2, args) => await RunSafeCleanupAsync(true, result);
             panel.Children.Add(clear);
             panel.Children.Add(clearWithLogs);
+            panel.Children.Add(new Border {
+                Height = AndroidDp.ToView(1),
+                Background = new SolidColorBrush(Color.FromArgb(255, 72, 72, 72)),
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, AndroidDp.ToView(8))
+            });
             panel.Children.Add(result);
             DashboardHost.Children.Add(panel);
-            ApplyTextScaleToTree(panel);
+            ApplyTextScaleToTree(panel, false);
         }
 
         private async Task RunSafeCleanupAsync(bool clearLogs, TextBlock result)
