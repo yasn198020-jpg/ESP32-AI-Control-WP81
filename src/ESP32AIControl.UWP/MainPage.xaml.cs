@@ -7951,6 +7951,180 @@ namespace ESP32AIControl.UWP
             ApplyTextScaleToTree(panel, false);
         }
 
+        private async void ApplicationReadme_Click(object sender, RoutedEventArgs e)
+        {
+            _menuOpen = false;
+            if (ActualWidth < 720)
+            {
+                MenuColumn.Width = new GridLength(0);
+                SideMenu.Visibility = Visibility.Collapsed;
+            }
+
+            try
+            {
+                var file = await StorageFile.GetFileFromApplicationUriAsync(
+                    new Uri("ms-appx:///Assets/app_readme.txt"));
+                string content = await FileIO.ReadTextAsync(file);
+                await ShowApplicationReadmeAsync(content);
+            }
+            catch (Exception ex)
+            {
+                var errorDialog = new ContentDialog
+                {
+                    Title = "README: руководство по приложению",
+                    Content = "Не удалось открыть руководство: " + ex.Message,
+                    PrimaryButtonText = "Закрыть",
+                    RequestedTheme = ElementTheme.Light
+                };
+                await errorDialog.ShowAsync();
+            }
+        }
+
+        private async Task ShowApplicationReadmeAsync(string content)
+        {
+            var lines = (content ?? "").Replace("\\r", "").Split('\\n');
+            var sectionStarts = new List<int>();
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int dot = lines[i].IndexOf(". ", StringComparison.Ordinal);
+                int number;
+                if (dot > 0 && Int32.TryParse(lines[i].Substring(0, dot), out number) &&
+                    number > 0 && dot + 2 < lines[i].Length)
+                    sectionStarts.Add(i);
+            }
+
+            int firstSection = sectionStarts.Count > 0 ? sectionStarts[0] : lines.Length;
+            string intro = String.Join("\\n", lines.Take(firstSection)).Trim();
+            var document = new StackPanel
+            {
+                Background = new SolidColorBrush(Colors.White),
+                Padding = new Thickness(AndroidDp.ToView(18))
+            };
+
+            var introText = new TextBlock
+            {
+                Text = intro,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(14))
+            };
+            introText.Tag = "AndroidSp:14";
+            document.Children.Add(introText);
+
+            var contentsTitle = new TextBlock
+            {
+                Text = "СОДЕРЖАНИЕ",
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                FontWeight = Windows.UI.Text.FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6))
+            };
+            contentsTitle.Tag = "AndroidSp:16";
+            document.Children.Add(contentsTitle);
+
+            var scroll = new ScrollViewer
+            {
+                Height = AndroidDp.ToView(420),
+                Background = new SolidColorBrush(Colors.White),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = document
+            };
+
+            var sections = new List<StackPanel>();
+            for (int index = 0; index < sectionStarts.Count; index++)
+            {
+                int start = sectionStarts[index];
+                int end = index + 1 < sectionStarts.Count ? sectionStarts[index + 1] : lines.Length;
+                string heading = lines[start].Trim();
+                string body = String.Join("\\n", lines.Skip(start + 1).Take(end - start - 1)).Trim();
+
+                var section = new StackPanel
+                {
+                    Margin = new Thickness(0, AndroidDp.ToView(12), 0, AndroidDp.ToView(6)),
+                    Tag = heading
+                };
+                var headingText = new TextBlock
+                {
+                    Text = heading,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility),
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
+                    Margin = new Thickness(0, 0, 0, AndroidDp.ToView(5))
+                };
+                headingText.Tag = "AndroidSp:17";
+                var bodyText = new TextBlock
+                {
+                    Text = body,
+                    TextWrapping = TextWrapping.Wrap,
+                    IsTextSelectionEnabled = true,
+                    FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 48, 48, 48))
+                };
+                bodyText.Tag = "AndroidSp:14";
+                section.Children.Add(headingText);
+                section.Children.Add(bodyText);
+                sections.Add(section);
+            }
+
+            foreach (var section in sections)
+            {
+                var target = section;
+                var link = new Button
+                {
+                    Content = "• " + Convert.ToString(section.Tag),
+                    HorizontalContentAlignment = HorizontalAlignment.Left,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = new SolidColorBrush(Colors.Transparent),
+                    BorderThickness = new Thickness(0),
+                    Padding = new Thickness(AndroidDp.ToView(6), AndroidDp.ToView(5),
+                        AndroidDp.ToView(6), AndroidDp.ToView(5)),
+                    FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 49, 95, 168))
+                };
+                link.Tag = "AndroidSp:14";
+                link.Click += (sender, args) =>
+                {
+                    var transform = target.TransformToVisual(scroll);
+                    var point = transform.TransformPoint(new Windows.Foundation.Point(0, 0));
+                    scroll.ChangeView(null, Math.Max(0, point.Y + scroll.VerticalOffset), null);
+                };
+                document.Children.Add(link);
+            }
+
+            foreach (var section in sections) document.Children.Add(section);
+
+            var topButton = new Button
+            {
+                Content = "К содержанию",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Margin = new Thickness(0, 0, 0, AndroidDp.ToView(6))
+            };
+            topButton.Tag = "AndroidSp:14";
+            topButton.Click += (sender, args) => scroll.ChangeView(null, 0, null);
+
+            var layout = new StackPanel
+            {
+                Background = new SolidColorBrush(Colors.White),
+                Width = Math.Max(1, Math.Min(ActualWidth - AndroidDp.ToView(48), AndroidDp.ToView(520)))
+            };
+            layout.Children.Add(topButton);
+            layout.Children.Add(scroll);
+
+            var dialog = new ContentDialog
+            {
+                Title = "README: руководство по приложению",
+                Content = layout,
+                PrimaryButtonText = "Закрыть",
+                RequestedTheme = ElementTheme.Light
+            };
+            await dialog.ShowAsync();
+        }
+
         private async void ExportDeviceProfile_Click(object sender, RoutedEventArgs e)
         {
             _menuOpen = false;
