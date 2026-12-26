@@ -6742,7 +6742,7 @@ namespace ESP32AIControl.UWP
             // Android pageContent supplies the 10dp outer inset; match its 24sp title and 14sp subtitle.
             var root = new StackPanel { Margin = new Thickness(0) };
             root.Children.Add(new TextBlock {
-                Text = "Голос", FontSize = 24,
+                Text = "Голос", FontSize = AndroidDp.ToSp(24, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:24",
                 FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))
             });
@@ -6772,7 +6772,7 @@ namespace ESP32AIControl.UWP
             };
             root.Children.Add(voice);
 
-            root.Children.Add(new TextBlock { Text = "Готовые варианты", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
+            root.Children.Add(new TextBlock { Text = "Пресет", FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:16", FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, AndroidDp.ToView(14), 0, AndroidDp.ToView(6)) });
             var presets = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch };
             var rate = new Slider { Minimum = 0.75, Maximum = 1.15, StepFrequency = 0.01, Value = Math.Max(0.75, Math.Min(1.15, _marfaSpeechRate)) };
             var pitch = new Slider { Minimum = 0.85, Maximum = 1.25, StepFrequency = 0.01, Value = Math.Max(0.85, Math.Min(1.25, _marfaSpeechPitch)) };
@@ -6839,14 +6839,14 @@ namespace ESP32AIControl.UWP
             addPreset("assistant", "🤖 Ассистент", "Чёткий и спокойный", 0.94, 0.96);
             root.Children.Add(presets);
 
-            var rateLabel = new TextBlock { Text = "Скорость речи: " + rate.Value.ToString("0.00", CultureInfo.InvariantCulture), Margin = new Thickness(0, 12, 0, 0) };
+            var rateLabel = new TextBlock { Text = "Скорость: " + rate.Value.ToString("0.00", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(15, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:15", Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0) };
             rate.ValueChanged += (s, args) => { _marfaSpeechRate = args.NewValue; _marfaVoicePreset = "custom"; rateLabel.Text = "Скорость речи: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(rateLabel); root.Children.Add(rate);
-            var pitchLabel = new TextBlock { Text = "Высота голоса: " + pitch.Value.ToString("0.00", CultureInfo.InvariantCulture), Margin = new Thickness(0, 8, 0, 0) };
+            var pitchLabel = new TextBlock { Text = "Высота голоса: " + pitch.Value.ToString("0.00", CultureInfo.InvariantCulture), FontSize = AndroidDp.ToSp(15, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:15", Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0) };
             pitch.ValueChanged += (s, args) => { _marfaSpeechPitch = args.NewValue; _marfaVoicePreset = "custom"; pitchLabel.Text = "Высота голоса: " + args.NewValue.ToString("0.00", CultureInfo.InvariantCulture); };
             root.Children.Add(pitchLabel); root.Children.Add(pitch);
 
-            var buttons = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 12, 0, 0) };
+            var buttons = new Grid { Margin = new Thickness(0, AndroidDp.ToView(12), 0, 0) };\n            buttons.ColumnDefinitions.Add(new ColumnDefinition());\n            buttons.ColumnDefinitions.Add(new ColumnDefinition());
             var save = AndroidFilledButton("Сохранить настройки");
             save.Click += (s, args) =>
             {
@@ -6857,7 +6857,7 @@ namespace ESP32AIControl.UWP
                 StatusText.Text = "Настройки голоса сохранены.";
             };
             var test = AndroidOutlinedButton("Прослушать Марфу");
-            test.Margin = new Thickness(8, 0, 0, 0);
+            test.Margin = new Thickness(AndroidDp.ToView(8), 0, 0, 0);
             test.Click += async (s, args) =>
             {
                 var selected = voice.SelectedItem as ComboBoxItem;
@@ -6866,94 +6866,26 @@ namespace ESP32AIControl.UWP
                 SaveMarfaVoiceSettings();
                 await SpeakMarfaAsync("Здравствуйте. Я Марфа. Проверка настроек голоса завершена.");
             };
-            buttons.Children.Add(save); buttons.Children.Add(test); root.Children.Add(buttons);
+            buttons.Children.Add(save); Grid.SetColumn(test, 1); buttons.Children.Add(test); root.Children.Add(buttons);
             root.Children.Add(new TextBlock {
                 Text = voices.Count == 0 ? "Системные голоса не найдены." :
                     "Установлено голосов Windows: " + voices.Count + ". Для русского языка нужен установленный пакет речи ru-RU.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 10, 0, 0)
+                TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", Margin = new Thickness(0, AndroidDp.ToView(10), 0, 0)
             });
 
-            root.Children.Add(new TextBlock { Text = "Диагностика системного распознавания", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
+            var diagnosticButton = AndroidFilledButton("🔬 Проверка Марфы");
+            diagnosticButton.Margin = new Thickness(0, AndroidDp.ToView(10), 0, 0);
+            diagnosticButton.Click += (sender, args) => MarfaTest_Click(sender, args);
+            root.Children.Add(diagnosticButton);
+
             root.Children.Add(new TextBlock {
-                Text = "Проверка покажет языки, поддерживаемые системным движком Windows, установленный системный язык речи и результат подготовки русского распознавания. Микрофон не включается.",
-                TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 0, 0, 6)
+                Text = "Диагностика распознавания и проверка команд находятся в отдельном разделе «Проверка Марфы». Здесь собраны настройки синтеза речи Windows.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:13",
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)),
+                Margin = new Thickness(0, AndroidDp.ToView(8), 0, 0)
             });
-            var speechDiagnosticOutput = new TextBlock {
-                Text = "Диагностика ещё не запускалась.", TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 6, 0, 10)
-            };
-            var speechDiagnosticButton = AndroidOutlinedButton("Проверить системный русский (ru-RU)");
-            speechDiagnosticButton.Click += async (s, args) =>
-            {
-                speechDiagnosticButton.IsEnabled = false;
-                speechDiagnosticButton.Content = "Проверка…";
-                speechDiagnosticOutput.Text = "Проверяю системный речевой движок Windows…";
-                try { await RunSpeechEngineDiagnosticsAsync(speechDiagnosticOutput); }
-                finally
-                {
-                    speechDiagnosticButton.IsEnabled = true;
-                    speechDiagnosticButton.Content = "Проверить системный русский (ru-RU)";
-                }
-            };
-            root.Children.Add(speechDiagnosticButton);
-            root.Children.Add(speechDiagnosticOutput);
-
-            root.Children.Add(new TextBlock { Text = "Проверка команд Marfa", FontSize = 18, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) });
-            root.Children.Add(new TextBlock { Text = "Локальный разбор и план сценария. Проверка не отправляет MQTT-команды и не меняет состояние ESP32.", TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-            var diagnosticCommand = new TextBox { Header = "Команда", Text = "Выключи автомат управления", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
-            var diagnosticFollowUp = new TextBox { Header = "Ответ на уточнение (необязательно)", PlaceholderText = "Например: теплица", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40 };
-            var diagnosticOutput = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-            var diagnose = AndroidFilledButton("Проверить Marfa без MQTT");
-            diagnose.Click += (s, args) =>
-            {
-                var snapshot = BuildMarfaDeviceSnapshot();
-                var testEngine = new MarfaCommandEngine(new StoredScenarioAdvisor(_marfaScenarioStore));
-                var started = DateTimeOffset.UtcNow;
-                var candidateTrace = testEngine.DiagnoseControlResolution(diagnosticCommand.Text, snapshot);
-                var first = testEngine.Parse(diagnosticCommand.Text, snapshot);
-                var report = new StringBuilder();
-                report.AppendLine(candidateTrace);
-                report.AppendLine("КОМАНДА: " + diagnosticCommand.Text);
-                report.AppendLine("РЕЗУЛЬТАТ: " + first.Action);
-                report.AppendLine("ОТВЕТ: " + first.Reply);
-                report.AppendLine("ЦЕЛИ: " + String.Join(", ", (first.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.DeviceId + "/" + x.WidgetId + "=" + x.Value)));
-                if (first.Action == LocalCommandAction.CONTROL && first.ActionItems != null && first.ActionItems.Count > 0)
-                {
-                    var plan = IoTScenarioCommandPlanner.Plan(first.ActionItems, snapshot, _marfaScenarioStore.GetAll());
-                    report.AppendLine("ЗАВИСИМОСТИ: " + String.Join(", ", plan.Prerequisites.Select(x => x.WidgetId + "=" + x.Value)));
-                    report.AppendLine("ПОРЯДОК: " + String.Join(", ", plan.Actions.Select(x => x.WidgetId + "=" + x.Value)));
-                    report.AppendLine("БЛОКИРОВКА: " + (plan.BlockedReason ?? "нет"));
-                }
-                if (!String.IsNullOrWhiteSpace(diagnosticFollowUp.Text))
-                {
-                    report.AppendLine();
-                    report.AppendLine("ПРОДОЛЖЕНИЕ ДИАЛОГА: " + diagnosticFollowUp.Text);
-                    var follow = testEngine.Parse(diagnosticFollowUp.Text, snapshot);
-                    report.AppendLine("РЕЗУЛЬТАТ: " + follow.Action);
-                    report.AppendLine("ОТВЕТ: " + follow.Reply);
-                    report.AppendLine("ЦЕЛИ: " + String.Join(", ", (follow.ActionItems ?? new List<LocalCommandActionItem>()).Select(x => x.DeviceId + "/" + x.WidgetId + "=" + x.Value)));
-                    if (follow.Action == LocalCommandAction.CONTROL && follow.ActionItems != null && follow.ActionItems.Count > 0)
-                    {
-                        var plan = IoTScenarioCommandPlanner.Plan(follow.ActionItems, snapshot, _marfaScenarioStore.GetAll());
-                        report.AppendLine("ЗАВИСИМОСТИ: " + String.Join(", ", plan.Prerequisites.Select(x => x.WidgetId + "=" + x.Value)));
-                        report.AppendLine("ПОРЯДОК: " + String.Join(", ", plan.Actions.Select(x => x.WidgetId + "=" + x.Value)));
-                        report.AppendLine("БЛОКИРОВКА: " + (plan.BlockedReason ?? "нет"));
-                    }
-                }
-                report.AppendLine();
-                report.AppendLine("ВРЕМЯ: " + (DateTimeOffset.UtcNow - started).TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " мс");
-                report.AppendLine("MQTT: НЕ ОТПРАВЛЯЛСЯ");
-                diagnosticOutput.Text = report.ToString();
-            };
-            root.Children.Add(diagnosticCommand); root.Children.Add(diagnosticFollowUp); root.Children.Add(diagnose); root.Children.Add(diagnosticOutput);
-            var selfTest = AndroidOutlinedButton("Тесты сценарного ядра (без MQTT)");
-            selfTest.Margin = new Thickness(0, 8, 0, 0);
-            selfTest.Click += (s, args) => diagnosticOutput.Text = MarfaScenarioSelfTests.Run();
-            root.Children.Add(selfTest);
-            var languageTest = AndroidOutlinedButton("Тесты языка, уточнений и обученных команд");
-            languageTest.Margin = new Thickness(0, 6, 0, 0);
-            languageTest.Click += (s, args) => diagnosticOutput.Text = MarfaCoreSelfTests.Run();
-            root.Children.Add(languageTest);
             DashboardHost.Children.Add(root);
             ApplyTextScaleToTree(root);
         }
