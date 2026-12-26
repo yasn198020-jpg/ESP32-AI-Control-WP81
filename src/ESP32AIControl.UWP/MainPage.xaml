@@ -109,6 +109,7 @@
                             <Button Content="Распознавание речи и голос" Style="{StaticResource MenuItemButtonStyle}" Click="Voice_Click"/>
                             <Button Content="Размер текста" Style="{StaticResource MenuItemButtonStyle}" Click="TextSize_Click"/>
                             <Button Content="Рабочий стол" Style="{StaticResource MenuItemButtonStyle}" Click="AppSettings_Click"/>
+                            <Button Content="Профиль телефона" Style="{StaticResource MenuItemButtonStyle}" Click="ExportDeviceProfile_Click"/>
                             <Button Content="Выданные разрешения" Style="{StaticResource MenuItemButtonStyle}" Click="GrantedPermissions_Click"/>
                         </StackPanel>
 
