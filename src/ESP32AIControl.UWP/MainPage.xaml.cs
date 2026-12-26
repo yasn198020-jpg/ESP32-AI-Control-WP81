@@ -4995,14 +4995,6 @@ namespace ESP32AIControl.UWP
                     selectedChoice.Item2.Id + "  •  " +
                     (String.IsNullOrWhiteSpace(selectedChoice.Item1.Name) ? "ESP32" : selectedChoice.Item1.Name);
             };
-            choiceButton.Click += async (sender, args) =>
-            {
-                var selected = await ShowHistoryWidgetChoiceDialogAsync("Выбери элемент", choices);
-                if (selected == null) return;
-                selectedChoice = selected;
-                refreshChoiceLabel();
-                refreshAction();
-            };
             refreshChoiceLabel();
 
             var actionPicker = new ComboBox { Header = "Действие", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -5023,6 +5015,14 @@ namespace ESP32AIControl.UWP
                 actionPicker.SelectedIndex = 0;
             };
             refreshAction();
+            choiceButton.Click += async (sender, args) =>
+            {
+                var selected = await ShowHistoryWidgetChoiceDialogAsync("Выбери элемент", choices);
+                if (selected == null) return;
+                selectedChoice = selected;
+                refreshChoiceLabel();
+                refreshAction();
+            };
 
             var modePicker = new ComboBox { Header = "Когда выполнить", HorizontalAlignment = HorizontalAlignment.Stretch };
             modePicker.Items.Add(new ComboBoxItem { Content = "Через промежуток времени", Tag = "relative" });
