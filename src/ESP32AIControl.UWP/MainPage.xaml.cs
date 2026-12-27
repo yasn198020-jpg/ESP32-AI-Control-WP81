@@ -9036,8 +9036,8 @@ namespace ESP32AIControl.UWP
             double iconSize = 22.0 * density;
 
             // Bottom navigation icons are vector paths bundled in XAML.
-            // Their geometry is independent of installed fonts and follows the
-            // same user scale as text while the 32dp icon slot stays unchanged.
+            // Their geometry is independent of installed fonts and text scale;
+            // only the labels below follow the user's text-size preference.
             if (HomeNavIcon != null) { HomeNavIcon.Width = iconSize; HomeNavIcon.Height = iconSize; }
             if (MarfaNavIcon != null) { MarfaNavIcon.Width = iconSize; MarfaNavIcon.Height = iconSize; }
             if (CommandsNavIcon != null) { CommandsNavIcon.Width = iconSize; CommandsNavIcon.Height = iconSize; }
@@ -9091,7 +9091,7 @@ namespace ESP32AIControl.UWP
             MenuButton.MinWidth = buttonSize;
             MenuButton.MinHeight = buttonSize;
             // The hamburger is a bundled XAML vector, not a font glyph.
-            // Scale only the drawing; keep the 40dp touch target unchanged.
+            // Keep the vector drawing at its Android dp size; the 40dp touch target is fixed too.
             var menuGlyph = FindName("MenuGlyph") as Windows.UI.Xaml.Shapes.Path;
             if (menuGlyph != null)
             {
