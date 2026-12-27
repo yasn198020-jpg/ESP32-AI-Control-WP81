@@ -9092,7 +9092,7 @@ namespace ESP32AIControl.UWP
             MenuButton.MinHeight = buttonSize;
             // The hamburger is a bundled XAML vector, not a font glyph.
             // Scale only the drawing; keep the 40dp touch target unchanged.
-            var menuGlyph = FindName("MenuGlyph") as Path;
+            var menuGlyph = FindName("MenuGlyph") as Windows.UI.Xaml.Shapes.Path;
             if (menuGlyph != null)
             {
                 double glyphSize = 24.0 * density * _uiScale;
