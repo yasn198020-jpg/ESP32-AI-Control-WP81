@@ -29,6 +29,7 @@ if (-not $SkipBuild) {
 
 if (-not (Test-Path -LiteralPath $bundleDir)) { throw "Bundle output directory not found: $bundleDir" }
 $bundleFile = Get-ChildItem -LiteralPath $bundleDir -Filter 'ESP32AIControl.UWP_*_ARM_x86_Debug.appxbundle' -File |
+    Where-Object { $_.Name -ne 'ESP32AIControl.UWP_1.0.0.0_ARM_x86_Debug.appxbundle' } |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $bundleFile) { throw "ARM/x86 Debug bundle not found in $bundleDir" }
 $bundle = $bundleFile.FullName
