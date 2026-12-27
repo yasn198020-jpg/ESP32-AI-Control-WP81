@@ -62,11 +62,13 @@
   - Recognize prior ARM+x86+x64 bundle filenames in `BuildOutput`.
   - Continue recognizing existing ARM+x86 bundles and package directories so version numbers never move backwards.
 - [x] **Step 2: Update build invocation and output selection**
-  - Use the existing UWP bundle packaging flow to build all configured architectures in one script invocation.
-  - Do not leave the script hard-coded to an ARM-only bundle expectation.
+  - Invoke MSBuild separately with `Platform` and `PlatformTarget` set to ARM, x86, and x64.
+  - Disable per-build bundling, collect the three independently compiled APPX files, then create one bundle with MakeAppx.
+  - Do not use `RuntimeIdentifiers` as a substitute for compiling each architecture.
 - [x] **Step 3: Validate bundle output**
-  - Require the expected multi-architecture bundle before reporting success.
-  - Copy it to `BuildOutput` using its versioned filename.
+  - Inspect each APPX executable's PE machine value before bundling (ARM `0x01C4`, x86 `0x014C`, x64 `0x8664`).
+  - Inspect the resulting bundle manifest and re-check the PE machine in each embedded APPX.
+  - Fail before publishing output if any architecture label and executable machine disagree.
 - [x] **Step 4: Preserve Lumia deployment compatibility**
   - Keep the existing stable ARM deployment filename contract.
   - Ensure that compatibility artifact is sourced from a package/bundle that actually contains ARM.
@@ -101,16 +103,13 @@
 
 ## Execution status
 
-Implementation was committed to branch `feature/windows10-mobile-android-ui-port`.
+The first multi-architecture attempt was tested on a Windows 10 x64 PC and exposed a packaging defect: the bundle manifest labelled an APPX as x64 while its executable PE machine was ARM (`0x01C4`). Windows reported activation event 5961 / HRESULT `0x800700D8` (machine type mismatch).
 
-- Static source checks confirm ARM, x86, and x64 are configured, x64 has separate Debug/Release output directories, and the build invocation includes all three runtime identifiers.
-- The script now inspects `AppxMetadata/AppxBundleManifest.xml` and refuses to report success unless application packages for ARM, x86, and x64 are present.
-- The versioned Lumia compatibility bundle retains the `_ARM_x86_Debug.appxbundle` filename expected by the USB helper while carrying the validated multi-architecture bundle. The helper excludes the fixed legacy alias so it selects the current versioned artifact.
-- PowerShell is not installed in the execution environment, and no Windows host with VS2017/MSBuild 15 and the Windows 10 SDK is available here. Therefore PowerShell parser validation, an actual MSBuild packaging run, inspection of a real generated bundle, device installation, and forced-failure manifest restoration remain to be run on the Windows development machine. No successful Windows build or Lumia/PC installation is claimed.
+Corrective implementation committed to `feature/windows10-mobile-android-ui-port`:
+- Each Debug/Release project configuration now explicitly sets `PlatformTarget` to its matching architecture.
+- The primary build script no longer relies on one ARM MSBuild invocation plus `RuntimeIdentifiers`.
+- It runs three independent MSBuild package builds (ARM, x86, x64), disables per-build bundle creation, and collects the resulting APPX files.
+- It validates the PE machine in each APPX before bundling, creates the combined APPXBUNDLE with MakeAppx, and validates both the bundle architecture metadata and the embedded executable machine values before publishing.
+- Manifest version restoration remains byte-for-byte in a `finally` block. Lumia compatibility filenames are retained and point to the verified bundle containing ARM.
 
-
-### Final review
-
-- Final review: self-review (no subagent tool). The changed project, build script, and USB helper were re-read; the available static checks passed. This is not a fresh independent review.
-- Ruling: retain the `_ARM_x86_Debug.appxbundle` compatibility suffix for the validated three-architecture bundle — the existing Lumia helper selects that suffix, and the bundle manifest check guarantees it contains ARM — cost if wrong: Lumia deployment selection could break.
-- Ruling: exclude the fixed `1.0.0.0` compatibility alias from the USB helper's "latest package" selection — otherwise its newer file timestamp can make the helper deploy/publish the stale fixed-version alias — cost if wrong: a workflow intentionally relying on that helper selecting the fixed alias would change, while the alias itself remains available in BuildOutput.
+Static review confirmed all six project configurations have matching `PlatformTarget` values and the script contains no RuntimeIdentifiers-based pseudo-multiplatform build. This environment cannot execute Windows PowerShell, VS2017 MSBuild, MakeAppx, or install packages. The new script therefore still requires a real Windows build run and PE inspection results before the implementation can be considered validated. Do not mark PC or Lumia installation acceptance complete until tested on both devices.
