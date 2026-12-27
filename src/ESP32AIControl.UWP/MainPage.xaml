@@ -176,7 +176,7 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Row="2" Background="{StaticResource AppBarBrush}" Padding="2">
+        <Border x:Name="BottomNavigationBorder" Grid.Row="2" Background="{StaticResource AppBarBrush}" Padding="2">
             <Grid x:Name="BottomNavigation">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
