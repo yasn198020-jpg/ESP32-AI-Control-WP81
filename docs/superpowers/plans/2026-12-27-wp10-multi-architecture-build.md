@@ -107,3 +107,10 @@ Implementation was committed to branch `feature/windows10-mobile-android-ui-port
 - The script now inspects `AppxMetadata/AppxBundleManifest.xml` and refuses to report success unless application packages for ARM, x86, and x64 are present.
 - The versioned Lumia compatibility bundle retains the `_ARM_x86_Debug.appxbundle` filename expected by the USB helper while carrying the validated multi-architecture bundle. The helper excludes the fixed legacy alias so it selects the current versioned artifact.
 - PowerShell is not installed in the execution environment, and no Windows host with VS2017/MSBuild 15 and the Windows 10 SDK is available here. Therefore PowerShell parser validation, an actual MSBuild packaging run, inspection of a real generated bundle, device installation, and forced-failure manifest restoration remain to be run on the Windows development machine. No successful Windows build or Lumia/PC installation is claimed.
+
+
+### Final review
+
+- Final review: self-review (no subagent tool). The changed project, build script, and USB helper were re-read; the available static checks passed. This is not a fresh independent review.
+- Ruling: retain the `_ARM_x86_Debug.appxbundle` compatibility suffix for the validated three-architecture bundle — the existing Lumia helper selects that suffix, and the bundle manifest check guarantees it contains ARM — cost if wrong: Lumia deployment selection could break.
+- Ruling: exclude the fixed `1.0.0.0` compatibility alias from the USB helper's "latest package" selection — otherwise its newer file timestamp can make the helper deploy/publish the stale fixed-version alias — cost if wrong: a workflow intentionally relying on that helper selecting the fixed alias would change, while the alias itself remains available in BuildOutput.
