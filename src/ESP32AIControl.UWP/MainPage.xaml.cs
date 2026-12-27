@@ -3981,58 +3981,116 @@ namespace ESP32AIControl.UWP
                         ? (groups.IndexOf(item.YAxisGroup) - (groups.Count - 1) / 2.0) * AndroidDp.ToView(3)
                         : 0;
                     var orderedPoints = item.Points;
-                    int firstVisible = 0;
-                    while (firstVisible < orderedPoints.Count && orderedPoints[firstVisible].Timestamp < start) firstVisible++;
-                    int fromIndex = Math.Max(0, firstVisible - 1);
-                    int toIndex = firstVisible;
-                    while (toIndex < orderedPoints.Count && orderedPoints[toIndex].Timestamp <= end) toIndex++;
-                    if (toIndex < orderedPoints.Count) toIndex++;
-                    var points = orderedPoints.Skip(fromIndex).Take(Math.Max(0, toIndex - fromIndex)).ToList();
-                    if (points.Count > 1)
+                    if (orderedPoints.Count > 0)
                     {
-                        var polyline = new Polyline {
-                            Stroke = new SolidColorBrush(item.Color),
-                            StrokeThickness = AndroidDp.ToView(2.2)
-                        };
-                        foreach (var point in points)
+                        int firstVisible = 0;
+                        while (firstVisible < orderedPoints.Count && orderedPoints[firstVisible].Timestamp < start) firstVisible++;
+                        int fromIndex = Math.Max(0, firstVisible - 1);
+                        int toIndex = firstVisible;
+                        while (toIndex < orderedPoints.Count && orderedPoints[toIndex].Timestamp <= end) toIndex++;
+                        if (toIndex < orderedPoints.Count) toIndex++;
+
+                        // Resolve closed OFFLINE gaps against this sensor's own samples,
+                        // matching LegacyMultiChartRenderCache on Android.
+                        var bridgeAfterPointIndices = new HashSet<int>();
+                        foreach (var outage in item.OfflineIntervals ?? new List<HistoryOfflineInterval>())
                         {
-                            double x = left + (right - left) * (point.Timestamp - start) / (double)Math.Max(1L, end - start);
-                            double y = bottom - (point.Value - min) * (bottom - top) / valueSpan + yOffset;
-                            polyline.Points.Add(new Windows.Foundation.Point(x, Math.Max(top, Math.Min(bottom, y))));
+                            if (!outage.EndedAt.HasValue) continue;
+                            int beforeIndex = -1;
+                            for (int pointIndex = 0; pointIndex < orderedPoints.Count; pointIndex++)
+                            {
+                                if (orderedPoints[pointIndex].Timestamp <= outage.StartedAt) beforeIndex = pointIndex;
+                                else break;
+                            }
+                            int afterIndex = 0;
+                            while (afterIndex < orderedPoints.Count &&
+                                orderedPoints[afterIndex].Timestamp < outage.EndedAt.Value) afterIndex++;
+                            if (beforeIndex < 0 || afterIndex >= orderedPoints.Count || afterIndex <= beforeIndex) continue;
+                            if (orderedPoints[afterIndex].Timestamp < start ||
+                                orderedPoints[beforeIndex].Timestamp > end) continue;
+                            bridgeAfterPointIndices.Add(beforeIndex);
+                            fromIndex = Math.Min(fromIndex, beforeIndex);
+                            toIndex = Math.Max(toIndex, afterIndex + 1);
                         }
-                        chart.Children.Add(polyline);
-                    }
-                    else if (points.Count == 1)
-                    {
-                        double x = left + (right - left) * (points[0].Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double y = Math.Max(top, Math.Min(bottom,
-                            bottom - (points[0].Value - min) * (bottom - top) / valueSpan + yOffset));
-                        var dot = new Ellipse { Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6), Fill = new SolidColorBrush(item.Color) };
-                        Canvas.SetLeft(dot, x - dot.Width / 2);
-                        Canvas.SetTop(dot, y - dot.Height / 2);
-                        chart.Children.Add(dot);
-                    }
-                    foreach (var outage in item.OfflineIntervals ?? new List<HistoryOfflineInterval>())
-                    {
-                        if (!outage.EndedAt.HasValue) continue;
-                        var before = item.Points.LastOrDefault(point => point.Timestamp <= outage.StartedAt);
-                        var after = item.Points.FirstOrDefault(point => point.Timestamp >= outage.EndedAt.Value);
-                        if (before == null || after == null || after.Timestamp <= before.Timestamp) continue;
-                        if (after.Timestamp < start || before.Timestamp > end) continue;
-                        double x1 = left + (right - left) * (before.Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double x2 = left + (right - left) * (after.Timestamp - start) / (double)Math.Max(1L, end - start);
-                        double y1 = Math.Max(top, Math.Min(bottom,
-                            bottom - (before.Value - min) * (bottom - top) / valueSpan + yOffset));
-                        double y2 = Math.Max(top, Math.Min(bottom,
-                            bottom - (after.Value - min) * (bottom - top) / valueSpan + yOffset));
-                        chart.Children.Add(new Line {
-                            X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
-                            Stroke = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158)),
-                            StrokeThickness = AndroidDp.ToView(5)
-                        });
-                    }
-                    }
-                }
+
+                        var offlineBridgeElements = new List<Windows.UI.Xaml.UIElement>();
+                        var seriesSegments = new List<Polyline>();
+                        Polyline currentSegment = null;
+                        int previousPointIndex = -1;
+                        double previousX = 0, previousY = 0;
+                        double plotWidth = right - left;
+                        double plotDuration = Math.Max(1L, end - start);
+                        double bridgeRadius = AndroidDp.ToView(2.5);
+                        var offlineBrush = new SolidColorBrush(Color.FromArgb(255, 158, 158, 158));
+
+                        for (int pointIndex = fromIndex; pointIndex < toIndex; pointIndex++)
+                        {
+                            var point = orderedPoints[pointIndex];
+                            double x = left + plotWidth * (point.Timestamp - start) / plotDuration;
+                            double y = Math.Max(top, Math.Min(bottom,
+                                bottom - (point.Value - min) * (bottom - top) / valueSpan + yOffset));
+
+                            if (previousPointIndex >= 0 && bridgeAfterPointIndices.Contains(previousPointIndex))
+                            {
+                                if (currentSegment != null && currentSegment.Points.Count > 1)
+                                    seriesSegments.Add(currentSegment);
+
+                                // The colored path ends before the outage; gray connects recovery endpoints.
+                                offlineBridgeElements.Add(new Line {
+                                    X1 = previousX, Y1 = previousY, X2 = x, Y2 = y,
+                                    Stroke = offlineBrush,
+                                    StrokeThickness = AndroidDp.ToView(5)
+                                });
+                                var startCap = new Ellipse {
+                                    Width = bridgeRadius * 2, Height = bridgeRadius * 2, Fill = offlineBrush
+                                };
+                                Canvas.SetLeft(startCap, previousX - bridgeRadius);
+                                Canvas.SetTop(startCap, previousY - bridgeRadius);
+                                offlineBridgeElements.Add(startCap);
+                                var endCap = new Ellipse {
+                                    Width = bridgeRadius * 2, Height = bridgeRadius * 2, Fill = offlineBrush
+                                };
+                                Canvas.SetLeft(endCap, x - bridgeRadius);
+                                Canvas.SetTop(endCap, y - bridgeRadius);
+                                offlineBridgeElements.Add(endCap);
+
+                                currentSegment = null;
+                            }
+
+                            if (currentSegment == null)
+                            {
+                                currentSegment = new Polyline {
+                                    Stroke = new SolidColorBrush(item.Color),
+                                    StrokeThickness = AndroidDp.ToView(2.2)
+                                };
+                            }
+                            currentSegment.Points.Add(new Windows.Foundation.Point(x, y));
+                            previousPointIndex = pointIndex;
+                            previousX = x;
+                            previousY = y;
+                        }
+
+                        if (currentSegment != null && currentSegment.Points.Count > 1)
+                            seriesSegments.Add(currentSegment);
+
+                        // Android draws the gray bridge before the separate colored path segments.
+                        foreach (var bridgeElement in offlineBridgeElements) chart.Children.Add(bridgeElement);
+                        foreach (var segment in seriesSegments) chart.Children.Add(segment);
+
+                        if (orderedPoints.Count == 1)
+                        {
+                            double x = left + plotWidth * (orderedPoints[0].Timestamp - start) / plotDuration;
+                            double y = Math.Max(top, Math.Min(bottom,
+                                bottom - (orderedPoints[0].Value - min) * (bottom - top) / valueSpan + yOffset));
+                            var dot = new Ellipse {
+                                Width = AndroidDp.ToView(6), Height = AndroidDp.ToView(6),
+                                Fill = new SolidColorBrush(item.Color)
+                            };
+                            Canvas.SetLeft(dot, x - dot.Width / 2);
+                            Canvas.SetTop(dot, y - dot.Height / 2);
+                            chart.Children.Add(dot);
+                        }
+                    }                }
             if (selectedTime >= start && selectedTime <= end)
             {
                 double x = left + (right - left) * (selectedTime - start) / (double)Math.Max(1L, end - start);
