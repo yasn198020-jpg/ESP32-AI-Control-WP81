@@ -1,4 +1,7 @@
 param(
+    # Existing signing certificate. No new certificate is generated.
+    [string]$CertificateThumbprint = "9A3E64A7F1078FBBCD17BC732AA59397BDFF49B6",
+    # Optional PFX override for machines where the certificate is not in the Windows store.
     [string]$CertificatePath = "",
     [string]$CertificatePassword = ""
 )
@@ -169,22 +172,82 @@ New-Item -ItemType Directory -Path $dist -Force | Out-Null
 $destination = Join-Path $dist $bundleName
 Copy-Item -LiteralPath $bundlePath -Destination $destination -Force
 
+# Sign with the already-installed certificate from the Windows certificate store.
+# A PFX can still be supplied explicitly for a separate build machine.
+$signTool = Get-ChildItem -LiteralPath $sdkBin -Filter SignTool.exe -Recurse -File |
+    Where-Object { $_.FullName -match '\\x64\\SignTool\.exe$' } |
+    Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $signTool) { throw 'SignTool.exe (x64) not found in Windows SDK.' }
+
+$certificateOutput = Join-Path $dist 'ESP32AIControl.cer'
 if ($CertificatePath) {
     if (-not (Test-Path -LiteralPath $CertificatePath)) { throw "Certificate file not found: $CertificatePath" }
-    $signTool = Get-ChildItem -LiteralPath $sdkBin -Filter SignTool.exe -Recurse -File |
-        Where-Object { $_.FullName -match '\\x64\\SignTool\.exe$' } |
-        Sort-Object FullName -Descending | Select-Object -First 1
-    if (-not $signTool) { throw 'SignTool.exe (x64) not found in Windows SDK.' }
     $signArgs = @('sign','/fd','SHA256','/f',$CertificatePath)
     if ($CertificatePassword) { $signArgs += @('/p',$CertificatePassword) }
     $signArgs += $destination
     & $signTool.FullName @signArgs
     if ($LASTEXITCODE -ne 0) { throw "SignTool failed with exit code $LASTEXITCODE" }
-    Write-Host 'Bundle signed.' -ForegroundColor Green
+
+    $pfxCertificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
+        $CertificatePath, $CertificatePassword,
+        [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
+    )
+    try {
+        [System.IO.File]::WriteAllBytes($certificateOutput, $pfxCertificate.Export(
+            [System.Security.Cryptography.X509Certificates.X509ContentType]::Cert
+        ))
+    }
+    finally { $pfxCertificate.Dispose() }
 }
 else {
-    Write-Host 'Bundle copied unsigned. Supply -CertificatePath to sign it.' -ForegroundColor Yellow
+    $thumb = ($CertificateThumbprint -replace '\s','').ToUpperInvariant()
+    if ([string]::IsNullOrWhiteSpace($thumb)) { throw 'CertificateThumbprint is empty.' }
+
+    $signingCertificate = $null
+    $signingStore = $null
+    foreach ($store in @('Cert:\CurrentUser\My','Cert:\LocalMachine\My')) {
+        $candidate = Get-ChildItem -Path $store -ErrorAction SilentlyContinue |
+            Where-Object { $_.Thumbprint -eq $thumb } |
+            Select-Object -First 1
+        if ($candidate) {
+            $signingCertificate = $candidate
+            $signingStore = $store
+            break
+        }
+    }
+
+    if (-not $signingCertificate) {
+        throw "Signing certificate $thumb was not found in CurrentUser\My or LocalMachine\My. Import the existing certificate with its private key; do not create a new one."
+    }
+    if (-not $signingCertificate.HasPrivateKey) {
+        throw "Certificate $thumb was found, but it has no private key. Import the existing PFX into the Personal store."
+    }
+    if ($signingCertificate.NotAfter -le (Get-Date)) {
+        throw "Signing certificate $thumb expired on $($signingCertificate.NotAfter)."
+    }
+
+    [xml]$currentManifest = Get-Content -LiteralPath $manifestPath
+    $publisher = [string]$currentManifest.Package.Identity.Publisher
+    if ($signingCertificate.Subject -ne $publisher) {
+        throw "Certificate subject '$($signingCertificate.Subject)' does not match package Publisher '$publisher'."
+    }
+
+    $signArgs = @('sign','/fd','SHA256','/sha1',$thumb,'/s','My')
+    if ($signingStore -eq 'Cert:\LocalMachine\My') { $signArgs += '/sm' }
+    $signArgs += $destination
+    & $signTool.FullName @signArgs
+    if ($LASTEXITCODE -ne 0) { throw "SignTool failed with exit code $LASTEXITCODE" }
+
+    [System.IO.File]::WriteAllBytes($certificateOutput, $signingCertificate.Export(
+        [System.Security.Cryptography.X509Certificates.X509ContentType]::Cert
+    ))
 }
+
+# Verify the signature before publishing any compatibility copies.
+& $signTool.FullName verify /pa /v $destination
+if ($LASTEXITCODE -ne 0) { throw "Signature verification failed with exit code $LASTEXITCODE" }
+Write-Host "Bundle signature verified." -ForegroundColor Green
+Write-Host "Public certificate exported for device trust: $certificateOutput" -ForegroundColor Green
 
 $versionedArmCompatibleBundle = Join-Path $dist ("ESP32AIControl.UWP_{0}_ARM_x86_Debug.appxbundle" -f $nextVersion)
 Copy-Item -LiteralPath $destination -Destination $versionedArmCompatibleBundle -Force
