@@ -639,6 +639,11 @@ namespace ESP32AIControl.UWP
                         IsHitTestVisible = false,
                         Child = Text(widget.Title, 12, Muted, false)
                     };
+                    var inputBorder = new Border {
+                        CornerRadius = new CornerRadius(4),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
+                        BorderThickness = new Thickness(1), Child = inputContent
+                    };
                     Action updateInputFloatingLabel = () =>
                     {
                         bool floated = input.FocusState != Windows.UI.Xaml.FocusState.Unfocused ||
@@ -660,11 +665,6 @@ namespace ESP32AIControl.UWP
                     input.LostFocus += (s, e) => updateInputFloatingLabel();
                     inputContent.Children.Add(input);
                     inputContent.Children.Add(inputFloatingLabel);
-                    var inputBorder = new Border {
-                        CornerRadius = new CornerRadius(4),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
-                        BorderThickness = new Thickness(1), Child = inputContent
-                    };
                     row.Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7));
                     row.Children.Add(inputBorder);
                     if (definition == "inputdgt") input.InputScope = new Windows.UI.Xaml.Input.InputScope {
@@ -1077,31 +1077,8 @@ namespace ESP32AIControl.UWP
                 updateChartRange();
                 redrawChart();
                 selectedPointInfo.Text = "Выбери точку на графике";
-                /* string initialTimeText = "Время неизвестно";
-                if (selectedPointIndex < pointTimes.Count && pointTimes[selectedPointIndex] > 0 &&
-                    pointTimes[selectedPointIndex] != Int64.MinValue)
-                {
-                    try
-                    {
-                        long stamp = pointTimes[selectedPointIndex];
-                        var time = stamp > 100000000000L
-                            ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
-                            : DateTimeOffset.FromUnixTimeSeconds(stamp);
-                        initialTimeText = time.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
-                    }
-                    catch { }
-                }
-                var initialValuesText = new List<string>();
-                for (int seriesIndex = 0; seriesIndex < series.Count; seriesIndex++)
-                {
-                    var values = series[seriesIndex];
-                    if (values.Count == 0) continue;
-                    int valueIndex = visiblePointCount <= 1 ? 0 :
-                        (int)Math.Round(selectedPointIndex * (values.Count - 1.0) / (visiblePointCount - 1.0));
-                    initialValuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[Math.Max(0, Math.Min(values.Count - 1, valueIndex))]));
-                }
-                selectedPointInfo.Text = initialTimeText + "   •   " + String.Join("   ", initialValuesText);
-                selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3)); */
+                selectedPointInfo.Text = "Выбери точку на графике";
+
                 canvas.IsHitTestVisible = true;
                 Windows.Foundation.Point chartPointerDown = new Windows.Foundation.Point();
                 canvas.PointerPressed += (sender, args) =>
