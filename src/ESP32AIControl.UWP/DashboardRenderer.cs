@@ -736,7 +736,7 @@ namespace ESP32AIControl.UWP
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     sensorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var icon = Text(iconGlyph, 21, Primary, false);
+                    var icon = IconText(iconGlyph, 21, Primary, false);
                     icon.VerticalAlignment = VerticalAlignment.Center;
                     sensorRow.Children.Add(icon);
                     var sensorName = Text(widget.Title, 17, Primary, false);
@@ -778,7 +778,7 @@ namespace ESP32AIControl.UWP
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     genericRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    genericRow.Children.Add(Text("•", 21, Primary, false));
+                    genericRow.Children.Add(IconText("•", 21, Primary, false));
                     var genericTitle = Text(widget.Title, 17, Primary, false);
                     Grid.SetColumn(genericTitle, 1);
                     genericRow.Children.Add(genericTitle);
@@ -847,7 +847,7 @@ namespace ESP32AIControl.UWP
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = Text("◉", 22, new SolidColorBrush(Color.FromArgb(255, 128, 101, 232)), false);
+            var icon = IconText("◉", 22, new SolidColorBrush(Color.FromArgb(255, 128, 101, 232)), false);
             icon.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(icon);
             var label = Text(title, 18, Primary, false);
@@ -1455,6 +1455,13 @@ namespace ESP32AIControl.UWP
                 case "yellow": color = Colors.Yellow; return true;
                 default: return false;
             }
+        }
+
+        private TextBlock IconText(string value, double size, Brush brush, bool wrap)
+        {
+            return new TextBlock { Text = value, FontSize = AndroidDp.ToView(size), Tag = "AndroidDpIcon:" + size.ToString(CultureInfo.InvariantCulture),
+                Foreground = brush,
+                TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
 
         private TextBlock Text(string value, double size, Brush brush, bool wrap)
