@@ -1225,7 +1225,7 @@ namespace ESP32AIControl.UWP
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
                 "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
 
-            int selectedPointIndex = visible.Count - 1;
+            int selectedPointIndex = -1;
             var selectedInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
             selectedInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
             panel.Children.Add(selectedInfo);
