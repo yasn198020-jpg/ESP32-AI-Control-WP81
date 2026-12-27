@@ -126,7 +126,7 @@ try {
         Copy-Item -LiteralPath $appx.FullName -Destination (Join-Path $packageStaging $packageName) -Force
     }
 
-    $bundleName = "ESP32AIControl.UWP_\${nextVersion}_ARM_x86_x64_Debug.appxbundle"
+    $bundleName = 'ESP32AIControl.UWP_{0}_ARM_x86_x64_Debug.appxbundle' -f $nextVersion
     $bundlePath = Join-Path $stagingRoot $bundleName
     & $makeAppx.FullName bundle /d $packageStaging /p $bundlePath /bv $nextVersion
     if ($LASTEXITCODE -ne 0) { throw "MakeAppx bundle failed with exit code $LASTEXITCODE" }
