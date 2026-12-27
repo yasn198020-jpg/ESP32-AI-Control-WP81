@@ -9202,15 +9202,16 @@ namespace ESP32AIControl.UWP
 
         private bool IsSideMenuTextElement(FrameworkElement element)
         {
-            // Side-menu buttons have their own authoritative 14sp source in
-            // ApplyMenuButtonMetrics. Do not let the generic baseline scaler
-            // process the same FontSize a second time.
+            // Every text element inside the side menu belongs to a menu row.
+            // ApplyMenuButtonMetrics sets the owning Button from the fixed Android
+            // 14sp contract; its template TextBlocks inherit that value. Exclude
+            // the entire menu subtree so template descendants cannot scale it again.
             DependencyObject current = element;
             int depth = 0;
             while (current != null && depth++ < 32)
             {
                 if (Object.ReferenceEquals(current, SideMenu))
-                    return element is Button;
+                    return true;
 
                 try { current = VisualTreeHelper.GetParent(current); }
                 catch { return false; }
