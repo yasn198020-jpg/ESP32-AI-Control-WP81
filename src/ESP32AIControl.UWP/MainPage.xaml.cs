@@ -9177,12 +9177,12 @@ namespace ESP32AIControl.UWP
             return contentControl != null && contentControl.Content is string;
         }
 
-        private bool HasAndroidSpTextAncestor(FrameworkElement element)
+        private bool HasTextBearingFontAncestor(FrameworkElement element)
         {
-            // UWP templates create internal TextBlocks/ContentPresenters for controls
-            // such as Button. Their FontSize is inherited from the owning control.
-            // If that owner has an AndroidSp source, the descendant must not capture
-            // the already-scaled inherited value as a new baseline and scale it again.
+            // UWP templates create internal TextBlocks/ContentPresenters for text
+            // controls. Their FontSize is inherited from the owning control. The
+            // owner may be scaled either from an explicit AndroidSp tag or from the
+            // generic baseline fallback, so descendants must never scale separately.
             DependencyObject current = element;
             int depth = 0;
             while (current != null && depth++ < 32)
@@ -9191,10 +9191,7 @@ namespace ESP32AIControl.UWP
                 catch { return false; }
 
                 var owner = current as FrameworkElement;
-                if (owner == null || !IsTextBearingFontElement(owner)) continue;
-
-                var tag = owner.Tag as string;
-                if (tag != null && tag.StartsWith("AndroidSp:", StringComparison.Ordinal))
+                if (owner != null && IsTextBearingFontElement(owner))
                     return true;
             }
             return false;
@@ -9337,7 +9334,7 @@ namespace ESP32AIControl.UWP
                                     else if (textBlock != null) textBlock.FontSize = scaledSp;
                                 }
                             }
-                            else if (!HasAndroidSpTextAncestor(element))
+                            else if (!HasTextBearingFontAncestor(element))
                             {
                                 // Only independent text elements may establish a fallback
                                 // baseline. Template descendants inherit their tagged
