@@ -1314,9 +1314,9 @@ namespace ESP32AIControl.UWP
             var end = new Windows.Foundation.Point((cx + radius * Math.Cos(radians)) * scale, (cy + radius * Math.Sin(radians)) * scale);
             var startRadians = startAngle * Math.PI / 180.0;
             var figure = new PathFigure { StartPoint = new Windows.Foundation.Point((cx + radius * Math.Cos(startRadians)) * scale, (cy + radius * Math.Sin(startRadians)) * scale), IsClosed = false };
-            figure.Segments.Add(new ArcSegment { Point = end, Size = new Windows.Foundation.Size(radius * scale, radius * scale), IsLargeArc = angle > 180, SweepDirection = semicircle ? SweepDirection.Counterclockwise : SweepDirection.Clockwise });
+            figure.Segments.Add(new ArcSegment { Point = end, Size = new Windows.Foundation.Size(radius * scale, radius * scale), IsLargeArc = angle > 180, SweepDirection = SweepDirection.Clockwise });
             var geometry = new PathGeometry(); geometry.Figures.Add(figure);
-            var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+            var arc = new Windows.UI.Xaml.Shapes.Path { Data = geometry, Stroke = new SolidColorBrush(ringColor), StrokeThickness = track.StrokeThickness, StrokeStartLineCap = PenLineCap.Flat, StrokeEndLineCap = PenLineCap.Flat };
             canvas.Children.Add(arc);
             var valueText = Text(Format(value), 16, Primary, false);
             valueText.FontSize = AndroidDp.ToSp(16, FontScale);
