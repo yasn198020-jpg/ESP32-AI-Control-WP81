@@ -1405,23 +1405,23 @@ namespace ESP32AIControl.UWP
             string endLabel = (lastVisible + 1).ToString(CultureInfo.InvariantCulture);
             if (hasRealTimes)
             {
-                Func<long, string> formatStamp = stamp =>
+                Func<double, string> formatStamp = stamp =>
                 {
                     try
                     {
-                        var time = stamp > 100000000000L
-                            ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
-                            : DateTimeOffset.FromUnixTimeSeconds(stamp);
-                        long firstStamp = pointTimes[(int)Math.Floor(firstIndex)];
-                        long lastStamp = pointTimes[(int)Math.Ceiling(lastIndex)];
-                        long oneDay = stamp > 100000000000L ? 86400000L : 86400L;
+                        var time = stamp > 100000000000.0
+                            ? DateTimeOffset.FromUnixTimeMilliseconds((long)stamp)
+                            : DateTimeOffset.FromUnixTimeSeconds((long)stamp);
+                        double firstStamp = timeAtIndex(firstIndex);
+                        double lastStamp = timeAtIndex(lastIndex);
+                        double oneDay = stamp > 100000000000.0 ? 86400000.0 : 86400.0;
                         return time.ToLocalTime().ToString(Math.Abs(lastStamp - firstStamp) >= oneDay
                             ? "dd.MM HH:mm" : "HH:mm:ss", CultureInfo.CurrentCulture);
                     }
                     catch { return ""; }
                 };
-                startLabel = formatStamp(pointTimes[firstVisible]);
-                endLabel = formatStamp(pointTimes[lastVisible]);
+                startLabel = formatStamp(timeAtIndex(firstIndex));
+                endLabel = formatStamp(timeAtIndex(lastIndex));
             }
             var startAxis = new TextBlock { Text = startLabel, FontSize = AndroidDp.ToSp(9, fontScale),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 211, 211, 211)) };
