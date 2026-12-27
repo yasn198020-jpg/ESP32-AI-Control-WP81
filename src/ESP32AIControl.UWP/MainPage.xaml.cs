@@ -9032,7 +9032,7 @@ namespace ESP32AIControl.UWP
         {
             double scale = _uiScale * AndroidDp.TextScaleCompatibility;
             double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
-            double iconSize = 22.0 * density;
+            double iconSize = 18.0 * density;
 
             // Bottom navigation icons are vector paths bundled in XAML.
             // Their geometry is independent of installed fonts and text scale;
