@@ -973,8 +973,58 @@ namespace ESP32AIControl.UWP
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
                 selectedPointIndex = Math.Max(0, visiblePointCount / 2);
-                canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
+                int chartPointCount = Math.Max(1, visiblePointCount);
+                double chartZoom = 1.0;
+                double chartPanOffset = 0.0;
+                double chartFocusFraction = 0.5;
+                double chartFirstIndex = 0.0;
+                double chartLastIndex = Math.Max(0, chartPointCount - 1);
+                double chartLayoutScale = LayoutScale > 0 ? LayoutScale : 1.0;
+                Action updateChartRange = () =>
+                {
+                    double visibleCount = Math.Max(1.0, chartPointCount / chartZoom);
+                    chartLastIndex = Math.Max(0, (chartPointCount - 1.0) - chartPanOffset);
+                    chartFirstIndex = Math.Max(0, chartLastIndex - visibleCount + 1.0);
+                    if (chartFirstIndex > chartLastIndex) chartFirstIndex = chartLastIndex;
+                };
+                Action redrawChart = () =>
+                {
+                    updateChartRange();
+                    DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0,
+                        LayoutScale, FontScale, selectedPointIndex, pointTimes, chartFirstIndex, chartLastIndex);
+                };
+                canvas.ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.Scale;
+                canvas.ManipulationStarted += (sender, args) =>
+                {
+                    double left = 42 * chartLayoutScale;
+                    double plotWidth = Math.Max(1, canvas.ActualWidth - left - 10 * chartLayoutScale);
+                    chartFocusFraction = Math.Max(0, Math.Min(1, (args.Position.X - left) / plotWidth));
+                };
+                canvas.ManipulationDelta += (sender, args) =>
+                {
+                    if (chartPointCount < 3) return;
+                    double oldFirst = chartFirstIndex;
+                    double oldLast = chartLastIndex;
+                    if (args.Delta.Scale > 0 && Math.Abs(args.Delta.Scale - 1.0) > 0.0001)
+                    {
+                        double focus = oldFirst + (oldLast - oldFirst) * chartFocusFraction;
+                        chartZoom = Math.Max(1.0, Math.Min(20.0, chartZoom * args.Delta.Scale));
+                        double newCount = Math.Max(1.0, chartPointCount / chartZoom);
+                        double desiredEnd = focus + newCount * (1.0 - chartFocusFraction);
+                        chartPanOffset = Math.Max(0, Math.Min(chartPointCount - newCount, (chartPointCount - 1.0) - desiredEnd));
+                    }
+                    if (Math.Abs(args.Delta.Translation.X) > 0.01)
+                    {
+                        double visibleCount = Math.Max(1.0, chartPointCount / chartZoom);
+                        double plotWidth = Math.Max(1, canvas.ActualWidth - 52 * chartLayoutScale);
+                        chartPanOffset = Math.Max(0, Math.Min(chartPointCount - visibleCount,
+                            chartPanOffset + (args.Delta.Translation.X / plotWidth) * visibleCount));
+                    }
+                    redrawChart();
+                };
+                canvas.SizeChanged += (s, e) => redrawChart();
+                updateChartRange();
+                redrawChart();
                 string initialTimeText = "Время неизвестно";
                 if (selectedPointIndex < pointTimes.Count && pointTimes[selectedPointIndex] > 0 &&
                     pointTimes[selectedPointIndex] != Int64.MinValue)
@@ -1001,16 +1051,39 @@ namespace ESP32AIControl.UWP
                 selectedPointInfo.Text = initialTimeText + "   •   " + String.Join("   ", initialValuesText);
                 selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
                 canvas.IsHitTestVisible = true;
+                Windows.Foundation.Point chartPointerDown = new Windows.Foundation.Point();
                 canvas.PointerPressed += (sender, args) =>
                 {
-                    int pointCount = series.Max(values => values.Count);
+                    chartPointerDown = args.GetCurrentPoint(canvas).Position;
+                    canvas.CapturePointer(args.Pointer);
+                };
+                canvas.PointerReleased += (sender, args) =>
+                {
+                    var position = args.GetCurrentPoint(canvas).Position;
+                    double dx = position.X - chartPointerDown.X;
+                    double dy = position.Y - chartPointerDown.Y;
+                    if ((dx * dx) + (dy * dy) > 64.0) return;
+                    int pointCount = series.Count == 0 ? 0 : series.Max(values => values.Count);
                     if (pointCount <= 0) return;
                     double scale = LayoutScale > 0 ? LayoutScale : 1.0;
                     double left = 42 * scale;
                     double plotWidth = Math.Max(1, canvas.ActualWidth - left - 10 * scale);
-                    double relative = Math.Max(0, Math.Min(1, (args.GetCurrentPoint(canvas).Position.X - left) / plotWidth));
-                    selectedPointIndex = Math.Max(0, Math.Min(pointCount - 1,
-                        (int)Math.Round(relative * Math.Max(0, pointCount - 1))));
+                    double relative = Math.Max(0, Math.Min(1, (position.X - left) / plotWidth));
+                    double targetIndex = chartFirstIndex + relative * Math.Max(0, chartLastIndex - chartFirstIndex);
+                    if (pointTimes.Count == pointCount &&
+                        pointTimes.All(stamp => stamp > 0 && stamp != Int64.MinValue) &&
+                        pointTimes.Zip(pointTimes.Skip(1), (first, second) => second >= first).All(valid => valid))
+                    {
+                        double firstStamp = pointTimes[(int)Math.Floor(chartFirstIndex)];
+                        double lastStamp = pointTimes[(int)Math.Ceiling(chartLastIndex)];
+                        double targetStamp = firstStamp + (lastStamp - firstStamp) * relative;
+                        selectedPointIndex = Enumerable.Range(0, pointCount)
+                            .OrderBy(index => Math.Abs(pointTimes[index] - targetStamp)).First();
+                    }
+                    else
+                    {
+                        selectedPointIndex = Math.Max(0, Math.Min(pointCount - 1, (int)Math.Round(targetIndex)));
+                    }
                     string timeText = "Время неизвестно";
                     if (selectedPointIndex < pointTimes.Count && pointTimes[selectedPointIndex] > 0 &&
                         pointTimes[selectedPointIndex] != Int64.MinValue)
@@ -1035,7 +1108,7 @@ namespace ESP32AIControl.UWP
                         valuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[selectedPointIndex]));
                     }
                     selectedPointInfo.Text = timeText + "   •   " + String.Join("   ", valuesText);
-                    DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
+                    redrawChart();
                 };
                 panel.Children.Add(canvas);
                 string chartDescription = definition == "chart1" ? "График без точек" :
@@ -1130,13 +1203,40 @@ namespace ESP32AIControl.UWP
             panel.Children.Add(Text(chartDescription + " • локальная история", 12, Muted, false));
         }
 
-        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale, double fontScale, int selectedIndex)
+        private static void DrawChart(Canvas canvas, List<List<double>> series, bool bars, bool showPoints, double layoutScale, double fontScale, int selectedIndex,
+            IList<long> pointTimes = null, double firstIndex = 0, double lastIndex = -1)
         {
             canvas.Children.Clear();
             double scale = layoutScale > 0 ? layoutScale : 1.0;
             double width = Math.Max(1, canvas.ActualWidth);
             double height = Math.Max(1, canvas.ActualHeight);
             double left = 42 * scale, rightPadding = 10 * scale, top = 30 * scale, bottom = 27 * scale;
+            int pointCount = series.Count == 0 ? 0 : series.Max(values => values.Count);
+            if (pointCount <= 0) return;
+            if (lastIndex < 0) lastIndex = pointCount - 1;
+            firstIndex = Math.Max(0, Math.Min(pointCount - 1, firstIndex));
+            lastIndex = Math.Max(firstIndex, Math.Min(pointCount - 1, lastIndex));
+            int firstVisible = Math.Max(0, (int)Math.Floor(firstIndex));
+            int lastVisible = Math.Min(pointCount - 1, (int)Math.Ceiling(lastIndex));
+            double visibleSamples = Math.Max(1, lastIndex - firstIndex + 1);
+            bool hasRealTimes = pointTimes != null && pointTimes.Count == pointCount &&
+                pointTimes.All(stamp => stamp > 0 && stamp != Int64.MinValue) &&
+                pointTimes.Zip(pointTimes.Skip(1), (first, second) => second >= first).All(valid => valid);
+            Func<double, double> xForIndex = index =>
+            {
+                double fraction;
+                if (hasRealTimes && lastIndex > firstIndex)
+                {
+                    double from = pointTimes[(int)Math.Floor(firstIndex)];
+                    double to = pointTimes[(int)Math.Ceiling(lastIndex)];
+                    double stamp = pointTimes[(int)Math.Floor(index)] +
+                        (pointTimes[(int)Math.Ceiling(index)] - pointTimes[(int)Math.Floor(index)]) *
+                        (index - Math.Floor(index));
+                    fraction = (stamp - from) / Math.Max(1.0, to - from);
+                }
+                else fraction = (index - firstIndex) / Math.Max(1.0, lastIndex - firstIndex);
+                return left + Math.Max(0, Math.Min(1, fraction)) * (width - left - rightPadding);
+            };
             var all = series.SelectMany(v => v).Where(value => !Double.IsNaN(value) && !Double.IsInfinity(value)).ToList();
             if (all.Count == 0) return;
             double min = all.Min(), max = all.Max();
@@ -1168,29 +1268,30 @@ namespace ESP32AIControl.UWP
             {
                 var values = series[s];
                 int count = values.Count;
-                double step = (width - left - rightPadding) / Math.Max(1, count - 1);
                 if (bars)
                 {
-                    double barWidth = Math.Max(1.0, ((width - left - rightPadding) / Math.Max(1, count)) * 0.72);
-                    for (int i = 0; i < count; i++)
+                    double barWidth = Math.Max(1.0, ((width - left - rightPadding) / visibleSamples) * 0.72);
+                    for (int i = firstVisible; i <= lastVisible && i < count; i++)
                     {
                         if (Double.IsNaN(values[i]) || Double.IsInfinity(values[i])) continue;
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
+                        double x = xForIndex(i);
                         var bar = new Rectangle { Width = barWidth, Height = Math.Max(1, height - bottom - y), Fill = palette[s % palette.Length], Opacity = 0.85 };
-                        Canvas.SetLeft(bar, left + i * ((width - left - rightPadding) / Math.Max(1, count)) );
+                        Canvas.SetLeft(bar, x - barWidth / 2.0);
                         Canvas.SetTop(bar, y); canvas.Children.Add(bar);
                     }
                 }
                 else
                 {
-                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = (count > width / Math.Max(1, scale) ? 4.4 : 2) * scale, StrokeLineJoin = PenLineJoin.Round };
-                    for (int i = 0; i < count; i++)
+                    bool dense = visibleSamples > (width - left - rightPadding) / Math.Max(1, scale);
+                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = (dense ? 4.4 : 2) * scale, StrokeLineJoin = PenLineJoin.Round };
+                    for (int i = firstVisible; i <= lastVisible && i < count; i++)
                     {
                         if (Double.IsNaN(values[i]) || Double.IsInfinity(values[i])) continue;
-                        double x = left + i * step;
+                        double x = xForIndex(i);
                         double y = top + (max - values[i]) / (max - min) * (height - top - bottom);
                         line.Points.Add(new Windows.Foundation.Point(x, y));
-                        if (showPoints && count <= 80)
+                        if (showPoints && !dense)
                         {
                             var dot = new Ellipse { Width = 4.4 * scale, Height = 4.4 * scale, Fill = palette[s % palette.Length] };
                             Canvas.SetLeft(dot, x - 2.2 * scale); Canvas.SetTop(dot, y - 2.2 * scale); canvas.Children.Add(dot);
@@ -1202,11 +1303,11 @@ namespace ESP32AIControl.UWP
             int selectedSeriesIndex = selectedIndex < 0 ? -1 :
                 series.FindIndex(values => selectedIndex < values.Count &&
                     !Double.IsNaN(values[selectedIndex]) && !Double.IsInfinity(values[selectedIndex]));
-            if (selectedIndex >= 0 && selectedSeriesIndex >= 0)
+            if (selectedIndex >= firstVisible && selectedIndex <= lastVisible && selectedSeriesIndex >= 0)
             {
                 int pointCount = series.Max(values => values.Count);
                 var selectedSeries = series[selectedSeriesIndex];
-                double x = left + selectedIndex * (width - left - rightPadding) / Math.Max(1, pointCount - 1);
+                double x = xForIndex(selectedIndex);
                 double y = top + (max - selectedSeries[selectedIndex]) / (max - min) * (height - top - bottom);
                 var halo = new Rectangle { Width = 16 * scale, Height = height - top - bottom,
                     Fill = new SolidColorBrush(Color.FromArgb(75, 255, 59, 48)) };
@@ -1222,6 +1323,36 @@ namespace ESP32AIControl.UWP
                 Canvas.SetLeft(centerDot, x - 3 * scale); Canvas.SetTop(centerDot, y - 3 * scale);
                 canvas.Children.Add(centerDot);
             }
+            string startLabel = (firstVisible + 1).ToString(CultureInfo.InvariantCulture);
+            string endLabel = (lastVisible + 1).ToString(CultureInfo.InvariantCulture);
+            if (hasRealTimes)
+            {
+                Func<long, string> formatStamp = stamp =>
+                {
+                    try
+                    {
+                        var time = stamp > 100000000000L
+                            ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
+                            : DateTimeOffset.FromUnixTimeSeconds(stamp);
+                        return time.ToLocalTime().ToString((pointTimes[(int)Math.Ceiling(lastIndex)] -
+                            pointTimes[(int)Math.Floor(firstIndex)]) >= 86400000L ? "dd.MM HH:mm" : "HH:mm:ss",
+                            CultureInfo.CurrentCulture);
+                    }
+                    catch { return ""; }
+                };
+                startLabel = formatStamp(pointTimes[firstVisible]);
+                endLabel = formatStamp(pointTimes[lastVisible]);
+            }
+            var startAxis = new TextBlock { Text = startLabel, FontSize = AndroidDp.ToSp(9, fontScale),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 211, 211, 211)) };
+            var endAxis = new TextBlock { Text = endLabel, FontSize = AndroidDp.ToSp(9, fontScale),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 211, 211, 211)), TextAlignment = TextAlignment.Right };
+            Canvas.SetLeft(startAxis, left);
+            Canvas.SetTop(startAxis, height - 14 * scale);
+            Canvas.SetLeft(endAxis, width - rightPadding - 68 * scale);
+            Canvas.SetTop(endAxis, height - 14 * scale);
+            canvas.Children.Add(startAxis);
+            canvas.Children.Add(endAxis);
         }
 
         private UIElement RenderCircularGauge(double value, double max, bool fill, IDictionary<string, object> config, double layoutScale)
