@@ -188,11 +188,16 @@ if ($CertificatePath) {
     & $signTool.FullName @signArgs
     if ($LASTEXITCODE -ne 0) { throw "SignTool failed with exit code $LASTEXITCODE" }
 
-    $pfxCertificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
+    $pfxCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
         $CertificatePath, $CertificatePassword,
         [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
     )
     try {
+        [xml]$pfxManifest = Get-Content -LiteralPath $manifestPath
+        $expectedPublisher = [string]$pfxManifest.Package.Identity.Publisher
+        if ($pfxCertificate.Subject -ne $expectedPublisher) {
+            throw "PFX certificate subject '$($pfxCertificate.Subject)' does not match package Publisher '$expectedPublisher'."
+        }
         [System.IO.File]::WriteAllBytes($certificateOutput, $pfxCertificate.Export(
             [System.Security.Cryptography.X509Certificates.X509ContentType]::Cert
         ))
