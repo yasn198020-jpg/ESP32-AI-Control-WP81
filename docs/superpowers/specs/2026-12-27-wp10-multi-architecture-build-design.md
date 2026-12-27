@@ -27,12 +27,13 @@ Extend the existing Windows 10 build so one invocation packages the shared appli
 2. Create a separate PC project or build script: rejected because it duplicates build entrypoints and risks divergence between mobile and PC builds.
 
 ## Design
-- Add Debug and Release x64 configuration groups to the existing UWP project, with x64-specific output directories and the same compile constants/settings as the corresponding existing configurations.
-- Extend the package bundle architecture list to ARM, x86, and x64.
-- Update the existing main PowerShell build script to package all three architectures in one invocation, recognize the new bundle naming pattern when finding previous versions and outputs, and fail if the expected multi-architecture bundle is absent.
+- Set an explicit matching `PlatformTarget` in every ARM, x86, and x64 Debug/Release configuration, with architecture-specific output directories.
+- Keep the package bundle architecture list at ARM, x86, and x64.
+- Update the existing main PowerShell build script to invoke MSBuild independently for ARM, x86, and x64 with matching `Platform` and `PlatformTarget`, create a single bundle from the three APPX files with MakeAppx, and retain deterministic version discovery/output handling.
+- Validate the executable PE machine type inside every APPX and again inside the final bundle; fail before publishing if the architecture metadata and binary disagree.
 - Keep the existing ARM-compatible deployment artifact/filename available for the current USB deployment workflow; do not silently redirect Lumia deployment to an x64-only package.
 - Keep manifest version increment and byte-for-byte restoration behavior.
-- Validate the produced bundle's architecture contents and inspect x64 build/package errors. If a dependency or API prevents x64 packaging, report the exact blocker rather than removing an architecture or weakening the mobile build.
+- Validate the produced bundle's architecture contents and PE machine types. If a dependency or API prevents an architecture build, report the exact blocker rather than removing an architecture or weakening the mobile build.
 
 ## Acceptance
 - One invocation of `scripts/build-wp10-debug.ps1` produces a bundle containing ARM, x86, and x64 packages.
