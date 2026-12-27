@@ -9035,7 +9035,29 @@ namespace ESP32AIControl.UWP
             // Icons use dp geometry plus the same user scale coefficient as
             // the rest of the interface. Density converts dp to view pixels;
             // _uiScale applies the user's global interface-size preference.
-            double iconSize = 18.0 * density * _uiScale;
+            double scaledGeometry = density * _uiScale;
+            double iconSize = 18.0 * scaledGeometry;
+            double iconContainerWidth = 48.0 * scaledGeometry;
+            double iconContainerHeight = 24.0 * scaledGeometry;
+            double iconContainerRadius = 12.0 * scaledGeometry;
+            double iconContainerBottomMargin = 2.0 * scaledGeometry;
+
+            Border[] iconContainers =
+            {
+                FindName("HomeNavIconContainer") as Border,
+                FindName("MarfaNavIconContainer") as Border,
+                FindName("CommandsNavIconContainer") as Border,
+                FindName("HistoryNavIconContainer") as Border,
+                FindName("PendingNavIconContainer") as Border
+            };
+            foreach (var container in iconContainers)
+            {
+                if (container == null) continue;
+                container.Width = iconContainerWidth;
+                container.Height = iconContainerHeight;
+                container.CornerRadius = new CornerRadius(iconContainerRadius);
+                container.Margin = new Thickness(0, 0, 0, iconContainerBottomMargin);
+            }
             if (HomeNavIcon != null) { HomeNavIcon.Width = iconSize; HomeNavIcon.Height = iconSize; }
             if (MarfaNavIcon != null) { MarfaNavIcon.Width = iconSize; MarfaNavIcon.Height = iconSize; }
             if (CommandsNavIcon != null) { CommandsNavIcon.Width = iconSize; CommandsNavIcon.Height = iconSize; }
