@@ -197,7 +197,11 @@ namespace ESP32AIControl.UWP
                     widget.CommandState ?? "", widget.CommandId ?? "", widget.ExpectedCommandValue ?? "",
                     widget.StatusInfo ?? "", widget.StatusColor ?? "", widget.StatusTopic ?? "",
                     widget.LastUpdatedUnixMs.ToString(CultureInfo.InvariantCulture),
-                    entry.Device.Online ? "1" : "0"
+                    entry.Device.Online ? "1" : "0",
+                    _showLastUpdated ? "show-age" : "hide-age",
+                    LayoutScale.ToString("R", CultureInfo.InvariantCulture),
+                    FontScale.ToString("R", CultureInfo.InvariantCulture),
+                    AvailableWidth.ToString("R", CultureInfo.InvariantCulture)
                 });
                 Border retainedRow;
                 string retainedSignature;
