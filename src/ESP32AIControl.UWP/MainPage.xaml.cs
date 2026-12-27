@@ -9107,9 +9107,64 @@ namespace ESP32AIControl.UWP
             ApplyTextScaleToTree(root, true);
         }
 
+        private void DisableSystemTextScaling(DependencyObject root)
+        {
+            var pending = new Stack<DependencyObject>();
+            var visited = new HashSet<DependencyObject>();
+            pending.Push(root);
+            int visitedCount = 0;
+
+            while (pending.Count > 0 && visitedCount < 5000)
+            {
+                var current = pending.Pop();
+                if (current == null || !visited.Add(current)) continue;
+                visitedCount++;
+
+                try
+                {
+                    var control = current as Control;
+                    if (control != null)
+                        control.IsTextScaleFactorEnabled = false;
+
+                    var textBlock = current as TextBlock;
+                    if (textBlock != null)
+                        textBlock.IsTextScaleFactorEnabled = false;
+
+                    var fontIcon = current as FontIcon;
+                    if (fontIcon != null)
+                        fontIcon.IsTextScaleFactorEnabled = false;
+                }
+                catch
+                {
+                    // Ignore controls that are being detached/retemplated.
+                }
+
+                int childCount = 0;
+                try { childCount = VisualTreeHelper.GetChildrenCount(current); }
+                catch { continue; }
+
+                for (int i = childCount - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        var child = VisualTreeHelper.GetChild(current, i);
+                        if (child != null) pending.Push(child);
+                    }
+                    catch { }
+                }
+            }
+        }
+
         private void ApplyTextScaleToTree(DependencyObject root, bool applyDpLayout)
         {
             if (root == null) return;
+
+            // Windows 10 automatically enlarges XAML text when the system
+            // "Make text bigger" setting is changed. This app uses Android sp
+            // and its own text slider, so disable that automatic scaling for
+            // every text-capable element, including descendants of dp-scaled
+            // dashboard containers that the geometry pass intentionally skips.
+            DisableSystemTextScaling(root);
 
             // Iterative bounded walk: dynamic UWP templates can be deep and may
             // change while measured. Baselines prevent cumulative scaling on resize.
