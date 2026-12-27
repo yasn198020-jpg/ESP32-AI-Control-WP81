@@ -360,7 +360,7 @@ namespace ESP32AIControl.UWP
                         double fraction = Math.Max(0, Math.Min(1, (v - min) / (max - min)));
                         double thumbX = left + (right - left) * fraction;
                         var track = new Border { Width = right - left, Height = 4 * scale,
-                            Background = new SolidColorBrush(Color.FromArgb(255, 78, 78, 78)),
+                            Background = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)),
                             CornerRadius = new CornerRadius(2) };
                         Canvas.SetLeft(track, left); Canvas.SetTop(track, y - 2 * scale);
                         sliderCanvas.Children.Add(track);
@@ -397,6 +397,11 @@ namespace ESP32AIControl.UWP
                         updateSlider(e.GetCurrentPoint(sliderCanvas).Position.X);
                         sliderCanvas.ReleasePointerCapture(e.Pointer);
                         _send(entry.Device, widget, Format(currentValue / factor));
+                    };
+                    sliderCanvas.PointerCanceled += (s, e) =>
+                    {
+                        // Android ACTION_CANCEL releases the gesture without sending a value.
+                        sliderCanvas.ReleasePointerCapture(e.Pointer);
                     };
                     body.Children.Add(sliderCanvas);
                     var rangeText = Text("Диапазон " + Format(min) + " … " + Format(max) +
