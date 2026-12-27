@@ -4122,7 +4122,7 @@ namespace ESP32AIControl.UWP
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     var iconText = new TextBlock {
-                        Text = glyph, FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:22",
+                        Text = glyph, FontSize = AndroidDp.ToView(22), Tag = "AndroidDpIcon:22",
                         TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                         Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255))
                     };
@@ -5679,7 +5679,7 @@ namespace ESP32AIControl.UWP
                     TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
                 };
                 var dot = new TextBlock {
-                    Text = scenario.Enabled ? "●" : "○", FontSize = AndroidDp.ToSp(22, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:22",
+                    Text = scenario.Enabled ? "●" : "○", FontSize = AndroidDp.ToView(22), Tag = "AndroidDpIcon:22",
                     Foreground = new SolidColorBrush(scenario.Enabled
                         ? Color.FromArgb(255, 129, 201, 149) : Color.FromArgb(255, 188, 182, 200)),
                     VerticalAlignment = VerticalAlignment.Center
@@ -7213,7 +7213,7 @@ namespace ESP32AIControl.UWP
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
                 var selectedMark = new TextBlock {
                     Text = selected ? "✓" : "",
-                    FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:17", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    FontSize = AndroidDp.ToView(17), Tag = "AndroidDpIcon:17", FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Color.FromArgb(255, 105, 240, 174)),
                     VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Left
@@ -7236,7 +7236,7 @@ namespace ESP32AIControl.UWP
                     Text = "☁",
                     Foreground = new SolidColorBrush(active ? Color.FromArgb(255, 105, 240, 174) :
                         Color.FromArgb(255, 150, 145, 160)),
-                    FontSize = AndroidDp.ToSp(23, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:23", VerticalAlignment = VerticalAlignment.Center,
+                    FontSize = AndroidDp.ToView(23), Tag = "AndroidDpIcon:23", VerticalAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
                 Grid.SetColumn(status, 2);
@@ -9033,7 +9033,7 @@ namespace ESP32AIControl.UWP
         {
             double scale = _uiScale * AndroidDp.TextScaleCompatibility;
             double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
-            double iconSize = 22.0 * density * scale;
+            double iconSize = 22.0 * density;
 
             // Bottom navigation icons are vector paths bundled in XAML.
             // Their geometry is independent of installed fonts and follows the
@@ -9095,7 +9095,7 @@ namespace ESP32AIControl.UWP
             var menuGlyph = FindName("MenuGlyph") as Windows.UI.Xaml.Shapes.Path;
             if (menuGlyph != null)
             {
-                double glyphSize = 24.0 * density * _uiScale;
+                double glyphSize = 24.0 * density;
                 menuGlyph.Width = glyphSize;
                 menuGlyph.Height = glyphSize;
             }
@@ -9161,6 +9161,18 @@ namespace ESP32AIControl.UWP
                     catch { }
                 }
             }
+        }
+
+        private static bool IsTextBearingFontElement(FrameworkElement element)
+        {
+            if (element is TextBlock || element is TextBox || element is PasswordBox ||
+                element is RichEditBox || element is ComboBox || element is AutoSuggestBox)
+                return true;
+
+            // Literal text content uses the owning control's FontSize. Custom
+            // visual content (icons, paths, sliders, progress and switches) does not.
+            var contentControl = element as ContentControl;
+            return contentControl != null && contentControl.Content is string;
         }
 
         private void ApplyTextScaleToTree(DependencyObject root, bool applyDpLayout)
@@ -9255,39 +9267,53 @@ namespace ESP32AIControl.UWP
                         // Update only FontSize in place; never recreate their cards or
                         // run a second geometry conversion when the text slider moves.
                         string androidSpTag = element.Tag as string;
-                        double currentSize = 0;
                         var textBlock = element as TextBlock;
-                        if (androidSpTag != null && androidSpTag.StartsWith("AndroidSp:", StringComparison.Ordinal))
+                        double iconDp;
+                        if (androidSpTag != null && androidSpTag.StartsWith("AndroidDpIcon:", StringComparison.Ordinal) &&
+                            Double.TryParse(androidSpTag.Substring("AndroidDpIcon:".Length), NumberStyles.Any,
+                                CultureInfo.InvariantCulture, out iconDp) && iconDp > 0 &&
+                            !Double.IsNaN(iconDp) && !Double.IsInfinity(iconDp))
                         {
-                            double baseSp;
-                            if (Double.TryParse(androidSpTag.Substring("AndroidSp:".Length),
-                                NumberStyles.Any, CultureInfo.InvariantCulture, out baseSp) &&
-                                baseSp > 0 && !Double.IsNaN(baseSp) && !Double.IsInfinity(baseSp))
-                            {
-                                double scaledSp = AndroidDp.ToSp(baseSp, _uiScale * AndroidDp.TextScaleCompatibility);
-                                if (control != null) control.FontSize = scaledSp;
-                                else if (textBlock != null) textBlock.FontSize = scaledSp;
-                            }
+                            // Standalone glyphs are icons, not text: preserve their Android dp size.
+                            if (textBlock != null) textBlock.FontSize = AndroidDp.ToView(iconDp);
                         }
-                        else
+                        else if (IsTextBearingFontElement(element))
                         {
-                            if (control != null) currentSize = control.FontSize;
-                            else if (textBlock != null) currentSize = textBlock.FontSize;
-
-                            if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
+                            double currentSize = 0;
+                            if (androidSpTag != null && androidSpTag.StartsWith("AndroidSp:", StringComparison.Ordinal))
                             {
-                                FontSizeBaseline baseline;
-                                if (!_textSizeBaselines.TryGetValue(element, out baseline))
+                                double baseSp;
+                                if (Double.TryParse(androidSpTag.Substring("AndroidSp:".Length),
+                                    NumberStyles.Any, CultureInfo.InvariantCulture, out baseSp) &&
+                                    baseSp > 0 && !Double.IsNaN(baseSp) && !Double.IsInfinity(baseSp))
                                 {
-                                    baseline = new FontSizeBaseline(currentSize);
-                                    _textSizeBaselines.Add(element, baseline);
+                                    double scaledSp = AndroidDp.ToSp(baseSp, _uiScale * AndroidDp.TextScaleCompatibility);
+                                    var textControl = element as Control;
+                                    if (textControl != null) textControl.FontSize = scaledSp;
+                                    else if (textBlock != null) textBlock.FontSize = scaledSp;
                                 }
+                            }
+                            else
+                            {
+                                var textControl = element as Control;
+                                if (textControl != null) currentSize = textControl.FontSize;
+                                else if (textBlock != null) currentSize = textBlock.FontSize;
 
-                                double scaled = AndroidDp.ToSp(baseline.Value, _uiScale * AndroidDp.TextScaleCompatibility);
-                                if (Math.Abs(currentSize - scaled) > 0.01)
+                                if (currentSize > 0 && !Double.IsNaN(currentSize) && !Double.IsInfinity(currentSize))
                                 {
-                                    if (control != null) control.FontSize = scaled;
-                                    else if (textBlock != null) textBlock.FontSize = scaled;
+                                    FontSizeBaseline baseline;
+                                    if (!_textSizeBaselines.TryGetValue(element, out baseline))
+                                    {
+                                        baseline = new FontSizeBaseline(currentSize);
+                                        _textSizeBaselines.Add(element, baseline);
+                                    }
+
+                                    double scaled = AndroidDp.ToSp(baseline.Value, _uiScale * AndroidDp.TextScaleCompatibility);
+                                    if (Math.Abs(currentSize - scaled) > 0.01)
+                                    {
+                                        if (textControl != null) textControl.FontSize = scaled;
+                                        else if (textBlock != null) textBlock.FontSize = scaled;
+                                    }
                                 }
                             }
                         }
