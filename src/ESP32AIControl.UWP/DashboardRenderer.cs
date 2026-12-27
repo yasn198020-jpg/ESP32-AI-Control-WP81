@@ -1298,18 +1298,44 @@ namespace ESP32AIControl.UWP
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch
             };
             double zoom = 1.0;
-            double panOffset = 0.0;
+            long panOffsetMs = 0L;
             double focusFraction = 0.5;
             double firstIndex = 0.0;
             double lastIndex = Math.Max(0, visible.Count - 1);
             double layoutScale = LayoutScale > 0 ? LayoutScale : 1.0;
+            long fullStart = pointTimes.First();
+            long fullEnd = pointTimes.Last();
+            long totalDuration = Math.Max(1L, fullEnd - fullStart);
 
+            Func<double, long> timestampAtIndex = index =>
+            {
+                int low = Math.Max(0, Math.Min(pointTimes.Count - 1, (int)Math.Floor(index)));
+                int high = Math.Max(low, Math.Min(pointTimes.Count - 1, (int)Math.Ceiling(index)));
+                double fraction = index - Math.Floor(index);
+                return pointTimes[low] + (long)((pointTimes[high] - (double)pointTimes[low]) * fraction);
+            };
+            Func<long, double> indexAtTimestamp = timestamp =>
+            {
+                int low = 0, high = pointTimes.Count - 1;
+                while (low < high)
+                {
+                    int mid = (low + high) / 2;
+                    if (pointTimes[mid] < timestamp) low = mid + 1;
+                    else high = mid;
+                }
+                if (low <= 0) return 0;
+                long before = pointTimes[low - 1], after = pointTimes[low];
+                double fraction = after <= before ? 0 :
+                    Math.Max(0, Math.Min(1, (timestamp - before) / (double)(after - before)));
+                return (low - 1) + fraction;
+            };
+            Func<long> visibleDuration = () => Math.Max(1L, (long)(totalDuration / zoom));
             Action updateRange = () =>
             {
-                double visibleCount = Math.Max(1.0, visible.Count / zoom);
-                lastIndex = Math.Max(0, (visible.Count - 1.0) - panOffset);
-                firstIndex = Math.Max(0, lastIndex - visibleCount + 1.0);
-                if (firstIndex > lastIndex) firstIndex = lastIndex;
+                long endTime = fullEnd - panOffsetMs;
+                long startTime = endTime - visibleDuration();
+                firstIndex = Math.Max(0, Math.Min(visible.Count - 1, indexAtTimestamp(startTime)));
+                lastIndex = Math.Max(firstIndex, Math.Min(visible.Count - 1, indexAtTimestamp(endTime)));
             };
             Action redraw = () =>
             {
@@ -1345,23 +1371,23 @@ namespace ESP32AIControl.UWP
                     Math.Abs(args.Delta.Translation.X) > 1.0)
                     manipulated = true;
                 if (visible.Count < 3) return;
-                double oldFirst = firstIndex;
-                double oldLast = lastIndex;
+                long oldDuration = visibleDuration();
+                long oldEnd = fullEnd - panOffsetMs;
+                long oldStart = oldEnd - oldDuration;
+                long focusTime = oldStart + (long)((oldEnd - oldStart) * focusFraction);
                 if (args.Delta.Scale > 0 && Math.Abs(args.Delta.Scale - 1.0) > 0.0001)
                 {
-                    double focus = oldFirst + (oldLast - oldFirst) * focusFraction;
                     zoom = Math.Max(1.0, Math.Min(20.0, zoom * args.Delta.Scale));
-                    double newCount = Math.Max(1.0, visible.Count / zoom);
-                    double desiredEnd = focus + newCount * (1.0 - focusFraction);
-                    panOffset = Math.Max(0, Math.Min(visible.Count - newCount,
-                        (visible.Count - 1.0) - desiredEnd));
+                    long newDuration = visibleDuration();
+                    long desiredEnd = focusTime + (long)(newDuration * (1.0 - focusFraction));
+                    panOffsetMs = Math.Max(0L, Math.Min(totalDuration - newDuration, fullEnd - desiredEnd));
                 }
                 if (Math.Abs(args.Delta.Translation.X) > 0.01)
                 {
-                    double visibleCount = Math.Max(1.0, visible.Count / zoom);
+                    long duration = visibleDuration();
                     double plotWidth = Math.Max(1, canvas.ActualWidth - 52 * layoutScale);
-                    panOffset = Math.Max(0, Math.Min(visible.Count - visibleCount,
-                        panOffset + (args.Delta.Translation.X / plotWidth) * visibleCount));
+                    long shift = (long)(args.Delta.Translation.X / plotWidth * duration);
+                    panOffsetMs = Math.Max(0L, Math.Min(totalDuration - duration, panOffsetMs + shift));
                 }
                 redraw();
             };
@@ -1391,9 +1417,8 @@ namespace ESP32AIControl.UWP
                 double right = canvas.ActualWidth - 10 * layoutScale;
                 if (position.X < left || position.X > right) return;
                 double fraction = Math.Max(0, Math.Min(1, (position.X - left) / Math.Max(1, right - left)));
-                double targetIndex = firstIndex + fraction * Math.Max(0, lastIndex - firstIndex);
-                long targetTime = pointTimes[0] + (long)((pointTimes[pointTimes.Count - 1] - pointTimes[0]) *
-                    (targetIndex / Math.Max(1, visible.Count - 1)));
+                long startTime = fullEnd - panOffsetMs - visibleDuration();
+                long targetTime = startTime + (long)(visibleDuration() * fraction);
                 selectedPointIndex = Enumerable.Range(0, visible.Count)
                     .OrderBy(index => Math.Abs(pointTimes[index] - targetTime)).First();
                 updateSelection();
