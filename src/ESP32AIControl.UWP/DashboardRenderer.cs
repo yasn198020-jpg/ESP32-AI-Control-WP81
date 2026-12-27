@@ -36,6 +36,11 @@ namespace ESP32AIControl.UWP
         private readonly List<Tuple<TextBlock, long>> _dashboardAgeLabels =
             new List<Tuple<TextBlock, long>>();
         private readonly Dictionary<string, string> _inputDrafts = new Dictionary<string, string>();
+        // Keep unchanged dashboard rows alive across MQTT snapshots. This mirrors
+        // Android's row-only refresh and preserves neighboring controls and focus.
+        private readonly Dictionary<string, Border> _renderedWidgetRows = new Dictionary<string, Border>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _renderedWidgetSignatures = new Dictionary<string, string>(StringComparer.Ordinal);
+        private List<string> _renderedWidgetOrder = new List<string>();
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
         // UWP layout dimensions are already effective pixels (the OS applies display
         // scaling). Keep this width in the same coordinate system as Android dp.
@@ -94,7 +99,6 @@ namespace ESP32AIControl.UWP
         public void Render()
         {
             _dashboardAgeLabels.Clear();
-            _host.Children.Clear();
             _tabsHost.Children.Clear();
             var devices = _snapshot.Devices.ToList();
             if (devices.Count == 0)
@@ -170,12 +174,47 @@ namespace ESP32AIControl.UWP
                 .OrderBy(x => x.Widget.Order).ThenBy(x => x.Widget.Title).ThenBy(x => x.Device.Id)
                 .ToList();
 
+            var currentOrder = entries.Select(entry => (entry.Device.Id ?? "") + "\u001f" + (entry.Widget.Id ?? "")).ToList();
+            bool structureChanged = !_renderedWidgetOrder.SequenceEqual(currentOrder, StringComparer.Ordinal);
+            if (structureChanged)
+            {
+                _host.Children.Clear();
+                _renderedWidgetRows.Clear();
+                _renderedWidgetSignatures.Clear();
+                _renderedWidgetOrder = currentOrder;
+            }
             if (entries.Count == 0) return;
 
             foreach (var entry in entries)
             {
                 var widget = entry.Widget;
                 var definition = widget.EffectiveDefinition;
+                string rowKey = (entry.Device.Id ?? "") + "\u001f" + (widget.Id ?? "");
+                string rowSignature = String.Join("\u001e", new[]
+                {
+                    widget.Title ?? "", widget.Type ?? "", widget.DefinitionName ?? "",
+                    widget.Value ?? "", widget.Unit ?? "", widget.Page ?? "", widget.ConfigJson ?? "",
+                    widget.CommandState ?? "", widget.CommandId ?? "", widget.ExpectedCommandValue ?? "",
+                    widget.StatusInfo ?? "", widget.StatusColor ?? "", widget.StatusTopic ?? "",
+                    widget.LastUpdatedUnixMs.ToString(CultureInfo.InvariantCulture),
+                    entry.Device.Online ? "1" : "0"
+                });
+                Border retainedRow;
+                string retainedSignature;
+                if (_renderedWidgetRows.TryGetValue(rowKey, out retainedRow) &&
+                    _renderedWidgetSignatures.TryGetValue(rowKey, out retainedSignature) &&
+                    String.Equals(retainedSignature, rowSignature, StringComparison.Ordinal))
+                {
+                    var retainedBody = retainedRow.Child as StackPanel;
+                    if (retainedBody != null)
+                    {
+                        var retainedAge = retainedBody.Children.OfType<TextBlock>()
+                            .FirstOrDefault(item => String.Equals(Convert.ToString(item.Tag), "DashboardAge", StringComparison.Ordinal));
+                        if (retainedAge != null && widget.LastUpdatedUnixMs > 0)
+                            _dashboardAgeLabels.Add(Tuple.Create(retainedAge, widget.LastUpdatedUnixMs));
+                    }
+                    continue;
+                }
                 // Android dashboard uses flat widget rows separated by a thin divider,
                 // not elevated cards. Keep the same full-width rhythm on the WP10 screen.
                 var card = new Border { IsHoldingEnabled = true, Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), CornerRadius = new CornerRadius(0),
@@ -806,6 +845,7 @@ namespace ESP32AIControl.UWP
                     long age = Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - widget.LastUpdatedUnixMs) / 1000);
                     string ageText = age < 60 ? Math.Max(1, age) + " сек назад" : age < 3600 ? (age / 60) + " мин назад" : age < 86400 ? (age / 3600) + " ч назад" : (age / 86400) + " дн назад";
                     var ageLabel = Text("обновлено " + ageText, 10, Muted, false);
+                    ageLabel.Tag = "DashboardAge";
                     ageLabel.Margin = new Thickness(Scaled(50), 0, Scaled(16), Scaled(2));
                     body.Children.Add(ageLabel);
                     _dashboardAgeLabels.Add(Tuple.Create(ageLabel, widget.LastUpdatedUnixMs));
@@ -835,7 +875,19 @@ namespace ESP32AIControl.UWP
                         body.Children.Add(stateLabel);
                     }
                 }
-                _host.Children.Add(card);
+                Border previousRow;
+                if (_renderedWidgetRows.TryGetValue(rowKey, out previousRow))
+                {
+                    int previousIndex = _host.Children.IndexOf(previousRow);
+                    if (previousIndex >= 0) _host.Children[previousIndex] = card;
+                    else _host.Children.Add(card);
+                }
+                else
+                {
+                    _host.Children.Add(card);
+                }
+                _renderedWidgetRows[rowKey] = card;
+                _renderedWidgetSignatures[rowKey] = rowSignature;
             }
         }
 
