@@ -726,7 +726,7 @@ namespace ESP32AIControl.UWP
                         Canvas.SetLeft(track, stroke / 2.0); Canvas.SetTop(track, y - stroke / 2.0);
                         progressCanvas.Children.Add(track);
                         var active = new Border { Width = Math.Max(0, (width - stroke) * fraction), Height = stroke,
-                            Background = Accent, CornerRadius = new CornerRadius(stroke / 2.0) };
+                            Background = new SolidColorBrush(Color.FromArgb(255, 208, 188, 255)), CornerRadius = new CornerRadius(stroke / 2.0) };
                         Canvas.SetLeft(active, stroke / 2.0); Canvas.SetTop(active, y - stroke / 2.0);
                         progressCanvas.Children.Add(active);
                     };
