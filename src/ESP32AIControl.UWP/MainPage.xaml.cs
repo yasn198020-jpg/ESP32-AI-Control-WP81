@@ -9035,12 +9035,19 @@ namespace ESP32AIControl.UWP
             // Icons use dp geometry plus the same user scale coefficient as
             // the rest of the interface. Density converts dp to view pixels;
             // _uiScale applies the user's global interface-size preference.
-            double scaledGeometry = density * _uiScale;
-            double iconSize = 18.0 * scaledGeometry;
-            double iconContainerWidth = 48.0 * scaledGeometry;
-            double iconContainerHeight = 24.0 * scaledGeometry;
-            double iconContainerRadius = 12.0 * scaledGeometry;
-            double iconContainerBottomMargin = 2.0 * scaledGeometry;
+            // Derive the icon indicator from the live Android navigation-bar
+            // height. The bar itself changes with orientation/screen height;
+            // its children must use the remaining inner height, not fixed dp.
+            double barHeightDp = _androidDimensions.NavigationBarHeightDp > 0
+                ? _androidDimensions.NavigationBarHeightDp : 64.0;
+            double labelHeightDp = 12.0 * _uiScale * 1.20;
+            double availableIndicatorHeightDp = Math.Max(16.0,
+                barHeightDp - 4.0 - 8.0 - 4.0 - labelHeightDp);
+            double iconContainerHeight = availableIndicatorHeightDp * density * _uiScale;
+            double iconContainerWidth = availableIndicatorHeightDp * 2.0 * density * _uiScale;
+            double iconContainerRadius = iconContainerHeight / 2.0;
+            double iconContainerBottomMargin = 4.0 * density * _uiScale;
+            double iconSize = Math.Min(18.0, availableIndicatorHeightDp * 0.72) * density * _uiScale;
 
             Border[] iconContainers =
             {
