@@ -1029,7 +1029,7 @@ namespace ESP32AIControl.UWP
                 panel.Children.Add(selectedPointInfo);
                 panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
 
-                var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
+                var canvas = new Canvas { Height = 180 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
                 selectedPointIndex = Math.Max(0, visiblePointCount / 2);
@@ -1264,7 +1264,7 @@ namespace ESP32AIControl.UWP
             var series = new List<List<double>> { values };
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
                 "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
-            var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
+            var canvas = new Canvas { Height = 180 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                 Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
             canvas.SizeChanged += (sender, args) =>
@@ -1366,7 +1366,8 @@ namespace ESP32AIControl.UWP
                 else
                 {
                     bool dense = visibleSamples > (width - left - rightPadding) / Math.Max(1, scale);
-                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = (dense ? 4.4 : 2) * scale, StrokeLineJoin = PenLineJoin.Round };
+                    var line = new Polyline { Stroke = palette[s % palette.Length], StrokeThickness = (dense ? 4.4 : 2) * scale,
+                        StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
                     for (int i = firstVisible; i <= lastVisible && i < count; i++)
                     {
                         if (Double.IsNaN(values[i]) || Double.IsInfinity(values[i])) continue;
@@ -1436,6 +1437,14 @@ namespace ESP32AIControl.UWP
             Canvas.SetTop(endAxis, height - 14 * scale);
             canvas.Children.Add(startAxis);
             canvas.Children.Add(endAxis);
+            string zoomLabelText = "x" + (pointCount / visibleSamples).ToString("0.0", CultureInfo.InvariantCulture) +
+                " · " + Math.Max(1, (int)Math.Round(visibleSamples)).ToString(CultureInfo.InvariantCulture) +
+                "/" + pointCount.ToString(CultureInfo.InvariantCulture);
+            var zoomLabel = new TextBlock { Text = zoomLabelText, FontSize = AndroidDp.ToSp(9, fontScale),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 211, 211, 211)), TextAlignment = TextAlignment.Right };
+            Canvas.SetLeft(zoomLabel, width - rightPadding - 78 * scale);
+            Canvas.SetTop(zoomLabel, 12 * scale);
+            canvas.Children.Add(zoomLabel);
         }
 
         private UIElement RenderCircularGauge(double value, double max, bool fill, IDictionary<string, object> config, double layoutScale)
