@@ -50,20 +50,21 @@ function Get-AppxExecutableMachine([string]$AppxPath) {
     try {
         $entry = $zip.GetEntry('ESP32-AI-Control-UWP.exe')
         if (-not $entry) { throw "Executable ESP32-AI-Control-UWP.exe is missing from $AppxPath" }
-        $stream = $entry.Open()
+        $entryStream = $entry.Open()
+        $memory = New-Object System.IO.MemoryStream
         try {
-            $reader = New-Object System.IO.BinaryReader($stream)
-            try {
-                $stream.Position = 0x3C
-                $peOffset = $reader.ReadInt32()
-                if ($peOffset -lt 64 -or $peOffset -gt ($entry.Length - 6)) { throw "Invalid PE header offset in $AppxPath" }
-                $stream.Position = $peOffset
-                if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature in $AppxPath" }
-                return [int]$reader.ReadUInt16()
-            }
-            finally { $reader.Dispose() }
+            $entryStream.CopyTo($memory)
+            $bytes = $memory.ToArray()
         }
-        finally { $stream.Dispose() }
+        finally {
+            $memory.Dispose()
+            $entryStream.Dispose()
+        }
+        if ($bytes.Length -lt 0x40) { throw "Executable is too small to contain a PE header: $AppxPath" }
+        $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+        if ($peOffset -lt 0x40 -or $peOffset -gt ($bytes.Length - 6)) { throw "Invalid PE header offset in $AppxPath" }
+        if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw "Invalid PE signature in $AppxPath" }
+        return [int][BitConverter]::ToUInt16($bytes, $peOffset + 4)
     }
     finally { $zip.Dispose() }
 }
@@ -89,7 +90,7 @@ try {
     Write-Host "Building separate ARM, x86 and x64 application packages..." -ForegroundColor Cyan
 
     foreach ($architecture in @('ARM', 'x86', 'x64')) {
-        $architectureOutput = Join-Path $packageStaging $architecture
+        $architectureOutput = Join-Path $stagingRoot ("Build_" + $architecture)
         New-Item -ItemType Directory -Path $architectureOutput -Force | Out-Null
         $appxOutput = Join-Path $architectureOutput 'Appx\'
         New-Item -ItemType Directory -Path $appxOutput -Force | Out-Null
