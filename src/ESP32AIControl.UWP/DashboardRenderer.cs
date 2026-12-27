@@ -975,31 +975,8 @@ namespace ESP32AIControl.UWP
                 selectedPointIndex = -1;
                 canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
-                string initialTimeText = "Время неизвестно";
-                if (selectedPointIndex < pointTimes.Count && pointTimes[selectedPointIndex] > 0 &&
-                    pointTimes[selectedPointIndex] != Int64.MinValue)
-                {
-                    try
-                    {
-                        long stamp = pointTimes[selectedPointIndex];
-                        var time = stamp > 100000000000L
-                            ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
-                            : DateTimeOffset.FromUnixTimeSeconds(stamp);
-                        initialTimeText = time.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
-                    }
-                    catch { }
-                }
-                var initialValuesText = new List<string>();
-                for (int seriesIndex = 0; seriesIndex < series.Count; seriesIndex++)
-                {
-                    var values = series[seriesIndex];
-                    if (values.Count == 0) continue;
-                    int valueIndex = visiblePointCount <= 1 ? 0 :
-                        (int)Math.Round(selectedPointIndex * (values.Count - 1.0) / (visiblePointCount - 1.0));
-                    initialValuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[Math.Max(0, Math.Min(values.Count - 1, valueIndex))]));
-                }
-                selectedPointInfo.Text = initialTimeText + "   •   " + String.Join("   ", initialValuesText);
-                selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
+                // Android leaves the chart unselected until the user taps a point.
+                // Keep the prompt visible; the pointer handler fills in time and values.
                 canvas.IsHitTestVisible = true;
                 canvas.PointerPressed += (sender, args) =>
                 {
