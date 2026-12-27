@@ -103,6 +103,10 @@ namespace ESP32AIControl.UWP
             var devices = _snapshot.Devices.ToList();
             if (devices.Count == 0)
             {
+                _host.Children.Clear();
+                _renderedWidgetRows.Clear();
+                _renderedWidgetSignatures.Clear();
+                _renderedWidgetOrder.Clear();
                 _host.Children.Add(Text("Нет конфигурации. Подключитесь к MQTT и нажмите HELLO.", 16, Primary, true));
                 return;
             }
@@ -1383,7 +1387,6 @@ namespace ESP32AIControl.UWP
                     !Double.IsNaN(values[selectedIndex]) && !Double.IsInfinity(values[selectedIndex]));
             if (selectedIndex >= firstVisible && selectedIndex <= lastVisible && selectedSeriesIndex >= 0)
             {
-                int pointCount = series.Max(values => values.Count);
                 var selectedSeries = series[selectedSeriesIndex];
                 double x = xForIndex(selectedIndex);
                 double y = top + (max - selectedSeries[selectedIndex]) / (max - min) * (height - top - bottom);
