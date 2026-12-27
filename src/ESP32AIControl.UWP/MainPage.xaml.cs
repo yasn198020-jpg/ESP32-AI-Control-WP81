@@ -9177,6 +9177,29 @@ namespace ESP32AIControl.UWP
             return contentControl != null && contentControl.Content is string;
         }
 
+        private bool HasAndroidSpTextAncestor(FrameworkElement element)
+        {
+            // UWP templates create internal TextBlocks/ContentPresenters for controls
+            // such as Button. Their FontSize is inherited from the owning control.
+            // If that owner has an AndroidSp source, the descendant must not capture
+            // the already-scaled inherited value as a new baseline and scale it again.
+            DependencyObject current = element;
+            int depth = 0;
+            while (current != null && depth++ < 32)
+            {
+                try { current = VisualTreeHelper.GetParent(current); }
+                catch { return false; }
+
+                var owner = current as FrameworkElement;
+                if (owner == null || !IsTextBearingFontElement(owner)) continue;
+
+                var tag = owner.Tag as string;
+                if (tag != null && tag.StartsWith("AndroidSp:", StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
         private bool IsSideMenuTextElement(FrameworkElement element)
         {
             // Side-menu buttons have their own authoritative 14sp source in
@@ -9313,8 +9336,11 @@ namespace ESP32AIControl.UWP
                                     else if (textBlock != null) textBlock.FontSize = scaledSp;
                                 }
                             }
-                            else
+                            else if (!HasAndroidSpTextAncestor(element))
                             {
+                                // Only independent text elements may establish a fallback
+                                // baseline. Template descendants inherit their tagged
+                                // owner's already-scaled FontSize and must remain untouched.
                                 var textControl = element as Control;
                                 if (textControl != null) currentSize = textControl.FontSize;
                                 else if (textBlock != null) currentSize = textBlock.FontSize;
