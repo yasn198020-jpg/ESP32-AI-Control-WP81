@@ -248,6 +248,31 @@ else {
     ))
 }
 
+# Trust the public part of this signing certificate for the current Windows user.
+# This avoids repeating the publisher-certificate prompt on this build PC.
+$publicCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificateOutput)
+$trustedPeople = [System.Security.Cryptography.X509Certificates.X509Store]::new(
+    [System.Security.Cryptography.X509Certificates.StoreName]::TrustedPeople,
+    [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
+)
+try {
+    $trustedPeople.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+    $alreadyTrusted = $trustedPeople.Certificates |
+        Where-Object { $_.Thumbprint -eq $publicCertificate.Thumbprint } |
+        Select-Object -First 1
+    if (-not $alreadyTrusted) {
+        $trustedPeople.Add($publicCertificate)
+        Write-Host "Publisher certificate added to CurrentUser\\TrustedPeople." -ForegroundColor Green
+    }
+    else {
+        Write-Host "Publisher certificate is already trusted for the current Windows user." -ForegroundColor DarkGray
+    }
+}
+finally {
+    $trustedPeople.Close()
+    $publicCertificate.Dispose()
+}
+
 # Verify the signature before publishing any compatibility copies.
 & $signTool.FullName verify /pa /v $destination
 if ($LASTEXITCODE -ne 0) { throw "Signature verification failed with exit code $LASTEXITCODE" }
