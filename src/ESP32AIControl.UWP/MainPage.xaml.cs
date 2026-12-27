@@ -9089,8 +9089,15 @@ namespace ESP32AIControl.UWP
             MenuButton.Height = buttonSize;
             MenuButton.MinWidth = buttonSize;
             MenuButton.MinHeight = buttonSize;
-            MenuButton.FontSize = AndroidDp.ToSp(20, _uiScale * AndroidDp.TextScaleCompatibility);
-            MenuButton.Tag = "AndroidSp:20";
+            // The hamburger is a bundled XAML vector, not a font glyph.
+            // Scale only the drawing; keep the 40dp touch target unchanged.
+            var menuGlyph = FindName("MenuGlyph") as Path;
+            if (menuGlyph != null)
+            {
+                double glyphSize = 24.0 * density * _uiScale;
+                menuGlyph.Width = glyphSize;
+                menuGlyph.Height = glyphSize;
+            }
 
             var menuGrid = MenuButton.Parent as Grid;
             if (menuGrid != null && menuGrid.ColumnDefinitions.Count > 0)
