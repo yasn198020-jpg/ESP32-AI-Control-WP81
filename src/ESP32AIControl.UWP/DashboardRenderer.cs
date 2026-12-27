@@ -543,130 +543,53 @@ namespace ESP32AIControl.UWP
                     };
                     choose.Click += async (s, e) =>
                     {
-                        string selectedText = dateTimeInput.Text;
                         if (definition == "inputdate")
                         {
                             DateTime selectedDate;
-                            if (!DateTime.TryParseExact(selectedText, "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                            if (!DateTime.TryParseExact(dateTimeInput.Text, "dd.MM.yyyy", CultureInfo.InvariantCulture,
                                 DateTimeStyles.None, out selectedDate)) selectedDate = DateTime.Today;
-                            DateTime visibleMonth = new DateTime(selectedDate.Year, selectedDate.Month, 1);
-                            var calendarGrid = new Grid { Width = 294, Height = 270 };
-                            for (int col = 0; col < 7; col++)
-                                calendarGrid.ColumnDefinitions.Add(new ColumnDefinition());
-                            for (int rowIndex = 0; rowIndex < 7; rowIndex++)
-                                calendarGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(rowIndex == 0 ? 30 : 40) });
-                            var monthTitle = Text("", 16, Primary, true);
-                            var previousMonth = new Button { Content = "‹", MinWidth = 42, MinHeight = 34,
-                                Background = Card, Foreground = Primary };
-                            var nextMonth = new Button { Content = "›", MinWidth = 42, MinHeight = 34,
-                                Background = Card, Foreground = Primary };
-                            var monthHeader = new Grid();
-                            monthHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                            monthHeader.ColumnDefinitions.Add(new ColumnDefinition());
-                            monthHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                            monthHeader.Children.Add(previousMonth);
-                            monthTitle.HorizontalAlignment = HorizontalAlignment.Center;
-                            monthTitle.VerticalAlignment = VerticalAlignment.Center;
-                            Grid.SetColumn(monthTitle, 1); monthHeader.Children.Add(monthTitle);
-                            Grid.SetColumn(nextMonth, 2); monthHeader.Children.Add(nextMonth);
-                            var calendarContent = new StackPanel();
-                            calendarContent.Children.Add(monthHeader);
-                            calendarGrid.Margin = new Thickness(0, 6, 0, 0);
-                            calendarContent.Children.Add(calendarGrid);
-                            var dateDialog = new ContentDialog {
+                            var picker = new DatePicker {
+                                Date = new DateTimeOffset(selectedDate),
+                                HorizontalAlignment = HorizontalAlignment.Stretch
+                            };
+                            var dialog = new ContentDialog {
                                 Title = widget.Title + " — дата",
-                                Content = calendarContent, CloseButtonText = "Отмена",
-                                DefaultButton = ContentDialogButton.None
+                                Content = picker,
+                                PrimaryButtonText = "Выбрать",
+                                CloseButtonText = "Отмена",
+                                DefaultButton = ContentDialogButton.Primary
                             };
-                            Action paintCalendar = () =>
-                            {
-                                calendarGrid.Children.Clear();
-                                monthTitle.Text = visibleMonth.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
-                                string[] weekdays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" };
-                                for (int col = 0; col < 7; col++)
-                                {
-                                    var dayName = Text(weekdays[col], 12, Muted, false);
-                                    dayName.HorizontalAlignment = HorizontalAlignment.Center;
-                                    dayName.VerticalAlignment = VerticalAlignment.Center;
-                                    Grid.SetColumn(dayName, col); Grid.SetRow(dayName, 0);
-                                    calendarGrid.Children.Add(dayName);
-                                }
-                                int offset = ((int)visibleMonth.DayOfWeek + 6) % 7;
-                                DateTime firstDate = visibleMonth.AddDays(-offset);
-                                for (int dayIndex = 0; dayIndex < 42; dayIndex++)
-                                {
-                                    DateTime day = firstDate.AddDays(dayIndex);
-                                    bool inMonth = day.Month == visibleMonth.Month;
-                                    var dayButton = new Button {
-                                        Content = day.Day.ToString(CultureInfo.InvariantCulture),
-                                        MinWidth = 30, MinHeight = 34, Padding = new Thickness(0),
-                                        Background = day.Date == selectedDate.Date ? Accent :
-                                            new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
-                                        Foreground = day.Date == selectedDate.Date ?
-                                            new SolidColorBrush(Color.FromArgb(255, 56, 30, 114)) :
-                                            (inMonth ? Primary : Muted),
-                                        BorderThickness = new Thickness(0), FontSize = AndroidDp.ToSp(14, FontScale), Tag = "AndroidSp:14"
-                                    };
-                                    dayButton.Click += (sender, args) =>
-                                    {
-                                        selectedDate = day.Date;
-                                        dateTimeInput.Text = selectedDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-                                        validationError = false;
-                                        fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
-                                        _send(entry.Device, widget, dateTimeInput.Text);
-                                        dateDialog.Hide();
-                                    };
-                                    Grid.SetColumn(dayButton, dayIndex % 7);
-                                    Grid.SetRow(dayButton, 1 + dayIndex / 7);
-                                    calendarGrid.Children.Add(dayButton);
-                                }
-                            };
-                            previousMonth.Click += (sender, args) => { visibleMonth = visibleMonth.AddMonths(-1); paintCalendar(); };
-                            nextMonth.Click += (sender, args) => { visibleMonth = visibleMonth.AddMonths(1); paintCalendar(); };
-                            paintCalendar();
-                            await ShowDialogAsync(dateDialog);
+                            var result = await ShowDialogAsync(dialog);
+                            if (result != ContentDialogResult.Primary) return;
+                            dateTimeInput.Text = picker.Date.DateTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
                         }
                         else
                         {
+                            TimeSpan selectedTime;
                             DateTime parsedTime;
-                            if (!DateTime.TryParseExact(selectedText, "HH:mm", CultureInfo.InvariantCulture,
-                                DateTimeStyles.None, out parsedTime)) parsedTime = DateTime.Now;
-                            var timeContent = new StackPanel { Orientation = Orientation.Horizontal,
-                                HorizontalAlignment = HorizontalAlignment.Center };
-                            var hourColumn = new StackPanel { Width = 86 };
-                            var minuteColumn = new StackPanel { Width = 86, Margin = new Thickness(12, 0, 0, 0) };
-                            var hourInput = new TextBox { Text = parsedTime.ToString("HH", CultureInfo.InvariantCulture),
-                                FontSize = AndroidDp.ToSp(24, FontScale), Tag = "AndroidSp:24", TextAlignment = TextAlignment.Center, MinHeight = 48,
-                                InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } } };
-                            var minuteInput = new TextBox { Text = parsedTime.ToString("mm", CultureInfo.InvariantCulture),
-                                FontSize = AndroidDp.ToSp(24, FontScale), Tag = "AndroidSp:24", TextAlignment = TextAlignment.Center, MinHeight = 48,
-                                InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } } };
-                            hourColumn.Children.Add(Text("Часы", 13, Muted, false));
-                            hourColumn.Children.Add(hourInput);
-                            minuteColumn.Children.Add(Text("Минуты", 13, Muted, false));
-                            minuteColumn.Children.Add(minuteInput);
-                            timeContent.Children.Add(hourColumn); timeContent.Children.Add(minuteColumn);
-                            var timeDialog = new ContentDialog {
-                                Title = widget.Title + " — время", Content = timeContent,
-                                PrimaryButtonText = "Выбрать", CloseButtonText = "Отмена",
+                            if (DateTime.TryParseExact(dateTimeInput.Text, "HH:mm", CultureInfo.InvariantCulture,
+                                DateTimeStyles.None, out parsedTime)) selectedTime = parsedTime.TimeOfDay;
+                            else selectedTime = DateTime.Now.TimeOfDay;
+                            var picker = new TimePicker {
+                                Time = selectedTime,
+                                ClockIdentifier = "24HourClock",
+                                MinuteIncrement = 1,
+                                HorizontalAlignment = HorizontalAlignment.Stretch
+                            };
+                            var dialog = new ContentDialog {
+                                Title = widget.Title + " — время",
+                                Content = picker,
+                                PrimaryButtonText = "Выбрать",
+                                CloseButtonText = "Отмена",
                                 DefaultButton = ContentDialogButton.Primary
                             };
-                            var result = await ShowDialogAsync(timeDialog);
+                            var result = await ShowDialogAsync(dialog);
                             if (result != ContentDialogResult.Primary) return;
-                            int hour, minute;
-                            if (!Int32.TryParse(hourInput.Text, out hour) || hour < 0 || hour > 23 ||
-                                !Int32.TryParse(minuteInput.Text, out minute) || minute < 0 || minute > 59)
-                            {
-                                validationError = true;
-                                fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 255, 82, 82));
-                                return;
-                            }
-                            dateTimeInput.Text = hour.ToString("00", CultureInfo.InvariantCulture) + ":" +
-                                minute.ToString("00", CultureInfo.InvariantCulture);
-                            validationError = false;
-                            fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
-                            _send(entry.Device, widget, dateTimeInput.Text);
+                            dateTimeInput.Text = DateTime.Today.Add(picker.Time).ToString("HH:mm", CultureInfo.InvariantCulture);
                         }
+                        validationError = false;
+                        fieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153));
+                        _send(entry.Device, widget, dateTimeInput.Text);
                     };
                     var send = ActionButton("Отправить");
                     send.Click += (s, e) =>
@@ -708,10 +631,48 @@ namespace ESP32AIControl.UWP
                         Foreground = Primary, Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                         BorderThickness = new Thickness(0), Padding = new Thickness(16, 0, 16, 0),
                         MinWidth = 80, MinHeight = 56, VerticalContentAlignment = VerticalAlignment.Center };
-                    input.TextChanged += (s, e) => _inputDrafts[draftKey] = input.Text;
-                    if (definition == "inputdgt") input.InputScope = new Windows.UI.Xaml.Input.InputScope { Names = { new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number) } };
+                    var inputContent = new Grid();
+                    var inputFloatingLabel = new Border {
+                        Background = Card, Padding = new Thickness(4, 0, 4, 0),
+                        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                        Margin = new Thickness(12, -8, 0, 0), Visibility = Visibility.Collapsed,
+                        IsHitTestVisible = false,
+                        Child = Text(widget.Title, 12, Muted, false)
+                    };
+                    Action updateInputFloatingLabel = () =>
+                    {
+                        bool floated = input.FocusState != Windows.UI.Xaml.FocusState.Unfocused ||
+                            !String.IsNullOrEmpty(input.Text);
+                        inputFloatingLabel.Visibility = floated ? Visibility.Visible : Visibility.Collapsed;
+                        input.PlaceholderText = floated ? "" : widget.Title;
+                        input.Padding = new Thickness(16, floated ? 8 : 0, 16, 0);
+                        inputBorder.BorderBrush = new SolidColorBrush(
+                            input.FocusState != Windows.UI.Xaml.FocusState.Unfocused
+                                ? Color.FromArgb(255, 208, 188, 255)
+                                : Color.FromArgb(255, 147, 143, 153));
+                    };
+                    input.TextChanged += (s, e) =>
+                    {
+                        _inputDrafts[draftKey] = input.Text;
+                        updateInputFloatingLabel();
+                    };
+                    input.GotFocus += (s, e) => updateInputFloatingLabel();
+                    input.LostFocus += (s, e) => updateInputFloatingLabel();
+                    inputContent.Children.Add(input);
+                    inputContent.Children.Add(inputFloatingLabel);
+                    var inputBorder = new Border {
+                        CornerRadius = new CornerRadius(4),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)),
+                        BorderThickness = new Thickness(1), Child = inputContent
+                    };
                     row.Margin = new Thickness(Scaled(16), Scaled(7), Scaled(16), Scaled(7));
-                    row.Children.Add(new Border { CornerRadius = new CornerRadius(4), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 147, 143, 153)), BorderThickness = new Thickness(1), Child = input });
+                    row.Children.Add(inputBorder);
+                    if (definition == "inputdgt") input.InputScope = new Windows.UI.Xaml.Input.InputScope {
+                        Names = {
+                            new Windows.UI.Xaml.Input.InputScopeName(Windows.UI.Xaml.Input.InputScopeNameValue.Number)
+                        }
+                    };
+                    updateInputFloatingLabel();
                     var send = ActionButton("Отправить");
                     send.Click += (s, e) => { if (String.IsNullOrWhiteSpace(input.Text)) input.PlaceholderText = "Введите значение"; else { _send(entry.Device, widget, input.Text.Trim()); } };
                     Grid.SetColumn(send, 1); row.Children.Add(send); body.Children.Add(row);
@@ -1048,10 +1009,10 @@ namespace ESP32AIControl.UWP
                 panel.Children.Add(selectedPointInfo);
                 panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
 
-                var canvas = new Canvas { Height = 180 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
+                var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 190 * LayoutScale, MinWidth = 0,
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
-                selectedPointIndex = Math.Max(0, visiblePointCount / 2);
+                selectedPointIndex = -1;
                 int chartPointCount = Math.Max(1, visiblePointCount);
                 double chartZoom = 1.0;
                 double chartPanOffset = 0.0;
@@ -1115,7 +1076,8 @@ namespace ESP32AIControl.UWP
                 canvas.SizeChanged += (s, e) => redrawChart();
                 updateChartRange();
                 redrawChart();
-                string initialTimeText = "Время неизвестно";
+                selectedPointInfo.Text = "Выбери точку на графике";
+                /* string initialTimeText = "Время неизвестно";
                 if (selectedPointIndex < pointTimes.Count && pointTimes[selectedPointIndex] > 0 &&
                     pointTimes[selectedPointIndex] != Int64.MinValue)
                 {
@@ -1139,7 +1101,7 @@ namespace ESP32AIControl.UWP
                     initialValuesText.Add("y" + (seriesIndex + 1) + ": " + Format(values[Math.Max(0, Math.Min(values.Count - 1, valueIndex))]));
                 }
                 selectedPointInfo.Text = initialTimeText + "   •   " + String.Join("   ", initialValuesText);
-                selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
+                selectedPointInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3)); */
                 canvas.IsHitTestVisible = true;
                 Windows.Foundation.Point chartPointerDown = new Windows.Foundation.Point();
                 canvas.PointerPressed += (sender, args) =>
@@ -1288,12 +1250,12 @@ namespace ESP32AIControl.UWP
                 "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
 
             int selectedPointIndex = visible.Count - 1;
-            var selectedInfo = Text("", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
+            var selectedInfo = Text("Выбери точку на графике", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
             selectedInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
             panel.Children.Add(selectedInfo);
 
             var canvas = new Canvas {
-                Height = 180 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
+                Height = 190 * LayoutScale, MinHeight = 190 * LayoutScale, MinWidth = 0,
                 Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                 Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch
             };
@@ -1432,7 +1394,6 @@ namespace ESP32AIControl.UWP
             };
 
             updateRange();
-            updateSelection();
             redraw();
             panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
             panel.Children.Add(canvas);
