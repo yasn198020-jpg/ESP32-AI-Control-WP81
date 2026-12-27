@@ -1259,10 +1259,10 @@ namespace ESP32AIControl.UWP
         private void RenderHistoryChart(StackPanel panel, WidgetModel widget, string definition,
             IDictionary<string, object> config, IList<HistoryPoint> points, int maxCount)
         {
-            var visible = points.Skip(Math.Max(0, points.Count - maxCount)).ToList();
-            var values = visible.Select(point => point.Value)
-                .Where(value => !Double.IsNaN(value) && !Double.IsInfinity(value)).ToList();
-            if (values.Count == 0)
+            var visible = points.Skip(Math.Max(0, points.Count - maxCount))
+                .Where(point => point != null && !Double.IsNaN(point.Value) && !Double.IsInfinity(point.Value))
+                .OrderBy(point => point.Timestamp).ToList();
+            if (visible.Count == 0)
             {
                 panel.Children.Add(Text(widget.Title, 17, Primary, false));
                 panel.Children.Add(Text("Нет точек графика", 13, Muted, true));
@@ -1273,7 +1273,7 @@ namespace ESP32AIControl.UWP
             titleRow.ColumnDefinitions.Add(new ColumnDefinition());
             titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             titleRow.Children.Add(Text(widget.Title, 17, Primary, false));
-            var countLabel = Text("Точек: " + values.Count, 12, Muted, false);
+            var countLabel = Text("Точек: " + visible.Count, 12, Muted, false);
             Grid.SetColumn(countLabel, 1);
             titleRow.Children.Add(countLabel);
             panel.Children.Add(titleRow);
@@ -1282,15 +1282,133 @@ namespace ESP32AIControl.UWP
             if (seriesNames != null && seriesNames.Count > 0)
                 panel.Children.Add(Text(String.Join(" • ", seriesNames.Select(x => Convert.ToString(x))), 12, Muted, false));
 
-            var series = new List<List<double>> { values };
+            var series = new List<List<double>> { visible.Select(point => point.Value).ToList() };
+            var pointTimes = visible.Select(point => point.Timestamp).ToList();
             bool isBar = String.Equals(Convert.ToString(config.ContainsKey("type") ? config["type"] : ""),
                 "bar", StringComparison.OrdinalIgnoreCase) || definition == "chart3" || definition == "chart4";
-            var canvas = new Canvas { Height = 180 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
+
+            int selectedPointIndex = visible.Count - 1;
+            var selectedInfo = Text("", 13, new SolidColorBrush(Color.FromArgb(255, 144, 202, 249)), false);
+            selectedInfo.Margin = new Thickness(0, Scaled(5), 0, Scaled(3));
+            panel.Children.Add(selectedInfo);
+
+            var canvas = new Canvas {
+                Height = 180 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                 Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
-                Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
-            canvas.SizeChanged += (sender, args) =>
-                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1);
-            DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, -1);
+                Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            double zoom = 1.0;
+            double panOffset = 0.0;
+            double focusFraction = 0.5;
+            double firstIndex = 0.0;
+            double lastIndex = Math.Max(0, visible.Count - 1);
+            double layoutScale = LayoutScale > 0 ? LayoutScale : 1.0;
+
+            Action updateRange = () =>
+            {
+                double visibleCount = Math.Max(1.0, visible.Count / zoom);
+                lastIndex = Math.Max(0, (visible.Count - 1.0) - panOffset);
+                firstIndex = Math.Max(0, lastIndex - visibleCount + 1.0);
+                if (firstIndex > lastIndex) firstIndex = lastIndex;
+            };
+            Action redraw = () =>
+            {
+                updateRange();
+                DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0,
+                    LayoutScale, FontScale, selectedPointIndex, pointTimes, firstIndex, lastIndex);
+            };
+            Action updateSelection = () =>
+            {
+                selectedPointIndex = Math.Max(0, Math.Min(visible.Count - 1, selectedPointIndex));
+                DateTimeOffset timestamp;
+                try { timestamp = DateTimeOffset.FromUnixTimeMilliseconds(pointTimes[selectedPointIndex]).ToLocalTime(); }
+                catch { timestamp = DateTimeOffset.MinValue; }
+                string timeText = timestamp == DateTimeOffset.MinValue
+                    ? "Время неизвестно"
+                    : timestamp.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+                selectedInfo.Text = timeText + "   •   " + Format(visible[selectedPointIndex].Value) +
+                    (String.IsNullOrEmpty(widget.Unit) ? "" : " " + widget.Unit);
+            };
+
+            canvas.ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.Scale;
+            bool manipulated = false;
+            var activePointers = new HashSet<uint>();
+            canvas.ManipulationStarted += (sender, args) =>
+            {
+                double left = 42 * layoutScale;
+                double plotWidth = Math.Max(1, canvas.ActualWidth - left - 10 * layoutScale);
+                focusFraction = Math.Max(0, Math.Min(1, (args.Position.X - left) / plotWidth));
+            };
+            canvas.ManipulationDelta += (sender, args) =>
+            {
+                if (Math.Abs(args.Delta.Scale - 1.0) > 0.0001 ||
+                    Math.Abs(args.Delta.Translation.X) > 1.0)
+                    manipulated = true;
+                if (visible.Count < 3) return;
+                double oldFirst = firstIndex;
+                double oldLast = lastIndex;
+                if (args.Delta.Scale > 0 && Math.Abs(args.Delta.Scale - 1.0) > 0.0001)
+                {
+                    double focus = oldFirst + (oldLast - oldFirst) * focusFraction;
+                    zoom = Math.Max(1.0, Math.Min(20.0, zoom * args.Delta.Scale));
+                    double newCount = Math.Max(1.0, visible.Count / zoom);
+                    double desiredEnd = focus + newCount * (1.0 - focusFraction);
+                    panOffset = Math.Max(0, Math.Min(visible.Count - newCount,
+                        (visible.Count - 1.0) - desiredEnd));
+                }
+                if (Math.Abs(args.Delta.Translation.X) > 0.01)
+                {
+                    double visibleCount = Math.Max(1.0, visible.Count / zoom);
+                    double plotWidth = Math.Max(1, canvas.ActualWidth - 52 * layoutScale);
+                    panOffset = Math.Max(0, Math.Min(visible.Count - visibleCount,
+                        panOffset + (args.Delta.Translation.X / plotWidth) * visibleCount));
+                }
+                redraw();
+            };
+            canvas.SizeChanged += (sender, args) => redraw();
+
+            Windows.Foundation.Point pointerDown = new Windows.Foundation.Point();
+            canvas.PointerPressed += (sender, args) =>
+            {
+                activePointers.Add(args.Pointer.PointerId);
+                pointerDown = args.GetCurrentPoint(canvas).Position;
+                canvas.CapturePointer(args.Pointer);
+            };
+            canvas.PointerReleased += (sender, args) =>
+            {
+                activePointers.Remove(args.Pointer.PointerId);
+                if (manipulated)
+                {
+                    if (activePointers.Count == 0) manipulated = false;
+                    return;
+                }
+                if (activePointers.Count > 0) return;
+                var position = args.GetCurrentPoint(canvas).Position;
+                double dx = position.X - pointerDown.X;
+                double dy = position.Y - pointerDown.Y;
+                if (dx * dx + dy * dy > 64.0) return;
+                double left = 42 * layoutScale;
+                double right = canvas.ActualWidth - 10 * layoutScale;
+                if (position.X < left || position.X > right) return;
+                double fraction = Math.Max(0, Math.Min(1, (position.X - left) / Math.Max(1, right - left)));
+                double targetIndex = firstIndex + fraction * Math.Max(0, lastIndex - firstIndex);
+                long targetTime = pointTimes[0] + (long)((pointTimes[pointTimes.Count - 1] - pointTimes[0]) *
+                    (targetIndex / Math.Max(1, visible.Count - 1)));
+                selectedPointIndex = Enumerable.Range(0, visible.Count)
+                    .OrderBy(index => Math.Abs(pointTimes[index] - targetTime)).First();
+                updateSelection();
+                redraw();
+            };
+            canvas.PointerCanceled += (sender, args) =>
+            {
+                activePointers.Remove(args.Pointer.PointerId);
+                if (activePointers.Count == 0) manipulated = false;
+                canvas.ReleasePointerCapture(args.Pointer);
+            };
+
+            updateRange();
+            updateSelection();
+            redraw();
             panel.Children.Add(new Border { Height = 4 * LayoutScale, Tag = "AndroidDpScaled" });
             panel.Children.Add(canvas);
 
