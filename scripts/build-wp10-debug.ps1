@@ -4,27 +4,27 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$project = Join-Path $PSScriptRoot '..\src\ESP32AIControl.UWP\ESP32AIControl.UWP.csproj'
-$project = [System.IO.Path]::GetFullPath($project)
+$project = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\src\ESP32AIControl.UWP\ESP32AIControl.UWP.csproj'))
 $projectRoot = Split-Path $project
 $msbuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\MSBuild\15.0\Bin\MSBuild.exe'
+$programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+$sdkBin = Join-Path $programFilesX86 'Windows Kits\10\bin'
 
-if (-not (Test-Path -LiteralPath $msbuild)) {
-    throw "VS2017 MSBuild not found: $msbuild"
-}
-if (-not (Test-Path -LiteralPath $project)) {
-    throw "UWP project not found: $project"
-}
+if (-not (Test-Path -LiteralPath $msbuild)) { throw "VS2017 MSBuild not found: $msbuild" }
+if (-not (Test-Path -LiteralPath $project)) { throw "UWP project not found: $project" }
+if (-not (Test-Path -LiteralPath $sdkBin)) { throw "Windows 10 SDK tools not found: $sdkBin" }
 
-# Calculate the next package revision. Package.appxmanifest is temporarily
-# updated for the build and restored byte-for-byte in the finally block.
-# Previous package versions are read from AppPackages and BuildOutput.
+$makeAppx = Get-ChildItem -LiteralPath $sdkBin -Filter MakeAppx.exe -Recurse -File |
+    Where-Object { $_.FullName -match '\\x64\\MakeAppx\.exe$' } |
+    Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $makeAppx) { throw 'MakeAppx.exe (x64) was not found in the Windows 10 SDK.' }
+
 $manifestPath = Join-Path $projectRoot 'Package.appxmanifest'
 [xml]$manifestXml = Get-Content -LiteralPath $manifestPath
-$manifestVersion = [version]$manifestXml.Package.Identity.Version
-$knownVersions = @($manifestVersion)
-
+$knownVersions = @([version]$manifestXml.Package.Identity.Version)
 $packagesRoot = Join-Path $projectRoot 'AppPackages'
+$dist = Join-Path $projectRoot 'BuildOutput'
+
 if (Test-Path -LiteralPath $packagesRoot) {
     Get-ChildItem -LiteralPath $packagesRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         if ($_.Name -match '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_Debug_Test$') {
@@ -32,8 +32,6 @@ if (Test-Path -LiteralPath $packagesRoot) {
         }
     }
 }
-
-$dist = Join-Path $projectRoot 'BuildOutput'
 if (Test-Path -LiteralPath $dist) {
     Get-ChildItem -LiteralPath $dist -File -Filter 'ESP32AIControl.UWP_*.appxbundle' -ErrorAction SilentlyContinue | ForEach-Object {
         if ($_.Name -match '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_.*_Debug\.appxbundle$') {
@@ -41,125 +39,158 @@ if (Test-Path -LiteralPath $dist) {
         }
     }
 }
-
 $latestVersion = $knownVersions | Sort-Object -Descending | Select-Object -First 1
-if ($latestVersion.Revision -ge 65535) {
-    throw "Package revision limit reached for $latestVersion. Update the manifest's major/minor/build version."
-}
+if ($latestVersion.Revision -ge 65535) { throw "Package revision limit reached for $latestVersion." }
 $nextVersion = '{0}.{1}.{2}.{3}' -f $latestVersion.Major, $latestVersion.Minor, $latestVersion.Build, ($latestVersion.Revision + 1)
 Write-Host "Package version: $nextVersion" -ForegroundColor Cyan
 
-Write-Host '=== WP10 ARM + x86 + x64 Debug build ===' -ForegroundColor Cyan
+$expectedMachines = @{ ARM = 0x01C4; x86 = 0x014C; x64 = 0x8664 }
+function Get-AppxExecutableMachine([string]$AppxPath) {
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($AppxPath)
+    try {
+        $entry = $zip.GetEntry('ESP32-AI-Control-UWP.exe')
+        if (-not $entry) { throw "Executable ESP32-AI-Control-UWP.exe is missing from $AppxPath" }
+        $stream = $entry.Open()
+        try {
+            $reader = New-Object System.IO.BinaryReader($stream)
+            try {
+                $stream.Position = 0x3C
+                $peOffset = $reader.ReadInt32()
+                if ($peOffset -lt 64 -or $peOffset -gt ($entry.Length - 6)) { throw "Invalid PE header offset in $AppxPath" }
+                $stream.Position = $peOffset
+                if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature in $AppxPath" }
+                return [int]$reader.ReadUInt16()
+            }
+            finally { $reader.Dispose() }
+        }
+        finally { $stream.Dispose() }
+    }
+    finally { $zip.Dispose() }
+}
+
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
 $originalManifestBytes = [System.IO.File]::ReadAllBytes($manifestPath)
 $manifestDoc = New-Object System.Xml.XmlDocument
 $manifestDoc.PreserveWhitespace = $true
 $manifestDoc.Load($manifestPath)
 $identityNode = $manifestDoc.SelectSingleNode("/*[local-name()='Package']/*[local-name()='Identity']")
-if ($null -eq $identityNode) {
-    throw "Could not locate the Package/Identity element in $manifestPath"
-}
+if ($null -eq $identityNode) { throw "Could not locate Package/Identity in $manifestPath" }
 $identityNode.SetAttribute('Version', $nextVersion)
+
+$stagingRoot = Join-Path $projectRoot ("obj\MultiArchDebug_" + $nextVersion)
+$packageStaging = Join-Path $stagingRoot 'Packages'
+if (Test-Path -LiteralPath $stagingRoot) { Remove-Item -LiteralPath $stagingRoot -Recurse -Force }
+New-Item -ItemType Directory -Path $packageStaging -Force | Out-Null
+
 try {
     $manifestDoc.Save($manifestPath)
-    Write-Host "Temporarily setting manifest package version to $nextVersion" -ForegroundColor Cyan
-    & $msbuild $project /restore /t:Build /p:Configuration=Debug /p:Platform=ARM /p:PlatformTarget=ARM /p:VisualStudioVersion=15.0 /p:TargetPlatformVersion=10.0.15063.0 /p:RuntimeIdentifiers=win10%3Bwin10-arm%3Bwin10-x86%3Bwin10-x64 /p:AppxPackageSigningEnabled=false /p:AppxAutoIncrementPackageRevision=false /v:minimal
-    if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE" }
+    Write-Host "Building separate ARM, x86 and x64 application packages..." -ForegroundColor Cyan
+
+    foreach ($architecture in @('ARM', 'x86', 'x64')) {
+        $architectureOutput = Join-Path $packageStaging $architecture
+        New-Item -ItemType Directory -Path $architectureOutput -Force | Out-Null
+        $appxOutput = Join-Path $architectureOutput 'Appx\'
+        New-Item -ItemType Directory -Path $appxOutput -Force | Out-Null
+
+        Write-Host "=== Compile and package $architecture ===" -ForegroundColor Cyan
+        $msbuildArgs = @(
+            $project, '/restore', '/t:Build',
+            '/p:Configuration=Debug',
+            "/p:Platform=$architecture",
+            "/p:PlatformTarget=$architecture",
+            '/p:VisualStudioVersion=15.0',
+            '/p:TargetPlatformVersion=10.0.15063.0',
+            '/p:AppxBundle=Never',
+            "/p:AppxPackageDir=$appxOutput",
+            '/p:AppxPackageSigningEnabled=false',
+            '/p:AppxAutoIncrementPackageRevision=false',
+            '/v:minimal'
+        )
+        & $msbuild @msbuildArgs
+        if ($LASTEXITCODE -ne 0) { throw "MSBuild $architecture failed with exit code $LASTEXITCODE" }
+
+        $appx = Get-ChildItem -LiteralPath $appxOutput -Filter '*.appx' -File -Recurse |
+            Where-Object { $_.Name -notmatch '\.resources\.appx$' } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $appx) { throw "MSBuild did not produce an APPX for $architecture in $appxOutput" }
+
+        $machine = Get-AppxExecutableMachine $appx.FullName
+        if ($machine -ne $expectedMachines[$architecture]) {
+            throw ("Wrong executable architecture in {0}: expected 0x{1:X4}, found 0x{2:X4}" -f $architecture, $expectedMachines[$architecture], $machine)
+        }
+        Write-Host ("Verified {0} executable PE machine: 0x{1:X4}" -f $architecture, $machine) -ForegroundColor Green
+
+        $packageName = "ESP32AIControl.UWP_$($nextVersion)_$($architecture)_Debug.appx"
+        Copy-Item -LiteralPath $appx.FullName -Destination (Join-Path $packageStaging $packageName) -Force
+    }
+
+    $bundleName = "ESP32AIControl.UWP_\${nextVersion}_ARM_x86_x64_Debug.appxbundle"
+    $bundlePath = Join-Path $stagingRoot $bundleName
+    & $makeAppx.FullName bundle /d $packageStaging /p $bundlePath /bv $nextVersion
+    if ($LASTEXITCODE -ne 0) { throw "MakeAppx bundle failed with exit code $LASTEXITCODE" }
 }
 finally {
     [System.IO.File]::WriteAllBytes($manifestPath, $originalManifestBytes)
-    Write-Host 'Original Package.appxmanifest restored.' -ForegroundColor DarkGray
+    Write-Host 'Original Package.appxmanifest restored byte-for-byte.' -ForegroundColor DarkGray
 }
 
-$expectedPackageDirName = "ESP32AIControl.UWP_$($nextVersion)_Debug_Test"
-$packageDir = Get-Item -LiteralPath (Join-Path $packagesRoot $expectedPackageDirName) -ErrorAction SilentlyContinue
-if (-not $packageDir -or -not $packageDir.PSIsContainer) {
-    throw "Package directory for version $nextVersion not found: $(Join-Path $packagesRoot $expectedPackageDirName)"
-}
-
-$bundle = Get-ChildItem -LiteralPath $packageDir.FullName -Filter '*.appxbundle' -File -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-if (-not $bundle) {
-    throw "Debug app bundle not found in $($packageDir.FullName)"
-}
-
-# Verify the bundle really contains all requested application architectures.
-Add-Type -AssemblyName System.IO.Compression
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$archive = [System.IO.Compression.ZipFile]::OpenRead($bundle.FullName)
+$bundleZip = [System.IO.Compression.ZipFile]::OpenRead($bundlePath)
 try {
-    $bundleManifestEntry = $archive.GetEntry('AppxMetadata/AppxBundleManifest.xml')
-    if (-not $bundleManifestEntry) {
-        throw "AppxBundleManifest.xml is missing from $($bundle.FullName)"
-    }
-    $reader = New-Object System.IO.StreamReader($bundleManifestEntry.Open())
-    try {
-        [xml]$bundleManifest = $reader.ReadToEnd()
-    }
-    finally {
-        $reader.Dispose()
-    }
-    $architectures = @(
-        $bundleManifest.SelectNodes("//*[local-name()='Package' and @Type='application']") |
-        ForEach-Object { $_.GetAttribute('Architecture').ToLowerInvariant() } |
-        Sort-Object -Unique
-    )
-    foreach ($requiredArchitecture in @('arm', 'x86', 'x64')) {
-        if ($architectures -notcontains $requiredArchitecture) {
-            throw "Bundle is missing required architecture '$requiredArchitecture'. Found: $($architectures -join ', ')"
+    $manifestEntry = $bundleZip.GetEntry('AppxMetadata/AppxBundleManifest.xml')
+    if (-not $manifestEntry) { throw 'Bundle manifest is missing.' }
+    $reader = New-Object System.IO.StreamReader($manifestEntry.Open())
+    try { [xml]$bundleManifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+
+    $bundlePackages = @($bundleManifest.SelectNodes("//*[local-name()='Package' and @Type='application']"))
+    foreach ($architecture in @('ARM', 'x86', 'x64')) {
+        $metadata = $bundlePackages | Where-Object { $_.GetAttribute('Architecture') -ieq $architecture } | Select-Object -First 1
+        if (-not $metadata) { throw "Bundle metadata is missing architecture $architecture." }
+        $embedded = $bundleZip.GetEntry($metadata.GetAttribute('FileName'))
+        if (-not $embedded) { throw "Bundle payload is missing $($metadata.GetAttribute('FileName'))." }
+        $tempAppx = Join-Path $stagingRoot ("verify-$architecture.appx")
+        $input = $embedded.Open()
+        $output = [System.IO.File]::Open($tempAppx, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+        try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }
+        try {
+            $actualMachine = Get-AppxExecutableMachine $tempAppx
+            if ($actualMachine -ne $expectedMachines[$architecture]) {
+                throw ("Bundle contains wrong {0} PE machine: expected 0x{1:X4}, found 0x{2:X4}" -f $architecture, $expectedMachines[$architecture], $actualMachine)
+            }
         }
+        finally { Remove-Item -LiteralPath $tempAppx -Force -ErrorAction SilentlyContinue }
     }
 }
-finally {
-    $archive.Dispose()
-}
+finally { $bundleZip.Dispose() }
 
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
-$destination = Join-Path $dist $bundle.Name
-Copy-Item -LiteralPath $bundle.FullName -Destination $destination -Force
+$destination = Join-Path $dist $bundleName
+Copy-Item -LiteralPath $bundlePath -Destination $destination -Force
 
 if ($CertificatePath) {
     if (-not (Test-Path -LiteralPath $CertificatePath)) { throw "Certificate file not found: $CertificatePath" }
-    $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-    $sdkRoots = @(
-        (Join-Path $programFilesX86 'Windows Kits\10\bin'),
-        (Join-Path $programFilesX86 'Windows Kits\8.1\bin')
-    )
-    $signTool = $null
-    foreach ($root in $sdkRoots) {
-        if (Test-Path $root) {
-            $candidate = Get-ChildItem $root -Filter signtool.exe -Recurse -File -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -match '\\(x86|arm64)\\signtool.exe$' -or $_.FullName -match '\\signtool.exe$' } |
-                Select-Object -First 1
-            if ($candidate) { $signTool = $candidate.FullName; break }
-        }
-    }
-    if (-not $signTool) { throw 'SignTool.exe not found in Windows SDK folders.' }
+    $signTool = Get-ChildItem -LiteralPath $sdkBin -Filter SignTool.exe -Recurse -File |
+        Where-Object { $_.FullName -match '\\x64\\SignTool\.exe$' } |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $signTool) { throw 'SignTool.exe (x64) not found in Windows SDK.' }
     $signArgs = @('sign','/fd','SHA256','/f',$CertificatePath)
     if ($CertificatePassword) { $signArgs += @('/p',$CertificatePassword) }
     $signArgs += $destination
-    & $signTool @signArgs
+    & $signTool.FullName @signArgs
     if ($LASTEXITCODE -ne 0) { throw "SignTool failed with exit code $LASTEXITCODE" }
     Write-Host 'Bundle signed.' -ForegroundColor Green
-} else {
+}
+else {
     Write-Host 'Bundle copied unsigned. Supply -CertificatePath to sign it.' -ForegroundColor Yellow
 }
 
-# Preserve the old ARM/x86 filename contract for the Lumia USB deployment helper.
-# Both compatibility files contain the verified ARM + x86 + x64 bundle.
 $versionedArmCompatibleBundle = Join-Path $dist ("ESP32AIControl.UWP_{0}_ARM_x86_Debug.appxbundle" -f $nextVersion)
-if ($destination -ne $versionedArmCompatibleBundle) {
-    Copy-Item -LiteralPath $destination -Destination $versionedArmCompatibleBundle -Force
-}
+Copy-Item -LiteralPath $destination -Destination $versionedArmCompatibleBundle -Force
 $legacyBundle = Join-Path $dist 'ESP32AIControl.UWP_1.0.0.0_ARM_x86_Debug.appxbundle'
-if ($destination -ne $legacyBundle) {
-    Copy-Item -LiteralPath $destination -Destination $legacyBundle -Force
-}
-Write-Host "Updated Lumia compatibility bundle: $versionedArmCompatibleBundle" -ForegroundColor Cyan
-Write-Host "Updated legacy deployment bundle: $legacyBundle" -ForegroundColor Cyan
+Copy-Item -LiteralPath $destination -Destination $legacyBundle -Force
 
 Write-Host ''
-Write-Host 'Build succeeded.' -ForegroundColor Green
-Write-Host "Package directory: $($packageDir.FullName)" -ForegroundColor Green
+Write-Host 'Build succeeded: independently compiled ARM, x86 and x64 packages verified.' -ForegroundColor Green
 Write-Host "Multi-architecture bundle: $destination" -ForegroundColor Green
 Write-Host "Lumia-compatible bundle: $versionedArmCompatibleBundle" -ForegroundColor Green
