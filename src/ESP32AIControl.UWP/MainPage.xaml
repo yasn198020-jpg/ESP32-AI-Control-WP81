@@ -45,12 +45,21 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Button x:Name="MenuButton" Grid.Column="0" Content="&#xE700;"
-                        Click="MenuButton_Click" FontFamily="Segoe MDL2 Assets" FontSize="20" Tag="AndroidSp:20"
+                <Button x:Name="MenuButton" Grid.Column="0"
+                        Click="MenuButton_Click"
                         Width="40" Height="40" MinWidth="40" MinHeight="40"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="Transparent" BorderThickness="0"
-                        Foreground="{StaticResource PrimaryTextBrush}" Padding="0"/>
+                        Foreground="{StaticResource PrimaryTextBrush}" Padding="0">
+                    <Path x:Name="MenuGlyph"
+                          Data="M 3,6 L 21,6 M 3,12 L 21,12 M 3,18 L 21,18"
+                          Stroke="{StaticResource PrimaryTextBrush}"
+                          StrokeThickness="2"
+                          Stretch="Uniform"
+                          Width="24" Height="24"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
+                </Button>
                 <TextBlock x:Name="PageTitle" Grid.Column="1" Text="Главная"
                            VerticalAlignment="Center" FontSize="18" Tag="AndroidSp:18" FontWeight="Normal"
                            Foreground="{StaticResource PrimaryTextBrush}"
