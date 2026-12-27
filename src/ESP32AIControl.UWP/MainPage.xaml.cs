@@ -9032,16 +9032,17 @@ namespace ESP32AIControl.UWP
         private void ApplyBottomNavigationTextScale()
         {
             double scale = _uiScale * AndroidDp.TextScaleCompatibility;
+            double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
+            double iconSize = 22.0 * density * scale;
 
-            // Bottom navigation is declared in XAML and has fixed dp geometry.
-            // Set each text element explicitly so the text-size slider updates
-            // both labels and icons without changing the 64dp navigation bar,
-            // 32dp icon slots, button widths, or touch targets.
-            if (HomeNavIcon != null) { HomeNavIcon.FontSize = AndroidDp.ToSp(22, scale); HomeNavIcon.Tag = "AndroidSp:22"; }
-            if (MarfaNavIcon != null) { MarfaNavIcon.FontSize = AndroidDp.ToSp(22, scale); MarfaNavIcon.Tag = "AndroidSp:22"; }
-            if (CommandsNavIcon != null) { CommandsNavIcon.FontSize = AndroidDp.ToSp(22, scale); CommandsNavIcon.Tag = "AndroidSp:22"; }
-            if (HistoryNavIcon != null) { HistoryNavIcon.FontSize = AndroidDp.ToSp(22, scale); HistoryNavIcon.Tag = "AndroidSp:22"; }
-            if (PendingNavIcon != null) { PendingNavIcon.FontSize = AndroidDp.ToSp(22, scale); PendingNavIcon.Tag = "AndroidSp:22"; }
+            // Bottom navigation icons are vector paths bundled in XAML.
+            // Their geometry is independent of installed fonts and follows the
+            // same user scale as text while the 32dp icon slot stays unchanged.
+            if (HomeNavIcon != null) { HomeNavIcon.Width = iconSize; HomeNavIcon.Height = iconSize; }
+            if (MarfaNavIcon != null) { MarfaNavIcon.Width = iconSize; MarfaNavIcon.Height = iconSize; }
+            if (CommandsNavIcon != null) { CommandsNavIcon.Width = iconSize; CommandsNavIcon.Height = iconSize; }
+            if (HistoryNavIcon != null) { HistoryNavIcon.Width = iconSize; HistoryNavIcon.Height = iconSize; }
+            if (PendingNavIcon != null) { PendingNavIcon.Width = iconSize; PendingNavIcon.Height = iconSize; }
 
             if (HomeNavLabel != null) { HomeNavLabel.FontSize = AndroidDp.ToSp(12, scale); HomeNavLabel.Tag = "AndroidSp:12"; }
             if (MarfaNavLabel != null) { MarfaNavLabel.FontSize = AndroidDp.ToSp(12, scale); MarfaNavLabel.Tag = "AndroidSp:12"; }
