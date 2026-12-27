@@ -1049,7 +1049,15 @@ namespace ESP32AIControl.UWP
                     DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0,
                         LayoutScale, FontScale, selectedPointIndex, pointTimes, chartFirstIndex, chartLastIndex);
                 };
+                Func<double, double> chartTimeAt = index =>
+                {
+                    int low = Math.Max(0, Math.Min(pointTimes.Count - 1, (int)Math.Floor(index)));
+                    int high = Math.Max(low, Math.Min(pointTimes.Count - 1, (int)Math.Ceiling(index)));
+                    return pointTimes[low] + (pointTimes[high] - (double)pointTimes[low]) * (index - Math.Floor(index));
+                };
                 canvas.ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.Scale;
+                var chartActivePointers = new HashSet<uint>();
+                bool chartManipulated = false;
                 canvas.ManipulationStarted += (sender, args) =>
                 {
                     double left = 42 * chartLayoutScale;
@@ -1058,6 +1066,9 @@ namespace ESP32AIControl.UWP
                 };
                 canvas.ManipulationDelta += (sender, args) =>
                 {
+                    if (Math.Abs(args.Delta.Scale - 1.0) > 0.0001 ||
+                        Math.Abs(args.Delta.Translation.X) > 1.0)
+                        chartManipulated = true;
                     if (chartPointCount < 3) return;
                     double oldFirst = chartFirstIndex;
                     double oldLast = chartLastIndex;
@@ -1110,11 +1121,19 @@ namespace ESP32AIControl.UWP
                 Windows.Foundation.Point chartPointerDown = new Windows.Foundation.Point();
                 canvas.PointerPressed += (sender, args) =>
                 {
+                    chartActivePointers.Add(args.Pointer.PointerId);
                     chartPointerDown = args.GetCurrentPoint(canvas).Position;
                     canvas.CapturePointer(args.Pointer);
                 };
                 canvas.PointerReleased += (sender, args) =>
                 {
+                    chartActivePointers.Remove(args.Pointer.PointerId);
+                    if (chartManipulated)
+                    {
+                        if (chartActivePointers.Count == 0) chartManipulated = false;
+                        return;
+                    }
+                    if (chartActivePointers.Count > 0) return;
                     var position = args.GetCurrentPoint(canvas).Position;
                     double dx = position.X - chartPointerDown.X;
                     double dy = position.Y - chartPointerDown.Y;
@@ -1130,8 +1149,8 @@ namespace ESP32AIControl.UWP
                         pointTimes.All(stamp => stamp > 0 && stamp != Int64.MinValue) &&
                         pointTimes.Zip(pointTimes.Skip(1), (first, second) => second >= first).All(valid => valid))
                     {
-                        double firstStamp = pointTimes[(int)Math.Floor(chartFirstIndex)];
-                        double lastStamp = pointTimes[(int)Math.Ceiling(chartLastIndex)];
+                        double firstStamp = chartTimeAt(chartFirstIndex);
+                        double lastStamp = chartTimeAt(chartLastIndex);
                         double targetStamp = firstStamp + (lastStamp - firstStamp) * relative;
                         selectedPointIndex = Enumerable.Range(0, pointCount)
                             .OrderBy(index => Math.Abs(pointTimes[index] - targetStamp)).First();
@@ -1278,17 +1297,20 @@ namespace ESP32AIControl.UWP
             bool hasRealTimes = pointTimes != null && pointTimes.Count == pointCount &&
                 pointTimes.All(stamp => stamp > 0 && stamp != Int64.MinValue) &&
                 pointTimes.Zip(pointTimes.Skip(1), (first, second) => second >= first).All(valid => valid);
+            Func<double, double> timeAtIndex = index =>
+            {
+                int low = Math.Max(0, Math.Min(pointCount - 1, (int)Math.Floor(index)));
+                int high = Math.Max(low, Math.Min(pointCount - 1, (int)Math.Ceiling(index)));
+                return pointTimes[low] + (pointTimes[high] - (double)pointTimes[low]) * (index - Math.Floor(index));
+            };
             Func<double, double> xForIndex = index =>
             {
                 double fraction;
                 if (hasRealTimes && lastIndex > firstIndex)
                 {
-                    double from = pointTimes[(int)Math.Floor(firstIndex)];
-                    double to = pointTimes[(int)Math.Ceiling(lastIndex)];
-                    double stamp = pointTimes[(int)Math.Floor(index)] +
-                        (pointTimes[(int)Math.Ceiling(index)] - pointTimes[(int)Math.Floor(index)]) *
-                        (index - Math.Floor(index));
-                    fraction = (stamp - from) / Math.Max(1.0, to - from);
+                    double from = timeAtIndex(firstIndex);
+                    double to = timeAtIndex(lastIndex);
+                    fraction = (timeAtIndex(index) - from) / Math.Max(1.0, to - from);
                 }
                 else fraction = (index - firstIndex) / Math.Max(1.0, lastIndex - firstIndex);
                 return left + Math.Max(0, Math.Min(1, fraction)) * (width - left - rightPadding);
@@ -1390,9 +1412,11 @@ namespace ESP32AIControl.UWP
                         var time = stamp > 100000000000L
                             ? DateTimeOffset.FromUnixTimeMilliseconds(stamp)
                             : DateTimeOffset.FromUnixTimeSeconds(stamp);
-                        return time.ToLocalTime().ToString((pointTimes[(int)Math.Ceiling(lastIndex)] -
-                            pointTimes[(int)Math.Floor(firstIndex)]) >= 86400000L ? "dd.MM HH:mm" : "HH:mm:ss",
-                            CultureInfo.CurrentCulture);
+                        long firstStamp = pointTimes[(int)Math.Floor(firstIndex)];
+                        long lastStamp = pointTimes[(int)Math.Ceiling(lastIndex)];
+                        long oneDay = stamp > 100000000000L ? 86400000L : 86400L;
+                        return time.ToLocalTime().ToString(Math.Abs(lastStamp - firstStamp) >= oneDay
+                            ? "dd.MM HH:mm" : "HH:mm:ss", CultureInfo.CurrentCulture);
                     }
                     catch { return ""; }
                 };
