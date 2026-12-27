@@ -9075,6 +9075,8 @@ namespace ESP32AIControl.UWP
                     }
                 foreach (var item in buttons)
                 {
+                    // Always derive menu text from its original Android 14sp
+                    // contract; never read back the FontSize from the previous pass.
                     item.FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility);
                     item.Foreground = new SolidColorBrush(Color.FromArgb(255, 33, 33, 33));
                     item.MinHeight = AndroidDp.ToView(40);
@@ -9173,6 +9175,24 @@ namespace ESP32AIControl.UWP
             // visual content (icons, paths, sliders, progress and switches) does not.
             var contentControl = element as ContentControl;
             return contentControl != null && contentControl.Content is string;
+        }
+
+        private bool IsSideMenuTextElement(FrameworkElement element)
+        {
+            // Side-menu buttons have their own authoritative 14sp source in
+            // ApplyMenuButtonMetrics. Do not let the generic baseline scaler
+            // process the same FontSize a second time.
+            DependencyObject current = element;
+            int depth = 0;
+            while (current != null && depth++ < 32)
+            {
+                if (Object.ReferenceEquals(current, SideMenu))
+                    return element is Button;
+
+                try { current = VisualTreeHelper.GetParent(current); }
+                catch { return false; }
+            }
+            return false;
         }
 
         private void ApplyTextScaleToTree(DependencyObject root, bool applyDpLayout)
@@ -9277,7 +9297,7 @@ namespace ESP32AIControl.UWP
                             // Standalone glyphs are icons, not text: preserve their Android dp size.
                             if (textBlock != null) textBlock.FontSize = AndroidDp.ToView(iconDp);
                         }
-                        else if (IsTextBearingFontElement(element))
+                        else if (IsTextBearingFontElement(element) && !IsSideMenuTextElement(element))
                         {
                             double currentSize = 0;
                             if (androidSpTag != null && androidSpTag.StartsWith("AndroidSp:", StringComparison.Ordinal))
