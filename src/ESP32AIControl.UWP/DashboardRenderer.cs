@@ -104,6 +104,8 @@ namespace ESP32AIControl.UWP
             if (devices.Count == 0)
             {
                 _host.Children.Clear();
+                _tabsHost.Children.Clear();
+                _renderedPageTabsSignature = "";
                 _renderedWidgetRows.Clear();
                 _renderedWidgetSignatures.Clear();
                 _renderedWidgetOrder.Clear();
@@ -1158,7 +1160,9 @@ namespace ESP32AIControl.UWP
                     if (pointCount <= 0) return;
                     double scale = LayoutScale > 0 ? LayoutScale : 1.0;
                     double left = 42 * scale;
-                    double plotWidth = Math.Max(1, canvas.ActualWidth - left - 10 * scale);
+                    double right = canvas.ActualWidth - 10 * scale;
+                    if (position.X < left || position.X > right) return;
+                    double plotWidth = Math.Max(1, right - left);
                     double relative = Math.Max(0, Math.Min(1, (position.X - left) / plotWidth));
                     double targetIndex = chartFirstIndex + relative * Math.Max(0, chartLastIndex - chartFirstIndex);
                     if (pointTimes.Count == pointCount &&
