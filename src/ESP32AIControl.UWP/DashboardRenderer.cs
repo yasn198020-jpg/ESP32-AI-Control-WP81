@@ -273,7 +273,9 @@ namespace ESP32AIControl.UWP
                     var max = Math.Max(min + 1, widget.ConfigNumber("max", definition == "rangeservo" ? 180 : 100));
                     var factor = widget.ConfigNumber("k", 1);
                     if (factor == 0) factor = 1;
-                    double raw; Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw);
+                    double raw;
+                    if (!Double.TryParse((widget.Value ?? "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out raw))
+                        raw = min;
                     var initial = Math.Max(min, Math.Min(max, raw * factor));
                     var valueText = Text(Format(initial) + widget.Unit, 16, Primary, true);
                     var rangeHeader = new Grid { Margin = new Thickness(Scaled(16), Scaled(8), Scaled(16), 0) };
@@ -970,7 +972,7 @@ namespace ESP32AIControl.UWP
                 var canvas = new Canvas { Height = 190 * LayoutScale, MinHeight = 180 * LayoutScale, MinWidth = 0,
                     Background = new SolidColorBrush(Color.FromArgb(255, 32, 32, 32)),
                     Tag = "AndroidDpScaled", HorizontalAlignment = HorizontalAlignment.Stretch };
-                selectedPointIndex = Math.Max(0, visiblePointCount / 2);
+                selectedPointIndex = -1;
                 canvas.SizeChanged += (s, e) => DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
                 DrawChart(canvas, series, isBar, (int)widget.ConfigNumber("pointRadius", 2) > 0, LayoutScale, FontScale, selectedPointIndex);
                 string initialTimeText = "Время неизвестно";
@@ -1459,7 +1461,9 @@ namespace ESP32AIControl.UWP
 
         private TextBlock IconText(string value, double size, Brush brush, bool wrap)
         {
-            return new TextBlock { Text = value, FontSize = AndroidDp.ToView(size), Tag = "AndroidDpIcon:" + size.ToString(CultureInfo.InvariantCulture),
+            // Android renders these glyphs through label(), so they are SP text,
+            // not fixed dp geometry. Keep them on the shared text-scale contract.
+            return new TextBlock { Text = value, FontSize = AndroidDp.ToSp(size, FontScale), Tag = "AndroidSp:" + size.ToString(CultureInfo.InvariantCulture),
                 Foreground = brush,
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, Margin = new Thickness(0, 1, 0, 1) };
         }
