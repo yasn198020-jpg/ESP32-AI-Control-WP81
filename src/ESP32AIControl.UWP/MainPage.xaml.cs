@@ -9031,7 +9031,6 @@ namespace ESP32AIControl.UWP
         private void ApplyBottomNavigationTextScale()
         {
             double scale = _uiScale * AndroidDp.TextScaleCompatibility;
-            double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
 
             // Match Android: the outer bar height is responsive, but the
             // indicator geometry and item padding are fixed Android dp.
@@ -9043,6 +9042,9 @@ namespace ESP32AIControl.UWP
             double iconContainerBottomMargin = AndroidDp.ToView(4);
             double itemVerticalPadding = AndroidDp.ToView(4);
             double iconSize = AndroidDp.ToView(18) * _uiScale;
+
+            if (BottomNavigationBorder != null)
+                BottomNavigationBorder.Padding = new Thickness(AndroidDp.ToView(2));
 
             Button[] navigationButtons = { HomeNav, MarfaNav, CommandsNav, HistoryNav, PendingNav };
             foreach (var button in navigationButtons)
