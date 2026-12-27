@@ -41,6 +41,7 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, Border> _renderedWidgetRows = new Dictionary<string, Border>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _renderedWidgetSignatures = new Dictionary<string, string>(StringComparer.Ordinal);
         private List<string> _renderedWidgetOrder = new List<string>();
+        private string _renderedPageTabsSignature = "";
         public bool ShowLastUpdated { get { return _showLastUpdated; } set { _showLastUpdated = value; } }
         // UWP layout dimensions are already effective pixels (the OS applies display
         // scaling). Keep this width in the same coordinate system as Android dp.
@@ -99,7 +100,6 @@ namespace ESP32AIControl.UWP
         public void Render()
         {
             _dashboardAgeLabels.Clear();
-            _tabsHost.Children.Clear();
             var devices = _snapshot.Devices.ToList();
             if (devices.Count == 0)
             {
@@ -117,8 +117,14 @@ namespace ESP32AIControl.UWP
             if (String.IsNullOrEmpty(_activePage) || !pages.Contains(_activePage))
                 _activePage = pages.FirstOrDefault() ?? "";
 
-            if (pages.Count > 0)
+            string pageTabsSignature = String.Join("\u001f", pages) + "\u001e" + _activePage +
+                "\u001e" + LayoutScale.ToString("R", CultureInfo.InvariantCulture) +
+                "\u001e" + FontScale.ToString("R", CultureInfo.InvariantCulture);
+            if (!String.Equals(_renderedPageTabsSignature, pageTabsSignature, StringComparison.Ordinal))
             {
+                _tabsHost.Children.Clear();
+                if (pages.Count > 0)
+                {
                 var tabs = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled,
                     VerticalScrollMode = ScrollMode.Disabled, Margin = new Thickness(0) };
@@ -170,6 +176,8 @@ namespace ESP32AIControl.UWP
                 }
                 tabs.Content = row;
                 _tabsHost.Children.Add(tabs);
+                }
+                _renderedPageTabsSignature = pageTabsSignature;
             }
 
             var entries = devices.SelectMany(d => d.Widgets.Select(w => new { Device = d, Widget = w }))
@@ -187,7 +195,11 @@ namespace ESP32AIControl.UWP
                 _renderedWidgetSignatures.Clear();
                 _renderedWidgetOrder = currentOrder;
             }
-            if (entries.Count == 0) return;
+            if (entries.Count == 0)
+            {
+                if (_renderedWidgetRows.Count == 0) _host.Children.Clear();
+                return;
+            }
 
             foreach (var entry in entries)
             {
