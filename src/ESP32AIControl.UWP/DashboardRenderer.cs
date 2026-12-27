@@ -1077,7 +1077,6 @@ namespace ESP32AIControl.UWP
                 updateChartRange();
                 redrawChart();
                 selectedPointInfo.Text = "Выбери точку на графике";
-                selectedPointInfo.Text = "Выбери точку на графике";
 
                 canvas.IsHitTestVisible = true;
                 Windows.Foundation.Point chartPointerDown = new Windows.Foundation.Point();
