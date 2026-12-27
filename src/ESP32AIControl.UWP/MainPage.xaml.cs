@@ -9032,11 +9032,10 @@ namespace ESP32AIControl.UWP
         {
             double scale = _uiScale * AndroidDp.TextScaleCompatibility;
             double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
-            double iconSize = 18.0 * density;
-
-            // Bottom navigation icons are vector paths bundled in XAML.
-            // Their geometry is independent of installed fonts and text scale;
-            // only the labels below follow the user's text-size preference.
+            // Icons use dp geometry plus the same user scale coefficient as
+            // the rest of the interface. Density converts dp to view pixels;
+            // _uiScale applies the user's global interface-size preference.
+            double iconSize = 18.0 * density * _uiScale;
             if (HomeNavIcon != null) { HomeNavIcon.Width = iconSize; HomeNavIcon.Height = iconSize; }
             if (MarfaNavIcon != null) { MarfaNavIcon.Width = iconSize; MarfaNavIcon.Height = iconSize; }
             if (CommandsNavIcon != null) { CommandsNavIcon.Width = iconSize; CommandsNavIcon.Height = iconSize; }
