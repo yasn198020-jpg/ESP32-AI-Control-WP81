@@ -9032,22 +9032,24 @@ namespace ESP32AIControl.UWP
         {
             double scale = _uiScale * AndroidDp.TextScaleCompatibility;
             double density = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
-            // Icons use dp geometry plus the same user scale coefficient as
-            // the rest of the interface. Density converts dp to view pixels;
-            // _uiScale applies the user's global interface-size preference.
-            // Derive the icon indicator from the live Android navigation-bar
-            // height. The bar itself changes with orientation/screen height;
-            // its children must use the remaining inner height, not fixed dp.
-            double barHeightDp = _androidDimensions.NavigationBarHeightDp > 0
-                ? _androidDimensions.NavigationBarHeightDp : 64.0;
-            double labelHeightDp = 12.0 * _uiScale * 1.20;
-            double availableIndicatorHeightDp = Math.Max(16.0,
-                barHeightDp - 4.0 - 8.0 - 4.0 - labelHeightDp);
-            double iconContainerHeight = availableIndicatorHeightDp * density * _uiScale;
-            double iconContainerWidth = availableIndicatorHeightDp * 2.0 * density * _uiScale;
-            double iconContainerRadius = iconContainerHeight / 2.0;
-            double iconContainerBottomMargin = 4.0 * density * _uiScale;
-            double iconSize = Math.Min(18.0, availableIndicatorHeightDp * 0.72) * density * _uiScale;
+
+            // Match Android: the outer bar height is responsive, but the
+            // indicator geometry and item padding are fixed Android dp.
+            // Never derive the capsule from the remaining bar height and never
+            // multiply dp geometry by the user's text/interface scale.
+            double iconContainerWidth = AndroidDp.ToView(64);
+            double iconContainerHeight = AndroidDp.ToView(32);
+            double iconContainerRadius = AndroidDp.ToView(16);
+            double iconContainerBottomMargin = AndroidDp.ToView(4);
+            double itemVerticalPadding = AndroidDp.ToView(4);
+            double iconSize = AndroidDp.ToView(18) * _uiScale;
+
+            Button[] navigationButtons = { HomeNav, MarfaNav, CommandsNav, HistoryNav, PendingNav };
+            foreach (var button in navigationButtons)
+            {
+                if (button == null) continue;
+                button.Padding = new Thickness(0, itemVerticalPadding, 0, itemVerticalPadding);
+            }
 
             Border[] iconContainers =
             {
@@ -9065,6 +9067,7 @@ namespace ESP32AIControl.UWP
                 container.CornerRadius = new CornerRadius(iconContainerRadius);
                 container.Margin = new Thickness(0, 0, 0, iconContainerBottomMargin);
             }
+
             if (HomeNavIcon != null) { HomeNavIcon.Width = iconSize; HomeNavIcon.Height = iconSize; }
             if (MarfaNavIcon != null) { MarfaNavIcon.Width = iconSize; MarfaNavIcon.Height = iconSize; }
             if (CommandsNavIcon != null) { CommandsNavIcon.Width = iconSize; CommandsNavIcon.Height = iconSize; }
