@@ -37,7 +37,7 @@ $dist = Join-Path $projectRoot 'BuildOutput'
 if (Test-Path -LiteralPath $dist) {
     Get-ChildItem -LiteralPath $dist -File -Filter 'ESP32AIControl.UWP_*.appxbundle' -ErrorAction SilentlyContinue | ForEach-Object {
         if ($_.Name -match '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_.*_Debug\.appxbundle$') {
-            $knownVersions += [version]$Matches[1]
+            $script:knownVersions += [version]$Matches[1]
         }
     }
 }
