@@ -28,7 +28,7 @@ $packagesRoot = Join-Path $projectRoot 'AppPackages'
 if (Test-Path -LiteralPath $packagesRoot) {
     Get-ChildItem -LiteralPath $packagesRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         if ($_.Name -match '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_Debug_Test$') {
-            $knownVersions += [version]$Matches[1]
+            $script:knownVersions += [version]$Matches[1]
         }
     }
 }
