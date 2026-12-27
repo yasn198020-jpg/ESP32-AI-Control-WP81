@@ -254,8 +254,8 @@ namespace ESP32AIControl.UWP
                 AppBarRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.HeaderHeightDp));
                 BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(_androidDimensions.NavigationBarHeightDp));
                 SideMenu.Width = Math.Min(AndroidDp.ToView(200), initialBounds.Width * 0.90);
-                BottomNavigation.Visibility = initialBounds.Width >= 720 * _responsiveScale
-                    ? Visibility.Collapsed : Visibility.Visible;
+                // Keep the bottom navigation visible on desktop and mobile alike.
+                BottomNavigation.Visibility = Visibility.Visible;
             }
 
             ApplyTextScaleToTree(this);
@@ -621,13 +621,12 @@ namespace ESP32AIControl.UWP
             BottomNavigationRow.Height = new GridLength(AndroidDp.ToView(dimensions.NavigationBarHeightDp));
             SideMenu.Width = AndroidDp.ToView(200);
 
-            bool wide = e.NewSize.Width >= 720 * _responsiveScale;
             // Android opens this navigation as a popup from the hamburger on every
-            // viewport size; it is never a permanently visible navigation column.
+            // viewport size; the bottom navigation remains visible at every width.
             MenuColumn.Width = new GridLength(0);
             SideMenu.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
             MenuDismissLayer.Visibility = _menuOpen ? Visibility.Visible : Visibility.Collapsed;
-            BottomNavigation.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+            BottomNavigation.Visibility = Visibility.Visible;
 
             // Apply the same dp-to-view-pixel conversion to every XAML and
             // dynamically-created page/control from immutable baseline dimensions.
