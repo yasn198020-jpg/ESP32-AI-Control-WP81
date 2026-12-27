@@ -4077,7 +4077,7 @@ namespace ESP32AIControl.UWP
                         foreach (var bridgeElement in offlineBridgeElements) chart.Children.Add(bridgeElement);
                         foreach (var segment in seriesSegments) chart.Children.Add(segment);
 
-                        if (orderedPoints.Count == 1)
+                        if (toIndex - fromIndex == 1)
                         {
                             double x = left + plotWidth * (orderedPoints[0].Timestamp - start) / plotDuration;
                             double y = Math.Max(top, Math.Min(bottom,
@@ -4090,7 +4090,9 @@ namespace ESP32AIControl.UWP
                             Canvas.SetTop(dot, y - dot.Height / 2);
                             chart.Children.Add(dot);
                         }
-                    }                }
+                    }
+                }
+            }
             if (selectedTime >= start && selectedTime <= end)
             {
                 double x = left + (right - left) * (selectedTime - start) / (double)Math.Max(1L, end - start);
