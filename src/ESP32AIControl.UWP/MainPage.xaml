@@ -188,8 +188,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="HomeNavIcon" Text="▲" FontSize="22" Tag="AndroidSp:22"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="HomeNavIcon" Data="M 2,10 L 12,2 L 22,10 M 5,9 L 5,21 L 19,21 L 19,9 M 10,21 L 10,14 L 14,14 L 14,21"
+                                  Stroke="{Binding Foreground, ElementName=HomeNav}" StrokeThickness="1.8"
+                                  StrokeLineJoin="Round" Stretch="Uniform" Width="22" Height="22"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock x:Name="HomeNavLabel" Text="Главная" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
@@ -199,8 +201,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="MarfaNavIcon" Text="🎙" FontSize="22" Tag="AndroidSp:22"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="MarfaNavIcon" Data="M 12,3 C 9.8,3 8,4.8 8,7 L 8,12 C 8,14.2 9.8,16 12,16 C 14.2,16 16,14.2 16,12 L 16,7 C 16,4.8 14.2,3 12,3 Z M 4,11 C 4,15.4 7.1,19 11,19 L 11,22 M 20,11 C 20,15.4 16.9,19 13,19 L 13,22 M 8,22 L 16,22"
+                                  Stroke="{Binding Foreground, ElementName=MarfaNav}" StrokeThickness="1.8"
+                                  StrokeLineJoin="Round" Stretch="Uniform" Width="22" Height="22"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock x:Name="MarfaNavLabel" Text="Марфа" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
@@ -210,8 +214,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="CommandsNavIcon" Text="🎤" FontSize="22" Tag="AndroidSp:22"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="CommandsNavIcon" Data="M 12,3 L 12,13 M 8,7 L 8,12 C 8,17 16,17 16,12 L 16,7 M 5,11 C 5,17 8,20 12,20 C 16,20 19,17 19,11 M 12,20 L 12,23 M 8,23 L 16,23"
+                                  Stroke="{Binding Foreground, ElementName=CommandsNav}" StrokeThickness="1.8"
+                                  StrokeLineJoin="Round" Stretch="Uniform" Width="22" Height="22"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock x:Name="CommandsNavLabel" Text="Фразы" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
@@ -221,8 +227,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="HistoryNavIcon" Text="▥" FontSize="22" Tag="AndroidSp:22"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="HistoryNavIcon" Data="M 3,3 L 3,21 L 22,21 M 7,17 L 7,12 L 10,12 L 10,17 Z M 13,17 L 13,7 L 16,7 L 16,17 Z M 19,17 L 19,4 L 22,4 L 22,17 Z"
+                                  Stroke="{Binding Foreground, ElementName=HistoryNav}" StrokeThickness="1.7"
+                                  StrokeLineJoin="Round" Stretch="Uniform" Width="22" Height="22"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock x:Name="HistoryNavLabel" Text="История" FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
@@ -232,8 +240,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border Width="64" Height="32" CornerRadius="16" Background="Transparent" Margin="0,0,0,4"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock x:Name="PendingNavIcon" Text="⏱" FontSize="22" Tag="AndroidSp:22"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="PendingNavIcon" Data="M 8,2 L 16,2 M 8,22 L 16,22 M 9,3 C 9,7 15,9 15,12 C 15,15 9,17 9,21 M 15,3 C 15,7 9,9 9,12 C 9,15 15,17 15,21"
+                                  Stroke="{Binding Foreground, ElementName=PendingNav}" StrokeThickness="1.8"
+                                  StrokeLineJoin="Round" Stretch="Uniform" Width="22" Height="22"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock x:Name="PendingNavLabel" Text="Отлож." FontSize="12" Tag="AndroidSp:12" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="None"/>
                     </StackPanel>
