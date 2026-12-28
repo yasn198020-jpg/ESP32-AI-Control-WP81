@@ -33,6 +33,7 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, string> _preparingOutgoing = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _completedArchives = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _catalogSentAt = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly HashSet<string> _catalogSending = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _discoveryAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _helloProbeSent = new HashSet<string>(StringComparer.Ordinal);
         private CancellationTokenSource _lifetime;
@@ -154,7 +155,7 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
-                _catalogSentAt.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
+                _catalogSentAt.Clear(); _catalogSending.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
                 _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
                 _profileReady = false;
             }
@@ -285,23 +286,37 @@ namespace ESP32AIControl.UWP
         {
             string key = Key(_profileId, peerId);
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            lock (_gate) { long last; if (_catalogSentAt.TryGetValue(key, out last) && now - last < CatalogCacheMs) return; }
-            var ranges = await LocalCatalogAsync();
-            int pages = Math.Max(1, Math.Min(CatalogMaxPages, (ranges.Count + CatalogPageSize - 1) / CatalogPageSize));
-            for (int page = 0; page < pages; page++)
+            lock (_gate)
             {
-                var array = new JArray();
-                foreach (var item in ranges.Skip(page * CatalogPageSize).Take(CatalogPageSize))
-                    array.Add(new JObject { ["d"] = item.DeviceId, ["w"] = item.WidgetId, ["s"] = item.Since,
-                        ["e"] = item.Until, ["n"] = item.PointCount, ["h"] = item.Fingerprint });
-                var message = Envelope();
-                message["catalogVersion"] = now; message["pageIndex"] = page; message["pageCount"] = pages;
-                message["totalRanges"] = ranges.Count; message["truncated"] = ranges.Count > CatalogPageSize * CatalogMaxPages;
-                message["ranges"] = array;
-                if (!await SendAsync("catalog", message)) { Log("catalog publish failed page=" + page); return; }
+                long last;
+                if (_catalogSentAt.TryGetValue(key, out last) && now - last < CatalogCacheMs) return;
+                // hello, announce and inventory updates can overlap while catalog
+                // pages are being prepared. Only one publisher per peer is allowed.
+                if (!_catalogSending.Add(key)) return;
             }
-            lock (_gate) _catalogSentAt[key] = now;
-            Log("catalog sent peer=" + peerId + " ranges=" + ranges.Count);
+            try
+            {
+                var ranges = await LocalCatalogAsync();
+                int pages = Math.Max(1, Math.Min(CatalogMaxPages, (ranges.Count + CatalogPageSize - 1) / CatalogPageSize));
+                for (int page = 0; page < pages; page++)
+                {
+                    var array = new JArray();
+                    foreach (var item in ranges.Skip(page * CatalogPageSize).Take(CatalogPageSize))
+                        array.Add(new JObject { ["d"] = item.DeviceId, ["w"] = item.WidgetId, ["s"] = item.Since,
+                            ["e"] = item.Until, ["n"] = item.PointCount, ["h"] = item.Fingerprint });
+                    var message = Envelope();
+                    message["catalogVersion"] = now; message["pageIndex"] = page; message["pageCount"] = pages;
+                    message["totalRanges"] = ranges.Count; message["truncated"] = ranges.Count > CatalogPageSize * CatalogMaxPages;
+                    message["ranges"] = array;
+                    if (!await SendAsync("catalog", message)) { Log("catalog publish failed peer=" + peerId + " page=" + page); return; }
+                }
+                lock (_gate) _catalogSentAt[key] = now;
+                Log("catalog sent peer=" + peerId + " ranges=" + ranges.Count + " pages=" + pages);
+            }
+            finally
+            {
+                lock (_gate) _catalogSending.Remove(key);
+            }
         }
         private async Task SendCatalogToPeersAsync(string profile)
         {
@@ -600,6 +615,7 @@ namespace ESP32AIControl.UWP
                 }
                 var done=await Task.WhenAny(ack.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==ack.Task && ack.Task.Result) return true;
+                Log("chunk ACK timeout request=" + t.RequestId + " index=" + index + " attempt=" + (attempt + 1));
             }
             return false;
         }
@@ -709,8 +725,14 @@ namespace ESP32AIControl.UWP
             string receivedHash=(string)msg["fingerprint"] ?? "";
             int start=index*ChunkPoints, take=Math.Min(ChunkPoints,t.Points.Count-start);
             string expectedHash=ChunkFingerprint(t.Points.Skip(start).Take(take).ToList());
-            if(!String.Equals(receivedHash,expectedHash,StringComparison.Ordinal))return;
-            TaskCompletionSource<bool> ack; lock(t.Sync) if(t.ChunkAcks.TryGetValue(index,out ack)) ack.TrySetResult(true);
+            if(!String.Equals(receivedHash,expectedHash,StringComparison.Ordinal))
+            {
+                Log("chunk ACK rejected request=" + request + " index=" + index + " reason=fingerprint_mismatch");
+                return;
+            }
+            TaskCompletionSource<bool> ack;
+            lock(t.Sync) if(t.ChunkAcks.TryGetValue(index,out ack)) ack.TrySetResult(true);
+            Log("chunk ACK received request=" + request + " index=" + index);
         }
         private async Task HandleCompleteAsync(string peer,JObject msg)
         {
@@ -797,7 +819,9 @@ namespace ESP32AIControl.UWP
         {
             try
             {
-                var array=new JArray(_completedArchives.OrderByDescending(x=>x.Value).Take(4096)
+                // LocalSettings values have a small per-value limit. Keep a compact
+                // recent dedupe window rather than silently losing every marker write.
+                var array=new JArray(_completedArchives.OrderByDescending(x=>x.Value).Take(48)
                     .Select(x=>(JObject)new JObject { ["k"]=x.Key, ["t"]=x.Value }));
                 ApplicationData.Current.LocalSettings.Values["history_sync_completed_archives_v1"]=array.ToString(Formatting.None);
             }
