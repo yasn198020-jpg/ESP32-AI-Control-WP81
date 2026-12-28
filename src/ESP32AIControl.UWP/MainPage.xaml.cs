@@ -397,8 +397,11 @@ namespace ESP32AIControl.UWP
                 {
                     long offlineAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     foreach (var device in _mqtt.GetSnapshot())
-                        if (device != null && !String.IsNullOrWhiteSpace(device.Id))
-                            _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), false, offlineAt);
+                    {
+                        if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
+                        _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), false, offlineAt);
+                        _historyDeviceOnlineStates[device.Id] = false;
+                    }
                     _historySync.OnDisconnected();
                 }
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
