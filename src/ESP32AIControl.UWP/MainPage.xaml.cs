@@ -4025,7 +4025,14 @@ namespace ESP32AIControl.UWP
                     YAxisGroup = Math.Max(0, Math.Min(2, member.YAxisGroup)),
                     IsOnline = device.Online,
                     Points = points,
+                    // A History Sync import can restore samples inside a recorded outage.
+                    // Keep the persisted outage and device status, but suppress its chart
+                    // marker when this sensor now has archived data for that period.
                     OfflineIntervals = _historyStore.OfflineIntervals(HistoryDeviceKey(member.DeviceId), since)
+                        .Where(interval => !points.Any(point =>
+                            point.Timestamp >= interval.StartedAt &&
+                            (!interval.EndedAt.HasValue || point.Timestamp <= interval.EndedAt.Value)))
+                        .ToList()
                 });
             }
             return result;
