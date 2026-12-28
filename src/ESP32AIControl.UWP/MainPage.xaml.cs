@@ -3341,7 +3341,11 @@ namespace ESP32AIControl.UWP
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
 
-            var phrase = new TextBox { PlaceholderText = "Фраза, например: открой форточку", MinHeight = 42 };
+            var phrase = new TextBox {
+                PlaceholderText = "Фраза, например: открой форточку",
+                MinHeight = 48,
+                Padding = new Thickness(12, 8, 12, 8)
+            };
             var attachExisting = new CheckBox {
                 Content = "Добавить действие к существующей команде",
                 IsEnabled = existingPhrases.Count > 0,
@@ -3393,7 +3397,8 @@ namespace ESP32AIControl.UWP
             };
             var inputValue = new TextBox {
                 PlaceholderText = "Значение для поля ввода",
-                MinHeight = 42,
+                MinHeight = 48,
+                Padding = new Thickness(12, 8, 12, 8),
                 Visibility = type == "INPUT" ? Visibility.Visible : Visibility.Collapsed
             };
             var form = new StackPanel();
