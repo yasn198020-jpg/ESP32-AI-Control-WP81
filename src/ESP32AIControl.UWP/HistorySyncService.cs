@@ -299,7 +299,7 @@ namespace ESP32AIControl.UWP
                 return;
             }
             string target = (string)msg["targetInstallationId"] ?? "broadcast";
-            string request = (string)msg["requestId"] ?? "";
+            string request = (string)msg["requestId"] ?? (string)msg["queryId"] ?? "";
             string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
             Log("RX type=" + type + " from=" + peerId + " to=" + target +
                 " request=" + request + " index=" + index + QueryLogDetails(msg));
