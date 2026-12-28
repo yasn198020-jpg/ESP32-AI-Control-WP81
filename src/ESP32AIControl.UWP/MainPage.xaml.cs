@@ -5910,17 +5910,28 @@ namespace ESP32AIControl.UWP
                 CloseButtonText = "Закрыть"
             };
             var root = new StackPanel();
+            Action<TextBox> styleScenarioField = field => {
+                field.Padding = new Thickness(14, 8, 14, 8);
+                field.MinHeight = Math.Max(field.MinHeight, 48);
+            };
+            Action<ComboBox> styleScenarioPicker = picker => {
+                picker.Padding = new Thickness(10, 0, 10, 0);
+                picker.MinHeight = Math.Max(picker.MinHeight, 50);
+            };
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
             var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
             var sensorPicker = new ComboBox { Header = "Датчик", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in conditionWidgets) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (sensorPicker.Items.Count > 0) sensorPicker.SelectedIndex = 0;
             var operatorPicker = new ComboBox { Header = "Оператор" };
+            styleScenarioField(title); styleScenarioField(message);
+            styleScenarioPicker(sensorPicker); styleScenarioPicker(operatorPicker);
             foreach (var op in new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" })
                 operatorPicker.Items.Add(new ComboBoxItem { Content = op == "ON_FOR_GT" ? "Включён дольше (мин)" : op, Tag = op });
             operatorPicker.SelectedIndex = 0;
             var threshold = new TextBox { Header = "Порог / длительность (мин)", Text = "25", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
             var connector = new ComboBox { Header = "Связь со следующим условием" };
+            styleScenarioPicker(connector); styleScenarioField(threshold);
             connector.Items.Add(new ComboBoxItem { Content = "И", Tag = "AND" });
             connector.Items.Add(new ComboBoxItem { Content = "ИЛИ", Tag = "OR" });
             connector.SelectedIndex = 0;
@@ -5935,6 +5946,7 @@ namespace ESP32AIControl.UWP
                     int conditionIndex = conditions.IndexOf(condition);
                     var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6) };
                     var widgetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                    styleScenarioPicker(widgetPicker);
                     foreach (var item in conditionWidgets)
                         widgetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Widget.Id });
                     int widgetIndex = conditionWidgets.FindIndex(x => String.Equals(x.Widget.Id, condition.WidgetId, StringComparison.Ordinal));
@@ -5945,6 +5957,7 @@ namespace ESP32AIControl.UWP
                         if (selectedWidget != null) condition.WidgetId = Convert.ToString(selectedWidget.Tag);
                     };
                     var conditionOperator = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                    styleScenarioPicker(conditionOperator);
                     foreach (var op in new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" })
                         conditionOperator.Items.Add(new ComboBoxItem { Content = op == "ON_FOR_GT" ? "Включён дольше (мин)" : op, Tag = op });
                     int operatorIndex = Array.IndexOf(new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" }, condition.Operator);
@@ -5960,6 +5973,7 @@ namespace ESP32AIControl.UWP
                         Text = condition.Threshold.ToString(CultureInfo.InvariantCulture),
                         InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } }
                     };
+                    styleScenarioField(conditionThreshold);
                     conditionThreshold.TextChanged += (sender, args) =>
                     {
                         double parsed;
@@ -6055,13 +6069,16 @@ namespace ESP32AIControl.UWP
                 renderConditions();
             };
             var actionType = new ComboBox { Header = "Тип сценария" };
+            styleScenarioPicker(actionType);
             actionType.Items.Add(new ComboBoxItem { Content = "Только уведомление", Tag = "NOTIFICATION" });
             actionType.Items.Add(new ComboBoxItem { Content = "Управление MQTT", Tag = "MQTT_CONTROL" });
             SelectChoice(actionType, existing == null ? "NOTIFICATION" : existing.ActionType);
             var controlPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
+            styleScenarioPicker(controlPicker);
             foreach (var x in controls) controlPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Device.Id + "|" + x.Widget.Id });
             if (controlPicker.Items.Count > 0) controlPicker.SelectedIndex = 0;
             var actionValue = new TextBox { Header = "Значение действия", Text = "1", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            styleScenarioField(actionValue);
             var actionsPanel = new StackPanel();
             var actions = new List<AutomationAction>();
             Action renderActions = null;
@@ -6073,6 +6090,7 @@ namespace ESP32AIControl.UWP
                     int actionIndex = actions.IndexOf(action);
                     var row = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 6, 0, 6) };
                     var targetPicker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                    styleScenarioPicker(targetPicker);
                     foreach (var item in controls)
                         targetPicker.Items.Add(new ComboBoxItem { Content = item.Widget.Title + " (" + item.Device.Name + ")", Tag = item.Device.Id + "|" + item.Widget.Id });
                     int targetIndex = controls.FindIndex(x => x.Device.Id == action.DeviceId && x.Widget.Id == action.WidgetId);
@@ -6085,6 +6103,7 @@ namespace ESP32AIControl.UWP
                         if (ids.Length == 2) { action.DeviceId = ids[0]; action.WidgetId = ids[1]; }
                     };
                     var valueEditor = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch, Text = action.Value ?? "1", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+                    styleScenarioField(valueEditor);
                     valueEditor.TextChanged += (sender, args) => action.Value = valueEditor.Text;
                     row.Children.Add(targetPicker);
                     row.Children.Add(valueEditor);
@@ -6143,6 +6162,7 @@ namespace ESP32AIControl.UWP
             var notifications = new CheckBox { Content = "Показывать уведомление", IsChecked = existing == null ? true : existing.NotificationEnabled };
             var verifyEnabled = new CheckBox { Content = "Проверять результат выполнения", IsChecked = existing != null && existing.VerifyEnabled };
             var verifyTarget = new ComboBox { Header = "Контрольный виджет", HorizontalAlignment = HorizontalAlignment.Stretch };
+            styleScenarioPicker(verifyTarget);
             foreach (var x in conditionWidgets)
                 verifyTarget.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (verifyTarget.Items.Count > 0) verifyTarget.SelectedIndex = 0;
@@ -6152,9 +6172,13 @@ namespace ESP32AIControl.UWP
                 if (targetIndex >= 0) verifyTarget.SelectedIndex = targetIndex;
             }
             var verifyTimeout = new TextBox { Header = "Максимум секунд (1–300)", Text = existing == null ? "30" : existing.VerifyTimeoutSec.ToString(CultureInfo.InvariantCulture), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            styleScenarioField(verifyTimeout);
             var verifyValue = new TextBox { Header = "Ожидаемое значение", Text = existing == null ? "1" : existing.VerifyValue.ToString(CultureInfo.InvariantCulture), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            styleScenarioField(verifyValue);
             var verifySuccess = new TextBox { Header = "Сообщение при успехе", Text = existing == null ? "Подтверждение получено: {value}" : existing.VerifySuccessMessage };
+            styleScenarioField(verifySuccess);
             var verifyFailure = new TextBox { Header = "Сообщение при тайм-ауте", Text = existing == null ? "Подтверждение не получено" : existing.VerifyFailureMessage };
+            styleScenarioField(verifyFailure);
             root.Children.Add(enabled); root.Children.Add(notifications);
             root.Children.Add(verifyEnabled); root.Children.Add(verifyTarget);
             root.Children.Add(verifyTimeout); root.Children.Add(verifyValue);
