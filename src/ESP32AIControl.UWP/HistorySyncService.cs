@@ -63,7 +63,7 @@ namespace ESP32AIControl.UWP
         }
         private sealed class Incoming
         {
-            public string Profile, Peer, RequestId, Device, Widget, ArchiveKey;
+            public string Profile, Peer, RequestId, Device, Widget, ArchiveKey, StagingKey;
             public long Since, Until;
             public int SourceCount;
             public string SourceFingerprint, FailureReason;
@@ -820,7 +820,8 @@ namespace ESP32AIControl.UWP
         {
             var transfer = new Incoming { Profile=_profileId, Peer=peer, RequestId=Guid.NewGuid().ToString("D").ToLowerInvariant(),
                 Device=range.DeviceId, Widget=range.WidgetId, Since=range.Since, Until=range.Until,
-                SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey };
+                SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey,
+                StagingKey=Guid.NewGuid().ToString("D").ToLowerInvariant() };
             lock (_gate)
             {
                 if (IsPeerChannelBusyLocked(_profileId, peer)) return false;
@@ -1129,18 +1130,18 @@ namespace ESP32AIControl.UWP
                         " duplicate=true published=" + duplicateAckSent);
                     return;
                 }
-                var imported=await _history.ImportPointsAsync(points);
-                if(imported.FailedCount>0 || imported.RejectedCount>0)return;
+                bool staged = await _history.StagePointsAsync(t.StagingKey, points);
+                if (!staged) return;
                 lock(_gate)
                 {
                     t.ChunkCount=count; t.TotalPoints=total; t.Hashes[index]=hash; t.PointCounts[index]=points.Count;
-                    t.Imported+=imported.ImportedCount; t.Duplicates+=imported.DuplicateCount;
+                    t.Imported+=points.Count;
                 }
                 _localCatalog=null;
                 bool ackSent = await SendChunkAckAsync(peer,request,index,hash);
                 Log("chunk ACK sent request=" + request + " index=" + index +
                     " duplicate=false published=" + ackSent +
-                    " imported=" + imported.ImportedCount + " duplicates=" + imported.DuplicateCount);
+                    " staged=" + t.Imported);
             }
             finally
             {
@@ -1215,6 +1216,21 @@ namespace ESP32AIControl.UWP
                 t.Completion.TrySetResult(false);
                 return;
             }
+            var stagedPoints = await _history.ReadStagedPointsAsync(t.StagingKey);
+            if (stagedPoints.Count != total)
+            {
+                Log("staging verification failed request=" + request + " staged=" + stagedPoints.Count + " expected=" + total);
+                return;
+            }
+            var merged = await _history.ImportPointsAsync(stagedPoints);
+            if (merged.FailedCount > 0 || merged.RejectedCount > 0)
+            {
+                Log("primary merge failed request=" + request + " imported=" + merged.ImportedCount +
+                    " failed=" + merged.FailedCount + " rejected=" + merged.RejectedCount);
+                return;
+            }
+            t.Imported = merged.ImportedCount; t.Duplicates = merged.DuplicateCount;
+            await _history.DeleteStagedPointsAsync(t.StagingKey);
             lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,t.Peer,request)); }
             var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
             await SendAsync("ack",ack);
