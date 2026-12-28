@@ -5911,7 +5911,7 @@ namespace ESP32AIControl.UWP
             };
             var root = new StackPanel();
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
-            var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message };
+            var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
             var sensorPicker = new ComboBox { Header = "Датчик", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in conditionWidgets) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
             if (sensorPicker.Items.Count > 0) sensorPicker.SelectedIndex = 0;
@@ -6084,7 +6084,7 @@ namespace ESP32AIControl.UWP
                         var ids = Convert.ToString(selectedTarget.Tag).Split('|');
                         if (ids.Length == 2) { action.DeviceId = ids[0]; action.WidgetId = ids[1]; }
                     };
-                    var valueEditor = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch, Text = action.Value ?? "1" };
+                    var valueEditor = new TextBox { HorizontalAlignment = HorizontalAlignment.Stretch, Text = action.Value ?? "1", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
                     valueEditor.TextChanged += (sender, args) => action.Value = valueEditor.Text;
                     row.Children.Add(targetPicker);
                     row.Children.Add(valueEditor);
