@@ -5128,7 +5128,10 @@ namespace ESP32AIControl.UWP
             modePicker.Items.Add(new ComboBoxItem { Content = "Через промежуток времени", Tag = "relative" });
             modePicker.Items.Add(new ComboBoxItem { Content = "В конкретное время", Tag = "absolute" });
             modePicker.SelectedIndex = 0;
-            var delayBox = new TextBox { Header = "Через сколько", Text = "10", PlaceholderText = "Например, 10" };
+            var delayBox = new TextBox {
+                Header = "Через сколько", Text = "10", PlaceholderText = "Например, 10",
+                InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } }
+            };
             var unitPicker = new ComboBox { Header = "Единица времени" };
             unitPicker.Items.Add(new ComboBoxItem { Content = "Минут", Tag = 60000L });
             unitPicker.Items.Add(new ComboBoxItem { Content = "Часов", Tag = 3600000L });
@@ -5153,7 +5156,10 @@ namespace ESP32AIControl.UWP
             form.Children.Add(modePicker); form.Children.Add(delayBox); form.Children.Add(unitPicker); form.Children.Add(absolutePanel);
             foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 8); }
             var dialog = new ContentDialog { Title = "Добавить отложенную команду",
-                Content = new ScrollViewer { Content = form, MaxHeight = 520 },
+                Content = new ScrollViewer {
+                    Content = new Border { Padding = new Thickness(20, 8, 20, 0), Child = form },
+                    MaxHeight = 520
+                },
                 PrimaryButtonText = "Добавить", SecondaryButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary };
             dialog.PrimaryButtonClick += (sender, args) =>
             {
