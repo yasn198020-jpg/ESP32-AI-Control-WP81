@@ -104,8 +104,8 @@ namespace ESP32AIControl.UWP
         }
 
         private void Log(string value) { try { Diagnostic?.Invoke("HISTORY_SYNC " + value); } catch { } }
-        private static string Key(string profile, string peer) { return (profile ?? "") + "\\0" + (peer ?? ""); }
-        private static string TransferKey(string profile, string request) { return (profile ?? "") + "\\0" + (request ?? ""); }
+        private static string Key(string profile, string peer) { return (profile ?? "") + "\0" + (peer ?? ""); }
+        private static string TransferKey(string profile, string request) { return (profile ?? "") + "\0" + (request ?? ""); }
         private JObject Envelope()
         {
             return new JObject { ["protocolVersion"] = ProtocolVersion, ["installationId"] = _installationId,
@@ -309,18 +309,18 @@ namespace ESP32AIControl.UWP
             List<Peer> peers;
             lock (_gate) peers = _peers.Values.Where(p => p.LastSeen + PeerTtlMs > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() && p.CatalogVersion > 0).ToList();
             if (peers.Count == 0) return;
-            var localGroups = local.GroupBy(x => x.DeviceId + "\\u001f" + x.WidgetId).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+            var localGroups = local.GroupBy(x => x.DeviceId + "\u001f" + x.WidgetId).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
             var candidates = new List<Tuple<string,HistoryAvailabilityRange>>();
             foreach (var peer in peers)
                 foreach (var range in peer.Catalog)
                     candidates.Add(Tuple.Create(peer.Id, range));
-            var selected = candidates.GroupBy(x => x.Item2.DeviceId + "\\u001f" + x.Item2.WidgetId + "\\u001f" +
-                x.Item2.Since.ToString(CultureInfo.InvariantCulture) + "\\u001f" + x.Item2.Until.ToString(CultureInfo.InvariantCulture) + "\\u001f" + x.Item2.Fingerprint)
+            var selected = candidates.GroupBy(x => x.Item2.DeviceId + "\u001f" + x.Item2.WidgetId + "\u001f" +
+                x.Item2.Since.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Until.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Fingerprint)
                 .Select(g => g.OrderByDescending(x => x.Item2.PointCount).ThenBy(x => x.Item1, StringComparer.Ordinal).First()).ToList();
             foreach (var candidate in selected)
             {
                 var range = candidate.Item2;
-                string series = range.DeviceId + "\\u001f" + range.WidgetId;
+                string series = range.DeviceId + "\u001f" + range.WidgetId;
                 List<HistoryAvailabilityRange> localSeries;
                 if (localGroups.TryGetValue(series, out localSeries) &&
                     localSeries.Any(x => x.Since == range.Since && x.Until == range.Until &&
@@ -338,7 +338,7 @@ namespace ESP32AIControl.UWP
         private static string ArchiveKey(string profile, string peer, HistoryAvailabilityRange range)
         {
             string source = String.IsNullOrEmpty(range.Fingerprint) ? peer : "";
-            string value = String.Join("\\0", new[] { profile, source, range.DeviceId, range.WidgetId,
+            string value = String.Join("\0", new[] { profile, source, range.DeviceId, range.WidgetId,
                 range.Since.ToString(CultureInfo.InvariantCulture), range.Until.ToString(CultureInfo.InvariantCulture),
                 range.PointCount.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
             using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
