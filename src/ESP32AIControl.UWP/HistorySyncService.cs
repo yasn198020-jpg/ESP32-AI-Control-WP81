@@ -524,8 +524,9 @@ namespace ESP32AIControl.UWP
                 since <= 0 || until < since || until - since > MaxRequestRangeMs) return;
             var catalog = await LocalCatalogAsync();
             var match = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
-                x.Since == since && x.Until == until &&
-                (fingerprint.Length == 0 || x.Fingerprint == fingerprint))
+                (fingerprint.Length == 0
+                    ? x.Since <= since && x.Until >= until
+                    : x.Since == since && x.Until == until && x.Fingerprint == fingerprint))
                 .OrderByDescending(x => x.PointCount).FirstOrDefault();
             if (match == null) return;
             lock (_gate)
@@ -537,7 +538,8 @@ namespace ESP32AIControl.UWP
             offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
             offer["deviceId"] = device; offer["widgetId"] = widget;
             offer["since"] = since; offer["until"] = until;
-            offer["sourcePointCount"] = match.PointCount; offer["sourceFingerprint"] = match.Fingerprint ?? "";
+            offer["sourcePointCount"] = match.PointCount;
+            offer["sourceFingerprint"] = match.Since == since && match.Until == until ? (match.Fingerprint ?? "") : "";
             if (await SendAsync("offer", offer))
                 Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + match.PointCount);
         }
