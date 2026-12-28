@@ -1072,20 +1072,13 @@ namespace ESP32AIControl.UWP
             lock (_stateLock)
             {
                 DeviceModel device;
+                string leaf = parts[parts.Length - 1];
                 if (!_devices.TryGetValue(deviceId, out device))
                 {
-                    device = new DeviceModel { Id = deviceId, Name = deviceId, Online = !retained };
+                    device = new DeviceModel { Id = deviceId, Name = deviceId, Online = false };
                     _devices.Add(deviceId, device);
                 }
                 bool wasOnline = device.Online;
-                // Retained packets are cached snapshots, not proof that the ESP32
-                // is currently reachable. Only live traffic advances reachability.
-                if (!retained)
-                {
-                    device.Online = true;
-                    _lastDeviceMessageAt[deviceId] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                }
-                string leaf = parts[parts.Length - 1];
                 try
                 {
                     JObject json = null;
@@ -1180,6 +1173,8 @@ namespace ESP32AIControl.UWP
                         // LastUpdated timestamp. MainPage's history sampler must only
                         // see timestamps produced by live telemetry.
                         if (retained) return;
+                        device.Online = true;
+                        _lastDeviceMessageAt[deviceId] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                         string widgetId = leaf == "event" && json != null
                             ? ((string)json["id"] ?? parts[parts.Length - 2]) : parts[parts.Length - 2];
                         string value = "";
@@ -1304,6 +1299,7 @@ namespace ESP32AIControl.UWP
                         // A retained Last-Will/state packet may be obsolete after
                         // a broker restart; it must not open or close a live interval.
                         if (retained) return;
+                        _lastDeviceMessageAt[deviceId] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                         string state = json == null ? payload.Trim().Trim('"') : ((string)json["status"] ?? payload);
                         device.Online = !String.Equals(state, "offline", StringComparison.OrdinalIgnoreCase);
                         if (!device.Online)
