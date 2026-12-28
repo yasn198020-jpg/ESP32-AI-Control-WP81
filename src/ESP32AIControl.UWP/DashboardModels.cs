@@ -458,7 +458,7 @@ namespace ESP32AIControl.UWP
                         String.Equals(x.Id, chartId, StringComparison.Ordinal));
                     if (chartWidget != null && IsChartWidgetModel(chartWidget))
                     {
-                        chartWidget.Value = "{\\"maxCount\\":0,\\"status\\":[]}";
+                        chartWidget.Value = new JObject { ["maxCount"] = 0, ["status"] = new JArray() }.ToString(Formatting.None);
                         chartWidget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(chartWidget);
                     }
                 }
