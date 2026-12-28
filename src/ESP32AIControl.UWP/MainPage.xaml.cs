@@ -178,6 +178,7 @@ namespace ESP32AIControl.UWP
         private string _udpDiagnostic = "UDP-приёмник ещё не запускался.";
         private TextBlock _udpDiagnosticLabel;
         private readonly HistoryStore _historyStore = new HistoryStore();
+        private readonly HistorySyncService _historySync = new HistorySyncService(_mqtt, _historyStore);
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
         private int _scenarioHubMode = 0;
@@ -387,6 +388,18 @@ namespace ESP32AIControl.UWP
             await System.Threading.Tasks.Task.Yield();
             _mqtt.ConnectionChanged += connected =>
             {
+                if (connected)
+                {
+                    _historySync.OnConnected(ReadMqttSetting(ActiveMqttProfileKey, ""), _mqtt.GetSnapshot());
+                }
+                else
+                {
+                    long offlineAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    foreach (var device in _mqtt.GetSnapshot())
+                        if (device != null && !String.IsNullOrWhiteSpace(device.Id))
+                            _historyStore.RecordDeviceAvailability(device.Id, false, offlineAt);
+                    _historySync.OnDisconnected();
+                }
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                 {
                     ConnectionIndicator.Foreground = new SolidColorBrush(connected
@@ -394,6 +407,7 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = connected ? "MQTT подключён. Ожидание данных ESP32…" : "MQTT не подключён.";
                 });
             };
+            _historySync.Diagnostic += message => _diagnostics.Add("HistorySync", message);
 
             App.SetStartupStage("11b. Подписка на журнал MQTT");
             await System.Threading.Tasks.Task.Yield();
@@ -897,6 +911,7 @@ namespace ESP32AIControl.UWP
                                 widget.Type == "TOGGLE" || widget.Type == "BUTTON")
                                 _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
                 }
+            _historySync.OnInventoryChanged(_dashboardSnapshot.Devices.ToList());
             if (evaluateLiveState)
             {
                 CheckScenarioVerifications(_dashboardSnapshot.Devices);
@@ -7575,6 +7590,7 @@ namespace ESP32AIControl.UWP
                 SaveMqttSetting("tls", selectedProfile.UseTls ? "true" : "false");
                 try
                 {
+                    SaveMqttSetting(ActiveMqttProfileKey, selectedProfile.Id);
                     StatusText.Text = "Подключение к MQTT-профилю «" + selectedProfile.Name + "»…";
                     await _mqtt.StartAsync(new MqttConnectionSettings {
                         Host = selectedProfile.Host, Port = portNumber, Prefix = selectedProfile.Prefix,
@@ -7773,11 +7789,11 @@ namespace ESP32AIControl.UWP
                 if (String.IsNullOrWhiteSpace(profile.Host) || !Int32.TryParse(profile.Port, out port) ||
                     port < 1 || port > 65535 || String.IsNullOrWhiteSpace(profile.Prefix))
                     return;
+                SaveMqttSetting(ActiveMqttProfileKey, profile.Id);
                 await _mqtt.StartAsync(new MqttConnectionSettings {
                     Host = profile.Host, Port = port, Prefix = profile.Prefix,
                     Username = profile.Username, Password = profile.Password, UseTls = profile.UseTls
                 });
-                SaveMqttSetting(ActiveMqttProfileKey, profile.Id);
             }
             catch (Exception ex) { StatusText.Text = "Не удалось восстановить MQTT: " + ex.Message; }
         }
