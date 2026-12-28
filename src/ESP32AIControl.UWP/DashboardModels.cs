@@ -1074,12 +1074,17 @@ namespace ESP32AIControl.UWP
                 DeviceModel device;
                 if (!_devices.TryGetValue(deviceId, out device))
                 {
-                    device = new DeviceModel { Id = deviceId, Name = deviceId, Online = true };
+                    device = new DeviceModel { Id = deviceId, Name = deviceId, Online = !retained };
                     _devices.Add(deviceId, device);
                 }
                 bool wasOnline = device.Online;
-                device.Online = true;
-                _lastDeviceMessageAt[deviceId] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                // Retained packets are cached snapshots, not proof that the ESP32
+                // is currently reachable. Only live traffic advances reachability.
+                if (!retained)
+                {
+                    device.Online = true;
+                    _lastDeviceMessageAt[deviceId] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                }
                 string leaf = parts[parts.Length - 1];
                 try
                 {
@@ -1171,6 +1176,10 @@ namespace ESP32AIControl.UWP
                     }
                     else if ((leaf == "status" || leaf == "event") && parts.Length >= 3)
                     {
+                        // Do not turn retained STATUS/EVENT snapshots into a fresh
+                        // LastUpdated timestamp. MainPage's history sampler must only
+                        // see timestamps produced by live telemetry.
+                        if (retained) return;
                         string widgetId = leaf == "event" && json != null
                             ? ((string)json["id"] ?? parts[parts.Length - 2]) : parts[parts.Length - 2];
                         string value = "";
@@ -1292,6 +1301,9 @@ namespace ESP32AIControl.UWP
                     }
                     else if (leaf == "state" && parts.Length == 2)
                     {
+                        // A retained Last-Will/state packet may be obsolete after
+                        // a broker restart; it must not open or close a live interval.
+                        if (retained) return;
                         string state = json == null ? payload.Trim().Trim('"') : ((string)json["status"] ?? payload);
                         device.Online = !String.Equals(state, "offline", StringComparison.OrdinalIgnoreCase);
                         if (!device.Online)
