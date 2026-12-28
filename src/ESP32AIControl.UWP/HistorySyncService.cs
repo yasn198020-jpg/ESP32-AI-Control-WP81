@@ -480,6 +480,8 @@ namespace ESP32AIControl.UWP
             if (!await SendAsync("query", msg))
             {
                 lock (_gate) { _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(key); }
+                await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+                if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0) _ = PlanAsync();
                 return;
             }
             Log("query broadcast query=" + pending.Id + " series=" + range.DeviceId + "/" + range.WidgetId +
