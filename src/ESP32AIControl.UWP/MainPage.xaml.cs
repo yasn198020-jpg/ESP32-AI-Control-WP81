@@ -525,7 +525,7 @@ namespace ESP32AIControl.UWP
             };
             App.SetStartupStage("Восстановление последнего снимка панели устройств");
             await System.Threading.Tasks.Task.Yield();
-            SetDeviceSnapshot(_mqtt.GetSnapshot(), false);
+            SetDeviceSnapshot(_mqtt.GetSnapshot(), false, true);
             App.SetStartupStage("Построение главной панели устройств");
             await System.Threading.Tasks.Task.Yield();
             ShowDashboard();
@@ -892,14 +892,18 @@ namespace ESP32AIControl.UWP
 
         private void SetDeviceSnapshot(IEnumerable<DeviceModel> devices, bool evaluateLiveState)
         {
+            SetDeviceSnapshot(devices, evaluateLiveState, false);
+        }
+
+        private void SetDeviceSnapshot(IEnumerable<DeviceModel> devices, bool evaluateLiveState, bool restoredSnapshot)
+        {
             var incomingDevices = (devices ?? Enumerable.Empty<DeviceModel>()).Where(device => device != null).ToList();
-            if (!evaluateLiveState)
+            if (!evaluateLiveState && restoredSnapshot)
             {
                 // The restored Online flag and widget values describe the last saved
                 // snapshot only. The receiver was absent while this process was down,
                 // so open an outage from the last known telemetry and baseline cached
                 // timestamps. Do not feed those cached values back into the sampler.
-                long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 foreach (var device in incomingDevices)
                 {
                     if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
