@@ -680,6 +680,20 @@ namespace ESP32AIControl.UWP
                 " peer=" + peer + " fallback=" + (selected == null));
             return await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range), item);
         }
+        private async Task SendUnavailableOfferAsync(string requesterPeer, string query, string device,
+            string widget, long since, long until, string reason)
+        {
+            var offer = Envelope();
+            offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
+            offer["deviceId"] = device; offer["widgetId"] = widget;
+            offer["since"] = since; offer["until"] = until;
+            offer["sourcePointCount"] = 0; offer["sourceFingerprint"] = "";
+            offer["available"] = false; offer["reason"] = reason;
+            bool sent = await SendAsync("offer", offer);
+            Log("offer unavailable query=" + query + " to=" + requesterPeer +
+                " reason=" + reason + " published=" + sent);
+        }
+
         private async Task HandleQueryAsync(string requesterPeer, JObject msg)
         {
             string query = (string)msg["queryId"] ?? "", device = (string)msg["deviceId"] ?? "";
@@ -703,6 +717,8 @@ namespace ESP32AIControl.UWP
             if (match == null)
             {
                 Log("query no offer from=" + requesterPeer + " reason=no_matching_local_range" + queryDetails);
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until,
+                    "no_matching_local_range");
                 return;
             }
             string busyReason = null;
@@ -714,6 +730,7 @@ namespace ESP32AIControl.UWP
             if (busyReason != null)
             {
                 Log("query no offer from=" + requesterPeer + " reason=" + busyReason + queryDetails);
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, busyReason);
                 return;
             }
             var offer = Envelope();
@@ -722,6 +739,7 @@ namespace ESP32AIControl.UWP
             offer["since"] = since; offer["until"] = until;
             offer["sourcePointCount"] = match.PointCount;
             offer["sourceFingerprint"] = match.Since == since && match.Until == until ? (match.Fingerprint ?? "") : "";
+            offer["available"] = true;
             if (await SendAsync("offer", offer))
                 Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + match.PointCount);
             else
@@ -732,6 +750,8 @@ namespace ESP32AIControl.UWP
             string query = (string)msg["queryId"] ?? "";
             int count = (int?)msg["sourcePointCount"] ?? 0;
             string fingerprint = (string)msg["sourceFingerprint"] ?? "";
+            bool available = (bool?)msg["available"] ?? true;
+            string reason = (string)msg["reason"] ?? "";
             string rejectReason = null;
             lock (_gate)
             {
@@ -739,7 +759,7 @@ namespace ESP32AIControl.UWP
                     rejectReason = "target_mismatch";
                 else if (!ValidUuid(query))
                     rejectReason = "invalid_query_id";
-                else if (count <= 0)
+                else if ((available && count <= 0) || (!available && count != 0))
                     rejectReason = "invalid_point_count";
                 else
                 {
@@ -753,7 +773,8 @@ namespace ESP32AIControl.UWP
                         rejectReason = "query_mismatch";
                     else
                         pending.Offers[peer] = new QueryOffer {
-                            Peer = peer, PointCount = count, Fingerprint = fingerprint
+                            Peer = peer, PointCount = count, Fingerprint = fingerprint,
+                            Available = available, Reason = reason
                         };
                 }
             }
@@ -762,7 +783,8 @@ namespace ESP32AIControl.UWP
                 Log("offer ignored query=" + query + " from=" + peer + " reason=" + rejectReason);
                 return;
             }
-            Log("offer received query=" + query + " from=" + peer + " points=" + count);
+            Log("offer " + (available ? "received" : "unavailable") + " query=" + query +
+                " from=" + peer + " points=" + count + " reason=" + reason);
         }
         private static string ArchiveKey(string profile, string peer, HistoryAvailabilityRange range)
         {
