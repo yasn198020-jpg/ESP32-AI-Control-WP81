@@ -289,7 +289,8 @@ namespace ESP32AIControl.UWP
                     HandleCancel(peerId, msg);
                     break;
             }
-            // Planning is driven by catalog completion and transfer lifecycle events.\n            // Running it for every chunk/ACK caused a request storm.
+            // Planning is driven by catalog completion and transfer lifecycle events.
+            // Running it for every chunk/ACK caused a request storm.
         }
 
         private async Task<IList<HistoryAvailabilityRange>> LocalCatalogAsync(bool force = false)
