@@ -197,6 +197,7 @@ namespace ESP32AIControl.UWP
                     break;
                 case "announce":
                     Log("peer discovered " + peerId);
+                    _ = SendCatalogAsync(peerId);
                     break;
                 case "catalog":
                     ReceiveCatalog(peerId, msg);
@@ -417,21 +418,12 @@ namespace ESP32AIControl.UWP
         {
             for(int index=0;index<t.ChunkCount;index++)
             {
-                bool acked=false;
-                for(int attempt=0;attempt<MaxRetries && !acked;attempt++)
+                if(!await SendChunkAndWaitAsync(t,index))
                 {
-                    int start=index*ChunkPoints, take=Math.Min(ChunkPoints,t.Points.Count-start);
-                    var part=t.Points.Skip(start).Take(take).ToList();
-                    var arr=new JArray(part.Select(p=>(JObject)new JObject { ["t"]=p.Timestamp, ["v"]=p.Value, ["r"]=p.RawValue ?? "" }));
-                    var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
-                    msg["chunkIndex"]=index; msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
-                    msg["fingerprint"]=ChunkFingerprint(part); msg["points"]=arr;
-                    var ack=new TaskCompletionSource<bool>(); lock(t.Sync) t.ChunkAcks[index]=ack;
-                    await SendAsync("chunk",msg);
-                    var done=await Task.WhenAny(ack.Task,Task.Delay(RetryMs));
-                    acked=done==ack.Task && ack.Task.Result;
+                    await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
+                    lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
+                    return;
                 }
-                if(!acked) { await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted"); lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
             }
             for(int attempt=0;attempt<MaxRetries;attempt++)
             {
@@ -444,6 +436,48 @@ namespace ESP32AIControl.UWP
             }
             lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
             Log("completion ack timeout " + t.RequestId);
+        }
+
+        private async Task<bool> SendChunkAndWaitAsync(Outgoing t, int index)
+        {
+            for (int attempt=0; attempt<MaxRetries; attempt++)
+            {
+                int start=index*ChunkPoints, take=Math.Min(ChunkPoints,t.Points.Count-start);
+                var part=t.Points.Skip(start).Take(take).ToList();
+                var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
+                msg["chunkIndex"]=index; msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
+                msg["fingerprint"]=ChunkFingerprint(part);
+                msg["points"]=new JArray(part.Select(p=>(JObject)new JObject {
+                    ["t"]=p.Timestamp, ["v"]=p.Value, ["r"]=p.RawValue ?? ""
+                }));
+                var ack=new TaskCompletionSource<bool>();
+                lock(t.Sync) t.ChunkAcks[index]=ack;
+                await SendAsync("chunk",msg);
+                var done=await Task.WhenAny(ack.Task,Task.Delay(RetryMs));
+                if(done==ack.Task && ack.Task.Result) return true;
+            }
+            return false;
+        }
+        private async Task ResendMissingChunksAsync(Outgoing t, IList<int> indices)
+        {
+            foreach(int index in indices)
+            {
+                if(!await SendChunkAndWaitAsync(t,index))
+                {
+                    await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
+                    lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId));
+                    return;
+                }
+            }
+            for(int attempt=0;attempt<MaxRetries;attempt++)
+            {
+                var complete=Envelope(); complete["requestId"]=t.RequestId;
+                complete["targetInstallationId"]=t.Peer; complete["chunkCount"]=t.ChunkCount;
+                complete["totalPoints"]=t.TotalPoints; t.CompleteAck=new TaskCompletionSource<bool>();
+                await SendAsync("complete",complete);
+                var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(RetryMs));
+                if(done==t.CompleteAck.Task) { lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
+            }
         }
 
         private async Task HandleChunkAsync(string peer, JObject msg)
@@ -496,7 +530,9 @@ namespace ESP32AIControl.UWP
             var missing=msg["missing"] as JArray;
             if(missing!=null)
             {
-                foreach(var token in missing) { int i=(int?)token ?? -1; if(i>=0 && i<t.ChunkCount) lock(t.Sync) t.ChunkAcks[i]=new TaskCompletionSource<bool>(); }
+                var indices=missing.Select(token => (int?)token ?? -1)
+                    .Where(i => i >= 0 && i < t.ChunkCount).Distinct().ToList();
+                if(indices.Count>0) _ = ResendMissingChunksAsync(t,indices);
                 return;
             }
             int index=(int?)msg["chunkIndex"] ?? -1;
@@ -513,10 +549,16 @@ namespace ESP32AIControl.UWP
             List<int> missing;
             lock(_gate) missing=Enumerable.Range(0,count).Where(i=>!t.Hashes.ContainsKey(i)).ToList();
             int received; lock(_gate) received=t.PointCounts.Values.Sum();
-            if(missing.Count>0 || received!=total)
+            if(missing.Count>0)
             {
                 var m=Envelope(); m["requestId"]=request; m["targetInstallationId"]=peer;
                 m["missing"]=new JArray(missing); await SendAsync("ack",m); return;
+            }
+            if(received!=total)
+            {
+                await SendCancelAsync(t.Profile,peer,request,"point_count_mismatch");
+                lock(_gate) _incoming.Remove(TransferKey(t.Profile,request));
+                return;
             }
             lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,request)); }
             var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
