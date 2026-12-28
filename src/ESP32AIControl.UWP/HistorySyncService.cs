@@ -773,6 +773,7 @@ namespace ESP32AIControl.UWP
                 return false;
             }
             _ = RetryRequestAsync(transfer);
+            _ = ExpireIncomingAsync(transfer);
             return await transfer.Completion.Task;
         }
         private Task<bool> SendRequestAsync(Incoming t)
@@ -782,6 +783,19 @@ namespace ESP32AIControl.UWP
             msg["sourcePointCount"]=t.SourceCount; msg["sourceFingerprint"]=t.SourceFingerprint ?? "";
             return SendAsync("request",msg);
         }
+        private async Task ExpireIncomingAsync(Incoming t)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(90000));
+            if (t.Completion.Task.IsCompleted) return;
+            bool removed;
+            lock (_gate)
+                removed = _incoming.Remove(TransferKey(t.Profile, t.Peer, t.RequestId));
+            if (!removed) return;
+            await SendCancelAsync(t.Profile, t.Peer, t.RequestId, "receiver_timeout");
+            Log("incoming transfer expired request=" + t.RequestId);
+            t.Completion.TrySetResult(false);
+        }
+
         private async Task RetryRequestAsync(Incoming t)
         {
             while (true)
@@ -1095,7 +1109,13 @@ namespace ESP32AIControl.UWP
             string request=(string)msg["requestId"] ?? "";
             Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t) || t.Peer!=peer)return;
             int count=(int?)msg["chunkCount"] ?? 0,total=(int?)msg["totalPoints"] ?? -1;
-            if(count<1 || count>MaxChunks || total<0 || total>MaxPoints)return;
+            if(count<1 || count>MaxChunks || total<0 || total>MaxPoints)
+            {
+                await SendCancelAsync(t.Profile,peer,request,"invalid_complete_metadata");
+                lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
+                t.Completion.TrySetResult(false);
+                return;
+            }
             if (t.ChunkCount != count || t.TotalPoints != total)
             {
                 await SendCancelAsync(t.Profile,peer,request,"transfer_metadata_mismatch");
