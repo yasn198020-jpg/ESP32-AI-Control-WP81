@@ -40,6 +40,9 @@ namespace ESP32AIControl.UWP
         private readonly HashSet<string> _helloProbeSent = new HashSet<string>(StringComparer.Ordinal);
         private CancellationTokenSource _lifetime;
         private bool _discoveryRunning;
+        private bool _restoreQueueRunning;
+        private readonly Queue<QueuedRange> _restoreQueue = new Queue<QueuedRange>();
+        private readonly HashSet<string> _restoreQueuedKeys = new HashSet<string>(StringComparer.Ordinal);
         private bool _profileReady;
         private string _profileId = "";
         private bool _disposed;
@@ -72,6 +75,7 @@ namespace ESP32AIControl.UWP
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
             public int Imported, Duplicates, RequestAttempts;
             public DateTime StartedAt = DateTime.UtcNow;
+            public readonly TaskCompletionSource<bool> Completion = new TaskCompletionSource<bool>();
             public readonly SemaphoreSlim ImportGate = new SemaphoreSlim(1, 1);
         }
         private sealed class Outgoing
@@ -96,6 +100,13 @@ namespace ESP32AIControl.UWP
             public int SourceCount;
             public bool Truncated;
             public readonly Dictionary<string, QueryOffer> Offers = new Dictionary<string, QueryOffer>(StringComparer.Ordinal);
+        }
+        private sealed class QueuedRange
+        {
+            public string Peer, Key;
+            public HistoryAvailabilityRange Range;
+            public int Attempts;
+            public long NotBefore;
         }
 
         public event Action<string> Diagnostic;
@@ -479,6 +490,7 @@ namespace ESP32AIControl.UWP
             var selected = candidates.GroupBy(x => x.Item2.DeviceId + "\u001f" + x.Item2.WidgetId + "\u001f" +
                 x.Item2.Since.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Until.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Fingerprint)
                 .Select(g => g.OrderByDescending(x => x.Item2.PointCount).ThenBy(x => x.Item1, StringComparer.Ordinal).First()).ToList();
+            var queued = new List<QueuedRange>();
             foreach (var candidate in selected)
             {
                 var range = candidate.Item2;
@@ -490,11 +502,11 @@ namespace ESP32AIControl.UWP
                 string archiveKey = ArchiveKey(_profileId, candidate.Item1, range);
                 lock (_gate) if (_completedArchives.ContainsKey(archiveKey)) continue;
                 if (range.Until - range.Since > MaxRequestRangeMs) continue;
-                bool already;
-                lock (_gate) already = _incoming.Values.Any(x => x.Peer == candidate.Item1 &&
-                    x.Device == range.DeviceId && x.Widget == range.WidgetId && x.Since == range.Since && x.Until == range.Until);
-                if (!already) await StartQueryAsync(candidate.Item1, range);
+                string queueKey = QueryKey(_profileId, range.DeviceId, range.WidgetId,
+                    range.Since, range.Until, range.Fingerprint);
+                queued.Add(new QueuedRange { Peer = candidate.Item1, Range = range, Key = queueKey });
             }
+            EnqueueRestoreRanges(queued);
         }
 
         private static string QueryKey(string profile, string device, string widget, long since, long until, string fingerprint)
@@ -502,7 +514,98 @@ namespace ESP32AIControl.UWP
             return String.Join("\0", new[] { profile ?? "", device ?? "", widget ?? "",
                 since.ToString(CultureInfo.InvariantCulture), until.ToString(CultureInfo.InvariantCulture), fingerprint ?? "" });
         }
-        private async Task StartQueryAsync(string fallbackPeer, HistoryAvailabilityRange range)
+        private void EnqueueRestoreRanges(IEnumerable<QueuedRange> ranges)
+        {
+            int added = 0;
+            int pending;
+            lock (_gate)
+            {
+                foreach (var item in ranges)
+                {
+                    if (_restoreQueuedKeys.Add(item.Key))
+                    {
+                        _restoreQueue.Enqueue(item);
+                        added++;
+                    }
+                }
+                pending = _restoreQueue.Count;
+            }
+            if (added > 0) Log("queue enqueue added=" + added + " pending=" + pending);
+            _ = PumpRestoreQueueAsync();
+        }
+
+        private async Task PumpRestoreQueueAsync()
+        {
+            lock (_gate)
+            {
+                if (_restoreQueueRunning || _disposed || !_mqtt.IsConnected) return;
+                _restoreQueueRunning = true;
+            }
+            try
+            {
+                while (!_disposed && _mqtt.IsConnected && !String.IsNullOrEmpty(_profileId))
+                {
+                    QueuedRange item = null;
+                    long waitMs = 0;
+                    lock (_gate)
+                    {
+                        int count = _restoreQueue.Count;
+                        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        for (int i = 0; i < count; i++)
+                        {
+                            var candidate = _restoreQueue.Dequeue();
+                            if (item == null && candidate.NotBefore <= now) item = candidate;
+                            else
+                            {
+                                _restoreQueue.Enqueue(candidate);
+                                long delay = Math.Max(1, candidate.NotBefore - now);
+                                if (waitMs == 0 || delay < waitMs) waitMs = delay;
+                            }
+                        }
+                    }
+                    if (item == null)
+                    {
+                        if (waitMs > 0) _ = Task.Delay((int)Math.Min(Int32.MaxValue, waitMs)).ContinueWith(_ => PumpRestoreQueueAsync());
+                        break;
+                    }
+
+                    bool completed = await StartQueryAsync(item.Peer, item.Range);
+                    lock (_gate)
+                    {
+                        if (completed)
+                        {
+                            _restoreQueuedKeys.Remove(item.Key);
+                            Log("queue completed series=" + item.Range.DeviceId + "/" + item.Range.WidgetId);
+                        }
+                        else
+                        {
+                            item.Attempts++;
+                            item.NotBefore = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + RetryMs * 3;
+                            _restoreQueue.Enqueue(item);
+                            Log("queue deferred series=" + item.Range.DeviceId + "/" + item.Range.WidgetId +
+                                " attempts=" + item.Attempts + " pending=" + _restoreQueue.Count);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                long waitMs = 0;
+                lock (_gate)
+                {
+                    _restoreQueueRunning = false;
+                    if (_restoreQueue.Count > 0)
+                    {
+                        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        waitMs = Math.Max(1, _restoreQueue.Min(x => x.NotBefore) - now);
+                    }
+                }
+                if (waitMs > 0 && !_disposed && _mqtt.IsConnected)
+                    _ = Task.Delay((int)Math.Min(Int32.MaxValue, waitMs)).ContinueWith(_ => PumpRestoreQueueAsync());
+            }
+        }
+
+        private async Task<bool> StartQueryAsync(string fallbackPeer, HistoryAvailabilityRange range)
         {
             string key = QueryKey(_profileId, range.DeviceId, range.WidgetId, range.Since, range.Until, range.Fingerprint);
             var pending = new PendingQuery {
@@ -525,15 +628,13 @@ namespace ESP32AIControl.UWP
             if (!await SendAsync("query", msg))
             {
                 lock (_gate) { _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(key); }
-                await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
-                if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0) _ = PlanAsync();
-                return;
+                return false;
             }
             Log("query broadcast query=" + pending.Id + " series=" + range.DeviceId + "/" + range.WidgetId +
                 " since=" + range.Since + " until=" + range.Until);
-            _ = CompleteQueryAfterWindowAsync(pending);
+            return await CompleteQueryAfterWindowAsync(pending);
         }
-        private async Task CompleteQueryAfterWindowAsync(PendingQuery pending)
+        private async Task<bool> CompleteQueryAfterWindowAsync(PendingQuery pending)
         {
             await Task.Delay(1200);
             QueryOffer selected;
@@ -541,7 +642,7 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 PendingQuery current;
-                if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return;
+                if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return false;
                 _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(pending.Key);
                 selected = pending.Offers.Values.OrderByDescending(x => x.PointCount)
                     .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
@@ -554,11 +655,7 @@ namespace ESP32AIControl.UWP
             };
             Log("query selected query=" + pending.Id + " offers=" + pending.Offers.Count +
                 " peer=" + peer + " fallback=" + (selected == null));
-            if (!await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range)))
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
-                if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0) _ = PlanAsync();
-            }
+            return await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range));
         }
         private async Task HandleQueryAsync(string requesterPeer, JObject msg)
         {
@@ -669,7 +766,7 @@ namespace ESP32AIControl.UWP
                 return false;
             }
             _ = RetryRequestAsync(transfer);
-            return true;
+            return await transfer.Completion.Task;
         }
         private Task<bool> SendRequestAsync(Incoming t)
         {
@@ -692,11 +789,7 @@ namespace ESP32AIControl.UWP
             }
             await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"request_timeout");
             Log("request timeout " + t.RequestId);
-            // The failed request released the only incoming slot. Resume the
-            // catalog planner so the remaining missing ranges can proceed.
-            await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
-            if (!_disposed && _mqtt.IsConnected && t.Profile == _profileId)
-                _ = PlanAsync();
+            t.Completion.TrySetResult(false);
         }
 
         private async Task HandleRequestAsync(string peer, JObject msg)
@@ -1020,15 +1113,16 @@ namespace ESP32AIControl.UWP
             var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
             await SendAsync("ack",ack);
             Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
+            t.Completion.TrySetResult(true);
             _localCatalog=null; _=PlanAsync();
         }
         private void HandleCancel(string peer,JObject msg)
         {
             if((string)msg["targetInstallationId"]!=_installationId)return;
             string request=(string)msg["requestId"] ?? "";
+            Incoming incoming = null;
             lock(_gate)
             {
-                Incoming incoming;
                 if (_incoming.TryGetValue(TransferKey(_profileId,peer,request), out incoming) && incoming.Peer == peer)
                     _incoming.Remove(TransferKey(_profileId,peer,request));
                 string preparingPeer;
@@ -1040,15 +1134,16 @@ namespace ESP32AIControl.UWP
             }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
-            // A cancellation frees the single-transfer slot. Re-run planning
-            // after a cooldown; source_busy uses a longer backoff to avoid
-            // immediately colliding with the peer's active transfer.
-            int delay = reason == "source_busy" ? 15000 : (int)RetryMs;
-            _ = Task.Delay(delay).ContinueWith(_ =>
+            if (incoming != null) incoming.Completion.TrySetResult(false);
+            else
             {
-                if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0)
-                    _ = PlanAsync();
-            });
+                int delay = reason == "source_busy" ? 15000 : (int)RetryMs;
+                _ = Task.Delay(delay).ContinueWith(_ =>
+                {
+                    if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0)
+                        _ = PlanAsync();
+                });
+            }
         }
         private Task<bool> SendCancelAsync(string profile,string peer,string request,string reason)
         {
