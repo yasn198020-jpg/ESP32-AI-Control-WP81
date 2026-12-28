@@ -668,7 +668,15 @@ namespace ESP32AIControl.UWP
                 PendingQuery current;
                 if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return false;
                 _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(pending.Key);
-                var availableOffers = pending.Offers.Values.Where(x => x.Available).ToList();
+                var availableOffers = pending.Offers.Values.Where(x => x.Available).Where(offer =>
+                {
+                    var candidateRange = new HistoryAvailabilityRange {
+                        DeviceId = pending.Device, WidgetId = pending.Widget,
+                        Since = pending.Since, Until = pending.Until,
+                        PointCount = offer.PointCount, Fingerprint = offer.Fingerprint ?? ""
+                    };
+                    return !_completedArchives.ContainsKey(ArchiveKey(_profileId, offer.Peer, candidateRange));
+                }).ToList();
                 selected = availableOffers.FirstOrDefault(x => x.Peer == item.Peer) ??
                     availableOffers.OrderByDescending(x => x.PointCount)
                         .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
