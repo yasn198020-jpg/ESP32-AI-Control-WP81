@@ -342,7 +342,7 @@ namespace ESP32AIControl.UWP
                     HandleCancel(peerId, msg);
                     break;
             }
-            // Planning is driven by catalog completion and transfer lifecycle events.
+            // Restore planning is started only by RequestManualRestoreAsync; inbound packets only serve that session or answer peers.
             // Running it for every chunk/ACK caused a request storm.
         }
 
