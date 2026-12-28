@@ -9681,6 +9681,27 @@ namespace ESP32AIControl.UWP
                     contentRoot.HorizontalAlignment = HorizontalAlignment.Stretch;
                     // A fixed root width defeats the dialog's responsive width.
                     contentRoot.Width = Double.NaN;
+                    contentRoot.MaxWidth = Math.Max(1, allowedDialogWidthDp - 32);
+
+                    // On Windows 10 Mobile the ContentDialog's own presenter does
+                    // not reliably constrain tall StackPanel/Grid content. Put the
+                    // complete form/list inside a viewport-sized scroll host so
+                    // controls remain inside the dialog and the user can reach
+                    // everything by scrolling. Existing inner ScrollViewers remain
+                    // intact for independently scrolling sections.
+                    if (!(contentRoot is ScrollViewer))
+                    {
+                        var contentViewport = new ScrollViewer
+                        {
+                            Content = contentRoot,
+                            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                            HorizontalAlignment = HorizontalAlignment.Stretch,
+                            MaxHeight = Math.Max(120,
+                                Math.Min(760, viewportHeightDp * 0.68))
+                        };
+                        dialog.Content = contentViewport;
+                    }
                 }
             }
 
