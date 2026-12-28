@@ -3923,7 +3923,8 @@ namespace ESP32AIControl.UWP
                         : "Нет данных за выбранный период",
                     FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13", Foreground = new SolidColorBrush(Color.FromArgb(255, 189, 189, 189))
                 });
-                ApplyTextScaleToTree(chart);
+                // The canvas already has final dp geometry; scale only its text overlays.
+                ApplyTextScaleToTree(chart, false);
                 return;
             }
             var timeRange = GetHistoryCompositeTimeRange(series);
