@@ -69,7 +69,7 @@ namespace ESP32AIControl.UWP
             public string Profile, Peer, RequestId, Device, Widget, ArchiveKey;
             public long Since, Until;
             public int SourceCount;
-            public string SourceFingerprint;
+            public string SourceFingerprint, FailureReason;
             public int ChunkCount, TotalPoints;
             public readonly Dictionary<int, string> Hashes = new Dictionary<int, string>();
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
@@ -90,8 +90,9 @@ namespace ESP32AIControl.UWP
         }
         private sealed class QueryOffer
         {
-            public string Peer, Fingerprint;
+            public string Peer, Fingerprint, Reason;
             public int PointCount;
+            public bool Available = true;
         }
         private sealed class PendingQuery
         {
@@ -107,6 +108,7 @@ namespace ESP32AIControl.UWP
             public HistoryAvailabilityRange Range;
             public int Attempts;
             public long NotBefore;
+            public long RetryDelayMs = 15000;
         }
 
         public event Action<string> Diagnostic;
@@ -576,7 +578,7 @@ namespace ESP32AIControl.UWP
                     }
 
                     bool completed = false;
-                    try { completed = await StartQueryAsync(item.Peer, item.Range); }
+                    try { completed = await StartQueryAsync(item); }
                     catch (Exception ex) { Log("queue dispatch failed: " + ex.Message); }
                     lock (_gate)
                     {
@@ -588,7 +590,7 @@ namespace ESP32AIControl.UWP
                         else
                         {
                             item.Attempts++;
-                            item.NotBefore = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + RetryMs * 3;
+                            item.NotBefore = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + item.RetryDelayMs;
                             _restoreQueue.Enqueue(item);
                             Log("queue deferred series=" + item.Range.DeviceId + "/" + item.Range.WidgetId +
                                 " attempts=" + item.Attempts + " pending=" + _restoreQueue.Count);
@@ -614,8 +616,10 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private async Task<bool> StartQueryAsync(string fallbackPeer, HistoryAvailabilityRange range)
+        private async Task<bool> StartQueryAsync(QueuedRange item)
         {
+            string fallbackPeer = item.Peer;
+            HistoryAvailabilityRange range = item.Range;
             string key = QueryKey(_profileId, range.DeviceId, range.WidgetId, range.Since, range.Until, range.Fingerprint);
             var pending = new PendingQuery {
                 Id = Guid.NewGuid().ToString("D").ToLowerInvariant(), Key = key,
@@ -641,9 +645,9 @@ namespace ESP32AIControl.UWP
             }
             Log("query broadcast query=" + pending.Id + " series=" + range.DeviceId + "/" + range.WidgetId +
                 " since=" + range.Since + " until=" + range.Until);
-            return await CompleteQueryAfterWindowAsync(pending);
+            return await CompleteQueryAfterWindowAsync(pending, item);
         }
-        private async Task<bool> CompleteQueryAfterWindowAsync(PendingQuery pending)
+        private async Task<bool> CompleteQueryAfterWindowAsync(PendingQuery pending, QueuedRange item)
         {
             await Task.Delay(1200);
             QueryOffer selected;
@@ -653,8 +657,18 @@ namespace ESP32AIControl.UWP
                 PendingQuery current;
                 if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return false;
                 _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(pending.Key);
-                selected = pending.Offers.Values.OrderByDescending(x => x.PointCount)
+                selected = pending.Offers.Values.Where(x => x.Available)
+                    .OrderByDescending(x => x.PointCount)
                     .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
+                if (selected == null && pending.Offers.Count > 0)
+                {
+                    bool busy = pending.Offers.Values.Any(x =>
+                        x.Reason == "peer_channel_busy" || x.Reason == "channel_limit");
+                    item.RetryDelayMs = busy ? 15000 : 300000;
+                    Log("queue query unavailable series=" + pending.Device + "/" + pending.Widget +
+                        " responses=" + pending.Offers.Count + " reason=" + (busy ? "channels_busy" : "no_data"));
+                    return false;
+                }
                 peer = selected == null ? pending.FallbackPeer : selected.Peer;
             }
             var range = new HistoryAvailabilityRange {
@@ -664,7 +678,7 @@ namespace ESP32AIControl.UWP
             };
             Log("query selected query=" + pending.Id + " offers=" + pending.Offers.Count +
                 " peer=" + peer + " fallback=" + (selected == null));
-            return await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range));
+            return await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range), item);
         }
         private async Task HandleQueryAsync(string requesterPeer, JObject msg)
         {
@@ -758,7 +772,7 @@ namespace ESP32AIControl.UWP
                 range.PointCount.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
             using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
         }
-        private async Task<bool> RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey)
+        private async Task<bool> RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey, QueuedRange item)
         {
             var transfer = new Incoming { Profile=_profileId, Peer=peer, RequestId=Guid.NewGuid().ToString("D").ToLowerInvariant(),
                 Device=range.DeviceId, Widget=range.WidgetId, Since=range.Since, Until=range.Until,
@@ -780,7 +794,10 @@ namespace ESP32AIControl.UWP
             }
             _ = RetryRequestAsync(transfer);
             _ = ExpireIncomingAsync(transfer);
-            return await transfer.Completion.Task;
+            bool completed = await transfer.Completion.Task;
+            if (!completed)
+                item.RetryDelayMs = transfer.FailureReason == "range_empty" ? 300000 : 15000;
+            return completed;
         }
         private Task<bool> SendRequestAsync(Incoming t)
         {
@@ -799,6 +816,7 @@ namespace ESP32AIControl.UWP
             if (!removed) return;
             await SendCancelAsync(t.Profile, t.Peer, t.RequestId, "receiver_timeout");
             Log("incoming transfer expired request=" + t.RequestId);
+            t.FailureReason = "receiver_timeout";
             t.Completion.TrySetResult(false);
         }
 
@@ -816,6 +834,7 @@ namespace ESP32AIControl.UWP
             }
             await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"request_timeout");
             Log("request timeout " + t.RequestId);
+            t.FailureReason = "request_timeout";
             t.Completion.TrySetResult(false);
         }
 
@@ -1169,7 +1188,11 @@ namespace ESP32AIControl.UWP
             }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
-            if (incoming != null) incoming.Completion.TrySetResult(false);
+            if (incoming != null)
+            {
+                incoming.FailureReason = reason;
+                incoming.Completion.TrySetResult(false);
+            }
             else
             {
                 int delay = reason == "source_busy" ? 15000 : (int)RetryMs;
