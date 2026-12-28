@@ -593,7 +593,7 @@ namespace ESP32AIControl.UWP
             return fallback;
         }
 
-        private static bool IsChartWidgetModel(WidgetModel widget)
+        public static bool IsChartWidgetModel(WidgetModel widget)
         {
             if (widget == null) return false;
             string definition = widget.EffectiveDefinition ?? "";
