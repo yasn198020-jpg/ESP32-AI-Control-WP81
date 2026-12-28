@@ -1052,8 +1052,24 @@ namespace ESP32AIControl.UWP
                             ? ((string)json["id"] ?? parts[parts.Length - 2]) : parts[parts.Length - 2];
                         string value = "";
                         JToken token = json == null ? null : json[leaf == "event" ? "val" : "status"];
-                        if (token != null) value = token.Type == JTokenType.String ? (string)token : token.ToString(Formatting.None);
-                        else value = payload;
+                        bool isChartWidget = widget != null &&
+                            (widget.EffectiveDefinition.StartsWith("chart", StringComparison.OrdinalIgnoreCase) ||
+                             String.Equals(Convert.ToString(widget.ReadConfig().ContainsKey("widget")
+                                ? widget.ReadConfig()["widget"] : "", CultureInfo.InvariantCulture),
+                                "chart", StringComparison.OrdinalIgnoreCase));
+
+                        // Android stores the complete MQTT JSON for chart widgets because
+                        // the chart renderer reads the root "status" array and its x/y1/y2/y3
+                        // fields. Extracting token.ToString() here would store only the array,
+                        // so DashboardRenderer's JObject.Parse would fail and show the
+                        // misleading "Данные графика пока недоступны" message.
+                        if (leaf == "status" && isChartWidget && json != null &&
+                            json["status"] is JArray)
+                            value = payload;
+                        else if (token != null)
+                            value = token.Type == JTokenType.String ? (string)token : token.ToString(Formatting.None);
+                        else
+                            value = payload;
                         var widget = device.Widgets.FirstOrDefault(x => x.Id == widgetId);
                         if (leaf == "event")
                         {
