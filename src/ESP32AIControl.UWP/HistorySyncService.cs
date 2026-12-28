@@ -115,7 +115,7 @@ namespace ESP32AIControl.UWP
         {
             return String.IsNullOrWhiteSpace(profile) ? (rawDeviceId ?? "") : profile + "::" + (rawDeviceId ?? "");
         }
-        private static string TransferKey(string profile, string request) { return (profile ?? "") + "\0" + (request ?? ""); }
+        private static string TransferKey(string profile, string peer, string request) { return (profile ?? "") + "\0" + (peer ?? "") + "\0" + (request ?? ""); }
         private JObject Envelope()
         {
             return new JObject { ["protocolVersion"] = ProtocolVersion, ["installationId"] = _installationId,
@@ -420,9 +420,9 @@ namespace ESP32AIControl.UWP
                 int activeProfile = _incoming.Count(x => x.Value.Profile == _profileId);
                 int activePeer = _incoming.Count(x => x.Value.Profile == _profileId && x.Value.Peer == peer);
                 if (activeProfile >= MaxActiveDownloads || activePeer >= MaxTransfersPerPeer) return;
-                _incoming[TransferKey(transfer.Profile,transfer.RequestId)] = transfer;
+                _incoming[TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)] = transfer;
             }
-            if (!await SendRequestAsync(transfer)) { lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.RequestId)); }
+            if (!await SendRequestAsync(transfer)) { lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)); }
             else _ = RetryRequestAsync(transfer);
         }
         private Task<bool> SendRequestAsync(Incoming t)
@@ -439,8 +439,8 @@ namespace ESP32AIControl.UWP
                 await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
                 lock (_gate)
                 {
-                    if (!_incoming.ContainsKey(TransferKey(t.Profile,t.RequestId)) || t.ChunkCount > 0) return;
-                    if (t.RequestAttempts++ >= 4) { _incoming.Remove(TransferKey(t.Profile,t.RequestId)); break; }
+                    if (!_incoming.ContainsKey(TransferKey(t.Profile,t.Peer,t.RequestId)) || t.ChunkCount > 0) return;
+                    if (t.RequestAttempts++ >= 4) { _incoming.Remove(TransferKey(t.Profile,t.Peer,t.RequestId)); break; }
                 }
                 await SendRequestAsync(t);
             }
@@ -461,7 +461,7 @@ namespace ESP32AIControl.UWP
             if (target != _installationId || !ValidUuid(request) || device.Length==0 || widget.Length==0 ||
                 since<=0 || until<since || until-since>MaxRequestRangeMs) return;
 
-            string transferKey = TransferKey(_profileId, request);
+            string transferKey = TransferKey(_profileId, peer, request);
             string rejectReason = null;
             bool reserved = false;
             lock (_gate)
@@ -555,7 +555,7 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 Outgoing current;
-                return _outgoing.TryGetValue(TransferKey(transfer.Profile, transfer.RequestId), out current) &&
+                return _outgoing.TryGetValue(TransferKey(transfer.Profile, transfer.Peer, transfer.RequestId), out current) &&
                     Object.ReferenceEquals(current, transfer);
             }
         }
@@ -569,7 +569,7 @@ namespace ESP32AIControl.UWP
                 {
                     if (!IsOutgoingActive(t)) return;
                     await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
-                    lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
+                    lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
                     return;
                 }
             }
@@ -586,9 +586,9 @@ namespace ESP32AIControl.UWP
                     continue;
                 }
                 var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
-                if(done==t.CompleteAck.Task) { lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
+                if(done==t.CompleteAck.Task) { lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId)); return; }
             }
-            lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
+            lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
             Log("completion ack timeout " + t.RequestId);
         }
 
@@ -628,7 +628,7 @@ namespace ESP32AIControl.UWP
                 {
                     if (!IsOutgoingActive(t)) return;
                     await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
-                    lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId));
+                    lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
                     return;
                 }
             }
@@ -645,7 +645,7 @@ namespace ESP32AIControl.UWP
                     continue;
                 }
                 var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
-                if(done==t.CompleteAck.Task) { lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
+                if(done==t.CompleteAck.Task) { lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId)); return; }
             }
         }
 
@@ -656,7 +656,7 @@ namespace ESP32AIControl.UWP
             Incoming t;
             lock(_gate)
             {
-                if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)
+                if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t) || t.Peer!=peer)
                 { Log("chunk ignored request=" + request + " reason=no_matching_incoming_transfer"); return; }
             }
             int index=(int?)msg["chunkIndex"] ?? -1, count=(int?)msg["chunkCount"] ?? 0, total=(int?)msg["totalPoints"] ?? -1;
@@ -682,7 +682,7 @@ namespace ESP32AIControl.UWP
                 lock(_gate)
                 {
                     Incoming current;
-                    if (!_incoming.TryGetValue(TransferKey(t.Profile,request), out current) || !Object.ReferenceEquals(current,t)) return;
+                    if (!_incoming.TryGetValue(TransferKey(t.Profile,t.Peer,request), out current) || !Object.ReferenceEquals(current,t)) return;
                     if(t.ChunkCount!=0 && (t.ChunkCount!=count || t.TotalPoints!=total))return;
                     string old; if(t.Hashes.TryGetValue(index,out old) && old!=hash)return;
                     duplicate = t.Hashes.ContainsKey(index);
@@ -721,7 +721,7 @@ namespace ESP32AIControl.UWP
         {
             if((string)msg["targetInstallationId"]!=_installationId)return;
             string request=(string)msg["requestId"] ?? "";
-            Outgoing t; lock(_gate) if(!_outgoing.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)return;
+            Outgoing t; lock(_gate) if(!_outgoing.TryGetValue(TransferKey(_profileId,peer,request),out t) || t.Peer!=peer)return;
             if((bool?)msg["complete"]==true) { t.CompleteAck.TrySetResult(true); return; }
             var missing=msg["missing"] as JArray;
             if(missing!=null)
@@ -749,13 +749,13 @@ namespace ESP32AIControl.UWP
         {
             if((string)msg["targetInstallationId"]!=_installationId)return;
             string request=(string)msg["requestId"] ?? "";
-            Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)return;
+            Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t) || t.Peer!=peer)return;
             int count=(int?)msg["chunkCount"] ?? 0,total=(int?)msg["totalPoints"] ?? -1;
             if(count<1 || count>MaxChunks || total<0 || total>MaxPoints)return;
             if (t.ChunkCount != count || t.TotalPoints != total)
             {
                 await SendCancelAsync(t.Profile,peer,request,"transfer_metadata_mismatch");
-                lock(_gate) _incoming.Remove(TransferKey(t.Profile,request));
+                lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
                 return;
             }
             List<int> missing;
@@ -769,10 +769,10 @@ namespace ESP32AIControl.UWP
             if(received!=total)
             {
                 await SendCancelAsync(t.Profile,peer,request,"point_count_mismatch");
-                lock(_gate) _incoming.Remove(TransferKey(t.Profile,request));
+                lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
                 return;
             }
-            lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,request)); }
+            lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,t.Peer,request)); }
             var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
             await SendAsync("ack",ack);
             Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
@@ -785,14 +785,14 @@ namespace ESP32AIControl.UWP
             lock(_gate)
             {
                 Incoming incoming;
-                if (_incoming.TryGetValue(TransferKey(_profileId,request), out incoming) && incoming.Peer == peer)
-                    _incoming.Remove(TransferKey(_profileId,request));
+                if (_incoming.TryGetValue(TransferKey(_profileId,peer,request), out incoming) && incoming.Peer == peer)
+                    _incoming.Remove(TransferKey(_profileId,peer,request));
                 string preparingPeer;
-                if (_preparingOutgoing.TryGetValue(TransferKey(_profileId,request), out preparingPeer) && preparingPeer == peer)
-                    _preparingOutgoing.Remove(TransferKey(_profileId,request));
+                if (_preparingOutgoing.TryGetValue(TransferKey(_profileId,peer,request), out preparingPeer) && preparingPeer == peer)
+                    _preparingOutgoing.Remove(TransferKey(_profileId,peer,request));
                 Outgoing outgoing;
-                if (_outgoing.TryGetValue(TransferKey(_profileId,request), out outgoing) && outgoing.Peer == peer)
-                    _outgoing.Remove(TransferKey(_profileId,request));
+                if (_outgoing.TryGetValue(TransferKey(_profileId,peer,request), out outgoing) && outgoing.Peer == peer)
+                    _outgoing.Remove(TransferKey(_profileId,peer,request));
             }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
