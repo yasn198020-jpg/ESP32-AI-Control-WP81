@@ -3445,9 +3445,7 @@ namespace ESP32AIControl.UWP
                 Title = "Обучить Марфу",
                 Content = new ScrollViewer { Content = dialogContent, MaxHeight = 520 },
                 PrimaryButtonText = "Сохранить",
-                CloseButtonText = "Отмена",
-                DefaultButton = ContentDialogButton.Primary
-            };
+                CloseButtonText = "Отмена"};
             var result = await ShowAndroidDialogAsync(dialog);
             if (result != ContentDialogResult.Primary) return;
 
@@ -5209,7 +5207,7 @@ namespace ESP32AIControl.UWP
                     Content = new Border { Padding = new Thickness(20, 8, 20, 0), Child = form },
                     MaxHeight = 520
                 },
-                PrimaryButtonText = "Добавить", SecondaryButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary };
+                PrimaryButtonText = "Добавить", SecondaryButtonText = "Отмена"};
             dialog.PrimaryButtonClick += (sender, args) =>
             {
                 var a = actionPicker.SelectedItem as ComboBoxItem;
@@ -5907,9 +5905,7 @@ namespace ESP32AIControl.UWP
                     var confirmation = new ContentDialog {
                         Content = "Удалить правило «" + scenario.Title + "»?",
                         PrimaryButtonText = "Удалить",
-                        CloseButtonText = "Отмена",
-                        DefaultButton = ContentDialogButton.Close
-                    };
+                        CloseButtonText = "Отмена"};
                     var result = await ShowAndroidDialogAsync(confirmation);
                     if (result != ContentDialogResult.Primary) return;
                     if (!_scenarioStore.Delete(scenario.Id)) {
@@ -6686,9 +6682,7 @@ namespace ESP32AIControl.UWP
                         var confirmation = new ContentDialog {
                             Content = "Удалить сценарий «" + item.Title + "»?",
                             PrimaryButtonText = "Удалить",
-                            CloseButtonText = "Отмена",
-                            DefaultButton = ContentDialogButton.Close
-                        };
+                            CloseButtonText = "Отмена"};
                         var result = await ShowAndroidDialogAsync(confirmation);
                         if (result != ContentDialogResult.Primary) return;
                         if (!_marfaScenarioStore.Delete(item.Id)) {
@@ -7453,8 +7447,7 @@ namespace ESP32AIControl.UWP
                 var profile = profiles.FirstOrDefault(item => item.Id == selectedId) ?? profiles[0];
                 var confirm = new ContentDialog { Title = "Удалить профиль?",
                     Content = "Профиль «" + profile.Name + "» будет удалён из списка.",
-                    PrimaryButtonText = "Удалить", SecondaryButtonText = "Отмена",
-                    DefaultButton = ContentDialogButton.Secondary };
+                    PrimaryButtonText = "Удалить", SecondaryButtonText = "Отмена"};
                 if (await ShowAndroidDialogAsync(confirm) != ContentDialogResult.Primary) return;
                 if (String.Equals(ReadMqttSetting(ActiveMqttProfileKey, ""), profile.Id, StringComparison.Ordinal))
                 {
@@ -7578,9 +7571,7 @@ namespace ESP32AIControl.UWP
             var dialog = new ContentDialog {
                 Title = existing == null ? "Новый MQTT-профиль" : "Настройки MQTT-профиля",
                 Content = new ScrollViewer { Content = new Border { Padding = new Thickness(16, 12, 16, 16), Child = form }, MaxHeight = 520 },
-                PrimaryButtonText = "Сохранить", SecondaryButtonText = "Отмена",
-                DefaultButton = ContentDialogButton.Primary
-            };
+                PrimaryButtonText = "Сохранить", SecondaryButtonText = "Отмена"};
             dialog.PrimaryButtonClick += (sender, args) =>
             {
                 int portNumber;
@@ -8001,9 +7992,7 @@ namespace ESP32AIControl.UWP
                 Title = "Скачать редактор виджетов?",
                 Content = "Откроется официальная страница загрузки Marfa Widget Designer для Windows. ZIP-архив нужно сохранить на компьютере с Windows и распаковать перед запуском.",
                 PrimaryButtonText = "Перейти к загрузке",
-                CloseButtonText = "Отмена",
-                DefaultButton = ContentDialogButton.Primary
-            };
+                CloseButtonText = "Отмена"};
             if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
             try
@@ -8137,9 +8126,7 @@ namespace ESP32AIControl.UWP
                             Title = "Удалить элемент?",
                             Content = "«" + widgetTitle + "» будет удалён только из локального списка приложения. ESP32 продолжит работать как прежде.",
                             PrimaryButtonText = "Удалить",
-                            CloseButtonText = "Отмена",
-                            DefaultButton = ContentDialogButton.Primary
-                        };
+                            CloseButtonText = "Отмена"};
                         if (await ShowAndroidDialogAsync(confirm) != ContentDialogResult.Primary) return;
 
                         if (_mqtt.RemoveWidgetLocally(deviceId, widgetId))
@@ -8700,9 +8687,7 @@ namespace ESP32AIControl.UWP
                 Title = "Очистить журналы",
                 Content = "Удалить записи журнала событий, сохранённые приложением Windows?",
                 PrimaryButtonText = "Очистить",
-                CloseButtonText = "Отмена",
-                DefaultButton = ContentDialogButton.Primary
-            };
+                CloseButtonText = "Отмена"};
             if (await ShowAndroidDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
             try
@@ -9821,9 +9806,7 @@ namespace ESP32AIControl.UWP
             {
                 Title = "Информация о приложении",
                 Content = details,
-                PrimaryButtonText = "Закрыть",
-                DefaultButton = ContentDialogButton.Primary
-            };
+                PrimaryButtonText = "Закрыть"};
             await ShowAndroidDialogAsync(dialog);
         }
     }
