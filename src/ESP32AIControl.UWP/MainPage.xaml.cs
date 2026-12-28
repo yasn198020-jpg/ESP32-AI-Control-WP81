@@ -353,7 +353,7 @@ namespace ESP32AIControl.UWP
                     new DeviceCommandRequestedEventArgs(device, widget, value)),
                 (device, widget) => ShowTrainCommandDialog(device, widget),
                 async (deviceId, widgetId, since) =>
-                    (IList<HistoryPoint>)await _historyStore.LoadAsync(deviceId, widgetId, since),
+                    (IList<HistoryPoint>)await _historyStore.LoadAsync(HistoryDeviceKey(deviceId), widgetId, since),
                 () => ApplyTextScaleToTree(DashboardHost), dialog => ShowAndroidDialogAsync(dialog))
                 { AvailableWidth = DashboardHost.ActualWidth, LayoutScale = AndroidDp.DensityScale, FontScale = _uiScale * AndroidDp.TextScaleCompatibility };
             if (_dashboardRenderer.ShowLastUpdated) _dashboardAgeRefreshTimer.Start();
@@ -397,7 +397,7 @@ namespace ESP32AIControl.UWP
                     long offlineAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     foreach (var device in _mqtt.GetSnapshot())
                         if (device != null && !String.IsNullOrWhiteSpace(device.Id))
-                            _historyStore.RecordDeviceAvailability(device.Id, false, offlineAt);
+                            _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), false, offlineAt);
                     _historySync.OnDisconnected();
                 }
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
@@ -900,7 +900,7 @@ namespace ESP32AIControl.UWP
                     if (device.Online)
                     {
                         if (_historyDeviceOnlineStates.TryGetValue(device.Id, out previousOnline) && !previousOnline)
-                            _historyStore.RecordDeviceAvailability(device.Id, true, observedAt);
+                            _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), true, observedAt);
                     }
                     else
                     {
@@ -908,7 +908,7 @@ namespace ESP32AIControl.UWP
                             .Select(widget => widget == null ? 0L : widget.LastUpdatedUnixMs)
                             .Where(timestamp => timestamp > 0).DefaultIfEmpty(0L).Max();
                         if (lastTelemetry > 0)
-                            _historyStore.RecordDeviceAvailability(device.Id, false, lastTelemetry);
+                            _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), false, lastTelemetry);
                     }
                     _historyDeviceOnlineStates[device.Id] = device.Online;
                 }
@@ -922,7 +922,7 @@ namespace ESP32AIControl.UWP
                     bool previousOnline;
                     if (_historyDeviceOnlineStates.TryGetValue(device.Id, out previousOnline) &&
                         previousOnline != device.Online)
-                        _historyStore.RecordDeviceAvailability(device.Id, device.Online, observedAt);
+                        _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), device.Online, observedAt);
                     _historyDeviceOnlineStates[device.Id] = device.Online;
                 }
             }
@@ -934,7 +934,7 @@ namespace ESP32AIControl.UWP
                         foreach (var widget in device.Widgets)
                             if (widget.Type == "VALUE" || widget.Type == "INPUT" ||
                                 widget.Type == "TOGGLE" || widget.Type == "BUTTON")
-                                _historyStore.UpdateLatest(device.Id, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
+                                _historyStore.UpdateLatest(HistoryDeviceKey(device.Id), widget.Id, widget.Value, widget.LastUpdatedUnixMs);
                 }
             _historySync.OnInventoryChanged(_dashboardSnapshot.Devices.ToList());
             if (evaluateLiveState)
@@ -3974,7 +3974,7 @@ namespace ESP32AIControl.UWP
             var members = graph.Members.Take(3).Where(member =>
                 _dashboardSnapshot.Devices.Any(device => device.Id == member.DeviceId &&
                     device.Widgets.Any(widget => widget.Id == member.WidgetId)))
-                .Select(member => Tuple.Create(member.DeviceId, member.WidgetId)).ToList();
+                .Select(member => Tuple.Create(HistoryDeviceKey(member.DeviceId), member.WidgetId)).ToList();
             long since = _historyStore.DisplaySince();
             if (graph.ClearedBefore > since) since = graph.ClearedBefore;
             var histories = await _historyStore.LoadManyAsync(members, since, 1200);
@@ -3990,7 +3990,7 @@ namespace ESP32AIControl.UWP
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == member.WidgetId);
                 if (widget == null) continue;
                 IList<HistoryPoint> points;
-                if (!histories.TryGetValue(Tuple.Create(member.DeviceId, member.WidgetId), out points))
+                if (!histories.TryGetValue(Tuple.Create(HistoryDeviceKey(member.DeviceId), member.WidgetId), out points))
                     points = new List<HistoryPoint>();
                 result.Add(new HistoryCompositeSeries {
                     Label = (String.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name) + "/" +
@@ -4000,7 +4000,7 @@ namespace ESP32AIControl.UWP
                     YAxisGroup = Math.Max(0, Math.Min(2, member.YAxisGroup)),
                     IsOnline = device.Online,
                     Points = points,
-                    OfflineIntervals = _historyStore.OfflineIntervals(member.DeviceId, since)
+                    OfflineIntervals = _historyStore.OfflineIntervals(HistoryDeviceKey(member.DeviceId), since)
                 });
             }
             return result;
@@ -4374,7 +4374,7 @@ namespace ESP32AIControl.UWP
                 if (selected == null || graph.Members.Any(x =>
                     x.DeviceId == selected.Item1.Id && x.WidgetId == selected.Item2.Id)) return;
                 graph.Members.Add(new HistoryCompositeMember {
-                    DeviceId = selected.Item1.Id, WidgetId = selected.Item2.Id,
+                    DeviceId = HistoryDeviceKey(selected.Item1.Id), WidgetId = selected.Item2.Id,
                     YAxisGroup = Math.Min(2, graph.Members.Count)
                 });
                 SaveHistoryCompositeGraphs(graphs);
@@ -4828,7 +4828,7 @@ namespace ESP32AIControl.UWP
                 var selected = await ShowHistoryWidgetChoiceDialogAsync("Выбери датчик", choices);
                 if (selected == null) return;
                 var existing = _historyStore.GraphConfigs().FirstOrDefault(config =>
-                    config.DeviceId == selected.Item1.Id && config.WidgetId == selected.Item2.Id);
+                    config.DeviceId == HistoryDeviceKey(selected.Item1.Id) && config.WidgetId == selected.Item2.Id);
                 var mode = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 AddChoice(mode, "При изменении + по интервалу", "change_interval");
                 AddChoice(mode, "При изменении значения", "change");
@@ -4895,7 +4895,7 @@ namespace ESP32AIControl.UWP
             };
             settingsPanel.Children.Add(recordConfig);
             var configuredGraphConfigs = _historyStore.GraphConfigs().Where(config => {
-                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => x.Id == config.DeviceId);
+                var device = _dashboardSnapshot.Devices.FirstOrDefault(x => HistoryDeviceKey(x.Id) == config.DeviceId);
                 var widget = device == null ? null : device.Widgets.FirstOrDefault(x => x.Id == config.WidgetId);
                 return IsHistorySensorWidget(widget);
             }).ToList();
@@ -7615,6 +7615,7 @@ namespace ESP32AIControl.UWP
                 SaveMqttSetting("tls", selectedProfile.UseTls ? "true" : "false");
                 try
                 {
+                    if (_mqtt.IsConnected) _mqtt.Stop();
                     SaveMqttSetting(ActiveMqttProfileKey, selectedProfile.Id);
                     StatusText.Text = "Подключение к MQTT-профилю «" + selectedProfile.Name + "»…";
                     await _mqtt.StartAsync(new MqttConnectionSettings {
@@ -7781,6 +7782,12 @@ namespace ESP32AIControl.UWP
             var profiles = LoadMqttProfiles();
             string id = GetSelectedMqttProfileId(profiles);
             return profiles.FirstOrDefault(item => String.Equals(item.Id, id, StringComparison.Ordinal)) ?? profiles[0];
+        }
+
+        private string HistoryDeviceKey(string deviceId)
+        {
+            string profileId = ReadMqttSetting(ActiveMqttProfileKey, "");
+            return String.IsNullOrWhiteSpace(profileId) ? (deviceId ?? "") : profileId + "::" + (deviceId ?? "");
         }
 
         private string ReadMqttSetting(string key, string fallback)
