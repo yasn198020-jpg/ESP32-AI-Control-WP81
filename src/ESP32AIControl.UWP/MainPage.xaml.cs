@@ -611,7 +611,6 @@ namespace ESP32AIControl.UWP
             // The dp-to-view factor was captured once at first screen initialization.
             // Current viewport dimensions may change for adaptive orientation/layout,
             // but they never change the dp unit or its conversion factor.
-            _responsiveScale = AndroidLikeDimensions.DpToViewScale;
             bool isLandscape = AndroidLikeDimensions.GetIsLandscape(e.NewSize.Width, e.NewSize.Height);
             var dimensions = AndroidLikeDimensions.Calculate(
                 e.NewSize.Height, _responsiveScale, isLandscape);
