@@ -1294,7 +1294,7 @@ namespace ESP32AIControl.UWP
             _ = PumpRestoreQueueAsync();
             if (incoming != null)
             {
-                await _history.DeleteStagedPointsAsync(incoming.StagingKey);
+                _ = _history.DeleteStagedPointsAsync(incoming.StagingKey);
                 incoming.FailureReason = reason;
                 incoming.Completion.TrySetResult(false);
             }
