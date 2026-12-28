@@ -5912,10 +5912,12 @@ namespace ESP32AIControl.UWP
             var root = new StackPanel();
             Action<TextBox> styleScenarioField = field => {
                 field.Padding = new Thickness(14, 8, 14, 8);
+                field.Tag = "AndroidCustomPadding";
                 field.MinHeight = Math.Max(field.MinHeight, 48);
             };
             Action<ComboBox> styleScenarioPicker = picker => {
                 picker.Padding = new Thickness(10, 0, 10, 0);
+                picker.Tag = "AndroidCustomPadding";
                 picker.MinHeight = Math.Max(picker.MinHeight, 50);
             };
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
@@ -7491,11 +7493,11 @@ namespace ESP32AIControl.UWP
                 Id = existing.Id, Name = existing.Name, Host = existing.Host, Port = existing.Port,
                 Prefix = existing.Prefix, Username = existing.Username, Password = existing.Password, UseTls = existing.UseTls
             };
-            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
+            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
             var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
-            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
-            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
-            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
+            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
+            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
             var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = profile.UseTls, Margin = new Thickness(0, 8, 0, 0) };
             var form = new StackPanel();
@@ -9047,7 +9049,8 @@ namespace ESP32AIControl.UWP
                     textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                     textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                     textBox.BorderThickness = new Thickness(1);
-                    textBox.Padding = new Thickness(12, 4, 12, 4);
+                    if (!Object.Equals(textBox.Tag, "AndroidCustomPadding"))
+                        textBox.Padding = new Thickness(12, 4, 12, 4);
                     textBox.MinHeight = Math.Max(textBox.MinHeight, 48);
                 }
             }
@@ -9059,7 +9062,8 @@ namespace ESP32AIControl.UWP
                 comboBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 comboBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 comboBox.BorderThickness = new Thickness(1);
-                comboBox.Padding = new Thickness(12, 10, 12, 10);
+                if (!Object.Equals(comboBox.Tag, "AndroidCustomPadding"))
+                    comboBox.Padding = new Thickness(12, 10, 12, 10);
                 comboBox.MinHeight = Math.Max(comboBox.MinHeight, 48);
             }
 
@@ -9085,7 +9089,8 @@ namespace ESP32AIControl.UWP
                 passwordBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 passwordBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 passwordBox.BorderThickness = new Thickness(1);
-                passwordBox.Padding = new Thickness(12, 4, 12, 4);
+                if (!Object.Equals(passwordBox.Tag, "AndroidCustomPadding"))
+                    passwordBox.Padding = new Thickness(12, 4, 12, 4);
                 passwordBox.MinHeight = Math.Max(passwordBox.MinHeight, 48);
             }
 
