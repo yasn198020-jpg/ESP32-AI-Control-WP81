@@ -19,7 +19,7 @@ namespace ESP32AIControl.UWP
         private const int ProtocolVersion = 1;
         private const int CatalogPageSize = 48, CatalogMaxPages = 256;
         private const int ChunkPoints = 24, MaxChunks = 4096, MaxPoints = ChunkPoints * MaxChunks;
-        private const int MaxRawLength = 256, MaxActiveTransfers = 1, MaxRetries = 6;
+        private const int MaxRawLength = 256, MaxActiveDownloads = 3, MaxActiveUploads = 4, MaxTransfersPerPeer = 1, MaxRetries = 6;
         private const long PeerTtlMs = 180000, RetryMs = 5000, CatalogCacheMs = 300000;
         private const long MaxRequestRangeMs = 48L * 60L * 60L * 1000L;
         private readonly MqttDeviceService _mqtt;
@@ -30,6 +30,7 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, CatalogAssembly> _assemblies = new Dictionary<string, CatalogAssembly>(StringComparer.Ordinal);
         private readonly Dictionary<string, Incoming> _incoming = new Dictionary<string, Incoming>(StringComparer.Ordinal);
         private readonly Dictionary<string, Outgoing> _outgoing = new Dictionary<string, Outgoing>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _preparingOutgoing = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _completedArchives = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _catalogSentAt = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _discoveryAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -68,6 +69,7 @@ namespace ESP32AIControl.UWP
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
             public int Imported, Duplicates, RequestAttempts;
             public DateTime StartedAt = DateTime.UtcNow;
+            public readonly SemaphoreSlim ImportGate = new SemaphoreSlim(1, 1);
         }
         private sealed class Outgoing
         {
@@ -151,7 +153,7 @@ namespace ESP32AIControl.UWP
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); _lifetime = null; }
             lock (_gate)
             {
-                _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear();
+                _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
                 _catalogSentAt.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
                 _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
                 _profileReady = false;
@@ -395,11 +397,16 @@ namespace ESP32AIControl.UWP
         }
         private async Task RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey)
         {
-            if (_incoming.Count(x => x.Value.Profile == _profileId) >= MaxActiveTransfers) return;
             var transfer = new Incoming { Profile=_profileId, Peer=peer, RequestId=Guid.NewGuid().ToString("D").ToLowerInvariant(),
                 Device=range.DeviceId, Widget=range.WidgetId, Since=range.Since, Until=range.Until,
                 SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey };
-            lock (_gate) _incoming[TransferKey(transfer.Profile,transfer.RequestId)] = transfer;
+            lock (_gate)
+            {
+                int activeProfile = _incoming.Count(x => x.Value.Profile == _profileId);
+                int activePeer = _incoming.Count(x => x.Value.Profile == _profileId && x.Value.Peer == peer);
+                if (activeProfile >= MaxActiveDownloads || activePeer >= MaxTransfersPerPeer) return;
+                _incoming[TransferKey(transfer.Profile,transfer.RequestId)] = transfer;
+            }
             if (!await SendRequestAsync(transfer)) { lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.RequestId)); }
             else _ = RetryRequestAsync(transfer);
         }
@@ -438,26 +445,78 @@ namespace ESP32AIControl.UWP
             long since=(long?)msg["since"] ?? 0, until=(long?)msg["until"] ?? 0;
             if (target != _installationId || !ValidUuid(request) || device.Length==0 || widget.Length==0 ||
                 since<=0 || until<since || until-since>MaxRequestRangeMs) return;
+
+            string transferKey = TransferKey(_profileId, request);
+            string rejectReason = null;
+            bool reserved = false;
             lock (_gate)
             {
                 Outgoing existing;
-                if (_outgoing.TryGetValue(TransferKey(_profileId,request), out existing))
+                if (_outgoing.TryGetValue(transferKey, out existing))
                 {
-                    if (existing.Peer != peer) _ = SendCancelAsync(_profileId,peer,request,"request_id_conflict");
-                    return;
+                    if (existing.Peer != peer) rejectReason = "request_id_conflict";
+                    else return;
                 }
-                if (!_peers.ContainsKey(Key(_profileId,peer))) { _ = SendCancelAsync(_profileId,peer,request,"peer_not_discovered"); return; }
-                if (_outgoing.Count(x=>x.Value.Profile==_profileId)>=MaxActiveTransfers) { _ = SendCancelAsync(_profileId,peer,request,"source_busy"); return; }
+                else if (_preparingOutgoing.TryGetValue(transferKey, out string preparingPeer))
+                {
+                    if (preparingPeer != peer) rejectReason = "request_id_conflict";
+                    else return;
+                }
+                else if (!_peers.ContainsKey(Key(_profileId,peer))) rejectReason = "peer_not_discovered";
+                else
+                {
+                    int activeProfile = _outgoing.Count(x => x.Value.Profile == _profileId) +
+                        _preparingOutgoing.Count(x => x.Key.StartsWith(_profileId + "\0", StringComparison.Ordinal));
+                    int activePeer = _outgoing.Count(x => x.Value.Profile == _profileId && x.Value.Peer == peer) +
+                        _preparingOutgoing.Count(x => x.Key.StartsWith(_profileId + "\0", StringComparison.Ordinal) && x.Value == peer);
+                    if (activeProfile >= MaxActiveUploads || activePeer >= MaxTransfersPerPeer)
+                        rejectReason = "source_busy";
+                    else
+                    {
+                        _preparingOutgoing[transferKey] = peer;
+                        reserved = true;
+                    }
+                }
             }
-            var points=await _history.ReadRangeExactAsync(ProfileDeviceKey(_profileId,device),widget,since,until);
-            if (points.Count == 0) points=await _history.ReadRangeExactAsync(device,widget,since,until);
-            if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
-            if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
-            { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
-            var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request, Points=points,
-                TotalPoints=points.Count, ChunkCount=(points.Count+ChunkPoints-1)/ChunkPoints };
-            lock (_gate) _outgoing[TransferKey(outgoing.Profile,request)]=outgoing;
-            _ = SendOutgoingAsync(outgoing);
+            if (!reserved)
+            {
+                if (!String.IsNullOrEmpty(rejectReason))
+                {
+                    Log("request rejected request=" + request + " peer=" + peer + " reason=" + rejectReason);
+                    await SendCancelAsync(_profileId, peer, request, rejectReason);
+                }
+                return;
+            }
+
+            try
+            {
+                var points=await _history.ReadRangeExactAsync(ProfileDeviceKey(_profileId,device),widget,since,until);
+                if (points.Count == 0) points=await _history.ReadRangeExactAsync(device,widget,since,until);
+                if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
+                if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
+                { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
+                var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request, Points=points,
+                    TotalPoints=points.Count, ChunkCount=(points.Count+ChunkPoints-1)/ChunkPoints };
+                lock (_gate)
+                {
+                    string currentPeer;
+                    if (_disposed || !_preparingOutgoing.TryGetValue(transferKey, out currentPeer) || currentPeer != peer)
+                        return;
+                    _outgoing[transferKey]=outgoing;
+                }
+                Log("request accepted request=" + request + " peer=" + peer + " points=" + points.Count +
+                    " chunks=" + outgoing.ChunkCount);
+                _ = SendOutgoingAsync(outgoing);
+            }
+            catch (Exception ex)
+            {
+                Log("archive read failed request=" + request + " peer=" + peer + " error=" + ex.Message);
+                await SendCancelAsync(_profileId,peer,request,"archive_read_failed");
+            }
+            finally
+            {
+                lock (_gate) _preparingOutgoing.Remove(transferKey);
+            }
         }
 
         private static string ChunkFingerprint(IList<HistoryPoint> points)
@@ -492,7 +551,12 @@ namespace ESP32AIControl.UWP
                 var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
                 msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
                 t.CompleteAck=new TaskCompletionSource<bool>();
-                await SendAsync("complete",msg);
+                if (!await SendAsync("complete",msg))
+                {
+                    Log("complete publish not accepted request=" + t.RequestId + " attempt=" + (attempt + 1));
+                    await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+                    continue;
+                }
                 var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==t.CompleteAck.Task) { lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
             }
@@ -514,7 +578,12 @@ namespace ESP32AIControl.UWP
                 }));
                 var ack=new TaskCompletionSource<bool>();
                 lock(t.Sync) t.ChunkAcks[index]=ack;
-                await SendAsync("chunk",msg);
+                if (!await SendAsync("chunk",msg))
+                {
+                    Log("chunk publish not accepted request=" + t.RequestId + " index=" + index + " attempt=" + (attempt + 1));
+                    await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+                    continue;
+                }
                 var done=await Task.WhenAny(ack.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==ack.Task && ack.Task.Result) return true;
             }
@@ -536,7 +605,12 @@ namespace ESP32AIControl.UWP
                 var complete=Envelope(); complete["requestId"]=t.RequestId;
                 complete["targetInstallationId"]=t.Peer; complete["chunkCount"]=t.ChunkCount;
                 complete["totalPoints"]=t.TotalPoints; t.CompleteAck=new TaskCompletionSource<bool>();
-                await SendAsync("complete",complete);
+                if (!await SendAsync("complete",complete))
+                {
+                    Log("complete publish not accepted request=" + t.RequestId + " retry=" + (attempt + 1));
+                    await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+                    continue;
+                }
                 var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==t.CompleteAck.Task) { lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
             }
@@ -562,21 +636,37 @@ namespace ESP32AIControl.UWP
                 points.Add(new HistoryPoint { Timestamp=timestamp, DeviceId=ProfileDeviceKey(t.Profile,t.Device), WidgetId=t.Widget, Value=value, RawValue=raw });
             }
             if(ChunkFingerprint(points)!=hash)return;
-            lock(_gate)
+            await t.ImportGate.WaitAsync();
+            try
             {
-                if(t.ChunkCount!=0 && (t.ChunkCount!=count || t.TotalPoints!=total))return;
-                string old; if(t.Hashes.TryGetValue(index,out old) && old!=hash)return;
-                if(t.Hashes.ContainsKey(index)) { _=SendChunkAckAsync(peer,request,index,hash); return; }
+                bool duplicate;
+                lock(_gate)
+                {
+                    Incoming current;
+                    if (!_incoming.TryGetValue(TransferKey(t.Profile,request), out current) || !Object.ReferenceEquals(current,t)) return;
+                    if(t.ChunkCount!=0 && (t.ChunkCount!=count || t.TotalPoints!=total))return;
+                    string old; if(t.Hashes.TryGetValue(index,out old) && old!=hash)return;
+                    duplicate = t.Hashes.ContainsKey(index);
+                }
+                if (duplicate)
+                {
+                    await SendChunkAckAsync(peer,request,index,hash);
+                    return;
+                }
+                var imported=await _history.ImportPointsAsync(points);
+                if(imported.FailedCount>0 || imported.RejectedCount>0)return;
+                lock(_gate)
+                {
+                    t.ChunkCount=count; t.TotalPoints=total; t.Hashes[index]=hash; t.PointCounts[index]=points.Count;
+                    t.Imported+=imported.ImportedCount; t.Duplicates+=imported.DuplicateCount;
+                }
+                _localCatalog=null;
+                await SendChunkAckAsync(peer,request,index,hash);
             }
-            var imported=await _history.ImportPointsAsync(points);
-            if(imported.FailedCount>0 || imported.RejectedCount>0)return;
-            lock(_gate)
+            finally
             {
-                t.ChunkCount=count; t.TotalPoints=total; t.Hashes[index]=hash; t.PointCounts[index]=points.Count;
-                t.Imported+=imported.ImportedCount; t.Duplicates+=imported.DuplicateCount;
+                t.ImportGate.Release();
             }
-            _localCatalog=null;
-            await SendChunkAckAsync(peer,request,index,hash);
         }
         private Task<bool> SendChunkAckAsync(string peer,string request,int index,string hash)
         {
@@ -647,6 +737,9 @@ namespace ESP32AIControl.UWP
                 Incoming incoming;
                 if (_incoming.TryGetValue(TransferKey(_profileId,request), out incoming) && incoming.Peer == peer)
                     _incoming.Remove(TransferKey(_profileId,request));
+                string preparingPeer;
+                if (_preparingOutgoing.TryGetValue(TransferKey(_profileId,request), out preparingPeer) && preparingPeer == peer)
+                    _preparingOutgoing.Remove(TransferKey(_profileId,request));
                 Outgoing outgoing;
                 if (_outgoing.TryGetValue(TransferKey(_profileId,request), out outgoing) && outgoing.Peer == peer)
                     _outgoing.Remove(TransferKey(_profileId,request));
