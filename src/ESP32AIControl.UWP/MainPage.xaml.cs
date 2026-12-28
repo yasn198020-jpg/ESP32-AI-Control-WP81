@@ -9689,7 +9689,14 @@ namespace ESP32AIControl.UWP
                     // controls remain inside the dialog and the user can reach
                     // everything by scrolling. Existing inner ScrollViewers remain
                     // intact for independently scrolling sections.
-                    if (!(contentRoot is ScrollViewer))
+                    // Some dialogs (notably the scenario editor) already
+                    // provide their own ScrollViewer inside a Border. Do not nest
+                    // a second ScrollViewer around that host: nested popup scrolling
+                    // prevents the ContentDialog from opening reliably on Mobile.
+                    var contentBorder = contentRoot as Border;
+                    bool hasExistingScrollHost = contentRoot is ScrollViewer ||
+                        (contentBorder != null && contentBorder.Child is ScrollViewer);
+                    if (!hasExistingScrollHost)
                     {
                         var contentViewport = new ScrollViewer
                         {
