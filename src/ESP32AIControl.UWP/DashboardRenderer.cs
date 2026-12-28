@@ -556,9 +556,7 @@ namespace ESP32AIControl.UWP
                                 Title = widget.Title + " — дата",
                                 Content = picker,
                                 PrimaryButtonText = "Выбрать",
-                                CloseButtonText = "Отмена",
-                                DefaultButton = ContentDialogButton.Primary
-                            };
+                                CloseButtonText = "Отмена"};
                             var result = await ShowDialogAsync(dialog);
                             if (result != ContentDialogResult.Primary) return;
                             dateTimeInput.Text = picker.Date.DateTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
@@ -580,9 +578,7 @@ namespace ESP32AIControl.UWP
                                 Title = widget.Title + " — время",
                                 Content = picker,
                                 PrimaryButtonText = "Выбрать",
-                                CloseButtonText = "Отмена",
-                                DefaultButton = ContentDialogButton.Primary
-                            };
+                                CloseButtonText = "Отмена"};
                             var result = await ShowDialogAsync(dialog);
                             if (result != ContentDialogResult.Primary) return;
                             dateTimeInput.Text = DateTime.Today.Add(picker.Time).ToString("HH:mm", CultureInfo.InvariantCulture);
