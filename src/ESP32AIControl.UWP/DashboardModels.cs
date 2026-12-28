@@ -3337,6 +3337,79 @@ namespace ESP32AIControl.UWP
             finally { _fileGate.Release(); }
         }
 
+        private static async Task<StorageFile> GetHistorySyncStagingFileAsync(string requestId, bool create)
+        {
+            Guid parsed;
+            if (!Guid.TryParse(requestId, out parsed)) throw new ArgumentException("Invalid History Sync staging request ID.");
+            var folder = await ApplicationData.Current.LocalFolder.CreateFolderAsync(
+                "history_sync_staging", CreationCollisionOption.OpenIfExists);
+            string name = parsed.ToString("N") + ".jsonl";
+            if (!create) return await folder.GetFileAsync(name);
+            return await folder.CreateFileAsync(name, CreationCollisionOption.OpenIfExists);
+        }
+
+        // Stage each verified chunk durably without exposing it to graph readers.
+        public async Task<bool> StagePointsAsync(string requestId, IList<HistoryPoint> points)
+        {
+            if (points == null || points.Count == 0) return true;
+            try
+            {
+                var file = await GetHistorySyncStagingFileAsync(requestId, true);
+                var builder = new StringBuilder();
+                foreach (var point in points)
+                    builder.Append(new JObject {
+                        ["t"] = point.Timestamp, ["d"] = point.DeviceId, ["w"] = point.WidgetId,
+                        ["r"] = point.RawValue ?? "", ["v"] = point.Value
+                    }.ToString(Formatting.None)).Append('\n');
+                await Windows.Storage.FileIO.AppendTextAsync(file, builder.ToString());
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MarfaCoreDiagnostics.Log("History Sync staging failed: " + ex.Message);
+                return false;
+            }
+        }
+
+        public async Task<IList<HistoryPoint>> ReadStagedPointsAsync(string requestId)
+        {
+            var result = new List<HistoryPoint>();
+            try
+            {
+                var file = await GetHistorySyncStagingFileAsync(requestId, false);
+                string text = await Windows.Storage.FileIO.ReadTextAsync(file);
+                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        result.Add(new HistoryPoint {
+                            Timestamp = (long?)json["t"] ?? 0,
+                            DeviceId = (string)json["d"] ?? "",
+                            WidgetId = (string)json["w"] ?? "",
+                            RawValue = (string)json["r"] ?? "",
+                            Value = (double?)json["v"] ?? Double.NaN
+                        });
+                    }
+                    catch { }
+                }
+            }
+            catch (FileNotFoundException) { }
+            catch (Exception ex) { MarfaCoreDiagnostics.Log("History Sync staging read failed: " + ex.Message); }
+            return result;
+        }
+
+        public async Task DeleteStagedPointsAsync(string requestId)
+        {
+            try
+            {
+                var file = await GetHistorySyncStagingFileAsync(requestId, false);
+                await file.DeleteAsync();
+            }
+            catch (FileNotFoundException) { }
+            catch (Exception ex) { MarfaCoreDiagnostics.Log("History Sync staging cleanup failed: " + ex.Message); }
+        }
+
         // Import is serialized with local sampling and other imports; partial writes remain retry-safe.
         public async Task<HistoryImportResult> ImportPointsAsync(IList<HistoryPoint> incoming)
         {
