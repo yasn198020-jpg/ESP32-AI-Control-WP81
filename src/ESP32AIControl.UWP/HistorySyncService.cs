@@ -138,6 +138,7 @@ namespace ESP32AIControl.UWP
             _profileId = profileId ?? "";
             _lifetime = new CancellationTokenSource();
             lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); _profileReady = false; _localCatalog = null; _localCatalogAt = 0; }
+            Log("identity platform=Windows installation=" + _installationId);
             Log("connected profile=" + _profileId + " installation=" + _installationId);
             _ = PrepareProfileAsync(_profileId, devices, _lifetime.Token);
         }
