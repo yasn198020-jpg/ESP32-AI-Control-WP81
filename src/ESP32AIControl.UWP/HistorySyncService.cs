@@ -478,7 +478,33 @@ namespace ESP32AIControl.UWP
                 peer.Catalog = ready; peer.CatalogVersion = version; peer.Truncated = truncated; peer.LastSeen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             }
             Log("catalog received peer=" + peerId + " ranges=" + ready.Count);
+            WakeRestoreQueueForCatalog(ready);
+            _ = PumpRestoreQueueAsync();
             _ = PlanAsync();
+        }
+
+        private void WakeRestoreQueueForCatalog(IList<HistoryAvailabilityRange> catalog)
+        {
+            int awakened = 0;
+            lock (_gate)
+            {
+                foreach (var queued in _restoreQueue)
+                {
+                    if (queued.Profile != _profileId) continue;
+                    bool advertised = catalog.Any(range =>
+                        range.DeviceId == queued.Range.DeviceId &&
+                        range.WidgetId == queued.Range.WidgetId &&
+                        range.Since <= queued.Range.Until &&
+                        range.Until >= queued.Range.Since);
+                    if (advertised && queued.NotBefore > 0)
+                    {
+                        queued.NotBefore = 0;
+                        awakened++;
+                    }
+                }
+            }
+            if (awakened > 0)
+                Log("queue awakened by catalog peerRanges=" + catalog.Count + " items=" + awakened);
         }
 
         private async Task PlanAsync()
