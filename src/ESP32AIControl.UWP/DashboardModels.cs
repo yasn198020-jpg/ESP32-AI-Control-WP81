@@ -3373,6 +3373,78 @@ namespace ESP32AIControl.UWP
             return result;
         }
 
+        public async Task MigrateLegacyDeviceIdsAsync(string profileId, IList<string> rawDeviceIds)
+        {
+            if (String.IsNullOrWhiteSpace(profileId) || rawDeviceIds == null || rawDeviceIds.Count == 0) return;
+            var map = rawDeviceIds.Where(id => !String.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.Ordinal).ToDictionary(id => id, id => profileId + "::" + id, StringComparer.Ordinal);
+            if (map.Count == 0) return;
+            await EnsureLoadedAsync();
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                var output = new List<string>();
+                bool changed = false;
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        string deviceId = (string)json["d"] ?? "";
+                        string qualified;
+                        if (map.TryGetValue(deviceId, out qualified))
+                        {
+                            json["d"] = qualified;
+                            changed = true;
+                        }
+                        output.Add(json.ToString(Formatting.None));
+                    }
+                    catch { }
+                }
+                if (changed)
+                {
+                    await Windows.Storage.FileIO.WriteTextAsync(_file, String.Join("\n", output) + (output.Count > 0 ? "\n" : ""));
+                    lock (_sync) { _loaded = false; _cache.Clear(); _seriesCache.Clear(); }
+                }
+                lock (_sync)
+                {
+                    if (_offlineIntervals == null)
+                    {
+                        object raw;
+                        string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(OfflineIntervalsKey, out raw)
+                            ? Convert.ToString(raw) : "[]";
+                        _offlineIntervals = JsonConvert.DeserializeObject<List<HistoryOfflineInterval>>(json) ?? new List<HistoryOfflineInterval>();
+                    }
+                    foreach (var interval in _offlineIntervals)
+                    {
+                        string qualified;
+                        if (map.TryGetValue(interval.DeviceId, out qualified)) interval.DeviceId = qualified;
+                    }
+                    ApplicationData.Current.LocalSettings.Values[OfflineIntervalsKey] = JsonConvert.SerializeObject(_offlineIntervals);
+                    foreach (var config in _graphConfigs)
+                    {
+                        string qualified;
+                        if (map.TryGetValue(config.DeviceId, out qualified)) config.DeviceId = qualified;
+                    }
+                    var configs = new JArray(_graphConfigs.Select(x => new JObject {
+                        ["d"] = x.DeviceId, ["w"] = x.WidgetId, ["m"] = x.Mode, ["i"] = x.IntervalMs
+                    }));
+                    ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = configs.ToString(Formatting.None);
+                    foreach (string rawId in map.Keys)
+                    {
+                        foreach (string key in _latest.Keys.Where(key => key.StartsWith(rawId + "/", StringComparison.Ordinal)).ToList())
+                        {
+                            var point = _latest[key]; _latest.Remove(key);
+                            point.DeviceId = map[rawId]; _latest[point.DeviceId + "/" + point.WidgetId] = point;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) { MarfaCoreDiagnostics.Log("History profile migration failed: " + ex.Message); }
+            finally { _fileGate.Release(); }
+        }
+
         public async Task<int> CountAsync()
         {
             await EnsureLoadedAsync();
