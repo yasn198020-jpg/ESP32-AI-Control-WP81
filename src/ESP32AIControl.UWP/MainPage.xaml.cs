@@ -7480,7 +7480,7 @@ namespace ESP32AIControl.UWP
             foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 7); }
             var dialog = new ContentDialog {
                 Title = existing == null ? "Новый MQTT-профиль" : "Настройки MQTT-профиля",
-                Content = new ScrollViewer { Content = form, MaxHeight = 520 },
+                Content = new ScrollViewer { Content = new Border { Padding = new Thickness(16, 12, 16, 16), Child = form }, MaxHeight = 520 },
                 PrimaryButtonText = "Сохранить", SecondaryButtonText = "Отмена",
                 DefaultButton = ContentDialogButton.Primary
             };
