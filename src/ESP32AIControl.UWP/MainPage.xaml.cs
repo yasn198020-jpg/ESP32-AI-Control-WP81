@@ -6623,7 +6623,7 @@ namespace ESP32AIControl.UWP
                 FullSizeDesired = true,
                 CloseButtonText = "Закрыть"
             };
-            var root = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
+            var root = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
             root.Children.Add(new TextBlock {
                 Text = "ID датчиков/виджетов: " + item.SensorIds.Count + "\n" +
                     String.Join(", ", item.SensorIds.Take(12)) + (item.SensorIds.Count > 12 ? " …" : ""),
@@ -6650,7 +6650,7 @@ namespace ESP32AIControl.UWP
             });
             var command = new TextBox {
                 Header = "Например: «открой форточку через 20 минут»",
-                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 62,
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 92,
                 Margin = new Thickness(0, 8, 0, 0)
             };
             var preview = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = AndroidDp.ToSp(13, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:13" };
