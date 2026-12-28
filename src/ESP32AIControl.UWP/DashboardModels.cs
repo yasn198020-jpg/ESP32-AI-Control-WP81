@@ -446,6 +446,22 @@ namespace ESP32AIControl.UWP
                         }
                     }
                 }
+                // IoTManager creates a companion inputDate widget named
+                // "<chart-id>-date". Selecting a date starts a new history query:
+                // clear only that chart before publishing so old/local points cannot
+                // masquerade as the newly selected day.
+                if (String.Equals(widget.EffectiveDefinition, "inputdate", StringComparison.OrdinalIgnoreCase) &&
+                    widgetId.EndsWith("-date", StringComparison.OrdinalIgnoreCase))
+                {
+                    string chartId = widgetId.Substring(0, widgetId.Length - 5);
+                    var chartWidget = device.Widgets.FirstOrDefault(x =>
+                        String.Equals(x.Id, chartId, StringComparison.Ordinal));
+                    if (chartWidget != null && IsChartWidgetModel(chartWidget))
+                    {
+                        chartWidget.Value = "{\\"maxCount\\":0,\\"status\\":[]}";
+                        chartWidget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(chartWidget);
+                    }
+                }
                 widget.CommandState = "PENDING";
                 widget.CommandId = commandId;
                 widget.ExpectedCommandValue = value ?? "";
@@ -573,6 +589,72 @@ namespace ESP32AIControl.UWP
             if (Double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out parsed) &&
                 !Double.IsNaN(parsed) && !Double.IsInfinity(parsed)) return parsed;
             return fallback;
+        }
+
+        private static bool IsChartWidgetModel(WidgetModel widget)
+        {
+            if (widget == null) return false;
+            string definition = widget.EffectiveDefinition ?? "";
+            if (definition.StartsWith("chart", StringComparison.OrdinalIgnoreCase)) return true;
+            var config = widget.ReadConfig();
+            object configuredWidget;
+            return config.TryGetValue("widget", out configuredWidget) &&
+                String.Equals(Convert.ToString(configuredWidget, CultureInfo.InvariantCulture),
+                    "chart", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // IoTManager sends each history file as a separate STATUS packet for
+        // the same chart ID. Merge those packets by their Unix x timestamp;
+        // replacing Value with the last packet loses all earlier files.
+        private static string MergeChartStatusPayload(string currentPayload, string incomingPayload)
+        {
+            JObject incoming;
+            try { incoming = JObject.Parse(incomingPayload ?? "{}"); }
+            catch { return incomingPayload ?? ""; }
+            var incomingStatus = incoming["status"] as JArray;
+            if (incomingStatus == null) return incomingPayload ?? "";
+
+            int incomingMaxCount = (int?)incoming["maxCount"] ?? -1;
+            if (incomingMaxCount == 0 || incomingStatus.Count == 0)
+                return incoming.ToString(Formatting.None);
+
+            JObject current = null;
+            try { current = JObject.Parse(currentPayload ?? "{}"); } catch { }
+            var currentStatus = current == null ? null : current["status"] as JArray;
+            int currentMaxCount = current == null ? -1 : (int?)current["maxCount"] ?? -1;
+            if (currentStatus == null || currentStatus.Count == 0 || currentMaxCount == 0)
+                return incoming.ToString(Formatting.None);
+
+            var points = new SortedDictionary<long, JObject>();
+            Action<JArray> addPoints = array =>
+            {
+                foreach (var item in array.OfType<JObject>())
+                {
+                    long timestamp;
+                    if (!Int64.TryParse(Convert.ToString(item["x"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out timestamp))
+                        continue;
+                    JObject existing;
+                    if (!points.TryGetValue(timestamp, out existing))
+                    {
+                        points[timestamp] = (JObject)item.DeepClone();
+                        continue;
+                    }
+                    // If files overlap at a boundary, preserve all series values
+                    // from both copies rather than duplicating the x coordinate.
+                    foreach (var property in item.Properties())
+                        if (property.Name != "x") existing[property.Name] = property.Value.DeepClone();
+                }
+            };
+            addPoints(currentStatus);
+            addPoints(incomingStatus);
+
+            const int maxRetainedPoints = 600;
+            var merged = new JArray(points.Values.Skip(Math.Max(0, points.Count - maxRetainedPoints))
+                .Select(point => (JToken)point));
+            var result = (JObject)incoming.DeepClone();
+            result["status"] = merged;
+            return result.ToString(Formatting.None);
         }
 
         private static string ExpectedStatusValue(WidgetModel widget, string requested)
@@ -1114,6 +1196,11 @@ namespace ESP32AIControl.UWP
                         {
                             if (!wasOnline) PublishSnapshotLocked();
                             return;
+                        }
+                        if (leaf == "status" && json != null && json["status"] is JArray &&
+                            IsChartWidgetModel(widget))
+                        {
+                            value = MergeChartStatusPayload(widget.Value, value);
                         }
                         widget.Value = value;
                         widget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(widget);
