@@ -959,6 +959,18 @@ namespace ESP32AIControl.UWP
                 string historyKey = (device.Id ?? "") + "/" + (widget.Id ?? "");
                 if (series.Count == 0)
                 {
+                    // A zero maxCount is the explicit local reset sent when an
+                    // inputDate control requests another day. Do not fall back to
+                    // cached live history: it belongs to a different date.
+                    bool explicitDateReset = status != null && status.Count == 0 &&
+                        ((int?)root["maxCount"] ?? -1) == 0;
+                    if (explicitDateReset)
+                    {
+                        _historyPendingPanels.Remove(historyKey);
+                        panel.Children.Add(Text(widget.Title, 17, Primary, false));
+                        panel.Children.Add(Text("Нет точек за выбранную дату", 13, Muted, false));
+                        return panel;
+                    }
                     _historyPendingPanels[historyKey] = panel;
                     IList<HistoryPoint> cachedHistory;
                     DateTimeOffset cachedAt;
