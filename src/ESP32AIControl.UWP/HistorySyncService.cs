@@ -75,7 +75,7 @@ namespace ESP32AIControl.UWP
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
             public int Imported, Duplicates, RequestAttempts;
             public DateTime StartedAt = DateTime.UtcNow;
-            public readonly TaskCompletionSource<bool> Completion = new TaskCompletionSource<bool>();
+            public readonly TaskCompletionSource<bool> Completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly SemaphoreSlim ImportGate = new SemaphoreSlim(1, 1);
         }
         private sealed class Outgoing
@@ -85,7 +85,7 @@ namespace ESP32AIControl.UWP
             public int ChunkCount, TotalPoints;
             public readonly HashSet<int> Acked = new HashSet<int>();
             public readonly Dictionary<int, TaskCompletionSource<bool>> ChunkAcks = new Dictionary<int, TaskCompletionSource<bool>>();
-            public TaskCompletionSource<bool> CompleteAck = new TaskCompletionSource<bool>();
+            public TaskCompletionSource<bool> CompleteAck = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly object Sync = new object();
         }
         private sealed class QueryOffer
@@ -984,7 +984,7 @@ namespace ESP32AIControl.UWP
                 if (!IsOutgoingActive(t)) return;
                 var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
                 msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
-                t.CompleteAck=new TaskCompletionSource<bool>();
+                t.CompleteAck=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 if (!await SendAsync("complete",msg))
                 {
                     Log("complete publish not accepted request=" + t.RequestId + " attempt=" + (attempt + 1));
@@ -1011,7 +1011,7 @@ namespace ESP32AIControl.UWP
                 msg["points"]=new JArray(part.Select(p=>(JObject)new JObject {
                     ["t"]=p.Timestamp, ["v"]=p.Value, ["r"]=p.RawValue ?? ""
                 }));
-                var ack=new TaskCompletionSource<bool>();
+                var ack=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 lock(t.Sync) t.ChunkAcks[index]=ack;
                 if (!await SendAsync("chunk",msg))
                 {
