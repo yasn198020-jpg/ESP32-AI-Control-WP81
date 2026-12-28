@@ -6345,7 +6345,7 @@ namespace ESP32AIControl.UWP
                 Padding = new Thickness(16, 12, 16, 18),
                 Child = root
             };
-            ApplyTextScaleToTree(editorDialog.Content);
+            ApplyTextScaleToTree(editorDialog.Content as DependencyObject);
             _ = ShowAndroidDialogAsync(editorDialog);
         }
 
