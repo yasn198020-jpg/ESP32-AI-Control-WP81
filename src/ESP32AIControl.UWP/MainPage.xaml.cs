@@ -961,7 +961,6 @@ namespace ESP32AIControl.UWP
                         }
                     }
                 }
-            _historySync.OnInventoryChanged(_dashboardSnapshot.Devices.ToList());
             if (evaluateLiveState)
             {
                 CheckScenarioVerifications(_dashboardSnapshot.Devices);
@@ -4550,6 +4549,29 @@ namespace ESP32AIControl.UWP
                 ShowHistory();
             };
             root.Children.Add(createGraph);
+
+            var restoreHistory = AndroidOutlinedButton("↻ Восстановить историю с других устройств");
+            restoreHistory.HorizontalAlignment = HorizontalAlignment.Stretch;
+            restoreHistory.Click += async (sender, args) =>
+            {
+                restoreHistory.IsEnabled = false;
+                try
+                {
+                    bool started = await _historySync.RequestManualRestoreAsync();
+                    StatusText.Text = started
+                        ? "Запрос отправлен. Восстановление истории запущено на этом устройстве."
+                        : "Не удалось запустить восстановление истории. Проверьте подключение MQTT.";
+                }
+                catch (Exception ex)
+                {
+                    StatusText.Text = "Ошибка запуска восстановления истории: " + ex.Message;
+                }
+                finally
+                {
+                    restoreHistory.IsEnabled = true;
+                }
+            };
+            root.Children.Add(restoreHistory);
 
             foreach (var graph in graphs)
             {
