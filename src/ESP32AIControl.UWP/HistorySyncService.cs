@@ -528,6 +528,11 @@ namespace ESP32AIControl.UWP
                 (fingerprint.Length == 0 || x.Fingerprint == fingerprint))
                 .OrderByDescending(x => x.PointCount).FirstOrDefault();
             if (match == null) return;
+            lock (_gate)
+            {
+                if (IsPeerChannelBusyLocked(_profileId, requesterPeer) ||
+                    ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return;
+            }
             var offer = Envelope();
             offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
             offer["deviceId"] = device; offer["widgetId"] = widget;
