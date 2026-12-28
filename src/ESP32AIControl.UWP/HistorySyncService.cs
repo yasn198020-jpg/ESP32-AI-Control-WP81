@@ -637,7 +637,15 @@ namespace ESP32AIControl.UWP
         {
             if((string)msg["targetInstallationId"]!=_installationId)return;
             string request=(string)msg["requestId"] ?? "";
-            lock(_gate) { _incoming.Remove(TransferKey(_profileId,request)); _outgoing.Remove(TransferKey(_profileId,request)); }
+            lock(_gate)
+            {
+                Incoming incoming;
+                if (_incoming.TryGetValue(TransferKey(_profileId,request), out incoming) && incoming.Peer == peer)
+                    _incoming.Remove(TransferKey(_profileId,request));
+                Outgoing outgoing;
+                if (_outgoing.TryGetValue(TransferKey(_profileId,request), out outgoing) && outgoing.Peer == peer)
+                    _outgoing.Remove(TransferKey(_profileId,request));
+            }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
             if(reason=="source_busy") _=Task.Delay(15000).ContinueWith(_=>PlanAsync());
