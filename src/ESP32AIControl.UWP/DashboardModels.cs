@@ -1051,6 +1051,7 @@ namespace ESP32AIControl.UWP
                         string widgetId = leaf == "event" && json != null
                             ? ((string)json["id"] ?? parts[parts.Length - 2]) : parts[parts.Length - 2];
                         string value = "";
+                        var widget = device.Widgets.FirstOrDefault(x => x.Id == widgetId);
                         JToken token = json == null ? null : json[leaf == "event" ? "val" : "status"];
                         bool isChartWidget = widget != null &&
                             (widget.EffectiveDefinition.StartsWith("chart", StringComparison.OrdinalIgnoreCase) ||
@@ -1070,7 +1071,6 @@ namespace ESP32AIControl.UWP
                             value = token.Type == JTokenType.String ? (string)token : token.ToString(Formatting.None);
                         else
                             value = payload;
-                        var widget = device.Widgets.FirstOrDefault(x => x.Id == widgetId);
                         if (leaf == "event")
                         {
                             string eventKey = deviceId + "/" + widgetId;
