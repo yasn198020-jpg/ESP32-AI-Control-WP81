@@ -212,7 +212,7 @@ namespace ESP32AIControl.UWP
 
         private void OnMqttMessage(string peerId, string type, string payload, bool retained)
         {
-            if (_disposed || retained || peerId == _installationId) return;
+            if (_disposed || !_profileReady || retained || peerId == _installationId) return;
             JObject msg;
             try { msg = JObject.Parse(payload); } catch { return; }
             if ((int?)msg["protocolVersion"] != ProtocolVersion ||
