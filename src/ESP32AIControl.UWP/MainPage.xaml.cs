@@ -7467,12 +7467,12 @@ namespace ESP32AIControl.UWP
                 Id = existing.Id, Name = existing.Name, Host = existing.Host, Port = existing.Port,
                 Prefix = existing.Prefix, Username = existing.Username, Password = existing.Password, UseTls = existing.UseTls
             };
-            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64 };
-            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512 };
-            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5 };
-            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128 };
-            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256 };
-            var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512 };
+            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
+            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
+            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
+            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
+            var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0) };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = profile.UseTls, Margin = new Thickness(0, 8, 0, 0) };
             var form = new StackPanel();
             form.Children.Add(name); form.Children.Add(host); form.Children.Add(port);
