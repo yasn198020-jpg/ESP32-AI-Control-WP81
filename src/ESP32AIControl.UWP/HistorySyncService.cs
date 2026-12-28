@@ -1233,6 +1233,7 @@ namespace ESP32AIControl.UWP
             if(count<1 || count>MaxChunks || total<0 || total>MaxPoints)
             {
                 await SendCancelAsync(t.Profile,peer,request,"invalid_complete_metadata");
+                await _history.DeleteStagedPointsAsync(t.StagingKey);
                 lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
                 t.Completion.TrySetResult(false);
                 return;
@@ -1240,6 +1241,7 @@ namespace ESP32AIControl.UWP
             if (t.ChunkCount != count || t.TotalPoints != total)
             {
                 await SendCancelAsync(t.Profile,peer,request,"transfer_metadata_mismatch");
+                await _history.DeleteStagedPointsAsync(t.StagingKey);
                 lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
                 t.Completion.TrySetResult(false);
                 return;
@@ -1255,6 +1257,7 @@ namespace ESP32AIControl.UWP
             if(received!=total)
             {
                 await SendCancelAsync(t.Profile,peer,request,"point_count_mismatch");
+                await _history.DeleteStagedPointsAsync(t.StagingKey);
                 lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
                 t.Completion.TrySetResult(false);
                 return;
