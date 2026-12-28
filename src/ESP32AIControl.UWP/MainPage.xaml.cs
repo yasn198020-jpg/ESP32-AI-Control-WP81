@@ -1706,7 +1706,11 @@ namespace ESP32AIControl.UWP
                 Margin = new Thickness(0, 4, 0, 12)
             });
             root.Children.Add(new TextBlock { Text = "Новый сценарий", FontSize = AndroidDp.ToSp(18, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:18", FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-            var title = new TextBox { Header = "Название", PlaceholderText = "Например, Управление дверью" };
+            var title = new TextBox {
+                Header = "Название", PlaceholderText = "Например, Управление дверью",
+                AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 56
+            };
             var source = new TextBox {
                 Header = "Текст сценария",
                 PlaceholderText = "if vbtn78 == 1 then { btn43 = 1; }",
