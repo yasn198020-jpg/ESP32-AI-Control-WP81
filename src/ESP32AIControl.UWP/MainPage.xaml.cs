@@ -9671,6 +9671,7 @@ namespace ESP32AIControl.UWP
             bool contentHeavy = dialog.FullSizeDesired ||
                 contentRoot is Panel || contentRoot is ScrollViewer || contentRoot is Border;
             dialog.MaxWidth = allowedDialogWidthDp;
+            dialog.MaxHeight = Math.Max(120, viewportHeightDp - 64);
             if (contentHeavy)
             {
                 dialog.Width = allowedDialogWidthDp;
