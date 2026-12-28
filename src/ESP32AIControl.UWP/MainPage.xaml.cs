@@ -322,7 +322,7 @@ namespace ESP32AIControl.UWP
             if (Double.TryParse(Convert.ToString(savedUiScale, CultureInfo.InvariantCulture),
                 NumberStyles.Any, CultureInfo.InvariantCulture, out parsedUiScale) &&
                 !Double.IsNaN(parsedUiScale) && !Double.IsInfinity(parsedUiScale))
-                _uiScale = Math.Max(0.50, Math.Min(1.10, parsedUiScale));
+                _uiScale = Math.Max(0.50, Math.Min(2.00, parsedUiScale));
         }
 
         private async Task InitializePageAsync()
@@ -8921,14 +8921,14 @@ namespace ESP32AIControl.UWP
             // Every dimension below is Android dp converted only by display density.
             // User text scale is applied exclusively to FontSize values.
             var slider = new Slider {
-                Minimum = 50, Maximum = 110, StepFrequency = 5,
-                Value = Math.Max(50, Math.Min(110, Math.Round(_uiScale * 100))),
+                Minimum = 50, Maximum = 200, StepFrequency = 5,
+                Value = Math.Max(50, Math.Min(200, Math.Round(_uiScale * 100))),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Height = 40
             };
             slider.ValueChanged += (sliderSender, args) =>
             {
-                _uiScale = Math.Max(0.50, Math.Min(1.10, args.NewValue / 100.0));
+                _uiScale = Math.Max(0.50, Math.Min(2.00, args.NewValue / 100.0));
                 ApplicationData.Current.LocalSettings.Values["ui_scale"] =
                     _uiScale.ToString(CultureInfo.InvariantCulture);
                 valueText.Text = Math.Round(_uiScale * 100).ToString(CultureInfo.InvariantCulture) + "%";
