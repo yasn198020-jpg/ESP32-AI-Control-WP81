@@ -414,7 +414,7 @@ namespace ESP32AIControl.UWP
         {
             while (true)
             {
-                await Task.Delay(RetryMs);
+                await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
                 lock (_gate)
                 {
                     if (!_incoming.ContainsKey(TransferKey(t.Profile,t.RequestId)) || t.ChunkCount > 0) return;
@@ -488,7 +488,7 @@ namespace ESP32AIControl.UWP
                 msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
                 t.CompleteAck=new TaskCompletionSource<bool>();
                 await SendAsync("complete",msg);
-                var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(RetryMs));
+                var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==t.CompleteAck.Task) { lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
             }
             lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
@@ -510,7 +510,7 @@ namespace ESP32AIControl.UWP
                 var ack=new TaskCompletionSource<bool>();
                 lock(t.Sync) t.ChunkAcks[index]=ack;
                 await SendAsync("chunk",msg);
-                var done=await Task.WhenAny(ack.Task,Task.Delay(RetryMs));
+                var done=await Task.WhenAny(ack.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==ack.Task && ack.Task.Result) return true;
             }
             return false;
@@ -532,7 +532,7 @@ namespace ESP32AIControl.UWP
                 complete["targetInstallationId"]=t.Peer; complete["chunkCount"]=t.ChunkCount;
                 complete["totalPoints"]=t.TotalPoints; t.CompleteAck=new TaskCompletionSource<bool>();
                 await SendAsync("complete",complete);
-                var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(RetryMs));
+                var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
                 if(done==t.CompleteAck.Task) { lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
             }
         }
