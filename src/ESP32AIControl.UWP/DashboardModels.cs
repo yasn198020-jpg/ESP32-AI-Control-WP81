@@ -3209,8 +3209,8 @@ namespace ESP32AIControl.UWP
 
         private static string HistoryPointIdentity(HistoryPoint point)
         {
-            return point.Timestamp.ToString(CultureInfo.InvariantCulture) + "\\u0000" +
-                BitConverter.DoubleToInt64Bits(point.Value).ToString(CultureInfo.InvariantCulture) + "\\u0000" +
+            return point.Timestamp.ToString(CultureInfo.InvariantCulture) + "\u0000" +
+                BitConverter.DoubleToInt64Bits(point.Value).ToString(CultureInfo.InvariantCulture) + "\u0000" +
                 (point.RawValue ?? "");
         }
 
@@ -3226,7 +3226,7 @@ namespace ESP32AIControl.UWP
                 string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
                 long cutoff = RetentionCutoff();
                 var result = new List<HistoryPoint>();
-                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     try
                     {
@@ -3258,7 +3258,7 @@ namespace ESP32AIControl.UWP
                 string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
                 long cutoff = RetentionCutoff();
                 var points = new List<HistoryPoint>();
-                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     try
                     {
@@ -3326,7 +3326,7 @@ namespace ESP32AIControl.UWP
             {
                 string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
                 var identities = new HashSet<string>(StringComparer.Ordinal);
-                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     try
                     {
@@ -3338,14 +3338,14 @@ namespace ESP32AIControl.UWP
                             RawValue = (string)json["r"] ?? "",
                             Value = (double?)json["v"] ?? 0
                         };
-                        if (point.Timestamp > 0) identities.Add(point.DeviceId + "\\u001f" + point.WidgetId + "\\u001f" + HistoryPointIdentity(point));
+                        if (point.Timestamp > 0) identities.Add(point.DeviceId + "\u001f" + point.WidgetId + "\u001f" + HistoryPointIdentity(point));
                     }
                     catch { }
                 }
                 var accepted = new List<HistoryPoint>();
                 foreach (var point in valid.OrderBy(point => point.Timestamp))
                 {
-                    string key = point.DeviceId + "\\u001f" + point.WidgetId + "\\u001f" + HistoryPointIdentity(point);
+                    string key = point.DeviceId + "\u001f" + point.WidgetId + "\u001f" + HistoryPointIdentity(point);
                     if (identities.Add(key)) accepted.Add(point); else result.DuplicateCount++;
                 }
                 if (accepted.Count == 0) return result;
@@ -3354,7 +3354,7 @@ namespace ESP32AIControl.UWP
                     builder.Append(new JObject {
                         ["t"] = point.Timestamp, ["d"] = point.DeviceId, ["w"] = point.WidgetId,
                         ["r"] = point.RawValue ?? "", ["v"] = point.Value
-                    }.ToString(Formatting.None)).Append('\\n');
+                    }.ToString(Formatting.None)).Append('\n');
                 await Windows.Storage.FileIO.AppendTextAsync(_file, builder.ToString());
                 result.ImportedCount = accepted.Count;
                 lock (_sync)
