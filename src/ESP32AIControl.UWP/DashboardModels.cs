@@ -309,6 +309,19 @@ namespace ESP32AIControl.UWP
         public event Action<bool> ConnectionChanged;
         public event Action<string> Log;
         public event Action<IList<DeviceModel>> DevicesChanged;
+        // Reserved app-to-app history protocol. Service packets are intercepted before device parsing.
+        public event Action<string, string, string, bool> HistorySyncMessage;
+
+        public async Task<bool> PublishHistorySyncMessageAsync(string installationId, string messageType, string payload)
+        {
+            if (!IsConnected || String.IsNullOrWhiteSpace(installationId) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(installationId,
+                    @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$") ||
+                !(new[] { "hello", "announce", "catalog", "request", "chunk", "ack", "complete", "cancel" })
+                    .Contains(messageType ?? "", StringComparer.Ordinal)) return false;
+            return await PublishAsync("/" + _settings.Prefix + "/_marfa/history/v1/" +
+                installationId.ToLowerInvariant() + "/" + messageType, payload ?? "{}");
+        }
 
         public bool IsConnected { get { lock (_stateLock) return _connected; } }
 
@@ -986,6 +999,32 @@ namespace ESP32AIControl.UWP
         private void ProcessMessage(string topic, string payload, bool retained = false)
         {
             string root = "/" + _settings.Prefix;
+            string historyRoot = root + "/_marfa/history/v1";
+            if (String.Equals(topic, historyRoot, StringComparison.Ordinal) ||
+                topic.StartsWith(historyRoot + "/", StringComparison.Ordinal))
+            {
+                string[] serviceParts = topic.Substring(historyRoot.Length).Trim('/').Split('/');
+                string peerId = serviceParts.Length > 0 ? serviceParts[0] : "";
+                string messageType = serviceParts.Length > 1 ? serviceParts[1] : "";
+                bool validPeer = System.Text.RegularExpressions.Regex.IsMatch(peerId,
+                    @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
+                bool validType = new[] { "hello", "announce", "catalog", "request", "chunk", "ack", "complete", "cancel" }
+                    .Contains(messageType, StringComparer.Ordinal);
+                if (serviceParts.Length == 2 && validPeer && validType && !retained)
+                {
+                    try
+                    {
+                        JObject envelope = JObject.Parse(payload ?? "{}");
+                        if ((int?)envelope["protocolVersion"] == 1 &&
+                            String.Equals((string)envelope["installationId"], peerId, StringComparison.OrdinalIgnoreCase))
+                            HistorySyncMessage?.Invoke(peerId.ToLowerInvariant(), messageType, payload, retained);
+                    }
+                    catch { WriteLog("HISTORY_SYNC: некорректный служебный пакет проигнорирован."); }
+                }
+                else if (retained) WriteLog("HISTORY_SYNC: retained пакет проигнорирован.");
+                else WriteLog("HISTORY_SYNC: некорректная служебная тема проигнорирована.");
+                return;
+            }
             if (String.Equals(topic.TrimEnd('/'), root, StringComparison.OrdinalIgnoreCase) &&
                 String.Equals(payload.Trim(), "HELLO", StringComparison.OrdinalIgnoreCase))
             {
