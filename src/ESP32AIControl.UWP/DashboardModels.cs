@@ -323,6 +323,14 @@ namespace ESP32AIControl.UWP
                     @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$") ||
                 !(new[] { "hello", "announce", "catalog", "request", "chunk", "ack", "complete", "cancel" })
                     .Contains(messageType ?? "", StringComparer.Ordinal)) return false;
+            JObject envelope;
+            try { envelope = JObject.Parse(payload ?? "{}"); } catch { envelope = new JObject(); }
+            string sender = (string)envelope["installationId"] ?? "unknown";
+            string target = (string)envelope["targetInstallationId"] ?? "broadcast";
+            string request = (string)envelope["requestId"] ?? "";
+            string index = envelope["chunkIndex"] == null ? "-" : Convert.ToString(envelope["chunkIndex"]);
+            WriteLog("HISTORY_SYNC TX type=" + messageType + " from=" + sender + " to=" + target +
+                " request=" + request + " index=" + index);
             return await PublishAsync("/" + _settings.Prefix + "/_marfa/history/v1/" +
                 installationId.ToLowerInvariant() + "/" + messageType, payload ?? "{}");
         }
@@ -1022,7 +1030,14 @@ namespace ESP32AIControl.UWP
                         JObject envelope = JObject.Parse(payload ?? "{}");
                         if ((int?)envelope["protocolVersion"] == 1 &&
                             String.Equals((string)envelope["installationId"], peerId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string target = (string)envelope["targetInstallationId"] ?? "broadcast";
+                            string request = (string)envelope["requestId"] ?? "";
+                            string index = envelope["chunkIndex"] == null ? "-" : Convert.ToString(envelope["chunkIndex"]);
+                            WriteLog("HISTORY_SYNC RX type=" + messageType + " from=" + peerId.ToLowerInvariant() +
+                                " to=" + target + " request=" + request + " index=" + index);
                             HistorySyncMessage?.Invoke(peerId.ToLowerInvariant(), messageType, payload, retained);
+                        }
                     }
                     catch { WriteLog("HISTORY_SYNC: некорректный служебный пакет проигнорирован."); }
                 }
