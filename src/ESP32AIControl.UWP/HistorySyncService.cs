@@ -594,6 +594,10 @@ namespace ESP32AIControl.UWP
             }
             int index=(int?)msg["chunkIndex"] ?? -1;
             if(index<0 || index>=t.ChunkCount)return;
+            string receivedHash=(string)msg["fingerprint"] ?? "";
+            int start=index*ChunkPoints, take=Math.Min(ChunkPoints,t.Points.Count-start);
+            string expectedHash=ChunkFingerprint(t.Points.Skip(start).Take(take).ToList());
+            if(!String.Equals(receivedHash,expectedHash,StringComparison.Ordinal))return;
             TaskCompletionSource<bool> ack; lock(t.Sync) if(t.ChunkAcks.TryGetValue(index,out ack)) ack.TrySetResult(true);
         }
         private async Task HandleCompleteAsync(string peer,JObject msg)
