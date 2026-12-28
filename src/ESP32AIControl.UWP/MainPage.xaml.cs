@@ -6383,6 +6383,7 @@ namespace ESP32AIControl.UWP
                 AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 56,
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Padding = new Thickness(12, 4, 12, 4),
                 Tag = "AndroidSp:16",
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
