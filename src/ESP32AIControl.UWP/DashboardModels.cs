@@ -379,7 +379,8 @@ namespace ESP32AIControl.UWP
             return await SendControlWithIdAsync(deviceId, widgetId, value) != null;
         }
 
-        public async Task<string> SendControlWithIdAsync(string deviceId, string widgetId, string value)
+        public async Task<string> SendControlWithIdAsync(string deviceId, string widgetId, string value,
+            bool resetChartOnDate = true)
         {
             if (String.IsNullOrWhiteSpace(widgetId)) return null;
             SemaphoreSlim publishGate;
@@ -396,7 +397,7 @@ namespace ESP32AIControl.UWP
             await publishGate.WaitAsync();
             try
             {
-                return await SendControlWithIdCoreAsync(deviceId, widgetId, value, cancellationVersion);
+                return await SendControlWithIdCoreAsync(deviceId, widgetId, value, cancellationVersion, resetChartOnDate);
             }
             finally
             {
@@ -404,7 +405,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private async Task<string> SendControlWithIdCoreAsync(string deviceId, string widgetId, string value, long cancellationVersion)
+        private async Task<string> SendControlWithIdCoreAsync(string deviceId, string widgetId, string value, long cancellationVersion, bool resetChartOnDate)
         {
             if (!IsConnected || String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId))
                 return null;
@@ -450,7 +451,8 @@ namespace ESP32AIControl.UWP
                 // "<chart-id>-date". Selecting a date starts a new history query:
                 // clear only that chart before publishing so old/local points cannot
                 // masquerade as the newly selected day.
-                if (String.Equals(widget.EffectiveDefinition, "inputdate", StringComparison.OrdinalIgnoreCase) &&
+                if (resetChartOnDate &&
+                    String.Equals(widget.EffectiveDefinition, "inputdate", StringComparison.OrdinalIgnoreCase) &&
                     widgetId.EndsWith("-date", StringComparison.OrdinalIgnoreCase))
                 {
                     string chartId = widgetId.Substring(0, widgetId.Length - 5);
