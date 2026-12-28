@@ -976,6 +976,7 @@ namespace ESP32AIControl.UWP
                     if (!IsOutgoingActive(t)) return;
                     await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
                     lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
+                    _ = PumpRestoreQueueAsync();
                     return;
                 }
             }
@@ -992,10 +993,16 @@ namespace ESP32AIControl.UWP
                     continue;
                 }
                 var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(TimeSpan.FromMilliseconds(RetryMs)));
-                if(done==t.CompleteAck.Task) { lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId)); return; }
+                if(done==t.CompleteAck.Task)
+                {
+                    lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
+                    _ = PumpRestoreQueueAsync();
+                    return;
+                }
             }
             lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
             Log("completion ack timeout " + t.RequestId);
+            _ = PumpRestoreQueueAsync();
         }
 
         private async Task<bool> SendChunkAndWaitAsync(Outgoing t, int index)
@@ -1211,6 +1218,7 @@ namespace ESP32AIControl.UWP
             }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
+            _ = PumpRestoreQueueAsync();
             if (incoming != null)
             {
                 incoming.FailureReason = reason;
