@@ -604,21 +604,43 @@ namespace ESP32AIControl.UWP
             offer["sourceFingerprint"] = match.Since == since && match.Until == until ? (match.Fingerprint ?? "") : "";
             if (await SendAsync("offer", offer))
                 Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + match.PointCount);
+            else
+                Log("offer publish failed query=" + query + " to=" + requesterPeer);
         }
         private void HandleOffer(string peer, JObject msg)
         {
-            if ((string)msg["targetInstallationId"] != _installationId) return;
             string query = (string)msg["queryId"] ?? "";
             int count = (int?)msg["sourcePointCount"] ?? 0;
             string fingerprint = (string)msg["sourceFingerprint"] ?? "";
+            string rejectReason = null;
             lock (_gate)
             {
-                PendingQuery pending;
-                if (!_pendingQueries.TryGetValue(query, out pending) || count <= 0 ||
-                    (string)msg["deviceId"] != pending.Device || (string)msg["widgetId"] != pending.Widget ||
-                    (long?)msg["since"] != pending.Since || (long?)msg["until"] != pending.Until ||
-                    (pending.Fingerprint.Length > 0 && fingerprint != pending.Fingerprint)) return;
-                pending.Offers[peer] = new QueryOffer { Peer = peer, PointCount = count, Fingerprint = fingerprint };
+                if ((string)msg["targetInstallationId"] != _installationId)
+                    rejectReason = "target_mismatch";
+                else if (!ValidUuid(query))
+                    rejectReason = "invalid_query_id";
+                else if (count <= 0)
+                    rejectReason = "invalid_point_count";
+                else
+                {
+                    PendingQuery pending;
+                    if (!_pendingQueries.TryGetValue(query, out pending))
+                        rejectReason = "no_pending_query";
+                    else if ((string)msg["deviceId"] != pending.Device ||
+                        (string)msg["widgetId"] != pending.Widget ||
+                        (long?)msg["since"] != pending.Since || (long?)msg["until"] != pending.Until ||
+                        (pending.Fingerprint.Length > 0 && fingerprint != pending.Fingerprint))
+                        rejectReason = "query_mismatch";
+                    else
+                        pending.Offers[peer] = new QueryOffer {
+                            Peer = peer, PointCount = count, Fingerprint = fingerprint
+                        };
+                }
+            }
+            if (rejectReason != null)
+            {
+                Log("offer ignored query=" + query + " from=" + peer + " reason=" + rejectReason);
+                return;
             }
             Log("offer received query=" + query + " from=" + peer + " points=" + count);
         }
