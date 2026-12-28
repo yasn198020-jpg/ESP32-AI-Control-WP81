@@ -493,9 +493,9 @@ namespace ESP32AIControl.UWP
             foreach (var peer in peers)
                 foreach (var range in peer.Catalog)
                     candidates.Add(Tuple.Create(peer.Id, range));
-            var selected = candidates.GroupBy(x => x.Item2.DeviceId + "\u001f" + x.Item2.WidgetId + "\u001f" +
+            var selected = candidates.GroupBy(x => x.Item1 + "\u001f" + x.Item2.DeviceId + "\u001f" + x.Item2.WidgetId + "\u001f" +
                 x.Item2.Since.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Until.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Fingerprint)
-                .Select(g => g.OrderByDescending(x => x.Item2.PointCount).ThenBy(x => x.Item1, StringComparer.Ordinal).First()).ToList();
+                .Select(g => g.OrderByDescending(x => x.Item2.PointCount).First()).ToList();
             var queued = new List<QueuedRange>();
             foreach (var candidate in selected)
             {
@@ -508,8 +508,7 @@ namespace ESP32AIControl.UWP
                 string archiveKey = ArchiveKey(_profileId, candidate.Item1, range);
                 lock (_gate) if (_completedArchives.ContainsKey(archiveKey)) continue;
                 if (range.Until - range.Since > MaxRequestRangeMs) continue;
-                string queueKey = QueryKey(_profileId, range.DeviceId, range.WidgetId,
-                    range.Since, range.Until, range.Fingerprint);
+                string queueKey = RestoreQueueKey(_profileId, candidate.Item1, range);
                 queued.Add(new QueuedRange { Profile = _profileId, Peer = candidate.Item1, Range = range, Key = queueKey });
             }
             EnqueueRestoreRanges(queued);
@@ -519,6 +518,11 @@ namespace ESP32AIControl.UWP
         {
             return String.Join("\0", new[] { profile ?? "", device ?? "", widget ?? "",
                 since.ToString(CultureInfo.InvariantCulture), until.ToString(CultureInfo.InvariantCulture), fingerprint ?? "" });
+        }
+        private static string RestoreQueueKey(string profile, string peer, HistoryAvailabilityRange range)
+        {
+            return String.Join("\0", new[] { profile ?? "", peer ?? "", range.DeviceId ?? "", range.WidgetId ?? "",
+                range.Since.ToString(CultureInfo.InvariantCulture), range.Until.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
         }
         private void EnqueueRestoreRanges(IEnumerable<QueuedRange> ranges)
         {
@@ -656,14 +660,16 @@ namespace ESP32AIControl.UWP
             await Task.Delay(1200);
             QueryOffer selected;
             string peer;
+            List<QueuedRange> additional;
             lock (_gate)
             {
                 PendingQuery current;
                 if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return false;
                 _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(pending.Key);
-                selected = pending.Offers.Values.Where(x => x.Available)
-                    .OrderByDescending(x => x.PointCount)
-                    .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
+                var availableOffers = pending.Offers.Values.Where(x => x.Available).ToList();
+                selected = availableOffers.FirstOrDefault(x => x.Peer == item.Peer) ??
+                    availableOffers.OrderByDescending(x => x.PointCount)
+                        .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
                 bool busyResponses = pending.Offers.Values.Any(x =>
                     x.Reason == "peer_channel_busy" || x.Reason == "channel_limit");
                 bool catalogSourceResponded = pending.Offers.ContainsKey(pending.FallbackPeer);
@@ -676,6 +682,23 @@ namespace ESP32AIControl.UWP
                     return false;
                 }
                 peer = selected == null ? pending.FallbackPeer : selected.Peer;
+                additional = availableOffers.Where(x => x.Peer != peer).Select(offer =>
+                {
+                    var offeredRange = new HistoryAvailabilityRange {
+                        DeviceId = pending.Device, WidgetId = pending.Widget,
+                        Since = pending.Since, Until = pending.Until,
+                        PointCount = offer.PointCount, Fingerprint = offer.Fingerprint ?? ""
+                    };
+                    return new QueuedRange {
+                        Profile = _profileId, Peer = offer.Peer, Range = offeredRange,
+                        Key = RestoreQueueKey(_profileId, offer.Peer, offeredRange)
+                    };
+                }).ToList();
+            }
+            if (additional.Count > 0)
+            {
+                EnqueueRestoreRanges(additional);
+                Log("query queued additional peers query=" + pending.Id + " peers=" + additional.Count);
             }
             var range = new HistoryAvailabilityRange {
                 DeviceId = pending.Device, WidgetId = pending.Widget, Since = pending.Since, Until = pending.Until,
