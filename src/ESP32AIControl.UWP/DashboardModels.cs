@@ -307,6 +307,10 @@ namespace ESP32AIControl.UWP
         }
 
         public event Action<bool> ConnectionChanged;
+        // Raised only after the broker has acknowledged our subscription and
+        // the receive loop is running. App-to-app protocols must start here,
+        // not at CONNACK, or their first packets can be sent before SUBSCRIBE.
+        public event Action SubscriptionsReady;
         public event Action<string> Log;
         public event Action<IList<DeviceModel>> DevicesChanged;
         // Reserved app-to-app history protocol. Service packets are intercepted before device parsing.
@@ -741,6 +745,7 @@ namespace ESP32AIControl.UWP
                         try
                         {
                             await PublishAsync("/" + _settings.Prefix, "HELLO");
+                            SubscriptionsReady?.Invoke();
                             await readLoop;
                         }
                         finally
