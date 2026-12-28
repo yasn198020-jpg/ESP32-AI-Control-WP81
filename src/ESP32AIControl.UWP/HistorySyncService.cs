@@ -19,7 +19,7 @@ namespace ESP32AIControl.UWP
         private const int ProtocolVersion = 1;
         private const int CatalogPageSize = 48, CatalogMaxPages = 256;
         private const int ChunkPoints = 24, MaxChunks = 4096, MaxPoints = ChunkPoints * MaxChunks;
-        private const int MaxRawLength = 256, MaxActiveTransfers = 2, MaxRetries = 6;
+        private const int MaxRawLength = 256, MaxActiveTransfers = 1, MaxRetries = 6;
         private const long PeerTtlMs = 180000, RetryMs = 5000, CatalogCacheMs = 300000;
         private const long MaxRequestRangeMs = 48L * 60L * 60L * 1000L;
         private readonly MqttDeviceService _mqtt;
