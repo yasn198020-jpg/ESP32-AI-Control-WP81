@@ -9656,6 +9656,17 @@ namespace ESP32AIControl.UWP
         {
             if (dialog == null) return ContentDialogResult.None;
 
+            // App.xaml defines a custom implicit Button template for the page.
+            // ContentDialog creates its own internal action buttons; applying that
+            // page template to framework-owned popup buttons can fail on Windows
+            // 10 Mobile. Override it locally with an untemplated style so the
+            // platform keeps its native ContentDialog button template.
+            var dialogButtonStyle = new Style { TargetType = typeof(Button) };
+            dialogButtonStyle.Setters.Add(new Setter(Control.FontFamilyProperty, new FontFamily("Segoe UI")));
+            dialogButtonStyle.Setters.Add(new Setter(Control.FontSizeProperty, 14.0));
+            dialogButtonStyle.Setters.Add(new Setter(FrameworkElement.TagProperty, "AndroidSp:14"));
+            dialog.Resources[typeof(Button)] = dialogButtonStyle;
+
             // Android AlertDialogs use a phone-width content column with fixed side gutters.
             // Set the limit in dp; ApplyTextScaleToTree converts it once to UWP view pixels.
             double dpScale = _responsiveScale > 0 ? _responsiveScale : AndroidLikeDimensions.DpToViewScale;
