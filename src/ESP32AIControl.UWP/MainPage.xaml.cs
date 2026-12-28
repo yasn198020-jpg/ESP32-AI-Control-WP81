@@ -9670,15 +9670,17 @@ namespace ESP32AIControl.UWP
             // ContentDialog's default desktop template can remain at its narrow
             // intrinsic content width even when MaxWidth is increased. Give
             // content-heavy dialogs an explicit viewport width and stretch their
-            // root content. These values are UWP effective XAML units, not dp.
+            // root content. Geometry is stored in Android dp here; the common
+            // ApplyTextScaleToTree pass converts it once using the captured density.
             var bounds = Window.Current.Bounds;
-            double availableWidth = Math.Max(1, bounds.Width);
-            double availableHeight = Math.Max(1, bounds.Height);
-            bool desktopViewport = availableWidth >= 900;
-            double sideGutter = desktopViewport ? 64 : 52;
-            double maxDialogWidth = desktopViewport ? 960 : 560;
-            double allowedDialogWidth = Math.Min(maxDialogWidth, Math.Max(280, availableWidth - sideGutter));
-            dialog.MaxWidth = allowedDialogWidth;
+            double densityScale = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
+            double availableWidthDp = Math.Max(1, bounds.Width) / densityScale;
+            double availableHeightDp = Math.Max(1, bounds.Height) / densityScale;
+            bool desktopViewport = availableWidthDp >= 900;
+            double sideGutterDp = desktopViewport ? 64 : 52;
+            double maxDialogWidthDp = desktopViewport ? 960 : 560;
+            double allowedDialogWidthDp = Math.Min(maxDialogWidthDp, Math.Max(280, availableWidthDp - sideGutterDp));
+            dialog.MaxWidth = allowedDialogWidthDp;
 
             // Simple text confirmations retain their natural compact width.
             // Forms, scrollable content and custom panels use the desktop space.
@@ -9687,8 +9689,8 @@ namespace ESP32AIControl.UWP
                 contentRoot is Panel || contentRoot is ScrollViewer || contentRoot is Border;
             if (desktopViewport && contentHeavy)
             {
-                dialog.Width = allowedDialogWidth;
-                dialog.MinWidth = Math.Min(720, allowedDialogWidth);
+                dialog.Width = allowedDialogWidthDp;
+                dialog.MinWidth = Math.Min(720, allowedDialogWidthDp);
                 if (contentRoot != null)
                 {
                     contentRoot.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -9714,11 +9716,11 @@ namespace ESP32AIControl.UWP
                         var scroll = current as ScrollViewer;
                         if (scroll != null)
                         {
-                            double usableHeight = Math.Max(240, Math.Min(760, availableHeight * 0.68));
+                            double usableHeightDp = Math.Max(240, Math.Min(760, availableHeightDp * 0.68));
                             if (!Double.IsNaN(scroll.Height) && scroll.Height > 0)
-                                scroll.Height = usableHeight;
+                                scroll.Height = usableHeightDp;
                             if (!Double.IsNaN(scroll.MaxHeight) && scroll.MaxHeight > 0)
-                                scroll.MaxHeight = usableHeight;
+                                scroll.MaxHeight = usableHeightDp;
                         }
                         int count;
                         try { count = VisualTreeHelper.GetChildrenCount(current); }
