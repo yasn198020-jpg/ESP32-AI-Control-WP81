@@ -469,7 +469,8 @@ namespace ESP32AIControl.UWP
             };
             lock (_gate)
             {
-                if (_pendingQueries.Count >= MaxActiveChannels || _pendingQueryKeys.ContainsKey(key)) return;
+                if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels ||
+                    _pendingQueries.Count >= MaxActiveChannels || _pendingQueryKeys.ContainsKey(key)) return;
                 _pendingQueries[pending.Id] = pending;
                 _pendingQueryKeys[key] = pending.Id;
             }
