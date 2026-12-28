@@ -535,12 +535,24 @@ namespace ESP32AIControl.UWP
                 return BitConverter.ToString(sha.ComputeHash(ms.ToArray())).Replace("-","").ToLowerInvariant();
             }
         }
+        private bool IsOutgoingActive(Outgoing transfer)
+        {
+            lock (_gate)
+            {
+                Outgoing current;
+                return _outgoing.TryGetValue(TransferKey(transfer.Profile, transfer.RequestId), out current) &&
+                    Object.ReferenceEquals(current, transfer);
+            }
+        }
+
         private async Task SendOutgoingAsync(Outgoing t)
         {
             for(int index=0;index<t.ChunkCount;index++)
             {
+                if (!IsOutgoingActive(t)) return;
                 if(!await SendChunkAndWaitAsync(t,index))
                 {
+                    if (!IsOutgoingActive(t)) return;
                     await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
                     lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
                     return;
@@ -548,6 +560,7 @@ namespace ESP32AIControl.UWP
             }
             for(int attempt=0;attempt<MaxRetries;attempt++)
             {
+                if (!IsOutgoingActive(t)) return;
                 var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
                 msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
                 t.CompleteAck=new TaskCompletionSource<bool>();
@@ -568,6 +581,7 @@ namespace ESP32AIControl.UWP
         {
             for (int attempt=0; attempt<MaxRetries; attempt++)
             {
+                if (!IsOutgoingActive(t)) return false;
                 int start=index*ChunkPoints, take=Math.Min(ChunkPoints,t.Points.Count-start);
                 var part=t.Points.Skip(start).Take(take).ToList();
                 var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
@@ -593,8 +607,10 @@ namespace ESP32AIControl.UWP
         {
             foreach(int index in indices)
             {
+                if (!IsOutgoingActive(t)) return;
                 if(!await SendChunkAndWaitAsync(t,index))
                 {
+                    if (!IsOutgoingActive(t)) return;
                     await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
                     lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.RequestId));
                     return;
@@ -602,6 +618,7 @@ namespace ESP32AIControl.UWP
             }
             for(int attempt=0;attempt<MaxRetries;attempt++)
             {
+                if (!IsOutgoingActive(t)) return;
                 var complete=Envelope(); complete["requestId"]=t.RequestId;
                 complete["targetInstallationId"]=t.Peer; complete["chunkCount"]=t.ChunkCount;
                 complete["totalPoints"]=t.TotalPoints; t.CompleteAck=new TaskCompletionSource<bool>();
