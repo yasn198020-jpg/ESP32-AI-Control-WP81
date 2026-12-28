@@ -687,13 +687,15 @@ namespace ESP32AIControl.UWP
                 selected = pending.Offers.Values.Where(x => x.Available)
                     .OrderByDescending(x => x.PointCount)
                     .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
-                if (selected == null && pending.Offers.Count > 0)
+                bool busyResponses = pending.Offers.Values.Any(x =>
+                    x.Reason == "peer_channel_busy" || x.Reason == "channel_limit");
+                bool catalogSourceResponded = pending.Offers.ContainsKey(pending.FallbackPeer);
+                if (selected == null && pending.Offers.Count > 0 &&
+                    (busyResponses || catalogSourceResponded))
                 {
-                    bool busy = pending.Offers.Values.Any(x =>
-                        x.Reason == "peer_channel_busy" || x.Reason == "channel_limit");
-                    item.RetryDelayMs = busy ? 15000 : 300000;
+                    item.RetryDelayMs = busyResponses ? 15000 : 300000;
                     Log("queue query unavailable series=" + pending.Device + "/" + pending.Widget +
-                        " responses=" + pending.Offers.Count + " reason=" + (busy ? "channels_busy" : "no_data"));
+                        " responses=" + pending.Offers.Count + " reason=" + (busyResponses ? "channels_busy" : "no_data"));
                     return false;
                 }
                 peer = selected == null ? pending.FallbackPeer : selected.Peer;
