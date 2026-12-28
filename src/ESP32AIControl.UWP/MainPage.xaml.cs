@@ -8172,7 +8172,7 @@ namespace ESP32AIControl.UWP
                 PlaceholderText = "Например: теплица",
                 AcceptsReturn = true,
                 TextWrapping = TextWrapping.Wrap,
-                MinHeight = 42
+                MinHeight = 48
             };
             root.Children.Add(commandInput);
             root.Children.Add(followUpInput);
