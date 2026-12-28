@@ -6341,9 +6341,16 @@ namespace ESP32AIControl.UWP
             cancel.Margin = new Thickness(0, 6, 0, 0);
             cancel.Click += (s, e) => { editorDialog.Hide(); ShowScenarios(); };
             root.Children.Add(save); root.Children.Add(cancel);
+            var editorScroll = new ScrollViewer {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollMode = ScrollMode.Enabled,
+                HorizontalScrollMode = ScrollMode.Disabled,
+                Content = root
+            };
             editorDialog.Content = new Border {
                 Padding = new Thickness(16, 12, 16, 18),
-                Child = root
+                Child = editorScroll
             };
             ApplyTextScaleToTree(editorDialog.Content as DependencyObject);
             _ = ShowAndroidDialogAsync(editorDialog);
