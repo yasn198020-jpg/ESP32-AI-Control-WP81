@@ -33,7 +33,9 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, long> _completedArchives = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _catalogSentAt = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _discoveryAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly HashSet<string> _helloProbeSent = new HashSet<string>(StringComparer.Ordinal);
         private CancellationTokenSource _lifetime;
+        private bool _discoveryRunning;
         private string _profileId = "";
         private bool _disposed;
         private IList<HistoryAvailabilityRange> _localCatalog;
@@ -124,10 +126,12 @@ namespace ESP32AIControl.UWP
         public void OnConnected(string profileId, IList<DeviceModel> devices)
         {
             if (_disposed) return;
+            if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); }
             _profileId = profileId ?? "";
             _lifetime = new CancellationTokenSource();
+            lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); }
             Log("connected profile=" + _profileId + " installation=" + _installationId);
-            if (HasOffline(devices)) _ = DiscoverWithBackoffAsync(_lifetime.Token);
+            if (HasOffline(devices)) StartDiscovery(_lifetime.Token);
         }
         public void OnInventoryChanged(IList<DeviceModel> devices)
         {
@@ -135,7 +139,7 @@ namespace ESP32AIControl.UWP
             if (_lifetime == null || _lifetime.IsCancellationRequested) _lifetime = new CancellationTokenSource();
             if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
                 _ = SendCatalogToPeersAsync(_profileId);
-            else _ = DiscoverWithBackoffAsync(_lifetime.Token);
+            else StartDiscovery(_lifetime.Token);
         }
         public void OnDisconnected()
         {
@@ -143,7 +147,8 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear();
-                _catalogSentAt.Clear(); _discoveryAttempts.Clear();
+                _catalogSentAt.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
+                _discoveryRunning = false;
             }
             _profileId = "";
             Log("disconnected; profile state cleared");
@@ -154,23 +159,34 @@ namespace ESP32AIControl.UWP
                 device != null && _history.OfflineIntervals(device.Id, 0).Count > 0);
         }
 
+        private void StartDiscovery(CancellationToken token)
+        {
+            lock (_gate)
+            {
+                if (_discoveryRunning || token.IsCancellationRequested) return;
+                _discoveryRunning = true;
+            }
+            _ = DiscoverWithBackoffAsync(token);
+        }
         private async Task DiscoverWithBackoffAsync(CancellationToken token)
         {
-            int attempt = 0;
-            while (!token.IsCancellationRequested && _mqtt.IsConnected)
+            try
             {
-                IList<DeviceModel> devices = _mqtt.GetSnapshot();
-                if (!HasOffline(devices)) return;
-                await SendAsync("hello", Envelope());
-                int minutes = Math.Min(30, 1 << Math.Min(attempt, 4));
-                if (attempt >= 5) minutes = 30;
-                attempt++;
-                try { await Task.Delay(TimeSpan.FromMinutes(minutes), token); }
-                catch (TaskCanceledException) { return; }
-                lock (_gate)
-                    if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
-                        return;
+                int attempt = 0;
+                while (!token.IsCancellationRequested && _mqtt.IsConnected)
+                {
+                    if (!HasOffline(_mqtt.GetSnapshot())) return;
+                    await SendAsync("hello", Envelope());
+                    int minutes = attempt >= 5 ? 30 : Math.Min(30, 1 << Math.Min(attempt, 4));
+                    attempt++;
+                    try { await Task.Delay(TimeSpan.FromMinutes(minutes), token); }
+                    catch (TaskCanceledException) { return; }
+                    lock (_gate)
+                        if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
+                            return;
+                }
             }
+            finally { lock (_gate) _discoveryRunning = false; }
         }
 
         private void OnMqttMessage(string peerId, string type, string payload, bool retained)
@@ -198,6 +214,10 @@ namespace ESP32AIControl.UWP
                 case "announce":
                     Log("peer discovered " + peerId);
                     _ = SendCatalogAsync(peerId);
+                    bool probe;
+                    lock (_gate) probe = _helloProbeSent.Add(Key(_profileId, peerId));
+                    // Android answers hello with its catalog; its announce response alone is not a catalog.
+                    if (probe) _ = SendAsync("hello", Envelope());
                     break;
                 case "catalog":
                     ReceiveCatalog(peerId, msg);
