@@ -575,7 +575,9 @@ namespace ESP32AIControl.UWP
                         break;
                     }
 
-                    bool completed = await StartQueryAsync(item.Peer, item.Range);
+                    bool completed = false;
+                    try { completed = await StartQueryAsync(item.Peer, item.Range); }
+                    catch (Exception ex) { Log("queue dispatch failed: " + ex.Message); }
                     lock (_gate)
                     {
                         if (completed)
