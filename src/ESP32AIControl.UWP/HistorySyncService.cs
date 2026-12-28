@@ -623,6 +623,8 @@ namespace ESP32AIControl.UWP
         private async Task<bool> StartQueryAsync(QueuedRange item)
         {
             item.RetryDelayMs = 15000;
+            string completedArchiveKey = ArchiveKey(_profileId, item.Peer, item.Range);
+            lock (_gate) if (_completedArchives.ContainsKey(completedArchiveKey)) return true;
             string fallbackPeer = item.Peer;
             HistoryAvailabilityRange range = item.Range;
             string key = QueryKey(_profileId, range.DeviceId, range.WidgetId, range.Since, range.Until, range.Fingerprint);
@@ -682,7 +684,15 @@ namespace ESP32AIControl.UWP
                     return false;
                 }
                 peer = selected == null ? pending.FallbackPeer : selected.Peer;
-                additional = availableOffers.Where(x => x.Peer != peer).Select(offer =>
+                additional = availableOffers.Where(x => x.Peer != peer).Where(offer =>
+                {
+                    var candidateRange = new HistoryAvailabilityRange {
+                        DeviceId = pending.Device, WidgetId = pending.Widget,
+                        Since = pending.Since, Until = pending.Until,
+                        PointCount = offer.PointCount, Fingerprint = offer.Fingerprint ?? ""
+                    };
+                    return !_completedArchives.ContainsKey(ArchiveKey(_profileId, offer.Peer, candidateRange));
+                }).Select(offer =>
                 {
                     var offeredRange = new HistoryAvailabilityRange {
                         DeviceId = pending.Device, WidgetId = pending.Widget,
@@ -882,6 +892,7 @@ namespace ESP32AIControl.UWP
             lock (_gate)
                 removed = _incoming.Remove(TransferKey(t.Profile, t.Peer, t.RequestId));
             if (!removed) return;
+            await _history.DeleteStagedPointsAsync(t.StagingKey);
             try { await SendCancelAsync(t.Profile, t.Peer, t.RequestId, "receiver_timeout"); }
             catch (Exception ex) { Log("receiver timeout cancel failed request=" + t.RequestId + " error=" + ex.Message); }
             Log("incoming transfer expired request=" + t.RequestId);
@@ -901,6 +912,7 @@ namespace ESP32AIControl.UWP
                 }
                 await SendRequestAsync(t);
             }
+            await _history.DeleteStagedPointsAsync(t.StagingKey);
             await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"request_timeout");
             Log("request timeout " + t.RequestId);
             t.FailureReason = "request_timeout";
@@ -1282,6 +1294,7 @@ namespace ESP32AIControl.UWP
             _ = PumpRestoreQueueAsync();
             if (incoming != null)
             {
+                await _history.DeleteStagedPointsAsync(incoming.StagingKey);
                 incoming.FailureReason = reason;
                 incoming.Completion.TrySetResult(false);
             }
