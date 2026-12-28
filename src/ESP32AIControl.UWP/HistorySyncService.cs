@@ -681,13 +681,13 @@ namespace ESP32AIControl.UWP
             return await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range), item);
         }
         private async Task SendUnavailableOfferAsync(string requesterPeer, string query, string device,
-            string widget, long since, long until, string reason)
+            string widget, long since, long until, string fingerprint, string reason)
         {
             var offer = Envelope();
             offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
             offer["deviceId"] = device; offer["widgetId"] = widget;
             offer["since"] = since; offer["until"] = until;
-            offer["sourcePointCount"] = 0; offer["sourceFingerprint"] = "";
+            offer["sourcePointCount"] = 0; offer["sourceFingerprint"] = fingerprint ?? "";
             offer["available"] = false; offer["reason"] = reason;
             bool sent = await SendAsync("offer", offer);
             Log("offer unavailable query=" + query + " to=" + requesterPeer +
@@ -717,7 +717,7 @@ namespace ESP32AIControl.UWP
             if (match == null)
             {
                 Log("query no offer from=" + requesterPeer + " reason=no_matching_local_range" + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until,
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, fingerprint,
                     "no_matching_local_range");
                 return;
             }
@@ -730,7 +730,7 @@ namespace ESP32AIControl.UWP
             if (busyReason != null)
             {
                 Log("query no offer from=" + requesterPeer + " reason=" + busyReason + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, busyReason);
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, fingerprint, busyReason);
                 return;
             }
             var offer = Envelope();
