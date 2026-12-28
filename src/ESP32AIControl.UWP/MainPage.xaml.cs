@@ -450,7 +450,7 @@ namespace ESP32AIControl.UWP
                 var chartWidget = String.IsNullOrEmpty(chartId) || args.Device == null
                     ? null : args.Device.Widgets.FirstOrDefault(x => String.Equals(x.Id, chartId, StringComparison.Ordinal));
                 bool isChartDate = String.Equals(definition, "inputdate", StringComparison.OrdinalIgnoreCase) &&
-                    DashboardModels.IsChartWidgetModel(chartWidget);
+                    MqttDeviceService.IsChartWidgetModel(chartWidget);
 
                 if (isChartDate)
                 {
