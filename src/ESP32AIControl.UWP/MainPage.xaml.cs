@@ -5960,11 +5960,21 @@ namespace ESP32AIControl.UWP
                 field.FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility);
                 field.Tag = "AndroidSp:16";
                 field.MinHeight = Math.Max(field.MinHeight, 48);
+                // Give the editable area its own surface so it does not merge
+                // visually with the dialog card or the label above it.
+                field.Background = new SolidColorBrush(Color.FromArgb(255, 31, 32, 38));
+                field.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 104, 98, 118));
+                field.BorderThickness = new Thickness(1);
+                field.Margin = new Thickness(0, 0, 0, 12);
             };
             Action<ComboBox> styleScenarioPicker = picker => {
                 picker.Padding = new Thickness(10, 0, 10, 0);
                 picker.Tag = "AndroidCustomPadding";
                 picker.MinHeight = Math.Max(picker.MinHeight, 50);
+                picker.Background = new SolidColorBrush(Color.FromArgb(255, 31, 32, 38));
+                picker.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 104, 98, 118));
+                picker.BorderThickness = new Thickness(1);
+                picker.Margin = new Thickness(0, 0, 0, 12);
             };
             var title = new TextBox {
                 Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title,
