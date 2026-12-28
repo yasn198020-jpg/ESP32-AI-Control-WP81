@@ -134,7 +134,7 @@ namespace ESP32AIControl.UWP
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); }
             _profileId = profileId ?? "";
             _lifetime = new CancellationTokenSource();
-            lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); _profileReady = false; }
+            lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); _profileReady = false; _localCatalog = null; _localCatalogAt = 0; }
             Log("connected profile=" + _profileId + " installation=" + _installationId);
             _ = PrepareProfileAsync(_profileId, devices, _lifetime.Token);
         }
@@ -153,7 +153,7 @@ namespace ESP32AIControl.UWP
             {
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear();
                 _catalogSentAt.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
-                _discoveryRunning = false;
+                _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
                 _profileReady = false;
             }
             _profileId = "";
@@ -435,6 +435,12 @@ namespace ESP32AIControl.UWP
                 since<=0 || until<since || until-since>MaxRequestRangeMs) return;
             lock (_gate)
             {
+                Outgoing existing;
+                if (_outgoing.TryGetValue(TransferKey(_profileId,request), out existing))
+                {
+                    if (existing.Peer != peer) _ = SendCancelAsync(_profileId,peer,request,"request_id_conflict");
+                    return;
+                }
                 if (!_peers.ContainsKey(Key(_profileId,peer))) { _ = SendCancelAsync(_profileId,peer,request,"peer_not_discovered"); return; }
                 if (_outgoing.Count(x=>x.Value.Profile==_profileId)>=MaxActiveTransfers) { _ = SendCancelAsync(_profileId,peer,request,"source_busy"); return; }
             }
@@ -597,6 +603,12 @@ namespace ESP32AIControl.UWP
             Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)return;
             int count=(int?)msg["chunkCount"] ?? 0,total=(int?)msg["totalPoints"] ?? -1;
             if(count<1 || count>MaxChunks || total<0 || total>MaxPoints)return;
+            if (t.ChunkCount != count || t.TotalPoints != total)
+            {
+                await SendCancelAsync(t.Profile,peer,request,"transfer_metadata_mismatch");
+                lock(_gate) _incoming.Remove(TransferKey(t.Profile,request));
+                return;
+            }
             List<int> missing;
             lock(_gate) missing=Enumerable.Range(0,count).Where(i=>!t.Hashes.ContainsKey(i)).ToList();
             int received; lock(_gate) received=t.PointCounts.Values.Sum();
