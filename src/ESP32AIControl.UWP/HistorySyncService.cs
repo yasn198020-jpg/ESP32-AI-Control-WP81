@@ -282,10 +282,14 @@ namespace ESP32AIControl.UWP
                 case "announce":
                     Log("peer discovered " + peerId);
                     _ = SendCatalogAsync(peerId);
-                    bool probe;
-                    lock (_gate) probe = _helloProbeSent.Add(Key(_profileId, peerId));
-                    // Android answers hello with its catalog; its announce response alone is not a catalog.
-                    if (probe) _ = SendAsync("hello", Envelope());
+                    bool catalogRequested = (bool?)msg["catalogRequest"] ?? false;
+                    if (!catalogRequested)
+                    {
+                        bool probe;
+                        lock (_gate) probe = _helloProbeSent.Add(Key(_profileId, peerId));
+                        // Legacy peers may only publish their catalog after a History Sync hello.
+                        if (probe) _ = SendAsync("hello", Envelope());
+                    }
                     break;
                 case "catalog":
                     ReceiveCatalog(peerId, msg);
