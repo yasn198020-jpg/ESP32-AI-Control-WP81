@@ -2815,6 +2815,24 @@ namespace ESP32AIControl.UWP
         }
     }
 
+    public sealed class HistoryAvailabilityRange
+    {
+        public string DeviceId { get; set; }
+        public string WidgetId { get; set; }
+        public long Since { get; set; }
+        public long Until { get; set; }
+        public int PointCount { get; set; }
+        public string Fingerprint { get; set; }
+    }
+
+    public sealed class HistoryImportResult
+    {
+        public int ImportedCount { get; set; }
+        public int DuplicateCount { get; set; }
+        public int RejectedCount { get; set; }
+        public int FailedCount { get; set; }
+    }
+
     public sealed class HistoryPoint
     {
         public long Timestamp { get; set; }
@@ -3082,6 +3100,13 @@ namespace ESP32AIControl.UWP
                 {
                     if (openIndex >= 0) return;
                     _offlineIntervals.Add(new HistoryOfflineInterval { DeviceId = deviceId, StartedAt = timestamp });
+                    // A value received before OFFLINE must never be sampled as a new measurement.
+                    foreach (string key in _latest.Keys.Where(key => key.StartsWith(deviceId + "/", StringComparison.Ordinal)).ToList())
+                        _latest.Remove(key);
+                    foreach (string key in _configuredLastRecorded.Keys.Where(key => key.StartsWith(deviceId + "/", StringComparison.Ordinal)).ToList())
+                        _configuredLastRecorded.Remove(key);
+                    foreach (string key in _configuredLastValue.Keys.Where(key => key.StartsWith(deviceId + "/", StringComparison.Ordinal)).ToList())
+                        _configuredLastValue.Remove(key);
                 }
                 else
                 {
@@ -3180,6 +3205,172 @@ namespace ESP32AIControl.UWP
                 return result.OrderBy(point => point.Timestamp).ToList();
             }
             finally { _fileGate.Release(); }
+        }
+
+        private static string HistoryPointIdentity(HistoryPoint point)
+        {
+            return point.Timestamp.ToString(CultureInfo.InvariantCulture) + "\\u0000" +
+                BitConverter.DoubleToInt64Bits(point.Value).ToString(CultureInfo.InvariantCulture) + "\\u0000" +
+                (point.RawValue ?? "");
+        }
+
+        // Exact transfer read: deliberately no graph/display point cap.
+        public async Task<IList<HistoryPoint>> ReadRangeExactAsync(string deviceId, string widgetId, long since, long until)
+        {
+            if (String.IsNullOrWhiteSpace(deviceId) || String.IsNullOrWhiteSpace(widgetId) ||
+                since < 0 || until < since) return new List<HistoryPoint>();
+            await EnsureLoadedAsync();
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                long cutoff = RetentionCutoff();
+                var result = new List<HistoryPoint>();
+                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        long timestamp = (long?)json["t"] ?? 0;
+                        if (timestamp <= 0 || timestamp < since || timestamp > until ||
+                            (cutoff > 0 && timestamp < cutoff) ||
+                            !String.Equals((string)json["d"], deviceId, StringComparison.Ordinal) ||
+                            !String.Equals((string)json["w"], widgetId, StringComparison.Ordinal)) continue;
+                        result.Add(new HistoryPoint {
+                            Timestamp = timestamp, DeviceId = deviceId, WidgetId = widgetId,
+                            RawValue = (string)json["r"] ?? "", Value = (double?)json["v"] ?? 0
+                        });
+                    }
+                    catch { }
+                }
+                return result.OrderBy(point => point.Timestamp).ToList();
+            }
+            finally { _fileGate.Release(); }
+        }
+
+        // Catalog mirrors Android: one fingerprinted availability envelope per UTC day and series.
+        public async Task<IList<HistoryAvailabilityRange>> AvailabilityCatalogAsync()
+        {
+            await EnsureLoadedAsync();
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                long cutoff = RetentionCutoff();
+                var points = new List<HistoryPoint>();
+                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        var point = new HistoryPoint {
+                            Timestamp = (long?)json["t"] ?? 0,
+                            DeviceId = (string)json["d"] ?? "",
+                            WidgetId = (string)json["w"] ?? "",
+                            RawValue = (string)json["r"] ?? "",
+                            Value = (double?)json["v"] ?? 0
+                        };
+                        if (point.Timestamp > 0 && point.DeviceId.Length > 0 && point.WidgetId.Length > 0 &&
+                            (cutoff <= 0 || point.Timestamp >= cutoff) &&
+                            !Double.IsNaN(point.Value) && !Double.IsInfinity(point.Value)) points.Add(point);
+                    }
+                    catch { }
+                }
+                var result = new List<HistoryAvailabilityRange>();
+                foreach (var day in points.GroupBy(point =>
+                    Tuple.Create(point.DeviceId, point.WidgetId,
+                        DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture))))
+                {
+                    var unique = day.GroupBy(HistoryPointIdentity).Select(group => group.First())
+                        .OrderBy(point => point.Timestamp).ThenBy(HistoryPointIdentity).ToList();
+                    if (unique.Count == 0) continue;
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    {
+                        var digestInput = new MemoryStream();
+                        foreach (var point in unique)
+                        {
+                            byte[] identity = Encoding.UTF8.GetBytes(HistoryPointIdentity(point));
+                            digestInput.Write(identity, 0, identity.Length);
+                            digestInput.WriteByte(0);
+                        }
+                        string fingerprint = BitConverter.ToString(sha.ComputeHash(digestInput.ToArray()))
+                            .Replace("-", "").ToLowerInvariant();
+                        result.Add(new HistoryAvailabilityRange {
+                            DeviceId = day.Key.Item1, WidgetId = day.Key.Item2,
+                            Since = unique.Min(point => point.Timestamp),
+                            Until = unique.Max(point => point.Timestamp),
+                            PointCount = unique.Count, Fingerprint = fingerprint
+                        });
+                    }
+                }
+                return result.OrderBy(item => item.DeviceId, StringComparer.Ordinal)
+                    .ThenBy(item => item.WidgetId, StringComparer.Ordinal).ThenBy(item => item.Since).ToList();
+            }
+            finally { _fileGate.Release(); }
+        }
+
+        // Import is serialized with local sampling and other imports; partial writes remain retry-safe.
+        public async Task<HistoryImportResult> ImportPointsAsync(IList<HistoryPoint> incoming)
+        {
+            var result = new HistoryImportResult();
+            if (incoming == null || incoming.Count == 0) return result;
+            var valid = incoming.Where(point => point != null && point.Timestamp > 0 &&
+                !String.IsNullOrWhiteSpace(point.DeviceId) && !String.IsNullOrWhiteSpace(point.WidgetId) &&
+                !Double.IsNaN(point.Value) && !Double.IsInfinity(point.Value) &&
+                (point.RawValue ?? "").Length <= 4096).ToList();
+            result.RejectedCount = incoming.Count - valid.Count;
+            if (valid.Count == 0) return result;
+            await EnsureLoadedAsync();
+            await _fileGate.WaitAsync();
+            try
+            {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                var identities = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        var point = new HistoryPoint {
+                            Timestamp = (long?)json["t"] ?? 0,
+                            DeviceId = (string)json["d"] ?? "",
+                            WidgetId = (string)json["w"] ?? "",
+                            RawValue = (string)json["r"] ?? "",
+                            Value = (double?)json["v"] ?? 0
+                        };
+                        if (point.Timestamp > 0) identities.Add(point.DeviceId + "\\u001f" + point.WidgetId + "\\u001f" + HistoryPointIdentity(point));
+                    }
+                    catch { }
+                }
+                var accepted = new List<HistoryPoint>();
+                foreach (var point in valid.OrderBy(point => point.Timestamp))
+                {
+                    string key = point.DeviceId + "\\u001f" + point.WidgetId + "\\u001f" + HistoryPointIdentity(point);
+                    if (identities.Add(key)) accepted.Add(point); else result.DuplicateCount++;
+                }
+                if (accepted.Count == 0) return result;
+                var builder = new StringBuilder();
+                foreach (var point in accepted)
+                    builder.Append(new JObject {
+                        ["t"] = point.Timestamp, ["d"] = point.DeviceId, ["w"] = point.WidgetId,
+                        ["r"] = point.RawValue ?? "", ["v"] = point.Value
+                    }.ToString(Formatting.None)).Append('\\n');
+                await Windows.Storage.FileIO.AppendTextAsync(_file, builder.ToString());
+                result.ImportedCount = accepted.Count;
+                lock (_sync)
+                {
+                    _loaded = false;
+                    _cache.Clear();
+                    _seriesCache.Clear();
+                }
+            }
+            catch (Exception ex)
+            {
+                result.FailedCount = valid.Count - result.ImportedCount;
+                MarfaCoreDiagnostics.Log("History Sync import failed: " + ex.Message);
+            }
+            finally { _fileGate.Release(); }
+            return result;
         }
 
         public async Task<int> CountAsync()
