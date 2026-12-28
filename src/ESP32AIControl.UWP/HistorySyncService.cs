@@ -618,6 +618,7 @@ namespace ESP32AIControl.UWP
 
         private async Task<bool> StartQueryAsync(QueuedRange item)
         {
+            item.RetryDelayMs = 15000;
             string fallbackPeer = item.Peer;
             HistoryAvailabilityRange range = item.Range;
             string key = QueryKey(_profileId, range.DeviceId, range.WidgetId, range.Since, range.Until, range.Fingerprint);
