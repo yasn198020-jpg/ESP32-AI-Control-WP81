@@ -19,7 +19,7 @@ namespace ESP32AIControl.UWP
         private const int ProtocolVersion = 1;
         private const int CatalogPageSize = 48, CatalogMaxPages = 256;
         private const int ChunkPoints = 24, MaxChunks = 4096, MaxPoints = ChunkPoints * MaxChunks;
-        private const int MaxRawLength = 256, MaxActiveDownloads = 3, MaxActiveUploads = 4, MaxTransfersPerPeer = 1, MaxRetries = 6;
+        private const int MaxRawLength = 256, MaxActiveChannels = 3, MaxRetries = 6;
         private const long PeerTtlMs = 180000, RetryMs = 5000, CatalogCacheMs = 300000;
         private const long MaxRequestRangeMs = 48L * 60L * 60L * 1000L;
         private readonly MqttDeviceService _mqtt;
@@ -116,6 +116,22 @@ namespace ESP32AIControl.UWP
             return String.IsNullOrWhiteSpace(profile) ? (rawDeviceId ?? "") : profile + "::" + (rawDeviceId ?? "");
         }
         private static string TransferKey(string profile, string peer, string request) { return (profile ?? "") + "\0" + (peer ?? "") + "\0" + (request ?? ""); }
+        // Incoming and outgoing work share one bidirectional slot for each peer.
+        private HashSet<string> ActiveChannelPeersLocked(string profile, string excludePreparingKey = null)
+        {
+            var peers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in _incoming.Values) if (item.Profile == profile) peers.Add(item.Peer);
+            foreach (var item in _outgoing.Values) if (item.Profile == profile) peers.Add(item.Peer);
+            string prefix = (profile ?? "") + "\0";
+            foreach (var item in _preparingOutgoing)
+                if (item.Key.StartsWith(prefix, StringComparison.Ordinal) && item.Key != excludePreparingKey)
+                    peers.Add(item.Value);
+            return peers;
+        }
+        private bool IsPeerChannelBusyLocked(string profile, string peer, string excludePreparingKey = null)
+        {
+            return ActiveChannelPeersLocked(profile, excludePreparingKey).Contains(peer);
+        }
         private JObject Envelope()
         {
             return new JObject { ["protocolVersion"] = ProtocolVersion, ["installationId"] = _installationId,
@@ -273,7 +289,7 @@ namespace ESP32AIControl.UWP
                     HandleCancel(peerId, msg);
                     break;
             }
-            if (type != "hello" && type != "announce") _ = PlanAsync();
+            // Planning is driven by catalog completion and transfer lifecycle events.\n            // Running it for every chunk/ACK caused a request storm.
         }
 
         private async Task<IList<HistoryAvailabilityRange>> LocalCatalogAsync(bool force = false)
@@ -428,9 +444,8 @@ namespace ESP32AIControl.UWP
                 SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey };
             lock (_gate)
             {
-                int activeProfile = _incoming.Count(x => x.Value.Profile == _profileId);
-                int activePeer = _incoming.Count(x => x.Value.Profile == _profileId && x.Value.Peer == peer);
-                if (activeProfile >= MaxActiveDownloads || activePeer >= MaxTransfersPerPeer) return;
+                if (IsPeerChannelBusyLocked(_profileId, peer)) return;
+                if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return;
                 _incoming[TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)] = transfer;
             }
             if (!await SendRequestAsync(transfer)) { lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)); }
@@ -491,16 +506,15 @@ namespace ESP32AIControl.UWP
                 else if (!_peers.ContainsKey(Key(_profileId,peer))) rejectReason = "peer_not_discovered";
                 else
                 {
-                    int activeProfile = _outgoing.Count(x => x.Value.Profile == _profileId) +
-                        _preparingOutgoing.Count(x => x.Key.StartsWith(_profileId + "\0", StringComparison.Ordinal));
-                    int activePeer = _outgoing.Count(x => x.Value.Profile == _profileId && x.Value.Peer == peer) +
-                        _preparingOutgoing.Count(x => x.Key.StartsWith(_profileId + "\0", StringComparison.Ordinal) && x.Value == peer);
-                    if (activeProfile >= MaxActiveUploads || activePeer >= MaxTransfersPerPeer)
+                    if (IsPeerChannelBusyLocked(_profileId, peer))
                         rejectReason = "source_busy";
+                    else if (ActiveChannelPeersLocked(_profileId, transferKey).Count >= MaxActiveChannels)
+                        rejectReason = "channel_limit";
                     else
                     {
                         _preparingOutgoing[transferKey] = peer;
                         reserved = true;
+                    }
                     }
                 }
             }
