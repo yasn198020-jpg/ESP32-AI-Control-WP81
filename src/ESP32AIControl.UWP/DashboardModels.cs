@@ -3415,6 +3415,52 @@ namespace ESP32AIControl.UWP
                     }
                     catch { }
                 }
+
+                // Preflight serialized LocalSettings values before changing the archive
+                // or in-memory state. A value beyond the platform limit must not abort
+                // the whole migration halfway through.
+                List<HistoryOfflineInterval> migratedIntervals;
+                string intervalsJson;
+                List<HistoryGraphConfig> migratedConfigs;
+                string configsJson;
+                lock (_sync)
+                {
+                    if (_offlineIntervals == null)
+                    {
+                        object raw;
+                        string stored = ApplicationData.Current.LocalSettings.Values.TryGetValue(OfflineIntervalsKey, out raw)
+                            ? Convert.ToString(raw) : "[]";
+                        _offlineIntervals = JsonConvert.DeserializeObject<List<HistoryOfflineInterval>>(stored) ?? new List<HistoryOfflineInterval>();
+                    }
+                    migratedIntervals = _offlineIntervals.Select(interval =>
+                    {
+                        string qualified;
+                        return new HistoryOfflineInterval
+                        {
+                            DeviceId = map.TryGetValue(interval.DeviceId, out qualified) ? qualified : interval.DeviceId,
+                            StartedAt = interval.StartedAt,
+                            EndedAt = interval.EndedAt
+                        };
+                    }).ToList();
+                    intervalsJson = JsonConvert.SerializeObject(migratedIntervals);
+                    migratedConfigs = _graphConfigs.Select(config =>
+                    {
+                        string qualified;
+                        return new HistoryGraphConfig
+                        {
+                            DeviceId = map.TryGetValue(config.DeviceId, out qualified) ? qualified : config.DeviceId,
+                            WidgetId = config.WidgetId,
+                            Mode = config.Mode,
+                            IntervalMs = config.IntervalMs
+                        };
+                    }).ToList();
+                    configsJson = new JArray(migratedConfigs.Select(x => new JObject {
+                        ["d"] = x.DeviceId, ["w"] = x.WidgetId, ["m"] = x.Mode, ["i"] = x.IntervalMs
+                    })).ToString(Formatting.None);
+                }
+
+                bool intervalsFit = Encoding.UTF8.GetByteCount(intervalsJson) <= 6000;
+                bool configsFit = Encoding.UTF8.GetByteCount(configsJson) <= 6000;
                 if (changed)
                 {
                     await Windows.Storage.FileIO.WriteTextAsync(_file, String.Join("\n", output) + (output.Count > 0 ? "\n" : ""));
@@ -3422,28 +3468,27 @@ namespace ESP32AIControl.UWP
                 }
                 lock (_sync)
                 {
-                    if (_offlineIntervals == null)
+                    if (intervalsFit)
                     {
-                        object raw;
-                        string json = ApplicationData.Current.LocalSettings.Values.TryGetValue(OfflineIntervalsKey, out raw)
-                            ? Convert.ToString(raw) : "[]";
-                        _offlineIntervals = JsonConvert.DeserializeObject<List<HistoryOfflineInterval>>(json) ?? new List<HistoryOfflineInterval>();
+                        ApplicationData.Current.LocalSettings.Values[OfflineIntervalsKey] = intervalsJson;
+                        _offlineIntervals = migratedIntervals;
                     }
-                    foreach (var interval in _offlineIntervals)
+                    else
                     {
-                        string qualified;
-                        if (map.TryGetValue(interval.DeviceId, out qualified)) interval.DeviceId = qualified;
+                        MarfaCoreDiagnostics.Log("History offline interval migration deferred: LocalSettings value exceeds safe limit; legacy IDs remain readable.");
                     }
-                    ApplicationData.Current.LocalSettings.Values[OfflineIntervalsKey] = JsonConvert.SerializeObject(_offlineIntervals);
-                    foreach (var config in _graphConfigs)
+
+                    if (configsFit)
                     {
-                        string qualified;
-                        if (map.TryGetValue(config.DeviceId, out qualified)) config.DeviceId = qualified;
+                        ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = configsJson;
+                        _graphConfigs.Clear();
+                        _graphConfigs.AddRange(migratedConfigs);
                     }
-                    var configs = new JArray(_graphConfigs.Select(x => new JObject {
-                        ["d"] = x.DeviceId, ["w"] = x.WidgetId, ["m"] = x.Mode, ["i"] = x.IntervalMs
-                    }));
-                    ApplicationData.Current.LocalSettings.Values["history_graph_configs"] = configs.ToString(Formatting.None);
+                    else
+                    {
+                        MarfaCoreDiagnostics.Log("History graph configuration migration deferred: LocalSettings value exceeds safe limit; previous settings preserved.");
+                    }
+
                     foreach (string rawId in map.Keys)
                     {
                         foreach (string key in _latest.Keys.Where(key => key.StartsWith(rawId + "/", StringComparison.Ordinal)).ToList())
