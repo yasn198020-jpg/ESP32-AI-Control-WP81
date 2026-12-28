@@ -25,9 +25,11 @@ namespace ESP32AIControl.UWP
         {
             double user = IsFinitePositive(userFontScale) ? userFontScale : 1.0;
             double system = IsFinitePositive(androidFontScale) ? androidFontScale : 1.0;
-            // UWP FontSize is in effective view-independent units. Windows' own
-            // accessibility text enlargement is disabled on app text elements.
-            return sp * user * system;
+            // Android sp follows the same display-density conversion as dp.
+            // UWP FontSize is expressed in effective view-independent units, so
+            // apply the captured dp-to-view factor before the user text preference.
+            // Windows' own accessibility text enlargement is disabled on app text elements.
+            return sp * DensityScale * user * system;
         }
 
         private static bool IsFinitePositive(double value)
