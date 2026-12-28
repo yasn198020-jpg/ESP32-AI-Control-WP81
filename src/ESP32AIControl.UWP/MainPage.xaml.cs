@@ -1456,12 +1456,10 @@ namespace ESP32AIControl.UWP
                 MinHeight = 86, MaxHeight = 140,
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                 Tag = "AndroidSp:16",
+                Name = "AndroidCustomPadding",
                 Padding = new Thickness(12, 10, 12, 10),
-                Tag = "AndroidCustomPadding",
                 Margin = new Thickness(0, 6, 0, 8)
             };
-            commandInput.FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility);
-            commandInput.Tag = "AndroidSp:16";
             // Preserve the Android EditText's 12x10dp inner spacing through the
             // common control-style pass while retaining the shared text scaling.
             commandCard.Children.Add(commandInput);
@@ -9097,7 +9095,8 @@ namespace ESP32AIControl.UWP
                     textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                     textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                     textBox.BorderThickness = new Thickness(1);
-                    if (!Object.Equals(textBox.Tag, "AndroidCustomPadding"))
+                    if (!Object.Equals(textBox.Tag, "AndroidCustomPadding") &&
+                        !String.Equals(textBox.Name, "AndroidCustomPadding", StringComparison.Ordinal))
                         textBox.Padding = new Thickness(12, 4, 12, 4);
                     textBox.MinHeight = Math.Max(textBox.MinHeight, 48);
                 }
