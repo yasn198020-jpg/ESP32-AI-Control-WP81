@@ -126,6 +126,11 @@ namespace ESP32AIControl.UWP
             payload["protocolVersion"] = ProtocolVersion;
             payload["installationId"] = _installationId;
             payload["sentAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string target = (string)payload["targetInstallationId"] ?? "broadcast";
+            string request = (string)payload["requestId"] ?? "";
+            string index = payload["chunkIndex"] == null ? "-" : Convert.ToString(payload["chunkIndex"]);
+            Log("TX type=" + type + " from=" + _installationId + " to=" + target +
+                " request=" + request + " index=" + index);
             return _mqtt.PublishHistorySyncMessageAsync(_installationId, type, payload.ToString(Formatting.None));
         }
         private static bool ValidUuid(string value) { Guid g; return Guid.TryParse(value, out g) && g.ToString("D").Equals(value, StringComparison.OrdinalIgnoreCase); }
@@ -223,6 +228,11 @@ namespace ESP32AIControl.UWP
                 !String.Equals((string)msg["installationId"], peerId, StringComparison.OrdinalIgnoreCase)) return;
             if (type != "hello" && type != "announce" && type != "catalog" &&
                 type != "request" && type != "chunk" && type != "ack" && type != "complete" && type != "cancel") return;
+            string target = (string)msg["targetInstallationId"] ?? "broadcast";
+            string request = (string)msg["requestId"] ?? "";
+            string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
+            Log("RX type=" + type + " from=" + peerId + " to=" + target +
+                " request=" + request + " index=" + index);
             lock (_gate)
             {
                 Peer existing;
