@@ -14,6 +14,14 @@
             <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FFB0B0B0"/>
             <SolidColorBrush x:Key="DividerBrush" Color="#FF3A3A3A"/>
 
+            <!-- Field labels are intentionally separated from the editable surface:
+                 muted, slightly smaller text with breathing room below the caption. -->
+            <DataTemplate x:Key="FieldHeaderTemplate">
+                <TextBlock Text="{Binding}" Foreground="#FFBFC3CE"
+                           FontSize="13" FontWeight="SemiBold"
+                           Margin="0,0,0,5" TextWrapping="Wrap"/>
+            </DataTemplate>
+
             <Style TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
@@ -136,6 +144,7 @@
             </Style>
 
             <Style TargetType="TextBox">
+                <Setter Property="HeaderTemplate" Value="{StaticResource FieldHeaderTemplate}"/>
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="FontSize" Value="17"/>
             <Setter Property="Tag" Value="AndroidSp:17"/>
@@ -147,6 +156,7 @@
                 <Setter Property="MinHeight" Value="44"/>
             </Style>
             <Style TargetType="ComboBox">
+                <Setter Property="HeaderTemplate" Value="{StaticResource FieldHeaderTemplate}"/>
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="FontSize" Value="15"/>
             <Setter Property="Tag" Value="AndroidSp:15"/>
