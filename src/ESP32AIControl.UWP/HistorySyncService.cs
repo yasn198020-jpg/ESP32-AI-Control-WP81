@@ -424,6 +424,11 @@ namespace ESP32AIControl.UWP
             }
             await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"request_timeout");
             Log("request timeout " + t.RequestId);
+            // The failed request released the only incoming slot. Resume the
+            // catalog planner so the remaining missing ranges can proceed.
+            await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+            if (!_disposed && _mqtt.IsConnected && t.Profile == _profileId)
+                _ = PlanAsync();
         }
 
         private async Task HandleRequestAsync(string peer, JObject msg)
@@ -648,7 +653,15 @@ namespace ESP32AIControl.UWP
             }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
-            if(reason=="source_busy") _=Task.Delay(15000).ContinueWith(_=>PlanAsync());
+            // A cancellation frees the single-transfer slot. Re-run planning
+            // after a cooldown; source_busy uses a longer backoff to avoid
+            // immediately colliding with the peer's active transfer.
+            int delay = reason == "source_busy" ? 15000 : (int)RetryMs;
+            _ = Task.Delay(delay).ContinueWith(_ =>
+            {
+                if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0)
+                    _ = PlanAsync();
+            });
         }
         private Task<bool> SendCancelAsync(string profile,string peer,string request,string reason)
         {
