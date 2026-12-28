@@ -747,7 +747,7 @@ namespace ESP32AIControl.UWP
             offer["sourceFingerprint"] = "";
             offer["available"] = true;
             if (await SendAsync("offer", offer))
-                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + match.PointCount);
+                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + availablePointCount + " ranges=" + matchingRanges.Count);
             else
                 Log("offer publish failed query=" + query + " to=" + requesterPeer);
         }
