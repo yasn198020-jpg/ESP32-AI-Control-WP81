@@ -393,11 +393,7 @@ namespace ESP32AIControl.UWP
             await System.Threading.Tasks.Task.Yield();
             _mqtt.ConnectionChanged += connected =>
             {
-                if (connected)
-                {
-                    _historySync.OnConnected(ReadMqttSetting(ActiveMqttProfileKey, ""), _mqtt.GetSnapshot());
-                }
-                else
+                if (!connected)
                 {
                     long offlineAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     foreach (var device in _mqtt.GetSnapshot())
@@ -412,6 +408,10 @@ namespace ESP32AIControl.UWP
                     StatusText.Text = connected ? "MQTT подключён. Ожидание данных ESP32…" : "MQTT не подключён.";
                 });
             };
+            // Match Android: start app-to-app discovery only after SUBACK and
+            // after the MQTT receive loop can consume peer responses.
+            _mqtt.SubscriptionsReady += () =>
+                _historySync.OnConnected(ReadMqttSetting(ActiveMqttProfileKey, ""), _mqtt.GetSnapshot());
             _historySync.Diagnostic += message => _diagnostics.Add("HistorySync", message);
 
             App.SetStartupStage("11b. Подписка на журнал MQTT");
