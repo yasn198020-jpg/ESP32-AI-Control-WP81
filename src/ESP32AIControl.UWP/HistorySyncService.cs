@@ -36,10 +36,7 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, PendingQuery> _pendingQueries = new Dictionary<string, PendingQuery>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _pendingQueryKeys = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly HashSet<string> _catalogSending = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, int> _discoveryAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
-        private readonly HashSet<string> _helloProbeSent = new HashSet<string>(StringComparer.Ordinal);
         private CancellationTokenSource _lifetime;
-        private bool _discoveryRunning;
         private bool _restoreQueueRunning;
         private readonly Queue<QueuedRange> _restoreQueue = new Queue<QueuedRange>();
         private readonly HashSet<string> _restoreQueuedKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -202,19 +199,38 @@ namespace ESP32AIControl.UWP
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); }
             _profileId = profileId ?? "";
             _lifetime = new CancellationTokenSource();
-            lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); _profileReady = false; _localCatalog = null; _localCatalogAt = 0; }
+            lock (_gate) { _profileReady = false; _localCatalog = null; _localCatalogAt = 0; }
             Log("identity platform=Windows installation=" + _installationId);
             Log("connected profile=" + _profileId + " installation=" + _installationId);
             _ = PrepareProfileAsync(_profileId, devices, _lifetime.Token);
         }
-        public void OnInventoryChanged(IList<DeviceModel> devices)
+        // Inventory changes never initiate History Sync. Only an explicit user command may restore.
+        public void OnInventoryChanged(IList<DeviceModel> devices) { }
+        public async Task<bool> RequestManualRestoreAsync()
         {
-            if (_disposed || !_profileReady || String.IsNullOrEmpty(_profileId) || !HasOffline(devices)) return;
-            if (_lifetime == null || _lifetime.IsCancellationRequested) _lifetime = new CancellationTokenSource();
-            if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
-                _ = SendCatalogToPeersAsync(_profileId);
-            else StartDiscovery(_lifetime.Token);
+            if (_disposed || !_profileReady || !_mqtt.IsConnected || String.IsNullOrEmpty(_profileId))
+            {
+                Log("manual restore rejected: MQTT profile is not ready");
+                return false;
+            }
+            string profile = _profileId;
+            var announce = Envelope();
+            announce["catalogRequest"] = true;
+            bool sent = await SendAsync("announce", announce);
+            if (!sent)
+            {
+                Log("manual restore discovery publish failed profile=" + profile);
+                return false;
+            }
+            Log("manual restore discovery requested profile=" + profile);
+            // Give peers time to return their complete paged catalogs before planning this one manual run.
+            await Task.Delay(2500);
+            if (_disposed || !_mqtt.IsConnected || profile != _profileId) return false;
+            await PlanAsync();
+            Log("manual restore planning dispatched profile=" + profile);
+            return true;
         }
+
         public void OnDisconnected()
         {
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); _lifetime = null; }
@@ -223,9 +239,9 @@ namespace ESP32AIControl.UWP
             {
                 interrupted = _incoming.Values.ToList();
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
-                _catalogSentAt.Clear(); _catalogSending.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
+                _catalogSentAt.Clear(); _catalogSending.Clear();
                 _pendingQueries.Clear(); _pendingQueryKeys.Clear();
-                _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
+                _localCatalog = null; _localCatalogAt = 0;
                 _profileReady = false;
             }
             foreach (var transfer in interrupted) transfer.Completion.TrySetResult(false);
@@ -241,47 +257,8 @@ namespace ESP32AIControl.UWP
                         .Select(device => device.Id).ToList());
                 if (token.IsCancellationRequested || _disposed) return;
                 lock (_gate) _profileReady = true;
-                _ = PumpRestoreQueueAsync();
-                if (HasOffline(devices)) StartDiscovery(token);
             }
             catch (Exception ex) { Log("profile initialization failed: " + ex.Message); }
-        }
-
-        private bool HasOffline(IList<DeviceModel> devices)
-        {
-            return (devices ?? new List<DeviceModel>()).Any(device =>
-                device != null && (_history.OfflineIntervals(ProfileDeviceKey(_profileId, device.Id), 0).Count > 0 ||
-                    _history.OfflineIntervals(device.Id, 0).Count > 0));
-        }
-
-        private void StartDiscovery(CancellationToken token)
-        {
-            lock (_gate)
-            {
-                if (_discoveryRunning || token.IsCancellationRequested) return;
-                _discoveryRunning = true;
-            }
-            _ = DiscoverWithBackoffAsync(token);
-        }
-        private async Task DiscoverWithBackoffAsync(CancellationToken token)
-        {
-            try
-            {
-                int attempt = 0;
-                while (!token.IsCancellationRequested && _mqtt.IsConnected)
-                {
-                    if (!HasOffline(_mqtt.GetSnapshot())) return;
-                    await SendAsync("hello", Envelope());
-                    int minutes = attempt >= 5 ? 30 : Math.Min(30, 1 << Math.Min(attempt, 4));
-                    attempt++;
-                    try { await Task.Delay(TimeSpan.FromMinutes(minutes), token); }
-                    catch (TaskCanceledException) { return; }
-                    lock (_gate)
-                        if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
-                            return;
-                }
-            }
-            finally { lock (_gate) _discoveryRunning = false; }
         }
 
         private void OnMqttMessage(string peerId, string type, string payload, bool retained)
@@ -330,8 +307,7 @@ namespace ESP32AIControl.UWP
             switch (type)
             {
                 case "hello":
-                    _ = SendAsync("announce", Envelope());
-                    _ = SendCatalogAsync(peerId);
+                    Log("legacy History Sync hello ignored; manual catalogRequest required peer=" + peerId);
                     break;
                 case "announce":
                     bool catalogRequested = (bool?)msg["catalogRequest"] ?? false;
@@ -339,14 +315,7 @@ namespace ESP32AIControl.UWP
                     // A manual graph restore explicitly requests a fresh catalog.
                     // Bypass both the per-peer publish throttle and the local catalog cache,
                     // otherwise a recent catalog can suppress the only response to this request.
-                    _ = SendCatalogAsync(peerId, force: catalogRequested);
-                    if (!catalogRequested)
-                    {
-                        bool probe;
-                        lock (_gate) probe = _helloProbeSent.Add(Key(_profileId, peerId));
-                        // Legacy peers may only publish their catalog after a History Sync hello.
-                        if (probe) _ = SendAsync("hello", Envelope());
-                    }
+                    if (catalogRequested) _ = SendCatalogAsync(peerId, force: true);
                     break;
                 case "catalog":
                     ReceiveCatalog(peerId, msg);
@@ -480,7 +449,6 @@ namespace ESP32AIControl.UWP
             Log("catalog received peer=" + peerId + " ranges=" + ready.Count);
             WakeRestoreQueueForCatalog(ready);
             _ = PumpRestoreQueueAsync();
-            _ = PlanAsync();
         }
 
         private void WakeRestoreQueueForCatalog(IList<HistoryAvailabilityRange> catalog)
@@ -1230,7 +1198,7 @@ namespace ESP32AIControl.UWP
             await SendAsync("ack",ack);
             Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
             t.Completion.TrySetResult(true);
-            _localCatalog=null; _=PlanAsync();
+            _localCatalog=null;
         }
         private void HandleCancel(string peer,JObject msg)
         {
@@ -1255,15 +1223,6 @@ namespace ESP32AIControl.UWP
             {
                 incoming.FailureReason = reason;
                 incoming.Completion.TrySetResult(false);
-            }
-            else
-            {
-                int delay = reason == "source_busy" ? 15000 : (int)RetryMs;
-                _ = Task.Delay(delay).ContinueWith(_ =>
-                {
-                    if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0)
-                        _ = PlanAsync();
-                });
             }
         }
         private Task<bool> SendCancelAsync(string profile,string peer,string request,string reason)
