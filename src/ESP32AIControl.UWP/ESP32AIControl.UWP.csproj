@@ -73,6 +73,7 @@
     <Compile Include="AndroidLikeDimensions.cs" />
     <Compile Include="AndroidDp.cs" />
     <Compile Include="DashboardModels.cs" />
+    <Compile Include="HistorySyncService.cs" />
     <Compile Include="UdpDiscoveryService.cs" />
     <Compile Include="AppDiagnosticsStore.cs" />
     <Compile Include="DashboardRenderer.cs" />
