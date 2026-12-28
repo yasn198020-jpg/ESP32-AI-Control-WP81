@@ -3569,6 +3569,11 @@ namespace ESP32AIControl.UWP
                         var input = new TextBox {
                             PlaceholderText = "Другой вариант этой фразы",
                             MinWidth = 240,
+                            MinHeight = 48,
+                            FontSize = AndroidDp.ToSp(17, _uiScale * AndroidDp.TextScaleCompatibility),
+                            Tag = "AndroidSp:17",
+                            Padding = new Thickness(12, 4, 12, 4),
+                            Tag = "AndroidCustomPadding",
                             Margin = new Thickness(0, 8, 0, 4)
                         };
                         var speak = AndroidOutlinedButton("🎤 Произнести вариант");
