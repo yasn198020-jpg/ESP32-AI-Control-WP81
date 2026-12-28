@@ -280,9 +280,12 @@ namespace ESP32AIControl.UWP
                     _ = SendCatalogAsync(peerId);
                     break;
                 case "announce":
-                    Log("peer discovered " + peerId);
-                    _ = SendCatalogAsync(peerId);
                     bool catalogRequested = (bool?)msg["catalogRequest"] ?? false;
+                    Log("peer discovered " + peerId + " catalogRequested=" + catalogRequested);
+                    // A manual graph restore explicitly requests a fresh catalog.
+                    // Bypass both the per-peer publish throttle and the local catalog cache,
+                    // otherwise a recent catalog can suppress the only response to this request.
+                    _ = SendCatalogAsync(peerId, force: catalogRequested);
                     if (!catalogRequested)
                     {
                         bool probe;
@@ -337,21 +340,21 @@ namespace ESP32AIControl.UWP
             _localCatalogAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             return _localCatalog;
         }
-        private async Task SendCatalogAsync(string peerId)
+        private async Task SendCatalogAsync(string peerId, bool force = false)
         {
             string key = Key(_profileId, peerId);
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             lock (_gate)
             {
                 long last;
-                if (_catalogSentAt.TryGetValue(key, out last) && now - last < CatalogCacheMs) return;
+                if (!force && _catalogSentAt.TryGetValue(key, out last) && now - last < CatalogCacheMs) return;
                 // hello, announce and inventory updates can overlap while catalog
                 // pages are being prepared. Only one publisher per peer is allowed.
                 if (!_catalogSending.Add(key)) return;
             }
             try
             {
-                var ranges = await LocalCatalogAsync();
+                var ranges = await LocalCatalogAsync(force);
                 int pages = Math.Max(1, Math.Min(CatalogMaxPages, (ranges.Count + CatalogPageSize - 1) / CatalogPageSize));
                 for (int page = 0; page < pages; page++)
                 {
