@@ -709,16 +709,21 @@ namespace ESP32AIControl.UWP
                 return;
             }
             var catalog = await LocalCatalogAsync();
-            var match = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
-                (fingerprint.Length == 0
-                    ? x.Since <= since && x.Until >= until
-                    : x.Since == since && x.Until == until && x.Fingerprint == fingerprint))
-                .OrderByDescending(x => x.PointCount).FirstOrDefault();
-            if (match == null)
+            // The requested interval may span several daily archive files and this
+            // peer may only hold a partial subset. Offer the aggregate availability
+            // of every overlapping archive segment; the request handler reads the
+            // actual points across all files with ReadRangeExactAsync.
+            // A catalog fingerprint identifies one segment, not the peer's complete
+            // series, so it must not prevent a partial or multi-file offer.
+            var matchingRanges = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
+                x.Until >= since && x.Since <= until).ToList();
+            long availableCount = matchingRanges.Sum(x => (long)x.PointCount);
+            int availablePointCount = (int)Math.Min(Int32.MaxValue, availableCount);
+            if (matchingRanges.Count == 0 || availablePointCount <= 0)
             {
-                Log("query no offer from=" + requesterPeer + " reason=no_matching_local_range" + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, fingerprint,
-                    "no_matching_local_range");
+                Log("query no offer from=" + requesterPeer + " reason=no_overlapping_local_points" + queryDetails);
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, "",
+                    "no_overlapping_local_points");
                 return;
             }
             string busyReason = null;
@@ -737,8 +742,9 @@ namespace ESP32AIControl.UWP
             offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
             offer["deviceId"] = device; offer["widgetId"] = widget;
             offer["since"] = since; offer["until"] = until;
-            offer["sourcePointCount"] = match.PointCount;
-            offer["sourceFingerprint"] = match.Since == since && match.Until == until ? (match.Fingerprint ?? "") : "";
+            offer["sourcePointCount"] = availablePointCount;
+            // Empty fingerprint means this offer aggregates one or more local files.
+            offer["sourceFingerprint"] = "";
             offer["available"] = true;
             if (await SendAsync("offer", offer))
                 Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + match.PointCount);
@@ -769,7 +775,8 @@ namespace ESP32AIControl.UWP
                     else if ((string)msg["deviceId"] != pending.Device ||
                         (string)msg["widgetId"] != pending.Widget ||
                         (long?)msg["since"] != pending.Since || (long?)msg["until"] != pending.Until ||
-                        (pending.Fingerprint.Length > 0 && fingerprint != pending.Fingerprint))
+                        (fingerprint.Length > 0 && pending.Fingerprint.Length > 0 &&
+                            fingerprint != pending.Fingerprint))
                         rejectReason = "query_mismatch";
                     else
                         pending.Offers[peer] = new QueryOffer {
