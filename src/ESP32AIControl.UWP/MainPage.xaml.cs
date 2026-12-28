@@ -3355,8 +3355,9 @@ namespace ESP32AIControl.UWP
                 AcceptsReturn = false,
                 TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 48,
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                 Padding = new Thickness(12, 8, 12, 8),
-                Tag = "AndroidCustomPadding"
+                Tag = "AndroidSp:16"
             };
             var attachExisting = new CheckBox {
                 Content = "Добавить действие к существующей команде",
@@ -3412,8 +3413,9 @@ namespace ESP32AIControl.UWP
                 AcceptsReturn = false,
                 TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 48,
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                 Padding = new Thickness(12, 8, 12, 8),
-                Tag = "AndroidCustomPadding",
+                Tag = "AndroidSp:16",
                 Visibility = type == "INPUT" ? Visibility.Visible : Visibility.Collapsed
             };
             var form = new StackPanel();
@@ -5951,7 +5953,8 @@ namespace ESP32AIControl.UWP
             var root = new StackPanel();
             Action<TextBox> styleScenarioField = field => {
                 field.Padding = new Thickness(14, 8, 14, 8);
-                field.Tag = "AndroidCustomPadding";
+                field.FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility);
+                field.Tag = "AndroidSp:16";
                 field.MinHeight = Math.Max(field.MinHeight, 48);
             };
             Action<ComboBox> styleScenarioPicker = picker => {
@@ -5959,7 +5962,10 @@ namespace ESP32AIControl.UWP
                 picker.Tag = "AndroidCustomPadding";
                 picker.MinHeight = Math.Max(picker.MinHeight, 50);
             };
-            var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
+            var title = new TextBox {
+                Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title,
+                AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap
+            };
             var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
             var sensorPicker = new ComboBox { Header = "Датчик", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in conditionWidgets) sensorPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Widget.Id });
@@ -6216,9 +6222,15 @@ namespace ESP32AIControl.UWP
             styleScenarioField(verifyTimeout);
             var verifyValue = new TextBox { Header = "Ожидаемое значение", Text = existing == null ? "1" : existing.VerifyValue.ToString(CultureInfo.InvariantCulture), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
             styleScenarioField(verifyValue);
-            var verifySuccess = new TextBox { Header = "Сообщение при успехе", Text = existing == null ? "Подтверждение получено: {value}" : existing.VerifySuccessMessage };
+            var verifySuccess = new TextBox {
+                Header = "Сообщение при успехе", Text = existing == null ? "Подтверждение получено: {value}" : existing.VerifySuccessMessage,
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 48
+            };
             styleScenarioField(verifySuccess);
-            var verifyFailure = new TextBox { Header = "Сообщение при тайм-ауте", Text = existing == null ? "Подтверждение не получено" : existing.VerifyFailureMessage };
+            var verifyFailure = new TextBox {
+                Header = "Сообщение при тайм-ауте", Text = existing == null ? "Подтверждение не получено" : existing.VerifyFailureMessage,
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 48
+            };
             styleScenarioField(verifyFailure);
             root.Children.Add(enabled); root.Children.Add(notifications);
             root.Children.Add(verifyEnabled); root.Children.Add(verifyTarget);
@@ -7534,12 +7546,12 @@ namespace ESP32AIControl.UWP
                 Id = existing.Id, Name = existing.Name, Host = existing.Host, Port = existing.Port,
                 Prefix = existing.Prefix, Username = existing.Username, Password = existing.Password, UseTls = existing.UseTls
             };
-            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
-            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
-            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
-            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
-            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
-            var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512, MinHeight = 54, Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidCustomPadding" };
+            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = profile.UseTls, Margin = new Thickness(0, 8, 0, 0) };
             var form = new StackPanel();
             form.Children.Add(name); form.Children.Add(host); form.Children.Add(port);
@@ -8236,8 +8248,9 @@ namespace ESP32AIControl.UWP
                 AcceptsReturn = false,
                 TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 48,
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                 Padding = new Thickness(12, 8, 12, 8),
-                Tag = "AndroidCustomPadding"
+                Tag = "AndroidSp:16"
             };
             var followUpInput = new TextBox
             {
@@ -8246,8 +8259,9 @@ namespace ESP32AIControl.UWP
                 AcceptsReturn = false,
                 TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 48,
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                 Padding = new Thickness(12, 8, 12, 8),
-                Tag = "AndroidCustomPadding"
+                Tag = "AndroidSp:16"
             };
             root.Children.Add(commandInput);
             root.Children.Add(followUpInput);
@@ -9137,7 +9151,10 @@ namespace ESP32AIControl.UWP
                 passwordBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                 passwordBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                 passwordBox.BorderThickness = new Thickness(1);
-                if (!Object.Equals(passwordBox.Tag, "AndroidCustomPadding"))
+                string passwordBoxTag = passwordBox.Tag as string;
+                bool hasAndroidPasswordPadding = Object.Equals(passwordBox.Tag, "AndroidCustomPadding") ||
+                    (passwordBoxTag != null && passwordBoxTag.StartsWith("AndroidSp:", StringComparison.Ordinal));
+                if (!hasAndroidPasswordPadding)
                     passwordBox.Padding = new Thickness(12, 4, 12, 4);
                 passwordBox.MinHeight = Math.Max(passwordBox.MinHeight, 48);
             }
