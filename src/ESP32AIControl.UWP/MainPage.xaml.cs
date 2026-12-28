@@ -888,6 +888,31 @@ namespace ESP32AIControl.UWP
         private void SetDeviceSnapshot(IEnumerable<DeviceModel> devices, bool evaluateLiveState)
         {
             var incomingDevices = (devices ?? Enumerable.Empty<DeviceModel>()).Where(device => device != null).ToList();
+            if (!evaluateLiveState)
+            {
+                // A process may have been terminated without receiving MQTT disconnect.
+                // Treat the gap since the last persisted telemetry timestamp as receiver-offline.
+                long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                foreach (var device in incomingDevices)
+                {
+                    if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
+                    bool previousOnline;
+                    if (device.Online)
+                    {
+                        if (_historyDeviceOnlineStates.TryGetValue(device.Id, out previousOnline) && !previousOnline)
+                            _historyStore.RecordDeviceAvailability(device.Id, true, observedAt);
+                    }
+                    else
+                    {
+                        long lastTelemetry = (device.Widgets ?? new System.Collections.ObjectModel.ObservableCollection<WidgetModel>())
+                            .Select(widget => widget == null ? 0L : widget.LastUpdatedUnixMs)
+                            .Where(timestamp => timestamp > 0).DefaultIfEmpty(0L).Max();
+                        if (lastTelemetry > 0)
+                            _historyStore.RecordDeviceAvailability(device.Id, false, lastTelemetry);
+                    }
+                    _historyDeviceOnlineStates[device.Id] = device.Online;
+                }
+            }
             if (evaluateLiveState)
             {
                 long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
