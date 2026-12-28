@@ -1454,8 +1454,16 @@ namespace ESP32AIControl.UWP
                 PlaceholderText = "Например: открой форточку через 20 минут",
                 AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                 MinHeight = 86, MaxHeight = 140,
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
+                Padding = new Thickness(12, 10, 12, 10),
+                Tag = "AndroidCustomPadding",
                 Margin = new Thickness(0, 6, 0, 8)
             };
+            commandInput.FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility);
+            commandInput.Tag = "AndroidSp:16";
+            // Preserve the Android EditText's 12x10dp inner spacing through the
+            // common control-style pass while retaining the shared text scaling.
             commandCard.Children.Add(commandInput);
 
             var voiceInput = AndroidOutlinedButton("🎤 Голосовой ввод");
@@ -5166,21 +5174,28 @@ namespace ESP32AIControl.UWP
             unitPicker.SelectedIndex = 0;
             var scheduledDate = new DatePicker { Header = "Дата выполнения", Date = DateTimeOffset.Now.AddMinutes(10) };
             var scheduledTime = new TimePicker { Header = "Время выполнения", Time = DateTimeOffset.Now.AddMinutes(10).TimeOfDay };
+            var relativeTimePanel = new Grid();
+            relativeTimePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            relativeTimePanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+            delayBox.Margin = new Thickness(0, 0, 8, 0);
+            Grid.SetColumn(delayBox, 0);
+            Grid.SetColumn(unitPicker, 1);
+            relativeTimePanel.Children.Add(delayBox);
+            relativeTimePanel.Children.Add(unitPicker);
             var absolutePanel = new StackPanel();
             absolutePanel.Children.Add(scheduledDate);
             absolutePanel.Children.Add(scheduledTime);
             modePicker.SelectionChanged += (sender, args) =>
             {
                 bool relative = modePicker.SelectedIndex == 0;
-                delayBox.Visibility = relative ? Visibility.Visible : Visibility.Collapsed;
-                unitPicker.Visibility = relative ? Visibility.Visible : Visibility.Collapsed;
+                relativeTimePanel.Visibility = relative ? Visibility.Visible : Visibility.Collapsed;
                 absolutePanel.Visibility = relative ? Visibility.Collapsed : Visibility.Visible;
             };
             absolutePanel.Visibility = Visibility.Collapsed;
             var form = new StackPanel();
             form.Children.Add(new TextBlock { Text = "Выбери элемент", FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility), Tag = "AndroidSp:14", Foreground = new SolidColorBrush(Color.FromArgb(255, 170, 170, 178)) });
             form.Children.Add(choiceButton); form.Children.Add(actionPicker); form.Children.Add(valueBox);
-            form.Children.Add(modePicker); form.Children.Add(delayBox); form.Children.Add(unitPicker); form.Children.Add(absolutePanel);
+            form.Children.Add(modePicker); form.Children.Add(relativeTimePanel); form.Children.Add(absolutePanel);
             foreach (var child in form.Children) { var element = child as FrameworkElement; if (element != null) element.Margin = new Thickness(0, 0, 0, 8); }
             var dialog = new ContentDialog { Title = "Добавить отложенную команду",
                 Content = new ScrollViewer {
