@@ -178,7 +178,7 @@ namespace ESP32AIControl.UWP
         private string _udpDiagnostic = "UDP-приёмник ещё не запускался.";
         private TextBlock _udpDiagnosticLabel;
         private readonly HistoryStore _historyStore = new HistoryStore();
-        private readonly HistorySyncService _historySync = new HistorySyncService(_mqtt, _historyStore);
+        private readonly HistorySyncService _historySync;
         private readonly DelayedCommandStore _delayedCommandStore = new DelayedCommandStore();
         private readonly ScenarioAutomationStore _scenarioStore = new ScenarioAutomationStore();
         private int _scenarioHubMode = 0;
@@ -235,6 +235,7 @@ namespace ESP32AIControl.UWP
         {
             App.SetStartupStage("Инициализация разметки главного экрана");
             InitializeComponent();
+            _historySync = new HistorySyncService(_mqtt, _historyStore);
 
             // Establish the Android dp/sp contract before the page can be
             // presented. The constructor runs before the first XAML frame;
