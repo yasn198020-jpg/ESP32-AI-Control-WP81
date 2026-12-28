@@ -1043,7 +1043,7 @@ namespace ESP32AIControl.UWP
                 if (!IsOutgoingActive(t)) return;
                 var complete=Envelope(); complete["requestId"]=t.RequestId;
                 complete["targetInstallationId"]=t.Peer; complete["chunkCount"]=t.ChunkCount;
-                complete["totalPoints"]=t.TotalPoints; t.CompleteAck=new TaskCompletionSource<bool>();
+                complete["totalPoints"]=t.TotalPoints; t.CompleteAck=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 if (!await SendAsync("complete",complete))
                 {
                     Log("complete publish not accepted request=" + t.RequestId + " retry=" + (attempt + 1));
