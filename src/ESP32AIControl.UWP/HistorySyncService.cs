@@ -107,6 +107,10 @@ namespace ESP32AIControl.UWP
 
         private void Log(string value) { try { Diagnostic?.Invoke("HISTORY_SYNC " + value); } catch { } }
         private static string Key(string profile, string peer) { return (profile ?? "") + "\0" + (peer ?? ""); }
+        private static string ProfileDeviceKey(string profile, string rawDeviceId)
+        {
+            return String.IsNullOrWhiteSpace(profile) ? (rawDeviceId ?? "") : profile + "::" + (rawDeviceId ?? "");
+        }
         private static string TransferKey(string profile, string request) { return (profile ?? "") + "\0" + (request ?? ""); }
         private JObject Envelope()
         {
@@ -156,7 +160,8 @@ namespace ESP32AIControl.UWP
         private bool HasOffline(IList<DeviceModel> devices)
         {
             return (devices ?? new List<DeviceModel>()).Any(device =>
-                device != null && _history.OfflineIntervals(device.Id, 0).Count > 0);
+                device != null && (_history.OfflineIntervals(ProfileDeviceKey(_profileId, device.Id), 0).Count > 0 ||
+                    _history.OfflineIntervals(device.Id, 0).Count > 0));
         }
 
         private void StartDiscovery(CancellationToken token)
@@ -245,7 +250,16 @@ namespace ESP32AIControl.UWP
         {
             if (!force && _localCatalog != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _localCatalogAt < CatalogCacheMs)
                 return _localCatalog;
-            _localCatalog = await _history.AvailabilityCatalogAsync();
+            var allRanges = await _history.AvailabilityCatalogAsync();
+            string prefix = String.IsNullOrWhiteSpace(_profileId) ? "" : _profileId + "::";
+            _localCatalog = allRanges.Where(range => prefix.Length == 0
+                    ? range.DeviceId.IndexOf("::", StringComparison.Ordinal) < 0
+                    : range.DeviceId.StartsWith(prefix, StringComparison.Ordinal))
+                .Select(range => new HistoryAvailabilityRange {
+                    DeviceId = prefix.Length == 0 ? range.DeviceId : range.DeviceId.Substring(prefix.Length),
+                    WidgetId = range.WidgetId, Since = range.Since, Until = range.Until,
+                    PointCount = range.PointCount, Fingerprint = range.Fingerprint
+                }).ToList();
             _localCatalogAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             return _localCatalog;
         }
@@ -408,7 +422,8 @@ namespace ESP32AIControl.UWP
                 if (!_peers.ContainsKey(Key(_profileId,peer))) { _ = SendCancelAsync(_profileId,peer,request,"peer_not_discovered"); return; }
                 if (_outgoing.Count(x=>x.Value.Profile==_profileId)>=MaxActiveTransfers) { _ = SendCancelAsync(_profileId,peer,request,"source_busy"); return; }
             }
-            var points=await _history.ReadRangeExactAsync(device,widget,since,until);
+            var points=await _history.ReadRangeExactAsync(ProfileDeviceKey(_profileId,device),widget,since,until);
+            if (points.Count == 0) points=await _history.ReadRangeExactAsync(device,widget,since,until);
             if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
             if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
             { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
@@ -517,7 +532,7 @@ namespace ESP32AIControl.UWP
                 long timestamp=(long?)item["t"] ?? 0; double value=(double?)item["v"] ?? Double.NaN;
                 string raw=(string)item["r"] ?? "";
                 if(timestamp<t.Since || timestamp>t.Until || Double.IsNaN(value) || Double.IsInfinity(value) || raw.Length>MaxRawLength)return;
-                points.Add(new HistoryPoint { Timestamp=timestamp, DeviceId=t.Device, WidgetId=t.Widget, Value=value, RawValue=raw });
+                points.Add(new HistoryPoint { Timestamp=timestamp, DeviceId=ProfileDeviceKey(t.Profile,t.Device), WidgetId=t.Widget, Value=value, RawValue=raw });
             }
             if(ChunkFingerprint(points)!=hash)return;
             lock(_gate)
