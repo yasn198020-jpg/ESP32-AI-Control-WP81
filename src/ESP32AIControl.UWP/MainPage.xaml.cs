@@ -9650,10 +9650,13 @@ namespace ESP32AIControl.UWP
             dialogButtonStyle.Setters.Add(new Setter(Control.FontFamilyProperty, new FontFamily("Segoe UI")));
             dialogButtonStyle.Setters.Add(new Setter(Control.FontSizeProperty, 14.0));
             // This local style replaces App.xaml Button style inside the popup.
-            // Keep light text on the dark dialog surface instead of inheriting
-            // a potentially dark system foreground.
+            // Match the explicit dialog theme so text stays readable on both
+            // the app dark surface and the light README document.
+            Color dialogButtonTextColor = dialog.RequestedTheme == ElementTheme.Light
+                ? Color.FromArgb(255, 32, 32, 32)
+                : Color.FromArgb(255, 244, 244, 244);
             dialogButtonStyle.Setters.Add(new Setter(Control.ForegroundProperty,
-                new SolidColorBrush(Color.FromArgb(255, 244, 244, 244))));
+                new SolidColorBrush(dialogButtonTextColor)));
             dialogButtonStyle.Setters.Add(new Setter(FrameworkElement.TagProperty, "AndroidSp:14"));
             dialog.Resources[typeof(Button)] = dialogButtonStyle;
 
