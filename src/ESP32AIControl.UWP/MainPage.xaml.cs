@@ -3347,8 +3347,11 @@ namespace ESP32AIControl.UWP
 
             var phrase = new TextBox {
                 PlaceholderText = "Фраза, например: открой форточку",
+                AcceptsReturn = false,
+                TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 48,
-                Padding = new Thickness(12, 8, 12, 8)
+                Padding = new Thickness(12, 8, 12, 8),
+                Tag = "AndroidCustomPadding"
             };
             var attachExisting = new CheckBox {
                 Content = "Добавить действие к существующей команде",
@@ -3401,8 +3404,11 @@ namespace ESP32AIControl.UWP
             };
             var inputValue = new TextBox {
                 PlaceholderText = "Значение для поля ввода",
+                AcceptsReturn = false,
+                TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 48,
                 Padding = new Thickness(12, 8, 12, 8),
+                Tag = "AndroidCustomPadding",
                 Visibility = type == "INPUT" ? Visibility.Visible : Visibility.Collapsed
             };
             var form = new StackPanel();
