@@ -1263,6 +1263,11 @@ namespace ESP32AIControl.UWP
             if (stagedPoints.Count != total)
             {
                 Log("staging verification failed request=" + request + " staged=" + stagedPoints.Count + " expected=" + total);
+                await SendCancelAsync(t.Profile, peer, request, "staging_point_count_mismatch");
+                await _history.DeleteStagedPointsAsync(t.StagingKey);
+                lock (_gate) _incoming.Remove(TransferKey(t.Profile, t.Peer, request));
+                t.FailureReason = "staging_point_count_mismatch";
+                t.Completion.TrySetResult(false);
                 return;
             }
             var merged = await _history.ImportPointsAsync(stagedPoints);
