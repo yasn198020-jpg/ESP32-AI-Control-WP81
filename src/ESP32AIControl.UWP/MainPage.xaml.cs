@@ -8209,17 +8209,21 @@ namespace ESP32AIControl.UWP
             {
                 Header = "Команда Марфе",
                 Text = "Выключи автомат управления",
-                AcceptsReturn = true,
-                TextWrapping = TextWrapping.Wrap,
-                MinHeight = 54
+                AcceptsReturn = false,
+                TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 48,
+                Padding = new Thickness(12, 8, 12, 8),
+                Tag = "AndroidCustomPadding"
             };
             var followUpInput = new TextBox
             {
                 Header = "Ответ на уточнение (необязательно)",
                 PlaceholderText = "Например: теплица",
-                AcceptsReturn = true,
-                TextWrapping = TextWrapping.Wrap,
-                MinHeight = 48
+                AcceptsReturn = false,
+                TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 48,
+                Padding = new Thickness(12, 8, 12, 8),
+                Tag = "AndroidCustomPadding"
             };
             root.Children.Add(commandInput);
             root.Children.Add(followUpInput);
