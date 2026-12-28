@@ -9641,6 +9641,15 @@ namespace ESP32AIControl.UWP
         {
             if (dialog == null) return ContentDialogResult.None;
 
+            // ContentDialog is hosted in a separate popup visual tree and does not
+            // inherit MainPage.RequestedTheme. On desktop it can therefore fall back
+            // to the Windows system theme (often Light) while its content uses the
+            // app's dark surfaces, producing dark text on dark backgrounds.
+            // Make the app theme explicit for every dialog unless a caller
+            // deliberately requested Light (for example, the README viewer).
+            if (dialog.RequestedTheme == ElementTheme.Default)
+                dialog.RequestedTheme = ElementTheme.Dark;
+
             // App.xaml defines a custom implicit Button template for the page.
             // ContentDialog creates its own internal action buttons; applying that
             // page template to framework-owned popup buttons can fail on Windows
