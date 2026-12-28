@@ -9667,11 +9667,16 @@ namespace ESP32AIControl.UWP
             dialogButtonStyle.Setters.Add(new Setter(FrameworkElement.TagProperty, "AndroidSp:14"));
             dialog.Resources[typeof(Button)] = dialogButtonStyle;
 
-            // Android AlertDialogs use a phone-width content column with fixed side gutters.
-            // Set the limit in dp; ApplyTextScaleToTree converts it once to UWP view pixels.
+            // Keep the Android phone dialog width on narrow viewports, but let
+            // desktop dialogs use the available workspace instead of the UWP
+            // default phone-sized column. Values are dp and are converted by
+            // ApplyTextScaleToTree through the captured layout baseline.
             double dpScale = _responsiveScale > 0 ? _responsiveScale : AndroidLikeDimensions.DpToViewScale;
             double availableWidthDp = Window.Current.Bounds.Width / Math.Max(0.01, dpScale);
-            dialog.MaxWidth = Math.Min(560, Math.Max(280, availableWidthDp - 52));
+            bool desktopViewport = availableWidthDp >= 900;
+            double sideGutterDp = desktopViewport ? 64 : 52;
+            double maxDialogWidthDp = desktopViewport ? 960 : 560;
+            dialog.MaxWidth = Math.Min(maxDialogWidthDp, Math.Max(280, availableWidthDp - sideGutterDp));
 
             // ContentDialogs live in a separate popup tree, not under MainPage.
             // Apply the same Android dp and text metrics when their visual tree opens.
