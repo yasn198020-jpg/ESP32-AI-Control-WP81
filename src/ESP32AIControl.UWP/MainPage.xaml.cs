@@ -8565,7 +8565,7 @@ namespace ESP32AIControl.UWP
             var layout = new StackPanel
             {
                 Background = new SolidColorBrush(Colors.White),
-                Width = Math.Max(1, Math.Min(ActualWidth / Math.Max(0.01, AndroidDp.DensityScale) - 48, 520))
+                HorizontalAlignment = HorizontalAlignment.Stretch
             };
             layout.Children.Add(topButton);
             layout.Children.Add(scroll);
@@ -9667,20 +9667,75 @@ namespace ESP32AIControl.UWP
             dialogButtonStyle.Setters.Add(new Setter(FrameworkElement.TagProperty, "AndroidSp:14"));
             dialog.Resources[typeof(Button)] = dialogButtonStyle;
 
-            // Keep the Android phone dialog width on narrow viewports, but let
-            // desktop dialogs use the available workspace instead of the UWP
-            // default phone-sized column. Values are dp and are converted by
-            // ApplyTextScaleToTree through the captured layout baseline.
-            double dpScale = _responsiveScale > 0 ? _responsiveScale : AndroidLikeDimensions.DpToViewScale;
-            double availableWidthDp = Window.Current.Bounds.Width / Math.Max(0.01, dpScale);
-            bool desktopViewport = availableWidthDp >= 900;
-            double sideGutterDp = desktopViewport ? 64 : 52;
-            double maxDialogWidthDp = desktopViewport ? 960 : 560;
-            dialog.MaxWidth = Math.Min(maxDialogWidthDp, Math.Max(280, availableWidthDp - sideGutterDp));
+            // ContentDialog's default desktop template can remain at its narrow
+            // intrinsic content width even when MaxWidth is increased. Give
+            // content-heavy dialogs an explicit viewport width and stretch their
+            // root content. These values are UWP effective XAML units, not dp.
+            var bounds = Window.Current.Bounds;
+            double availableWidth = Math.Max(1, bounds.Width);
+            double availableHeight = Math.Max(1, bounds.Height);
+            bool desktopViewport = availableWidth >= 900;
+            double sideGutter = desktopViewport ? 64 : 52;
+            double maxDialogWidth = desktopViewport ? 960 : 560;
+            double allowedDialogWidth = Math.Min(maxDialogWidth, Math.Max(280, availableWidth - sideGutter));
+            dialog.MaxWidth = allowedDialogWidth;
+
+            // Simple text confirmations retain their natural compact width.
+            // Forms, scrollable content and custom panels use the desktop space.
+            var contentRoot = dialog.Content as FrameworkElement;
+            bool contentHeavy = dialog.FullSizeDesired ||
+                contentRoot is Panel || contentRoot is ScrollViewer || contentRoot is Border;
+            if (desktopViewport && contentHeavy)
+            {
+                dialog.Width = allowedDialogWidth;
+                dialog.MinWidth = Math.Min(720, allowedDialogWidth);
+                if (contentRoot != null)
+                {
+                    contentRoot.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    // A fixed root width defeats the dialog's responsive width.
+                    contentRoot.Width = Double.NaN;
+                }
+            }
 
             // ContentDialogs live in a separate popup tree, not under MainPage.
-            // Apply the same Android dp and text metrics when their visual tree opens.
-            dialog.Opened += (sender, args) => ApplyTextScaleToTree(dialog);
+            // Resize existing scroll regions to the available dialog viewport
+            // before applying the immutable Android dp/sp baselines.
+            dialog.Opened += (sender, args) =>
+            {
+                if (desktopViewport)
+                {
+                    var pending = new Stack<DependencyObject>();
+                    var visited = new HashSet<DependencyObject>();
+                    pending.Push(dialog);
+                    while (pending.Count > 0 && visited.Count < 5000)
+                    {
+                        var current = pending.Pop();
+                        if (current == null || !visited.Add(current)) continue;
+                        var scroll = current as ScrollViewer;
+                        if (scroll != null)
+                        {
+                            double usableHeight = Math.Max(240, Math.Min(760, availableHeight * 0.68));
+                            if (!Double.IsNaN(scroll.Height) && scroll.Height > 0)
+                                scroll.Height = usableHeight;
+                            if (!Double.IsNaN(scroll.MaxHeight) && scroll.MaxHeight > 0)
+                                scroll.MaxHeight = usableHeight;
+                        }
+                        int count;
+                        try { count = VisualTreeHelper.GetChildrenCount(current); }
+                        catch { continue; }
+                        for (int i = 0; i < count; i++)
+                        {
+                            try
+                            {
+                                var child = VisualTreeHelper.GetChild(current, i);
+                                if (child != null) pending.Push(child);
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                ApplyTextScaleToTree(dialog);
+            };
             return await dialog.ShowAsync();
         }
 
