@@ -652,7 +652,6 @@ namespace ESP32AIControl.UWP
                         _preparingOutgoing[transferKey] = peer;
                         reserved = true;
                     }
-                    }
                 }
             }
             if (!reserved)
