@@ -5132,7 +5132,12 @@ namespace ESP32AIControl.UWP
             refreshChoiceLabel();
 
             var actionPicker = new ComboBox { Header = "Действие", HorizontalAlignment = HorizontalAlignment.Stretch };
-            var valueBox = new TextBox { Header = "Значение поля", PlaceholderText = "Введите значение" };
+            var valueBox = new TextBox {
+                Header = "Значение поля", PlaceholderText = "Введите значение",
+                AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 48, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16"
+            };
             Action refreshAction = () =>
             {
                 actionPicker.Items.Clear();
@@ -5164,6 +5169,9 @@ namespace ESP32AIControl.UWP
             modePicker.SelectedIndex = 0;
             var delayBox = new TextBox {
                 Header = "Через сколько", Text = "10", PlaceholderText = "Например, 10",
+                AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 48, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
                 InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } }
             };
             var unitPicker = new ComboBox { Header = "Единица времени" };
@@ -6374,6 +6382,8 @@ namespace ESP32AIControl.UWP
                 Header = "Название", Text = "",
                 AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 56,
+                FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:16",
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
             var source = new TextBox {
@@ -7546,11 +7556,11 @@ namespace ESP32AIControl.UWP
                 Id = existing.Id, Name = existing.Name, Host = existing.Host, Port = existing.Port,
                 Prefix = existing.Prefix, Username = existing.Username, Password = existing.Password, UseTls = existing.UseTls
             };
-            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
-            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
-            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
-            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
-            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var name = new TextBox { Header = "Название профиля", Text = profile.Name, MaxLength = 64, MinHeight = 54, AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var host = new TextBox { Header = "Адрес брокера", PlaceholderText = "broker.example.com", Text = profile.Host, MaxLength = 512, MinHeight = 54, AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var port = new TextBox { Header = "Порт", Text = profile.Port, MaxLength = 5, MinHeight = 54, AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            var prefix = new TextBox { Header = "MQTT prefix", Text = profile.Prefix, MaxLength = 128, MinHeight = 54, AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
+            var username = new TextBox { Header = "Пользователь", Text = profile.Username, MaxLength = 256, MinHeight = 54, AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
             var password = new PasswordBox { Header = "Пароль", Password = profile.Password, MaxLength = 512, MinHeight = 54, FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility), Padding = new Thickness(12, 0, 12, 0), Tag = "AndroidSp:16" };
             var tls = new CheckBox { Content = "Использовать TLS", IsChecked = profile.UseTls, Margin = new Thickness(0, 8, 0, 0) };
             var form = new StackPanel();
