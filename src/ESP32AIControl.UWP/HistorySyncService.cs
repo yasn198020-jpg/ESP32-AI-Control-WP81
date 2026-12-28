@@ -665,7 +665,10 @@ namespace ESP32AIControl.UWP
             msg["queryId"] = pending.Id; msg["deviceId"] = range.DeviceId; msg["widgetId"] = range.WidgetId;
             msg["since"] = range.Since; msg["until"] = range.Until;
             msg["sourcePointCount"] = range.PointCount; msg["sourceFingerprint"] = range.Fingerprint ?? "";
-            if (!await SendAsync("query", msg))
+            bool querySent = false;
+            try { querySent = await SendAsync("query", msg); }
+            catch (Exception ex) { Log("query publish failed query=" + pending.Id + " error=" + ex.Message); }
+            if (!querySent)
             {
                 lock (_gate) { _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(key); }
                 return false;
@@ -865,7 +868,8 @@ namespace ESP32AIControl.UWP
             lock (_gate)
                 removed = _incoming.Remove(TransferKey(t.Profile, t.Peer, t.RequestId));
             if (!removed) return;
-            await SendCancelAsync(t.Profile, t.Peer, t.RequestId, "receiver_timeout");
+            try { await SendCancelAsync(t.Profile, t.Peer, t.RequestId, "receiver_timeout"); }
+            catch (Exception ex) { Log("receiver timeout cancel failed request=" + t.RequestId + " error=" + ex.Message); }
             Log("incoming transfer expired request=" + t.RequestId);
             t.FailureReason = "receiver_timeout";
             t.Completion.TrySetResult(false);
