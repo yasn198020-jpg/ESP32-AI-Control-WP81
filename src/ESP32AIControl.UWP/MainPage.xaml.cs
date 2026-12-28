@@ -1456,7 +1456,6 @@ namespace ESP32AIControl.UWP
                 MinHeight = 86, MaxHeight = 140,
                 FontSize = AndroidDp.ToSp(16, _uiScale * AndroidDp.TextScaleCompatibility),
                 Tag = "AndroidSp:16",
-                Name = "AndroidCustomPadding",
                 Padding = new Thickness(12, 10, 12, 10),
                 Margin = new Thickness(0, 6, 0, 8)
             };
@@ -9095,8 +9094,10 @@ namespace ESP32AIControl.UWP
                     textBox.Background = new SolidColorBrush(Color.FromArgb(255, 43, 43, 43));
                     textBox.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 81, 74, 95));
                     textBox.BorderThickness = new Thickness(1);
-                    if (!Object.Equals(textBox.Tag, "AndroidCustomPadding") &&
-                        !String.Equals(textBox.Name, "AndroidCustomPadding", StringComparison.Ordinal))
+                    string textBoxTag = textBox.Tag as string;
+                    bool hasAndroidSpecificPadding = Object.Equals(textBox.Tag, "AndroidCustomPadding") ||
+                        (textBoxTag != null && textBoxTag.StartsWith("AndroidSp:", StringComparison.Ordinal));
+                    if (!hasAndroidSpecificPadding)
                         textBox.Padding = new Thickness(12, 4, 12, 4);
                     textBox.MinHeight = Math.Max(textBox.MinHeight, 48);
                 }
