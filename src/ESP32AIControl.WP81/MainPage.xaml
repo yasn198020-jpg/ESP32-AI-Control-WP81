@@ -10,12 +10,6 @@
         <SolidColorBrush x:Key="CardBrush" Color="#FF30313A"/>
         <SolidColorBrush x:Key="FieldBrush" Color="#FF25262D"/>
         <SolidColorBrush x:Key="LineBrush" Color="#FF41434D"/>
-        <!-- UWP input headers otherwise inherit the system's dark foreground, which
-             becomes unreadable on the application's dark cards. Keep header text explicit. -->
-        <DataTemplate x:Key="InputHeaderTemplate">
-            <TextBlock Text="{Binding}" Foreground="#FFEAF1F7"
-                       FontSize="13" TextWrapping="Wrap"/>
-        </DataTemplate>
         <DataTemplate x:Key="WidgetPageHeaderTemplate">
             <Border Background="#FF30313A" CornerRadius="8" Padding="7,4" Margin="0,0,4,0">
                 <TextBlock Text="{Binding}" FontSize="12" FontWeight="SemiBold"
@@ -58,8 +52,6 @@
             <Setter Property="MinHeight" Value="48"/>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="HeaderTemplate" Value="{StaticResource InputHeaderTemplate}"/>
-            <Setter Property="PlaceholderForeground" Value="#FFACADB8"/>
             <Setter Property="Background" Value="#FF25262D"/>
             <Setter Property="Foreground" Value="#FFEAF1F7"/>
             <Setter Property="BorderBrush" Value="#FF4B4C58"/>
