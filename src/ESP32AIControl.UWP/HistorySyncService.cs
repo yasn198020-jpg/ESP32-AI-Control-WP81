@@ -36,6 +36,7 @@ namespace ESP32AIControl.UWP
         private readonly HashSet<string> _helloProbeSent = new HashSet<string>(StringComparer.Ordinal);
         private CancellationTokenSource _lifetime;
         private bool _discoveryRunning;
+        private bool _profileReady;
         private string _profileId = "";
         private bool _disposed;
         private IList<HistoryAvailabilityRange> _localCatalog;
@@ -133,13 +134,13 @@ namespace ESP32AIControl.UWP
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); }
             _profileId = profileId ?? "";
             _lifetime = new CancellationTokenSource();
-            lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); }
+            lock (_gate) { _discoveryRunning = false; _helloProbeSent.Clear(); _profileReady = false; }
             Log("connected profile=" + _profileId + " installation=" + _installationId);
-            if (HasOffline(devices)) StartDiscovery(_lifetime.Token);
+            _ = PrepareProfileAsync(_profileId, devices, _lifetime.Token);
         }
         public void OnInventoryChanged(IList<DeviceModel> devices)
         {
-            if (_disposed || String.IsNullOrEmpty(_profileId) || !HasOffline(devices)) return;
+            if (_disposed || !_profileReady || String.IsNullOrEmpty(_profileId) || !HasOffline(devices)) return;
             if (_lifetime == null || _lifetime.IsCancellationRequested) _lifetime = new CancellationTokenSource();
             if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
                 _ = SendCatalogToPeersAsync(_profileId);
@@ -153,10 +154,25 @@ namespace ESP32AIControl.UWP
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear();
                 _catalogSentAt.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
                 _discoveryRunning = false;
+                _profileReady = false;
             }
             _profileId = "";
             Log("disconnected; profile state cleared");
         }
+        private async Task PrepareProfileAsync(string profileId, IList<DeviceModel> devices, CancellationToken token)
+        {
+            try
+            {
+                await _history.MigrateLegacyDeviceIdsAsync(profileId,
+                    (devices ?? new List<DeviceModel>()).Where(device => device != null)
+                        .Select(device => device.Id).ToList());
+                if (token.IsCancellationRequested || _disposed) return;
+                lock (_gate) _profileReady = true;
+                if (HasOffline(devices)) StartDiscovery(token);
+            }
+            catch (Exception ex) { Log("profile initialization failed: " + ex.Message); }
+        }
+
         private bool HasOffline(IList<DeviceModel> devices)
         {
             return (devices ?? new List<DeviceModel>()).Any(device =>
