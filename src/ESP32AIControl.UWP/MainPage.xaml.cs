@@ -4131,7 +4131,9 @@ namespace ESP32AIControl.UWP
                 Canvas.SetTop(legend, AndroidDp.ToView(17));
                 chart.Children.Add(legend);
             }
-            ApplyTextScaleToTree(chart);
+            // All chart geometry above is already converted from Android dp to view units.
+            // Apply text sizing only; a full layout pass would multiply widths/heights again.
+            ApplyTextScaleToTree(chart, false);
         }
 
         private async Task<Tuple<DeviceModel, WidgetModel>> ShowHistoryWidgetChoiceDialogAsync(
