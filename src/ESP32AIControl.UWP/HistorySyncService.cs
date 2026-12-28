@@ -255,12 +255,33 @@ namespace ESP32AIControl.UWP
         {
             if (_disposed || !_profileReady || retained || peerId == _installationId) return;
             JObject msg;
-            try { msg = JObject.Parse(payload); } catch { return; }
-            if ((int?)msg["protocolVersion"] != ProtocolVersion ||
-                !String.Equals((string)msg["installationId"], peerId, StringComparison.OrdinalIgnoreCase)) return;
+            try { msg = JObject.Parse(payload); }
+            catch
+            {
+                Log("RX rejected type=" + type + " from=" + peerId + " reason=invalid_json");
+                return;
+            }
+            int? protocolVersion = (int?)msg["protocolVersion"];
+            string payloadInstallationId = (string)msg["installationId"];
+            if (protocolVersion != ProtocolVersion)
+            {
+                Log("RX rejected type=" + type + " from=" + peerId +
+                    " reason=protocol_version payload=" + (protocolVersion.HasValue ? protocolVersion.Value.ToString() : "missing"));
+                return;
+            }
+            if (!String.Equals(payloadInstallationId, peerId, StringComparison.OrdinalIgnoreCase))
+            {
+                Log("RX rejected type=" + type + " from=" + peerId +
+                    " reason=installation_id payload=" + (payloadInstallationId ?? "missing"));
+                return;
+            }
             if (type != "hello" && type != "announce" && type != "catalog" &&
                 type != "query" && type != "offer" && type != "request" && type != "chunk" &&
-                type != "ack" && type != "complete" && type != "cancel") return;
+                type != "ack" && type != "complete" && type != "cancel")
+            {
+                Log("RX rejected type=" + type + " from=" + peerId + " reason=unknown_type");
+                return;
+            }
             string target = (string)msg["targetInstallationId"] ?? "broadcast";
             string request = (string)msg["requestId"] ?? "";
             string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
