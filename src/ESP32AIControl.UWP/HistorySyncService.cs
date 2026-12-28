@@ -225,7 +225,6 @@ namespace ESP32AIControl.UWP
                 _pendingQueries.Clear(); _pendingQueryKeys.Clear();
                 _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
                 _profileReady = false;
-                _restoreQueueRunning = false;
             }
             foreach (var transfer in interrupted) transfer.Completion.TrySetResult(false);
             _profileId = "";
@@ -601,10 +600,11 @@ namespace ESP32AIControl.UWP
                 lock (_gate)
                 {
                     _restoreQueueRunning = false;
-                    if (_restoreQueue.Count > 0)
+                    var currentProfileItems = _restoreQueue.Where(x => x.Profile == _profileId).ToList();
+                    if (currentProfileItems.Count > 0)
                     {
                         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                        waitMs = Math.Max(1, _restoreQueue.Min(x => x.NotBefore) - now);
+                        waitMs = Math.Max(1, currentProfileItems.Min(x => x.NotBefore) - now);
                     }
                 }
                 if (waitMs > 0 && !_disposed && _mqtt.IsConnected)
