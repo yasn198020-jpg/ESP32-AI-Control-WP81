@@ -9652,30 +9652,29 @@ namespace ESP32AIControl.UWP
             dialogButtonStyle.Setters.Add(new Setter(FrameworkElement.TagProperty, "AndroidSp:14"));
             dialog.Resources[typeof(Button)] = dialogButtonStyle;
 
-            // ContentDialog's default desktop template can remain at its narrow
-            // intrinsic content width even when MaxWidth is increased. Give
-            // content-heavy dialogs an explicit viewport width and stretch their
-            // root content. Geometry is stored in Android dp here; the common
-            // ApplyTextScaleToTree pass converts it once using the captured density.
+            // Size content-heavy dialogs against the actual app viewport on both
+            // Windows desktop and Windows 10 Mobile. Window.Bounds is in XAML
+            // view pixels; convert to the immutable Android dp coordinate system.
             var bounds = Window.Current.Bounds;
             double densityScale = AndroidDp.DensityScale > 0 ? AndroidDp.DensityScale : 1.0;
-            double availableWidthDp = Math.Max(1, bounds.Width) / densityScale;
-            double availableHeightDp = Math.Max(1, bounds.Height) / densityScale;
-            bool desktopViewport = availableWidthDp >= 900;
-            double sideGutterDp = desktopViewport ? 64 : 52;
+            double viewportWidthDp = Math.Max(1, bounds.Width) / densityScale;
+            double viewportHeightDp = Math.Max(1, bounds.Height) / densityScale;
+            bool desktopViewport = viewportWidthDp >= 900;
+            double sideGutterDp = desktopViewport ? 64 : 32;
             double maxDialogWidthDp = desktopViewport ? 960 : 560;
-            double allowedDialogWidthDp = Math.Min(maxDialogWidthDp, Math.Max(280, availableWidthDp - sideGutterDp));
-            dialog.MaxWidth = allowedDialogWidthDp;
-
+            double allowedDialogWidthDp = Math.Max(1,
+                Math.Min(maxDialogWidthDp, viewportWidthDp - sideGutterDp));
+            
             // Simple text confirmations retain their natural compact width.
-            // Forms, scrollable content and custom panels use the desktop space.
+            // Forms, scrollable content and custom panels must fit every viewport.
             var contentRoot = dialog.Content as FrameworkElement;
             bool contentHeavy = dialog.FullSizeDesired ||
                 contentRoot is Panel || contentRoot is ScrollViewer || contentRoot is Border;
-            if (desktopViewport && contentHeavy)
+            dialog.MaxWidth = allowedDialogWidthDp;
+            if (contentHeavy)
             {
                 dialog.Width = allowedDialogWidthDp;
-                dialog.MinWidth = Math.Min(720, allowedDialogWidthDp);
+                dialog.MinWidth = 0;
                 if (contentRoot != null)
                 {
                     contentRoot.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -9685,40 +9684,41 @@ namespace ESP32AIControl.UWP
             }
 
             // ContentDialogs live in a separate popup tree, not under MainPage.
-            // Resize existing scroll regions to the available dialog viewport
-            // before applying the immutable Android dp/sp baselines.
+            // Bound every scrollable region to the viewport height, including
+            // phone layouts; previously this was applied only on desktop.
             dialog.Opened += (sender, args) =>
             {
-                if (desktopViewport)
+                var pending = new Stack<DependencyObject>();
+                var visited = new HashSet<DependencyObject>();
+                pending.Push(dialog);
+                while (pending.Count > 0 && visited.Count < 5000)
                 {
-                    var pending = new Stack<DependencyObject>();
-                    var visited = new HashSet<DependencyObject>();
-                    pending.Push(dialog);
-                    while (pending.Count > 0 && visited.Count < 5000)
+                    var current = pending.Pop();
+                    if (current == null || !visited.Add(current)) continue;
+                    var scroll = current as ScrollViewer;
+                    if (scroll != null)
                     {
-                        var current = pending.Pop();
-                        if (current == null || !visited.Add(current)) continue;
-                        var scroll = current as ScrollViewer;
-                        if (scroll != null)
+                        // Reserve space for the title, action buttons and popup margins.
+                        double usableHeightDp = Math.Max(120,
+                            Math.Min(760, viewportHeightDp * 0.68));
+                        if (!Double.IsNaN(scroll.Height) && scroll.Height > 0)
+                            scroll.Height = Math.Min(scroll.Height, usableHeightDp);
+                        scroll.MaxHeight = Double.IsNaN(scroll.MaxHeight) || scroll.MaxHeight <= 0
+                            ? usableHeightDp
+                            : Math.Min(scroll.MaxHeight, usableHeightDp);
+                        scroll.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    }
+                    int count;
+                    try { count = VisualTreeHelper.GetChildrenCount(current); }
+                    catch { continue; }
+                    for (int i = 0; i < count; i++)
+                    {
+                        try
                         {
-                            double usableHeightDp = Math.Max(240, Math.Min(760, availableHeightDp * 0.68));
-                            if (!Double.IsNaN(scroll.Height) && scroll.Height > 0)
-                                scroll.Height = usableHeightDp;
-                            if (!Double.IsNaN(scroll.MaxHeight) && scroll.MaxHeight > 0)
-                                scroll.MaxHeight = usableHeightDp;
+                            var child = VisualTreeHelper.GetChild(current, i);
+                            if (child != null) pending.Push(child);
                         }
-                        int count;
-                        try { count = VisualTreeHelper.GetChildrenCount(current); }
-                        catch { continue; }
-                        for (int i = 0; i < count; i++)
-                        {
-                            try
-                            {
-                                var child = VisualTreeHelper.GetChild(current, i);
-                                if (child != null) pending.Push(child);
-                            }
-                            catch { }
-                        }
+                        catch { }
                     }
                 }
                 ApplyTextScaleToTree(dialog);
