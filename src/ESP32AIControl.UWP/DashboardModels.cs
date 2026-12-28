@@ -3279,7 +3279,7 @@ namespace ESP32AIControl.UWP
                 var result = new List<HistoryAvailabilityRange>();
                 foreach (var day in points.GroupBy(point =>
                     Tuple.Create(point.DeviceId, point.WidgetId,
-                        DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture))))
+                        DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))))
                 {
                     var unique = day.GroupBy(HistoryPointIdentity).Select(group => group.First())
                         .OrderBy(point => point.Timestamp).ThenBy(HistoryPointIdentity).ToList();
