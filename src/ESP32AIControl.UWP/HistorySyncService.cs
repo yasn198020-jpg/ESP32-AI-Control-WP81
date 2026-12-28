@@ -158,11 +158,27 @@ namespace ESP32AIControl.UWP
             payload["installationId"] = _installationId;
             payload["sentAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             string target = (string)payload["targetInstallationId"] ?? "broadcast";
-            string request = (string)payload["requestId"] ?? "";
+            string request = (string)payload["requestId"] ?? (string)payload["queryId"] ?? "";
             string index = payload["chunkIndex"] == null ? "-" : Convert.ToString(payload["chunkIndex"]);
             Log("TX type=" + type + " from=" + _installationId + " to=" + target +
-                " request=" + request + " index=" + index);
+                " request=" + request + " index=" + index + QueryLogDetails(payload));
             return _mqtt.PublishHistorySyncMessageAsync(_installationId, type, payload.ToString(Formatting.None));
+        }
+        private static string QueryLogDetails(JObject payload)
+        {
+            if (payload == null || (string)payload["queryId"] == null) return "";
+            string device = (string)payload["deviceId"] ?? "";
+            string widget = (string)payload["widgetId"] ?? "";
+            long since = (long?)payload["since"] ?? 0;
+            long until = (long?)payload["until"] ?? 0;
+            int points = (int?)payload["sourcePointCount"] ?? 0;
+            string fingerprint = (string)payload["sourceFingerprint"] ?? "";
+            if (fingerprint.Length > 12) fingerprint = fingerprint.Substring(0, 12);
+            return " query=" + ((string)payload["queryId"] ?? "") +
+                " series=" + device + "/" + widget +
+                " since=" + since.ToString(CultureInfo.InvariantCulture) +
+                " until=" + until.ToString(CultureInfo.InvariantCulture) +
+                " points=" + points + (fingerprint.Length == 0 ? "" : " fingerprint=" + fingerprint);
         }
         private static bool ValidUuid(string value) { Guid g; return Guid.TryParse(value, out g) && g.ToString("D").Equals(value, StringComparison.OrdinalIgnoreCase); }
         private static bool ValidHash(string value) { return !String.IsNullOrEmpty(value) && value.Length == 64 && value.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')); }
@@ -286,7 +302,7 @@ namespace ESP32AIControl.UWP
             string request = (string)msg["requestId"] ?? "";
             string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
             Log("RX type=" + type + " from=" + peerId + " to=" + target +
-                " request=" + request + " index=" + index);
+                " request=" + request + " index=" + index + QueryLogDetails(msg));
             lock (_gate)
             {
                 Peer existing;
@@ -549,19 +565,36 @@ namespace ESP32AIControl.UWP
             string query = (string)msg["queryId"] ?? "", device = (string)msg["deviceId"] ?? "";
             string widget = (string)msg["widgetId"] ?? "", fingerprint = (string)msg["sourceFingerprint"] ?? "";
             long since = (long?)msg["since"] ?? 0, until = (long?)msg["until"] ?? 0;
+            string queryDetails = " query=" + query + " series=" + device + "/" + widget +
+                " since=" + since.ToString(CultureInfo.InvariantCulture) +
+                " until=" + until.ToString(CultureInfo.InvariantCulture);
             if (!ValidUuid(query) || device.Length == 0 || widget.Length == 0 ||
-                since <= 0 || until < since || until - since > MaxRequestRangeMs) return;
+                since <= 0 || until < since || until - since > MaxRequestRangeMs)
+            {
+                Log("query ignored from=" + requesterPeer + " reason=invalid_query" + queryDetails);
+                return;
+            }
             var catalog = await LocalCatalogAsync();
             var match = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
                 (fingerprint.Length == 0
                     ? x.Since <= since && x.Until >= until
                     : x.Since == since && x.Until == until && x.Fingerprint == fingerprint))
                 .OrderByDescending(x => x.PointCount).FirstOrDefault();
-            if (match == null) return;
+            if (match == null)
+            {
+                Log("query no offer from=" + requesterPeer + " reason=no_matching_local_range" + queryDetails);
+                return;
+            }
+            string busyReason = null;
             lock (_gate)
             {
-                if (IsPeerChannelBusyLocked(_profileId, requesterPeer) ||
-                    ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return;
+                if (IsPeerChannelBusyLocked(_profileId, requesterPeer)) busyReason = "peer_channel_busy";
+                else if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) busyReason = "channel_limit";
+            }
+            if (busyReason != null)
+            {
+                Log("query no offer from=" + requesterPeer + " reason=" + busyReason + queryDetails);
+                return;
             }
             var offer = Envelope();
             offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
