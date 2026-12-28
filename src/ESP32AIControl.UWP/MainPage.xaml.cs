@@ -6338,6 +6338,8 @@ namespace ESP32AIControl.UWP
 
             var title = new TextBox {
                 Header = "Название", Text = "",
+                AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 56,
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
             var source = new TextBox {
