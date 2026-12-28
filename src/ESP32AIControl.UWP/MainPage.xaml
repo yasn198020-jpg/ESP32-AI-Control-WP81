@@ -52,7 +52,7 @@
                         Background="Transparent" BorderThickness="0"
                         Foreground="{StaticResource PrimaryTextBrush}" Padding="0">
                     <Path x:Name="MenuGlyph"
-                          Data="M 3,6 L 21,6 M 3,12 L 21,12 M 3,18 L 21,18"
+                          Data="M 1,6 L 23,6 M 1,12 L 23,12 M 1,18 L 23,18"
                           Stroke="{StaticResource PrimaryTextBrush}"
                           StrokeThickness="2"
                           Stretch="Uniform"
