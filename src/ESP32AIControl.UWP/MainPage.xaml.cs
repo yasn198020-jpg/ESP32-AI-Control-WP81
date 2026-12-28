@@ -8314,7 +8314,7 @@ namespace ESP32AIControl.UWP
                     PrimaryButtonText = "Закрыть",
                     RequestedTheme = ElementTheme.Light
                 };
-                await errorDialog.ShowAsync();
+                await ShowAndroidDialogAsync(errorDialog);
             }
         }
 
@@ -8447,7 +8447,7 @@ namespace ESP32AIControl.UWP
             var layout = new StackPanel
             {
                 Background = new SolidColorBrush(Colors.White),
-                Width = Math.Max(1, Math.Min(ActualWidth - 48, 520))
+                Width = Math.Max(1, Math.Min(ActualWidth / Math.Max(0.01, AndroidDp.DensityScale) - 48, 520))
             };
             layout.Children.Add(topButton);
             layout.Children.Add(scroll);
@@ -8459,7 +8459,7 @@ namespace ESP32AIControl.UWP
                 PrimaryButtonText = "Закрыть",
                 RequestedTheme = ElementTheme.Light
             };
-            await dialog.ShowAsync();
+            await ShowAndroidDialogAsync(dialog);
         }
 
         private async void ExportDeviceProfile_Click(object sender, RoutedEventArgs e)
