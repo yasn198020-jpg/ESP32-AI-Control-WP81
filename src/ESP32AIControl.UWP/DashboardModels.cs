@@ -3378,7 +3378,7 @@ namespace ESP32AIControl.UWP
             {
                 var file = await GetHistorySyncStagingFileAsync(requestId, false);
                 string text = await Windows.Storage.FileIO.ReadTextAsync(file);
-                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     try
                     {
