@@ -1,0 +1,572 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Windows.Storage;
+
+namespace ESP32AIControl.UWP
+{
+    // Protocol v1 implementation shared with Android. History remains local; MQTT only transports missing points.
+    public sealed class HistorySyncService : IDisposable
+    {
+        private const int ProtocolVersion = 1;
+        private const int CatalogPageSize = 48, CatalogMaxPages = 256;
+        private const int ChunkPoints = 24, MaxChunks = 4096, MaxPoints = ChunkPoints * MaxChunks;
+        private const int MaxRawLength = 256, MaxActiveTransfers = 2, MaxRetries = 6;
+        private const long PeerTtlMs = 180000, RetryMs = 5000, CatalogCacheMs = 300000;
+        private const long MaxRequestRangeMs = 48L * 60L * 60L * 1000L;
+        private readonly MqttDeviceService _mqtt;
+        private readonly HistoryStore _history;
+        private readonly string _installationId;
+        private readonly object _gate = new object();
+        private readonly Dictionary<string, Peer> _peers = new Dictionary<string, Peer>(StringComparer.Ordinal);
+        private readonly Dictionary<string, CatalogAssembly> _assemblies = new Dictionary<string, CatalogAssembly>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Incoming> _incoming = new Dictionary<string, Incoming>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Outgoing> _outgoing = new Dictionary<string, Outgoing>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _completedArchives = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _catalogSentAt = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _discoveryAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private CancellationTokenSource _lifetime;
+        private string _profileId = "";
+        private bool _disposed;
+        private IList<HistoryAvailabilityRange> _localCatalog;
+        private long _localCatalogAt;
+
+        private sealed class Peer
+        {
+            public string Id;
+            public long LastSeen;
+            public IList<HistoryAvailabilityRange> Catalog = new List<HistoryAvailabilityRange>();
+            public long CatalogVersion;
+            public bool Truncated;
+        }
+        private sealed class CatalogAssembly
+        {
+            public long Version;
+            public int PageCount, TotalRanges;
+            public bool Truncated;
+            public readonly Dictionary<int, IList<HistoryAvailabilityRange>> Pages = new Dictionary<int, IList<HistoryAvailabilityRange>>();
+        }
+        private sealed class Incoming
+        {
+            public string Profile, Peer, RequestId, Device, Widget, ArchiveKey;
+            public long Since, Until;
+            public int SourceCount;
+            public string SourceFingerprint;
+            public int ChunkCount, TotalPoints;
+            public readonly Dictionary<int, string> Hashes = new Dictionary<int, string>();
+            public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
+            public int Imported, Duplicates, RequestAttempts;
+            public DateTime StartedAt = DateTime.UtcNow;
+        }
+        private sealed class Outgoing
+        {
+            public string Profile, Peer, RequestId;
+            public IList<HistoryPoint> Points;
+            public int ChunkCount, TotalPoints;
+            public readonly HashSet<int> Acked = new HashSet<int>();
+            public readonly Dictionary<int, TaskCompletionSource<bool>> ChunkAcks = new Dictionary<int, TaskCompletionSource<bool>>();
+            public TaskCompletionSource<bool> CompleteAck = new TaskCompletionSource<bool>();
+            public readonly object Sync = new object();
+        }
+
+        public event Action<string> Diagnostic;
+        public string InstallationId { get { return _installationId; } }
+
+        public HistorySyncService(MqttDeviceService mqtt, HistoryStore history)
+        {
+            _mqtt = mqtt ?? throw new ArgumentNullException("mqtt");
+            _history = history ?? throw new ArgumentNullException("history");
+            object saved;
+            string id = "";
+            try
+            {
+                if (ApplicationData.Current.LocalSettings.Values.TryGetValue("history_sync_installation_id_v1", out saved))
+                    id = Convert.ToString(saved) ?? "";
+            }
+            catch { }
+            Guid parsed;
+            if (!Guid.TryParse(id, out parsed))
+            {
+                id = Guid.NewGuid().ToString("D").ToLowerInvariant();
+                ApplicationData.Current.LocalSettings.Values["history_sync_installation_id_v1"] = id;
+            }
+            _installationId = id.ToLowerInvariant();
+            LoadCompletedArchives();
+            _mqtt.HistorySyncMessage += OnMqttMessage;
+        }
+
+        private void Log(string value) { try { Diagnostic?.Invoke("HISTORY_SYNC " + value); } catch { } }
+        private static string Key(string profile, string peer) { return (profile ?? "") + "\\0" + (peer ?? ""); }
+        private static string TransferKey(string profile, string request) { return (profile ?? "") + "\\0" + (request ?? ""); }
+        private JObject Envelope()
+        {
+            return new JObject { ["protocolVersion"] = ProtocolVersion, ["installationId"] = _installationId,
+                ["sentAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        }
+        private Task<bool> SendAsync(string type, JObject payload)
+        {
+            payload["protocolVersion"] = ProtocolVersion;
+            payload["installationId"] = _installationId;
+            payload["sentAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            return _mqtt.PublishHistorySyncMessageAsync(_installationId, type, payload.ToString(Formatting.None));
+        }
+        private static bool ValidUuid(string value) { Guid g; return Guid.TryParse(value, out g) && g.ToString("D").Equals(value, StringComparison.OrdinalIgnoreCase); }
+        private static bool ValidHash(string value) { return !String.IsNullOrEmpty(value) && value.Length == 64 && value.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')); }
+
+        public void OnConnected(string profileId, IList<DeviceModel> devices)
+        {
+            if (_disposed) return;
+            _profileId = profileId ?? "";
+            _lifetime = new CancellationTokenSource();
+            Log("connected profile=" + _profileId + " installation=" + _installationId);
+            if (HasOffline(devices)) _ = DiscoverWithBackoffAsync(_lifetime.Token);
+        }
+        public void OnInventoryChanged(IList<DeviceModel> devices)
+        {
+            if (_disposed || String.IsNullOrEmpty(_profileId) || !HasOffline(devices)) return;
+            if (_lifetime == null || _lifetime.IsCancellationRequested) _lifetime = new CancellationTokenSource();
+            if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
+                _ = SendCatalogToPeersAsync(_profileId);
+            else _ = DiscoverWithBackoffAsync(_lifetime.Token);
+        }
+        public void OnDisconnected()
+        {
+            if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); _lifetime = null; }
+            lock (_gate)
+            {
+                _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear();
+                _catalogSentAt.Clear(); _discoveryAttempts.Clear();
+            }
+            _profileId = "";
+            Log("disconnected; profile state cleared");
+        }
+        private bool HasOffline(IList<DeviceModel> devices)
+        {
+            return (devices ?? new List<DeviceModel>()).Any(device =>
+                device != null && _history.OfflineIntervals(device.Id, 0).Count > 0);
+        }
+
+        private async Task DiscoverWithBackoffAsync(CancellationToken token)
+        {
+            int attempt = 0;
+            while (!token.IsCancellationRequested && _mqtt.IsConnected)
+            {
+                IList<DeviceModel> devices = _mqtt.GetSnapshot();
+                if (!HasOffline(devices)) return;
+                await SendAsync("hello", Envelope());
+                int minutes = Math.Min(30, 1 << Math.Min(attempt, 4));
+                if (attempt >= 5) minutes = 30;
+                attempt++;
+                try { await Task.Delay(TimeSpan.FromMinutes(minutes), token); }
+                catch (TaskCanceledException) { return; }
+                lock (_gate)
+                    if (_peers.Values.Any(peer => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - peer.LastSeen < PeerTtlMs))
+                        return;
+            }
+        }
+
+        private void OnMqttMessage(string peerId, string type, string payload, bool retained)
+        {
+            if (_disposed || retained || peerId == _installationId) return;
+            JObject msg;
+            try { msg = JObject.Parse(payload); } catch { return; }
+            if ((int?)msg["protocolVersion"] != ProtocolVersion ||
+                !String.Equals((string)msg["installationId"], peerId, StringComparison.OrdinalIgnoreCase)) return;
+            if (type != "hello" && type != "announce" && type != "catalog" &&
+                type != "request" && type != "chunk" && type != "ack" && type != "complete" && type != "cancel") return;
+            lock (_gate)
+            {
+                Peer existing;
+                if (!_peers.TryGetValue(Key(_profileId, peerId), out existing))
+                    _peers[Key(_profileId, peerId)] = existing = new Peer { Id = peerId };
+                existing.LastSeen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            }
+            switch (type)
+            {
+                case "hello":
+                    _ = SendAsync("announce", Envelope());
+                    _ = SendCatalogAsync(peerId);
+                    break;
+                case "announce":
+                    Log("peer discovered " + peerId);
+                    break;
+                case "catalog":
+                    ReceiveCatalog(peerId, msg);
+                    break;
+                case "request":
+                    _ = HandleRequestAsync(peerId, msg);
+                    break;
+                case "chunk":
+                    _ = HandleChunkAsync(peerId, msg);
+                    break;
+                case "ack":
+                    HandleAck(peerId, msg);
+                    break;
+                case "complete":
+                    _ = HandleCompleteAsync(peerId, msg);
+                    break;
+                case "cancel":
+                    HandleCancel(peerId, msg);
+                    break;
+            }
+            if (type != "hello" && type != "announce") _ = PlanAsync();
+        }
+
+        private async Task<IList<HistoryAvailabilityRange>> LocalCatalogAsync(bool force = false)
+        {
+            if (!force && _localCatalog != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _localCatalogAt < CatalogCacheMs)
+                return _localCatalog;
+            _localCatalog = await _history.AvailabilityCatalogAsync();
+            _localCatalogAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            return _localCatalog;
+        }
+        private async Task SendCatalogAsync(string peerId)
+        {
+            string key = Key(_profileId, peerId);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            lock (_gate) { long last; if (_catalogSentAt.TryGetValue(key, out last) && now - last < CatalogCacheMs) return; }
+            var ranges = await LocalCatalogAsync();
+            int pages = Math.Max(1, Math.Min(CatalogMaxPages, (ranges.Count + CatalogPageSize - 1) / CatalogPageSize));
+            for (int page = 0; page < pages; page++)
+            {
+                var array = new JArray();
+                foreach (var item in ranges.Skip(page * CatalogPageSize).Take(CatalogPageSize))
+                    array.Add(new JObject { ["d"] = item.DeviceId, ["w"] = item.WidgetId, ["s"] = item.Since,
+                        ["e"] = item.Until, ["n"] = item.PointCount, ["h"] = item.Fingerprint });
+                var message = Envelope();
+                message["catalogVersion"] = now; message["pageIndex"] = page; message["pageCount"] = pages;
+                message["totalRanges"] = ranges.Count; message["truncated"] = ranges.Count > CatalogPageSize * CatalogMaxPages;
+                message["ranges"] = array;
+                if (!await SendAsync("catalog", message)) { Log("catalog publish failed page=" + page); return; }
+            }
+            lock (_gate) _catalogSentAt[key] = now;
+            Log("catalog sent peer=" + peerId + " ranges=" + ranges.Count);
+        }
+        private async Task SendCatalogToPeersAsync(string profile)
+        {
+            List<string> peers;
+            lock (_gate) peers = _peers.Values.Where(p => p.LastSeen + PeerTtlMs > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Select(p => p.Id).Distinct().ToList();
+            foreach (string peer in peers) await SendCatalogAsync(peer);
+        }
+        private void ReceiveCatalog(string peerId, JObject msg)
+        {
+            long version = (long?)msg["catalogVersion"] ?? 0;
+            int index = (int?)msg["pageIndex"] ?? -1, count = (int?)msg["pageCount"] ?? 0;
+            int total = (int?)msg["totalRanges"] ?? -1;
+            bool truncated = (bool?)msg["truncated"] ?? false;
+            var array = msg["ranges"] as JArray;
+            if (version <= 0 || count < 1 || count > CatalogMaxPages || index < 0 || index >= count ||
+                total < 0 || total > CatalogPageSize * CatalogMaxPages * 100 || array == null || array.Count > CatalogPageSize ||
+                truncated != (total > CatalogPageSize * CatalogMaxPages)) return;
+            var ranges = new List<HistoryAvailabilityRange>();
+            foreach (JObject item in array.OfType<JObject>())
+            {
+                string d = (string)item["d"] ?? "", w = (string)item["w"] ?? "", hash = (string)item["h"] ?? "";
+                long s = (long?)item["s"] ?? 0, e = (long?)item["e"] ?? 0;
+                int n = (int?)item["n"] ?? 0;
+                if (d.Length == 0 || w.Length == 0 || s <= 0 || e < s || n <= 0 || (hash.Length > 0 && !ValidHash(hash))) return;
+                ranges.Add(new HistoryAvailabilityRange { DeviceId=d, WidgetId=w, Since=s, Until=e, PointCount=n, Fingerprint=hash });
+            }
+            string key = Key(_profileId, peerId);
+            IList<HistoryAvailabilityRange> ready = null;
+            lock (_gate)
+            {
+                CatalogAssembly assembly;
+                if (!_assemblies.TryGetValue(key, out assembly) || assembly.Version != version ||
+                    assembly.PageCount != count || assembly.TotalRanges != total || assembly.Truncated != truncated)
+                    _assemblies[key] = assembly = new CatalogAssembly { Version=version, PageCount=count, TotalRanges=total, Truncated=truncated };
+                assembly.Pages[index] = ranges;
+                if (assembly.Pages.Count == count)
+                {
+                    ready = Enumerable.Range(0,count).SelectMany(i => assembly.Pages[i]).Take(CatalogPageSize * CatalogMaxPages).ToList();
+                    _assemblies.Remove(key);
+                }
+            }
+            if (ready == null || (!truncated && ready.Count != total) ||
+                (truncated && ready.Count != CatalogPageSize * CatalogMaxPages)) return;
+            lock (_gate)
+            {
+                Peer peer; if (!_peers.TryGetValue(key, out peer)) _peers[key] = peer = new Peer { Id=peerId };
+                peer.Catalog = ready; peer.CatalogVersion = version; peer.Truncated = truncated; peer.LastSeen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            }
+            Log("catalog received peer=" + peerId + " ranges=" + ready.Count);
+            _ = PlanAsync();
+        }
+
+        private async Task PlanAsync()
+        {
+            if (!_mqtt.IsConnected || String.IsNullOrEmpty(_profileId)) return;
+            var local = await LocalCatalogAsync(true);
+            List<Peer> peers;
+            lock (_gate) peers = _peers.Values.Where(p => p.LastSeen + PeerTtlMs > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() && p.CatalogVersion > 0).ToList();
+            if (peers.Count == 0) return;
+            var localGroups = local.GroupBy(x => x.DeviceId + "\\u001f" + x.WidgetId).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+            var candidates = new List<Tuple<string,HistoryAvailabilityRange>>();
+            foreach (var peer in peers)
+                foreach (var range in peer.Catalog)
+                    candidates.Add(Tuple.Create(peer.Id, range));
+            var selected = candidates.GroupBy(x => x.Item2.DeviceId + "\\u001f" + x.Item2.WidgetId + "\\u001f" +
+                x.Item2.Since.ToString(CultureInfo.InvariantCulture) + "\\u001f" + x.Item2.Until.ToString(CultureInfo.InvariantCulture) + "\\u001f" + x.Item2.Fingerprint)
+                .Select(g => g.OrderByDescending(x => x.Item2.PointCount).ThenBy(x => x.Item1, StringComparer.Ordinal).First()).ToList();
+            foreach (var candidate in selected)
+            {
+                var range = candidate.Item2;
+                string series = range.DeviceId + "\\u001f" + range.WidgetId;
+                List<HistoryAvailabilityRange> localSeries;
+                if (localGroups.TryGetValue(series, out localSeries) &&
+                    localSeries.Any(x => x.Since == range.Since && x.Until == range.Until &&
+                        String.Equals(x.Fingerprint, range.Fingerprint, StringComparison.Ordinal))) continue;
+                string archiveKey = ArchiveKey(_profileId, candidate.Item1, range);
+                lock (_gate) if (_completedArchives.ContainsKey(archiveKey)) continue;
+                if (range.Until - range.Since > MaxRequestRangeMs) continue;
+                bool already;
+                lock (_gate) already = _incoming.Values.Any(x => x.Peer == candidate.Item1 &&
+                    x.Device == range.DeviceId && x.Widget == range.WidgetId && x.Since == range.Since && x.Until == range.Until);
+                if (!already) await RequestAsync(candidate.Item1, range, archiveKey);
+            }
+        }
+
+        private static string ArchiveKey(string profile, string peer, HistoryAvailabilityRange range)
+        {
+            string source = String.IsNullOrEmpty(range.Fingerprint) ? peer : "";
+            string value = String.Join("\\0", new[] { profile, source, range.DeviceId, range.WidgetId,
+                range.Since.ToString(CultureInfo.InvariantCulture), range.Until.ToString(CultureInfo.InvariantCulture),
+                range.PointCount.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
+            using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
+        }
+        private async Task RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey)
+        {
+            if (_incoming.Count(x => x.Value.Profile == _profileId) >= MaxActiveTransfers) return;
+            var transfer = new Incoming { Profile=_profileId, Peer=peer, RequestId=Guid.NewGuid().ToString("D").ToLowerInvariant(),
+                Device=range.DeviceId, Widget=range.WidgetId, Since=range.Since, Until=range.Until,
+                SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey };
+            lock (_gate) _incoming[TransferKey(transfer.Profile,transfer.RequestId)] = transfer;
+            if (!await SendRequestAsync(transfer)) { lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.RequestId)); }
+            else _ = RetryRequestAsync(transfer);
+        }
+        private Task<bool> SendRequestAsync(Incoming t)
+        {
+            var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
+            msg["deviceId"]=t.Device; msg["widgetId"]=t.Widget; msg["since"]=t.Since; msg["until"]=t.Until;
+            msg["sourcePointCount"]=t.SourceCount; msg["sourceFingerprint"]=t.SourceFingerprint ?? "";
+            return SendAsync("request",msg);
+        }
+        private async Task RetryRequestAsync(Incoming t)
+        {
+            while (true)
+            {
+                await Task.Delay(RetryMs);
+                lock (_gate)
+                {
+                    if (!_incoming.ContainsKey(TransferKey(t.Profile,t.RequestId)) || t.ChunkCount > 0) return;
+                    if (t.RequestAttempts++ >= 4) { _incoming.Remove(TransferKey(t.Profile,t.RequestId)); break; }
+                }
+                await SendRequestAsync(t);
+            }
+            await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"request_timeout");
+            Log("request timeout " + t.RequestId);
+        }
+
+        private async Task HandleRequestAsync(string peer, JObject msg)
+        {
+            string request=(string)msg["requestId"] ?? "", target=(string)msg["targetInstallationId"] ?? "";
+            string device=(string)msg["deviceId"] ?? "", widget=(string)msg["widgetId"] ?? "";
+            long since=(long?)msg["since"] ?? 0, until=(long?)msg["until"] ?? 0;
+            if (target != _installationId || !ValidUuid(request) || device.Length==0 || widget.Length==0 ||
+                since<=0 || until<since || until-since>MaxRequestRangeMs) return;
+            lock (_gate)
+            {
+                if (!_peers.ContainsKey(Key(_profileId,peer))) { _ = SendCancelAsync(_profileId,peer,request,"peer_not_discovered"); return; }
+                if (_outgoing.Count(x=>x.Value.Profile==_profileId)>=MaxActiveTransfers) { _ = SendCancelAsync(_profileId,peer,request,"source_busy"); return; }
+            }
+            var points=await _history.ReadRangeExactAsync(device,widget,since,until);
+            if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
+            if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
+            { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
+            var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request, Points=points,
+                TotalPoints=points.Count, ChunkCount=(points.Count+ChunkPoints-1)/ChunkPoints };
+            lock (_gate) _outgoing[TransferKey(outgoing.Profile,request)]=outgoing;
+            _ = SendOutgoingAsync(outgoing);
+        }
+
+        private static string ChunkFingerprint(IList<HistoryPoint> points)
+        {
+            using (var sha=SHA256.Create())
+            using (var ms=new MemoryStream())
+            {
+                foreach(var p in points)
+                {
+                    string prefix=p.Timestamp.ToString(CultureInfo.InvariantCulture)+":"+
+                        BitConverter.DoubleToInt64Bits(p.Value).ToString(CultureInfo.InvariantCulture)+":"+
+                        (p.RawValue ?? "").Length.ToString(CultureInfo.InvariantCulture)+":";
+                    byte[] b=Encoding.UTF8.GetBytes(prefix); ms.Write(b,0,b.Length);
+                    b=Encoding.UTF8.GetBytes(p.RawValue ?? ""); ms.Write(b,0,b.Length); ms.WriteByte(0);
+                }
+                return BitConverter.ToString(sha.ComputeHash(ms.ToArray())).Replace("-","").ToLowerInvariant();
+            }
+        }
+        private async Task SendOutgoingAsync(Outgoing t)
+        {
+            for(int index=0;index<t.ChunkCount;index++)
+            {
+                bool acked=false;
+                for(int attempt=0;attempt<MaxRetries && !acked;attempt++)
+                {
+                    int start=index*ChunkPoints, take=Math.Min(ChunkPoints,t.Points.Count-start);
+                    var part=t.Points.Skip(start).Take(take).ToList();
+                    var arr=new JArray(part.Select(p=>(JObject)new JObject { ["t"]=p.Timestamp, ["v"]=p.Value, ["r"]=p.RawValue ?? "" }));
+                    var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
+                    msg["chunkIndex"]=index; msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
+                    msg["fingerprint"]=ChunkFingerprint(part); msg["points"]=arr;
+                    var ack=new TaskCompletionSource<bool>(); lock(t.Sync) t.ChunkAcks[index]=ack;
+                    await SendAsync("chunk",msg);
+                    var done=await Task.WhenAny(ack.Task,Task.Delay(RetryMs));
+                    acked=done==ack.Task && ack.Task.Result;
+                }
+                if(!acked) { await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted"); lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
+            }
+            for(int attempt=0;attempt<MaxRetries;attempt++)
+            {
+                var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
+                msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
+                t.CompleteAck=new TaskCompletionSource<bool>();
+                await SendAsync("complete",msg);
+                var done=await Task.WhenAny(t.CompleteAck.Task,Task.Delay(RetryMs));
+                if(done==t.CompleteAck.Task) { lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId)); return; }
+            }
+            lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.RequestId));
+            Log("completion ack timeout " + t.RequestId);
+        }
+
+        private async Task HandleChunkAsync(string peer, JObject msg)
+        {
+            if ((string)msg["targetInstallationId"] != _installationId) return;
+            string request=(string)msg["requestId"] ?? "";
+            Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer) return;
+            int index=(int?)msg["chunkIndex"] ?? -1, count=(int?)msg["chunkCount"] ?? 0, total=(int?)msg["totalPoints"] ?? -1;
+            string hash=(string)msg["fingerprint"] ?? "";
+            var array=msg["points"] as JArray;
+            if(count<1 || count>MaxChunks || index<0 || index>=count || total<0 || total>MaxPoints ||
+                array==null || array.Count>ChunkPoints || !ValidHash(hash)) return;
+            var points=new List<HistoryPoint>();
+            foreach(var token in array)
+            {
+                var item=token as JObject; if(item==null)return;
+                long timestamp=(long?)item["t"] ?? 0; double value=(double?)item["v"] ?? Double.NaN;
+                string raw=(string)item["r"] ?? "";
+                if(timestamp<t.Since || timestamp>t.Until || Double.IsNaN(value) || Double.IsInfinity(value) || raw.Length>MaxRawLength)return;
+                points.Add(new HistoryPoint { Timestamp=timestamp, DeviceId=t.Device, WidgetId=t.Widget, Value=value, RawValue=raw });
+            }
+            if(ChunkFingerprint(points)!=hash)return;
+            lock(_gate)
+            {
+                if(t.ChunkCount!=0 && (t.ChunkCount!=count || t.TotalPoints!=total))return;
+                string old; if(t.Hashes.TryGetValue(index,out old) && old!=hash)return;
+                if(t.Hashes.ContainsKey(index)) { _=SendChunkAckAsync(peer,request,index,hash); return; }
+            }
+            var imported=await _history.ImportPointsAsync(points);
+            if(imported.FailedCount>0 || imported.RejectedCount>0)return;
+            lock(_gate)
+            {
+                t.ChunkCount=count; t.TotalPoints=total; t.Hashes[index]=hash; t.PointCounts[index]=points.Count;
+                t.Imported+=imported.ImportedCount; t.Duplicates+=imported.DuplicateCount;
+            }
+            _localCatalog=null;
+            await SendChunkAckAsync(peer,request,index,hash);
+        }
+        private Task<bool> SendChunkAckAsync(string peer,string request,int index,string hash)
+        {
+            var msg=Envelope(); msg["requestId"]=request; msg["targetInstallationId"]=peer;
+            msg["chunkIndex"]=index; msg["fingerprint"]=hash; return SendAsync("ack",msg);
+        }
+        private void HandleAck(string peer,JObject msg)
+        {
+            if((string)msg["targetInstallationId"]!=_installationId)return;
+            string request=(string)msg["requestId"] ?? "";
+            Outgoing t; lock(_gate) if(!_outgoing.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)return;
+            if((bool?)msg["complete"]==true) { t.CompleteAck.TrySetResult(true); return; }
+            var missing=msg["missing"] as JArray;
+            if(missing!=null)
+            {
+                foreach(var token in missing) { int i=(int?)token ?? -1; if(i>=0 && i<t.ChunkCount) lock(t.Sync) t.ChunkAcks[i]=new TaskCompletionSource<bool>(); }
+                return;
+            }
+            int index=(int?)msg["chunkIndex"] ?? -1;
+            if(index<0 || index>=t.ChunkCount)return;
+            TaskCompletionSource<bool> ack; lock(t.Sync) if(t.ChunkAcks.TryGetValue(index,out ack)) ack.TrySetResult(true);
+        }
+        private async Task HandleCompleteAsync(string peer,JObject msg)
+        {
+            if((string)msg["targetInstallationId"]!=_installationId)return;
+            string request=(string)msg["requestId"] ?? "";
+            Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)return;
+            int count=(int?)msg["chunkCount"] ?? 0,total=(int?)msg["totalPoints"] ?? -1;
+            if(count<1 || count>MaxChunks || total<0 || total>MaxPoints)return;
+            List<int> missing;
+            lock(_gate) missing=Enumerable.Range(0,count).Where(i=>!t.Hashes.ContainsKey(i)).ToList();
+            int received; lock(_gate) received=t.PointCounts.Values.Sum();
+            if(missing.Count>0 || received!=total)
+            {
+                var m=Envelope(); m["requestId"]=request; m["targetInstallationId"]=peer;
+                m["missing"]=new JArray(missing); await SendAsync("ack",m); return;
+            }
+            lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,request)); }
+            var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
+            await SendAsync("ack",ack);
+            Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
+            _localCatalog=null; _=PlanAsync();
+        }
+        private void HandleCancel(string peer,JObject msg)
+        {
+            if((string)msg["targetInstallationId"]!=_installationId)return;
+            string request=(string)msg["requestId"] ?? "";
+            lock(_gate) { _incoming.Remove(TransferKey(_profileId,request)); _outgoing.Remove(TransferKey(_profileId,request)); }
+            string reason=(string)msg["reason"] ?? "";
+            Log("transfer cancelled request="+request+" reason="+reason);
+            if(reason=="source_busy") _=Task.Delay(15000).ContinueWith(_=>PlanAsync());
+        }
+        private Task<bool> SendCancelAsync(string profile,string peer,string request,string reason)
+        {
+            var msg=Envelope(); msg["requestId"]=request; msg["targetInstallationId"]=peer; msg["reason"]=(reason ?? "").Substring(0,Math.Min(160,(reason ?? "").Length));
+            return SendAsync("cancel",msg);
+        }
+
+        private void LoadCompletedArchives()
+        {
+            try
+            {
+                object raw;
+                if(!ApplicationData.Current.LocalSettings.Values.TryGetValue("history_sync_completed_archives_v1",out raw))return;
+                foreach(var item in JArray.Parse(Convert.ToString(raw) ?? "[]").OfType<JObject>())
+                {
+                    string key=(string)item["k"] ?? ""; long at=(long?)item["t"] ?? 0;
+                    if(key.Length>0 && at>0)_completedArchives[key]=at;
+                }
+            }
+            catch { }
+        }
+        private void SaveCompletedArchives()
+        {
+            try
+            {
+                var array=new JArray(_completedArchives.OrderByDescending(x=>x.Value).Take(4096)
+                    .Select(x=>(JObject)new JObject { ["k"]=x.Key, ["t"]=x.Value }));
+                ApplicationData.Current.LocalSettings.Values["history_sync_completed_archives_v1"]=array.ToString(Formatting.None);
+            }
+            catch { }
+        }
+        public void Dispose()
+        {
+            if(_disposed)return; _disposed=true; OnDisconnected();
+            _mqtt.HistorySyncMessage-=OnMqttMessage;
+        }
+    }
+}
