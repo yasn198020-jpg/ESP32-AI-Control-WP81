@@ -9101,7 +9101,7 @@ namespace ESP32AIControl.UWP
             double iconContainerRadius = AndroidDp.ToView(16);
             double iconContainerBottomMargin = AndroidDp.ToView(4);
             double itemVerticalPadding = AndroidDp.ToView(4);
-            double iconSize = AndroidDp.ToView(18) * _uiScale;
+            double iconSize = AndroidDp.ToSp(22, scale);
 
             if (BottomNavigationBorder != null)
                 BottomNavigationBorder.Padding = new Thickness(AndroidDp.ToView(2));
