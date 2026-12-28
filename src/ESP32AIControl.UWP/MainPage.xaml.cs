@@ -439,13 +439,67 @@ namespace ESP32AIControl.UWP
             await System.Threading.Tasks.Task.Yield();
             DeviceCommandRequested += async (sender, args) =>
             {
-                string commandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, args.Widget.Id, args.Value);
-                bool confirmed = !String.IsNullOrWhiteSpace(commandId) &&
-                    await WaitForWidgetCommandConfirmationAsync(args.Device.Id, args.Widget.Id, commandId, 5500);
-                if (!confirmed)
+                // IoTManager's inputDate companion (<chart-id>-date) asks the
+                // firmware to publish history for the selected day. To show a
+                // continuous range, request every day through today and let the
+                // MQTT model merge the returned files into one chart.
+                string widgetId = args.Widget == null ? "" : args.Widget.Id ?? "";
+                string definition = args.Widget == null ? "" : args.Widget.EffectiveDefinition ?? "";
+                string chartId = widgetId.EndsWith("-date", StringComparison.OrdinalIgnoreCase)
+                    ? widgetId.Substring(0, widgetId.Length - 5) : "";
+                var chartWidget = String.IsNullOrEmpty(chartId) || args.Device == null
+                    ? null : args.Device.Widgets.FirstOrDefault(x => String.Equals(x.Id, chartId, StringComparison.Ordinal));
+                bool isChartDate = String.Equals(definition, "inputdate", StringComparison.OrdinalIgnoreCase) &&
+                    DashboardModels.IsChartWidgetModel(chartWidget);
+
+                if (isChartDate)
+                {
+                    DateTime firstDate;
+                    if (!DateTime.TryParseExact((args.Value ?? "").Trim(), "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out firstDate))
+                    {
+                        StatusText.Text = "Не удалось определить начальную дату графика.";
+                        return;
+                    }
+
+                    DateTime lastDate = DateTime.Today;
+                    if (firstDate > lastDate) lastDate = firstDate;
+                    int dayCount = (lastDate.Date - firstDate.Date).Days;
+                    if (dayCount > 3650)
+                    {
+                        StatusText.Text = "Слишком большой диапазон графика (более 10 лет).";
+                        return;
+                    }
+
+                    for (int offset = 0; offset <= dayCount; offset++)
+                    {
+                        string dayValue = firstDate.Date.AddDays(offset).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+                        string commandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, widgetId,
+                            dayValue, resetChartOnDate: offset == 0);
+                        bool confirmed = !String.IsNullOrWhiteSpace(commandId) &&
+                            await WaitForWidgetCommandConfirmationAsync(args.Device.Id, widgetId, commandId, 5500);
+                        if (!confirmed)
+                        {
+                            StatusText.Text = String.IsNullOrWhiteSpace(commandId)
+                                ? "Не удалось отправить запрос истории за " + dayValue + "."
+                                : "ESP32 не подтвердила запрос истории за " + dayValue + ".";
+                            return;
+                        }
+                    }
+
+                    StatusText.Text = "Запрошена история графика с " +
+                        firstDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + " по " +
+                        lastDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + ".";
+                    return;
+                }
+
+                string ordinaryCommandId = await _mqtt.SendControlWithIdAsync(args.Device.Id, args.Widget.Id, args.Value);
+                bool ordinaryConfirmed = !String.IsNullOrWhiteSpace(ordinaryCommandId) &&
+                    await WaitForWidgetCommandConfirmationAsync(args.Device.Id, args.Widget.Id, ordinaryCommandId, 5500);
+                if (!ordinaryConfirmed)
                 {
                     var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
-                        () => StatusText.Text = String.IsNullOrWhiteSpace(commandId)
+                        () => StatusText.Text = String.IsNullOrWhiteSpace(ordinaryCommandId)
                             ? "Команда не отправлена: MQTT недоступен или элемент не поддерживает управление."
                             : "ESP32 не подтвердила команду с панели управления.");
                 }
