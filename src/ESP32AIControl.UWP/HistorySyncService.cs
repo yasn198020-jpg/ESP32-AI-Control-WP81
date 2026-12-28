@@ -103,7 +103,7 @@ namespace ESP32AIControl.UWP
         }
         private sealed class QueuedRange
         {
-            public string Peer, Key;
+            public string Profile, Peer, Key;
             public HistoryAvailabilityRange Range;
             public int Attempts;
             public long NotBefore;
@@ -216,14 +216,18 @@ namespace ESP32AIControl.UWP
         public void OnDisconnected()
         {
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); _lifetime = null; }
+            List<Incoming> interrupted;
             lock (_gate)
             {
+                interrupted = _incoming.Values.ToList();
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
                 _catalogSentAt.Clear(); _catalogSending.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
                 _pendingQueries.Clear(); _pendingQueryKeys.Clear();
                 _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
                 _profileReady = false;
+                _restoreQueueRunning = false;
             }
+            foreach (var transfer in interrupted) transfer.Completion.TrySetResult(false);
             _profileId = "";
             Log("disconnected; profile state cleared");
         }
@@ -236,6 +240,7 @@ namespace ESP32AIControl.UWP
                         .Select(device => device.Id).ToList());
                 if (token.IsCancellationRequested || _disposed) return;
                 lock (_gate) _profileReady = true;
+                _ = PumpRestoreQueueAsync();
                 if (HasOffline(devices)) StartDiscovery(token);
             }
             catch (Exception ex) { Log("profile initialization failed: " + ex.Message); }
@@ -504,7 +509,7 @@ namespace ESP32AIControl.UWP
                 if (range.Until - range.Since > MaxRequestRangeMs) continue;
                 string queueKey = QueryKey(_profileId, range.DeviceId, range.WidgetId,
                     range.Since, range.Until, range.Fingerprint);
-                queued.Add(new QueuedRange { Peer = candidate.Item1, Range = range, Key = queueKey });
+                queued.Add(new QueuedRange { Profile = _profileId, Peer = candidate.Item1, Range = range, Key = queueKey });
             }
             EnqueueRestoreRanges(queued);
         }
@@ -554,11 +559,13 @@ namespace ESP32AIControl.UWP
                         for (int i = 0; i < count; i++)
                         {
                             var candidate = _restoreQueue.Dequeue();
-                            if (item == null && candidate.NotBefore <= now) item = candidate;
+                            if (item == null && candidate.Profile == _profileId && candidate.NotBefore <= now) item = candidate;
                             else
                             {
                                 _restoreQueue.Enqueue(candidate);
-                                long delay = Math.Max(1, candidate.NotBefore - now);
+                                long delay = candidate.Profile == _profileId
+                                    ? Math.Max(1, candidate.NotBefore - now)
+                                    : RetryMs;
                                 if (waitMs == 0 || delay < waitMs) waitMs = delay;
                             }
                         }
