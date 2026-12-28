@@ -89,6 +89,7 @@ namespace ESP32AIControl.UWP
         {
             public string Peer, Fingerprint, Reason;
             public int PointCount;
+            public long Since, Until;
             public bool Available = true;
         }
         private sealed class PendingQuery
@@ -191,6 +192,11 @@ namespace ESP32AIControl.UWP
                 " points=" + points + (fingerprint.Length == 0 ? "" : " fingerprint=" + fingerprint);
         }
         private static bool ValidUuid(string value) { Guid g; return Guid.TryParse(value, out g) && g.ToString("D").Equals(value, StringComparison.OrdinalIgnoreCase); }
+        private static bool IntervalsOverlap(long requestedSince, long requestedUntil, long offeredSince, long offeredUntil)
+        {
+            return requestedSince > 0 && requestedUntil >= requestedSince && offeredSince > 0 &&
+                offeredUntil >= offeredSince && offeredSince <= requestedUntil && offeredUntil >= requestedSince;
+        }
         private static bool ValidHash(string value) { return !String.IsNullOrEmpty(value) && value.Length == 64 && value.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')); }
 
         public void OnConnected(string profileId, IList<DeviceModel> devices)
@@ -719,6 +725,8 @@ namespace ESP32AIControl.UWP
                 x.Until >= since && x.Since <= until).ToList();
             long availableCount = matchingRanges.Sum(x => (long)x.PointCount);
             int availablePointCount = (int)Math.Min(Int32.MaxValue, availableCount);
+            long availableSince = matchingRanges.Min(x => Math.Max(x.Since, since));
+            long availableUntil = matchingRanges.Max(x => Math.Min(x.Until, until));
             if (matchingRanges.Count == 0 || availablePointCount <= 0)
             {
                 Log("query no offer from=" + requesterPeer + " reason=no_overlapping_local_points" + queryDetails);
@@ -741,13 +749,14 @@ namespace ESP32AIControl.UWP
             var offer = Envelope();
             offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
             offer["deviceId"] = device; offer["widgetId"] = widget;
-            offer["since"] = since; offer["until"] = until;
+            offer["since"] = availableSince; offer["until"] = availableUntil;
             offer["sourcePointCount"] = availablePointCount;
             // Empty fingerprint means this offer aggregates one or more local files.
             offer["sourceFingerprint"] = "";
             offer["available"] = true;
             if (await SendAsync("offer", offer))
-                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + availablePointCount + " ranges=" + matchingRanges.Count);
+                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + availablePointCount + " ranges=" + matchingRanges.Count +
+                    " availableSince=" + availableSince + " availableUntil=" + availableUntil);
             else
                 Log("offer publish failed query=" + query + " to=" + requesterPeer);
         }
@@ -758,6 +767,8 @@ namespace ESP32AIControl.UWP
             string fingerprint = (string)msg["sourceFingerprint"] ?? "";
             bool available = (bool?)msg["available"] ?? true;
             string reason = (string)msg["reason"] ?? "";
+            long offeredSince = (long?)msg["since"] ?? 0;
+            long offeredUntil = (long?)msg["until"] ?? 0;
             string rejectReason = null;
             lock (_gate)
             {
@@ -774,20 +785,24 @@ namespace ESP32AIControl.UWP
                         rejectReason = "no_pending_query";
                     else if ((string)msg["deviceId"] != pending.Device ||
                         (string)msg["widgetId"] != pending.Widget ||
-                        (long?)msg["since"] != pending.Since || (long?)msg["until"] != pending.Until ||
+                        !IntervalsOverlap(pending.Since, pending.Until, offeredSince, offeredUntil) ||
                         (fingerprint.Length > 0 && pending.Fingerprint.Length > 0 &&
                             fingerprint != pending.Fingerprint))
                         rejectReason = "query_mismatch";
                     else
                         pending.Offers[peer] = new QueryOffer {
                             Peer = peer, PointCount = count, Fingerprint = fingerprint,
+                            Since = offeredSince, Until = offeredUntil,
                             Available = available, Reason = reason
                         };
                 }
             }
             if (rejectReason != null)
             {
-                Log("offer ignored query=" + query + " from=" + peer + " reason=" + rejectReason);
+                Log("offer ignored query=" + query + " from=" + peer + " reason=" + rejectReason +
+                    (rejectReason == "target_mismatch" ? " expected=" + _installationId + " actual=" + ((string)msg["targetInstallationId"] ?? "") : "") +
+                    " requestedSince=" + (msg["since"] == null ? "-" : Convert.ToString(msg["since"], CultureInfo.InvariantCulture)) +
+                    " requestedUntil=" + (msg["until"] == null ? "-" : Convert.ToString(msg["until"], CultureInfo.InvariantCulture)));
                 return;
             }
             Log("offer " + (available ? "received" : "unavailable") + " query=" + query +
