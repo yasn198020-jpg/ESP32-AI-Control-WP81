@@ -651,10 +651,16 @@ namespace ESP32AIControl.UWP
 
         private async Task HandleChunkAsync(string peer, JObject msg)
         {
-            if ((string)msg["targetInstallationId"] != _installationId) return;
+            if ((string)msg["targetInstallationId"] != _installationId) { Log("chunk ignored reason=target_mismatch peer=" + peer); return; }
             string request=(string)msg["requestId"] ?? "";
-            Incoming t; lock(_gate) if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer) return;
+            Incoming t;
+            lock(_gate)
+            {
+                if(!_incoming.TryGetValue(TransferKey(_profileId,request),out t) || t.Peer!=peer)
+                { Log("chunk ignored request=" + request + " reason=no_matching_incoming_transfer"); return; }
+            }
             int index=(int?)msg["chunkIndex"] ?? -1, count=(int?)msg["chunkCount"] ?? 0, total=(int?)msg["totalPoints"] ?? -1;
+            Log("chunk received request=" + request + " peer=" + peer + " index=" + index);
             string hash=(string)msg["fingerprint"] ?? "";
             var array=msg["points"] as JArray;
             if(count<1 || count>MaxChunks || index<0 || index>=count || total<0 || total>MaxPoints ||
@@ -683,7 +689,9 @@ namespace ESP32AIControl.UWP
                 }
                 if (duplicate)
                 {
-                    await SendChunkAckAsync(peer,request,index,hash);
+                    bool duplicateAckSent = await SendChunkAckAsync(peer,request,index,hash);
+                    Log("chunk ACK sent request=" + request + " index=" + index +
+                        " duplicate=true published=" + duplicateAckSent);
                     return;
                 }
                 var imported=await _history.ImportPointsAsync(points);
@@ -694,7 +702,10 @@ namespace ESP32AIControl.UWP
                     t.Imported+=imported.ImportedCount; t.Duplicates+=imported.DuplicateCount;
                 }
                 _localCatalog=null;
-                await SendChunkAckAsync(peer,request,index,hash);
+                bool ackSent = await SendChunkAckAsync(peer,request,index,hash);
+                Log("chunk ACK sent request=" + request + " index=" + index +
+                    " duplicate=false published=" + ackSent +
+                    " imported=" + imported.ImportedCount + " duplicates=" + imported.DuplicateCount);
             }
             finally
             {
