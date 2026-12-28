@@ -33,6 +33,8 @@ namespace ESP32AIControl.UWP
         private readonly Dictionary<string, string> _preparingOutgoing = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _completedArchives = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _catalogSentAt = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, PendingQuery> _pendingQueries = new Dictionary<string, PendingQuery>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _pendingQueryKeys = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly HashSet<string> _catalogSending = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _discoveryAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _helloProbeSent = new HashSet<string>(StringComparer.Ordinal);
@@ -81,6 +83,19 @@ namespace ESP32AIControl.UWP
             public readonly Dictionary<int, TaskCompletionSource<bool>> ChunkAcks = new Dictionary<int, TaskCompletionSource<bool>>();
             public TaskCompletionSource<bool> CompleteAck = new TaskCompletionSource<bool>();
             public readonly object Sync = new object();
+        }
+        private sealed class QueryOffer
+        {
+            public string Peer, Fingerprint;
+            public int PointCount;
+        }
+        private sealed class PendingQuery
+        {
+            public string Id, Key, FallbackPeer, Device, Widget, Fingerprint;
+            public long Since, Until;
+            public int SourceCount;
+            public bool Truncated;
+            public readonly Dictionary<string, QueryOffer> Offers = new Dictionary<string, QueryOffer>(StringComparer.Ordinal);
         }
 
         public event Action<string> Diagnostic;
@@ -178,6 +193,7 @@ namespace ESP32AIControl.UWP
             {
                 _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
                 _catalogSentAt.Clear(); _catalogSending.Clear(); _discoveryAttempts.Clear(); _helloProbeSent.Clear();
+                _pendingQueries.Clear(); _pendingQueryKeys.Clear();
                 _localCatalog = null; _localCatalogAt = 0; _discoveryRunning = false;
                 _profileReady = false;
             }
@@ -243,7 +259,8 @@ namespace ESP32AIControl.UWP
             if ((int?)msg["protocolVersion"] != ProtocolVersion ||
                 !String.Equals((string)msg["installationId"], peerId, StringComparison.OrdinalIgnoreCase)) return;
             if (type != "hello" && type != "announce" && type != "catalog" &&
-                type != "request" && type != "chunk" && type != "ack" && type != "complete" && type != "cancel") return;
+                type != "query" && type != "offer" && type != "request" && type != "chunk" &&
+                type != "ack" && type != "complete" && type != "cancel") return;
             string target = (string)msg["targetInstallationId"] ?? "broadcast";
             string request = (string)msg["requestId"] ?? "";
             string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
@@ -272,6 +289,12 @@ namespace ESP32AIControl.UWP
                     break;
                 case "catalog":
                     ReceiveCatalog(peerId, msg);
+                    break;
+                case "query":
+                    _ = HandleQueryAsync(peerId, msg);
+                    break;
+                case "offer":
+                    HandleOffer(peerId, msg);
                     break;
                 case "request":
                     _ = HandleRequestAsync(peerId, msg);
@@ -426,10 +449,108 @@ namespace ESP32AIControl.UWP
                 bool already;
                 lock (_gate) already = _incoming.Values.Any(x => x.Peer == candidate.Item1 &&
                     x.Device == range.DeviceId && x.Widget == range.WidgetId && x.Since == range.Since && x.Until == range.Until);
-                if (!already) await RequestAsync(candidate.Item1, range, archiveKey);
+                if (!already) await StartQueryAsync(candidate.Item1, range);
             }
         }
 
+        private static string QueryKey(string profile, string device, string widget, long since, long until, string fingerprint)
+        {
+            return String.Join("\0", new[] { profile ?? "", device ?? "", widget ?? "",
+                since.ToString(CultureInfo.InvariantCulture), until.ToString(CultureInfo.InvariantCulture), fingerprint ?? "" });
+        }
+        private async Task StartQueryAsync(string fallbackPeer, HistoryAvailabilityRange range)
+        {
+            string key = QueryKey(_profileId, range.DeviceId, range.WidgetId, range.Since, range.Until, range.Fingerprint);
+            var pending = new PendingQuery {
+                Id = Guid.NewGuid().ToString("D").ToLowerInvariant(), Key = key,
+                FallbackPeer = fallbackPeer, Device = range.DeviceId, Widget = range.WidgetId,
+                Since = range.Since, Until = range.Until, SourceCount = range.PointCount,
+                Fingerprint = range.Fingerprint ?? "", Truncated = false
+            };
+            lock (_gate)
+            {
+                if (_pendingQueryKeys.ContainsKey(key)) return;
+                _pendingQueries[pending.Id] = pending;
+                _pendingQueryKeys[key] = pending.Id;
+            }
+            var msg = Envelope();
+            msg["queryId"] = pending.Id; msg["deviceId"] = range.DeviceId; msg["widgetId"] = range.WidgetId;
+            msg["since"] = range.Since; msg["until"] = range.Until;
+            msg["sourcePointCount"] = range.PointCount; msg["sourceFingerprint"] = range.Fingerprint ?? "";
+            if (!await SendAsync("query", msg))
+            {
+                lock (_gate) { _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(key); }
+                return;
+            }
+            Log("query broadcast query=" + pending.Id + " series=" + range.DeviceId + "/" + range.WidgetId +
+                " since=" + range.Since + " until=" + range.Until);
+            _ = CompleteQueryAfterWindowAsync(pending);
+        }
+        private async Task CompleteQueryAfterWindowAsync(PendingQuery pending)
+        {
+            await Task.Delay(1200);
+            QueryOffer selected;
+            string peer;
+            lock (_gate)
+            {
+                PendingQuery current;
+                if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return;
+                _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(pending.Key);
+                selected = pending.Offers.Values.OrderByDescending(x => x.PointCount)
+                    .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
+                peer = selected == null ? pending.FallbackPeer : selected.Peer;
+            }
+            var range = new HistoryAvailabilityRange {
+                DeviceId = pending.Device, WidgetId = pending.Widget, Since = pending.Since, Until = pending.Until,
+                PointCount = selected == null ? pending.SourceCount : selected.PointCount,
+                Fingerprint = selected == null ? pending.Fingerprint : selected.Fingerprint
+            };
+            Log("query selected query=" + pending.Id + " offers=" + pending.Offers.Count +
+                " peer=" + peer + " fallback=" + (selected == null));
+            if (!await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range)))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+                if (!_disposed && _mqtt.IsConnected && _profileId.Length > 0) _ = PlanAsync();
+            }
+        }
+        private async Task HandleQueryAsync(string requesterPeer, JObject msg)
+        {
+            string query = (string)msg["queryId"] ?? "", device = (string)msg["deviceId"] ?? "";
+            string widget = (string)msg["widgetId"] ?? "", fingerprint = (string)msg["sourceFingerprint"] ?? "";
+            long since = (long?)msg["since"] ?? 0, until = (long?)msg["until"] ?? 0;
+            if (!ValidUuid(query) || device.Length == 0 || widget.Length == 0 ||
+                since <= 0 || until < since || until - since > MaxRequestRangeMs) return;
+            var catalog = await LocalCatalogAsync();
+            var match = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
+                x.Since == since && x.Until == until &&
+                (fingerprint.Length == 0 || x.Fingerprint == fingerprint))
+                .OrderByDescending(x => x.PointCount).FirstOrDefault();
+            if (match == null) return;
+            var offer = Envelope();
+            offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
+            offer["deviceId"] = device; offer["widgetId"] = widget;
+            offer["since"] = since; offer["until"] = until;
+            offer["sourcePointCount"] = match.PointCount; offer["sourceFingerprint"] = match.Fingerprint ?? "";
+            if (await SendAsync("offer", offer))
+                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + match.PointCount);
+        }
+        private void HandleOffer(string peer, JObject msg)
+        {
+            if ((string)msg["targetInstallationId"] != _installationId) return;
+            string query = (string)msg["queryId"] ?? "";
+            int count = (int?)msg["sourcePointCount"] ?? 0;
+            string fingerprint = (string)msg["sourceFingerprint"] ?? "";
+            lock (_gate)
+            {
+                PendingQuery pending;
+                if (!_pendingQueries.TryGetValue(query, out pending) || count <= 0 ||
+                    (string)msg["deviceId"] != pending.Device || (string)msg["widgetId"] != pending.Widget ||
+                    (long?)msg["since"] != pending.Since || (long?)msg["until"] != pending.Until ||
+                    (pending.Fingerprint.Length > 0 && fingerprint != pending.Fingerprint)) return;
+                pending.Offers[peer] = new QueryOffer { Peer = peer, PointCount = count, Fingerprint = fingerprint };
+            }
+            Log("offer received query=" + query + " from=" + peer + " points=" + count);
+        }
         private static string ArchiveKey(string profile, string peer, HistoryAvailabilityRange range)
         {
             string source = String.IsNullOrEmpty(range.Fingerprint) ? peer : "";
@@ -438,19 +559,24 @@ namespace ESP32AIControl.UWP
                 range.PointCount.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
             using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
         }
-        private async Task RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey)
+        private async Task<bool> RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey)
         {
             var transfer = new Incoming { Profile=_profileId, Peer=peer, RequestId=Guid.NewGuid().ToString("D").ToLowerInvariant(),
                 Device=range.DeviceId, Widget=range.WidgetId, Since=range.Since, Until=range.Until,
                 SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey };
             lock (_gate)
             {
-                if (IsPeerChannelBusyLocked(_profileId, peer)) return;
-                if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return;
+                if (IsPeerChannelBusyLocked(_profileId, peer)) return false;
+                if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return false;
                 _incoming[TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)] = transfer;
             }
-            if (!await SendRequestAsync(transfer)) { lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)); }
-            else _ = RetryRequestAsync(transfer);
+            if (!await SendRequestAsync(transfer))
+            {
+                lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId));
+                return false;
+            }
+            _ = RetryRequestAsync(transfer);
+            return true;
         }
         private Task<bool> SendRequestAsync(Incoming t)
         {
