@@ -81,6 +81,10 @@ namespace ESP32AIControl.UWP
             new Dictionary<string, HistoryViewportState>(StringComparer.Ordinal);
         private readonly Dictionary<string, bool> _historyDeviceOnlineStates =
             new Dictionary<string, bool>(StringComparer.Ordinal);
+        // LastUpdated values already present in the restored snapshot are historical
+        // cache, not fresh MQTT measurements. Track a baseline per profile/device/widget.
+        private readonly Dictionary<string, long> _historyWidgetLastProcessed =
+            new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly ConditionalWeakTable<FrameworkElement, FontSizeBaseline> _textSizeBaselines =
             new ConditionalWeakTable<FrameworkElement, FontSizeBaseline>();
         private readonly ConditionalWeakTable<FrameworkElement, ResponsiveLayoutBaseline> _responsiveBaselines =
@@ -891,27 +895,27 @@ namespace ESP32AIControl.UWP
             var incomingDevices = (devices ?? Enumerable.Empty<DeviceModel>()).Where(device => device != null).ToList();
             if (!evaluateLiveState)
             {
-                // A process may have been terminated without receiving MQTT disconnect.
-                // Treat the gap since the last persisted telemetry timestamp as receiver-offline.
+                // The restored Online flag and widget values describe the last saved
+                // snapshot only. The receiver was absent while this process was down,
+                // so open an outage from the last known telemetry and baseline cached
+                // timestamps. Do not feed those cached values back into the sampler.
                 long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 foreach (var device in incomingDevices)
                 {
                     if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
-                    bool previousOnline;
-                    if (device.Online)
+                    string deviceKey = HistoryDeviceKey(device.Id);
+                    long lastTelemetry = (device.Widgets ?? new System.Collections.ObjectModel.ObservableCollection<WidgetModel>())
+                        .Where(widget => widget != null)
+                        .Select(widget => widget.LastUpdatedUnixMs)
+                        .Where(timestamp => timestamp > 0).DefaultIfEmpty(0L).Max();
+                    if (lastTelemetry > 0)
+                        _historyStore.RecordDeviceAvailability(deviceKey, false, lastTelemetry);
+                    _historyDeviceOnlineStates[device.Id] = false;
+                    foreach (var widget in device.Widgets ?? new System.Collections.ObjectModel.ObservableCollection<WidgetModel>())
                     {
-                        if (_historyDeviceOnlineStates.TryGetValue(device.Id, out previousOnline) && !previousOnline)
-                            _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), true, observedAt);
+                        if (widget == null || String.IsNullOrWhiteSpace(widget.Id)) continue;
+                        _historyWidgetLastProcessed[deviceKey + "/" + widget.Id] = widget.LastUpdatedUnixMs;
                     }
-                    else
-                    {
-                        long lastTelemetry = (device.Widgets ?? new System.Collections.ObjectModel.ObservableCollection<WidgetModel>())
-                            .Select(widget => widget == null ? 0L : widget.LastUpdatedUnixMs)
-                            .Where(timestamp => timestamp > 0).DefaultIfEmpty(0L).Max();
-                        if (lastTelemetry > 0)
-                            _historyStore.RecordDeviceAvailability(HistoryDeviceKey(device.Id), false, lastTelemetry);
-                    }
-                    _historyDeviceOnlineStates[device.Id] = device.Online;
                 }
             }
             if (evaluateLiveState)
@@ -932,10 +936,23 @@ namespace ESP32AIControl.UWP
                 {
                     _dashboardSnapshot.Devices.Add(device);
                     if (evaluateLiveState)
+                    {
+                        string deviceKey = HistoryDeviceKey(device.Id);
                         foreach (var widget in device.Widgets)
-                            if (widget.Type == "VALUE" || widget.Type == "INPUT" ||
-                                widget.Type == "TOGGLE" || widget.Type == "BUTTON")
-                                _historyStore.UpdateLatest(HistoryDeviceKey(device.Id), widget.Id, widget.Value, widget.LastUpdatedUnixMs);
+                        {
+                            if (widget == null || !(widget.Type == "VALUE" || widget.Type == "INPUT" ||
+                                widget.Type == "TOGGLE" || widget.Type == "BUTTON")) continue;
+                            string historyKey = deviceKey + "/" + widget.Id;
+                            long previousTimestamp;
+                            if (!_historyWidgetLastProcessed.TryGetValue(historyKey, out previousTimestamp))
+                                previousTimestamp = 0L;
+                            if (widget.LastUpdatedUnixMs > previousTimestamp && widget.LastUpdatedUnixMs > 0)
+                            {
+                                _historyWidgetLastProcessed[historyKey] = widget.LastUpdatedUnixMs;
+                                _historyStore.UpdateLatest(deviceKey, widget.Id, widget.Value, widget.LastUpdatedUnixMs);
+                            }
+                        }
+                    }
                 }
             _historySync.OnInventoryChanged(_dashboardSnapshot.Devices.ToList());
             if (evaluateLiveState)
