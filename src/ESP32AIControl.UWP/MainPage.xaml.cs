@@ -5909,7 +5909,7 @@ namespace ESP32AIControl.UWP
                 FullSizeDesired = true,
                 CloseButtonText = "Закрыть"
             };
-            var root = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var root = new StackPanel();
             var title = new TextBox { Header = "Название", Text = existing == null ? "Температура высокая" : existing.Title };
             var message = new TextBox { Header = "Текст уведомления", Text = existing == null ? "Условие выполнено: {value}" : existing.Message };
             var sensorPicker = new ComboBox { Header = "Датчик", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -5919,7 +5919,7 @@ namespace ESP32AIControl.UWP
             foreach (var op in new[] { ">", ">=", "<", "<=", "=", "ON_FOR_GT" })
                 operatorPicker.Items.Add(new ComboBoxItem { Content = op == "ON_FOR_GT" ? "Включён дольше (мин)" : op, Tag = op });
             operatorPicker.SelectedIndex = 0;
-            var threshold = new TextBox { Header = "Порог / длительность (мин)", Text = "25" };
+            var threshold = new TextBox { Header = "Порог / длительность (мин)", Text = "25", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
             var connector = new ComboBox { Header = "Связь со следующим условием" };
             connector.Items.Add(new ComboBoxItem { Content = "И", Tag = "AND" });
             connector.Items.Add(new ComboBoxItem { Content = "ИЛИ", Tag = "OR" });
@@ -5957,7 +5957,8 @@ namespace ESP32AIControl.UWP
                     var conditionThreshold = new TextBox {
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         Header = "Порог / длительность (мин)",
-                        Text = condition.Threshold.ToString(CultureInfo.InvariantCulture)
+                        Text = condition.Threshold.ToString(CultureInfo.InvariantCulture),
+                        InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } }
                     };
                     conditionThreshold.TextChanged += (sender, args) =>
                     {
@@ -6060,7 +6061,7 @@ namespace ESP32AIControl.UWP
             var controlPicker = new ComboBox { Header = "Элемент управления", HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var x in controls) controlPicker.Items.Add(new ComboBoxItem { Content = x.Widget.Title + " (" + x.Device.Name + ")", Tag = x.Device.Id + "|" + x.Widget.Id });
             if (controlPicker.Items.Count > 0) controlPicker.SelectedIndex = 0;
-            var actionValue = new TextBox { Header = "Значение действия", Text = "1" };
+            var actionValue = new TextBox { Header = "Значение действия", Text = "1", InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
             var actionsPanel = new StackPanel();
             var actions = new List<AutomationAction>();
             Action renderActions = null;
@@ -6150,8 +6151,8 @@ namespace ESP32AIControl.UWP
                 int targetIndex = conditionWidgets.FindIndex(x => String.Equals(x.Widget.Id, existing.VerifyWidgetId, StringComparison.Ordinal));
                 if (targetIndex >= 0) verifyTarget.SelectedIndex = targetIndex;
             }
-            var verifyTimeout = new TextBox { Header = "Максимум секунд (1–300)", Text = existing == null ? "30" : existing.VerifyTimeoutSec.ToString(CultureInfo.InvariantCulture) };
-            var verifyValue = new TextBox { Header = "Ожидаемое значение", Text = existing == null ? "1" : existing.VerifyValue.ToString(CultureInfo.InvariantCulture) };
+            var verifyTimeout = new TextBox { Header = "Максимум секунд (1–300)", Text = existing == null ? "30" : existing.VerifyTimeoutSec.ToString(CultureInfo.InvariantCulture), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
+            var verifyValue = new TextBox { Header = "Ожидаемое значение", Text = existing == null ? "1" : existing.VerifyValue.ToString(CultureInfo.InvariantCulture), InputScope = new InputScope { Names = { new InputScopeName { NameValue = InputScopeNameValue.Number } } } };
             var verifySuccess = new TextBox { Header = "Сообщение при успехе", Text = existing == null ? "Подтверждение получено: {value}" : existing.VerifySuccessMessage };
             var verifyFailure = new TextBox { Header = "Сообщение при тайм-ауте", Text = existing == null ? "Подтверждение не получено" : existing.VerifyFailureMessage };
             root.Children.Add(enabled); root.Children.Add(notifications);
@@ -6255,8 +6256,11 @@ namespace ESP32AIControl.UWP
             cancel.Margin = new Thickness(0, 6, 0, 0);
             cancel.Click += (s, e) => { editorDialog.Hide(); ShowScenarios(); };
             root.Children.Add(save); root.Children.Add(cancel);
-            editorDialog.Content = root;
-            ApplyTextScaleToTree(root);
+            editorDialog.Content = new Border {
+                Padding = new Thickness(16, 12, 16, 18),
+                Child = root
+            };
+            ApplyTextScaleToTree(editorDialog.Content);
             _ = ShowAndroidDialogAsync(editorDialog);
         }
 
