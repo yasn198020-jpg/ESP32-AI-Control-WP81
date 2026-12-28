@@ -617,7 +617,7 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels ||
-                    _pendingQueries.Count >= MaxActiveChannels || _pendingQueryKeys.ContainsKey(key)) return;
+                    _pendingQueries.Count >= MaxActiveChannels || _pendingQueryKeys.ContainsKey(key)) return false;
                 _pendingQueries[pending.Id] = pending;
                 _pendingQueryKeys[key] = pending.Id;
             }
@@ -1093,6 +1093,7 @@ namespace ESP32AIControl.UWP
             {
                 await SendCancelAsync(t.Profile,peer,request,"transfer_metadata_mismatch");
                 lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
+                t.Completion.TrySetResult(false);
                 return;
             }
             List<int> missing;
@@ -1107,6 +1108,7 @@ namespace ESP32AIControl.UWP
             {
                 await SendCancelAsync(t.Profile,peer,request,"point_count_mismatch");
                 lock(_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
+                t.Completion.TrySetResult(false);
                 return;
             }
             lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,t.Peer,request)); }
