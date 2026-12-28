@@ -766,8 +766,6 @@ namespace ESP32AIControl.UWP
                 x.Until >= since && x.Since <= until).ToList();
             long availableCount = matchingRanges.Sum(x => (long)x.PointCount);
             int availablePointCount = (int)Math.Min(Int32.MaxValue, availableCount);
-            long availableSince = matchingRanges.Min(x => Math.Max(x.Since, since));
-            long availableUntil = matchingRanges.Max(x => Math.Min(x.Until, until));
             if (matchingRanges.Count == 0 || availablePointCount <= 0)
             {
                 Log("query no offer from=" + requesterPeer + " reason=no_overlapping_local_points" + queryDetails);
@@ -775,6 +773,8 @@ namespace ESP32AIControl.UWP
                     "no_overlapping_local_points");
                 return;
             }
+            long availableSince = matchingRanges.Min(x => Math.Max(x.Since, since));
+            long availableUntil = matchingRanges.Max(x => Math.Min(x.Until, until));
             string busyReason = null;
             lock (_gate)
             {
