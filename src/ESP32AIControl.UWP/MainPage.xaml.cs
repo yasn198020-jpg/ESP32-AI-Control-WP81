@@ -3411,9 +3411,22 @@ namespace ESP32AIControl.UWP
             form.Children.Add(action);
             form.Children.Add(inputValue);
 
+            var dialogContent = new StackPanel();
+            dialogContent.Children.Add(new TextBlock {
+                Text = "Новую фразу можно создать отдельно или добавить действие к уже сохранённой. Несколько виджетов с одинаковой фразой будут выполняться вместе.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = AndroidDp.ToSp(14, _uiScale * AndroidDp.TextScaleCompatibility),
+                Tag = "AndroidSp:14",
+                Margin = new Thickness(20, 0, 20, 4)
+            });
+            dialogContent.Children.Add(new Border {
+                Padding = new Thickness(20, 8, 20, 4),
+                Child = form
+            });
+
             var dialog = new ContentDialog {
                 Title = "Обучить Марфу",
-                Content = new ScrollViewer { Content = form, MaxHeight = 520 },
+                Content = new ScrollViewer { Content = dialogContent, MaxHeight = 520 },
                 PrimaryButtonText = "Сохранить",
                 CloseButtonText = "Отмена",
                 DefaultButton = ContentDialogButton.Primary
