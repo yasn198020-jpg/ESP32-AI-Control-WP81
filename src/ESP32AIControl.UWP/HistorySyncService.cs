@@ -769,9 +769,13 @@ namespace ESP32AIControl.UWP
                 if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return false;
                 _incoming[TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)] = transfer;
             }
-            if (!await SendRequestAsync(transfer))
+            bool sent = false;
+            try { sent = await SendRequestAsync(transfer); }
+            catch (Exception ex) { Log("request publish failed request=" + transfer.RequestId + " error=" + ex.Message); }
+            if (!sent)
             {
                 lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId));
+                transfer.Completion.TrySetResult(false);
                 return false;
             }
             _ = RetryRequestAsync(transfer);
