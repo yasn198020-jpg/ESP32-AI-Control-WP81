@@ -3168,28 +3168,90 @@ namespace ESP32AIControl.UWP
             }
         }
 
+        private static IList<HistoryPoint> SampleDisplayPoints(IList<HistoryPoint> points, long periodMs)
+        {
+            if (points == null || points.Count < 2 || periodMs <= 0) return points ?? new List<HistoryPoint>();
+            var sampled = new List<HistoryPoint>();
+            int currentIndex = 0;
+            sampled.Add(points[currentIndex]);
+            while (currentIndex < points.Count - 1)
+            {
+                long currentTimestamp = points[currentIndex].Timestamp;
+                long target = currentTimestamp > Int64.MaxValue - periodMs
+                    ? Int64.MaxValue : currentTimestamp + periodMs;
+                int low = currentIndex + 1, high = points.Count;
+                while (low < high)
+                {
+                    int middle = low + (high - low) / 2;
+                    if (points[middle].Timestamp < target) low = middle + 1;
+                    else high = middle;
+                }
+                int afterIndex = low;
+                int beforeIndex = afterIndex - 1;
+                int nextIndex;
+                if (afterIndex >= points.Count) nextIndex = points.Count - 1;
+                else if (beforeIndex <= currentIndex) nextIndex = afterIndex;
+                else
+                {
+                    long beforeDistance = target - points[beforeIndex].Timestamp;
+                    long afterDistance = points[afterIndex].Timestamp - target;
+                    nextIndex = beforeDistance <= afterDistance ? beforeIndex : afterIndex;
+                }
+                if (nextIndex <= currentIndex) break;
+                sampled.Add(points[nextIndex]);
+                currentIndex = nextIndex;
+            }
+            return sampled;
+        }
+
         public async Task<IDictionary<Tuple<string, string>, IList<HistoryPoint>>> LoadManyAsync(
-            IEnumerable<Tuple<string, string>> members, long since, int limit = 1200)
+            IEnumerable<Tuple<string, string>> members, long since, int limit = 1200, int samplePeriodMs = 10000)
         {
             await EnsureLoadedAsync();
             var requested = new HashSet<Tuple<string, string>>(members ?? Enumerable.Empty<Tuple<string, string>>());
             var result = requested.ToDictionary(key => key, key => (IList<HistoryPoint>)new System.Collections.Generic.List<HistoryPoint>());
             if (requested.Count == 0) return result;
-            int safeLimit = Math.Max(1, limit);
-            long cutoff = RetentionCutoff();
-            lock (_sync)
+
+            // Read the complete retained archive for the requested series. The runtime
+            // chart cache is intentionally bounded, so sampling it would silently lose
+            // older intervals before the time-based reduction could run.
+            await _fileGate.WaitAsync();
+            try
             {
+                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
+                long cutoff = RetentionCutoff();
+                var collected = requested.ToDictionary(
+                    key => key, key => new List<HistoryPoint>());
+                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        JObject json = JObject.Parse(line);
+                        long timestamp = (long?)json["t"] ?? 0;
+                        if (timestamp <= 0 || (cutoff > 0 && timestamp < cutoff) ||
+                            (since > 0 && timestamp < since)) continue;
+                        string deviceId = (string)json["d"] ?? "";
+                        string widgetId = (string)json["w"] ?? "";
+                        var key = Tuple.Create(deviceId, widgetId);
+                        List<HistoryPoint> series;
+                        if (!collected.TryGetValue(key, out series)) continue;
+                        series.Add(new HistoryPoint {
+                            Timestamp = timestamp, DeviceId = deviceId, WidgetId = widgetId,
+                            RawValue = (string)json["r"] ?? "", Value = (double?)json["v"] ?? 0
+                        });
+                    }
+                    catch { }
+                }
+
+                int safeLimit = Math.Max(1, limit);
                 foreach (var member in requested)
                 {
-                    System.Collections.Generic.List<HistoryPoint> cached;
-                    if (!_seriesCache.TryGetValue(HistorySeriesKey(member.Item1, member.Item2), out cached)) continue;
-                    result[member] = cached
-                        .Where(point => (cutoff <= 0 || point.Timestamp >= cutoff) &&
-                            (since <= 0 || point.Timestamp >= since))
-                        .OrderBy(point => point.Timestamp)
-                        .TakeLastCompat(safeLimit).ToList();
+                    var ordered = collected[member].OrderBy(point => point.Timestamp).ToList();
+                    var sampled = SampleDisplayPoints(ordered, Math.Max(1, samplePeriodMs));
+                    result[member] = sampled.TakeLastCompat(safeLimit).ToList();
                 }
             }
+            finally { _fileGate.Release(); }
             return result;
         }
 
