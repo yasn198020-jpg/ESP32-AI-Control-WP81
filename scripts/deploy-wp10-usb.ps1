@@ -18,40 +18,131 @@ $deployTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x86\WinAp
 $coreRuntime = 'C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.NET.CoreRuntime\1.1\AppX\arm\Microsoft.NET.CoreRuntime.1.1.appx'
 $vcLibs = 'C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.VCLibs\14.0\Appx\Debug\ARM\Microsoft.VCLibs.arm.Debug.14.00.appx'
 
-Write-Host "`n=== Windows 10 Mobile: ARM ===" -ForegroundColor Cyan
+Write-Host ''
+Write-Host '=== Windows 10 Mobile: ARM ===' -ForegroundColor Cyan
 
+$buildStartedUtc = $null
 if (-not $SkipBuild) {
     if (-not (Test-Path -LiteralPath $buildScript)) { throw "Build script not found: $buildScript" }
-    Write-Host "`n[1/3] Building application..." -ForegroundColor Cyan
-    & $buildScript
-    if ($LASTEXITCODE -ne 0) { throw "Build failed: exit code $LASTEXITCODE" }
+    $powerShellExe = Join-Path $PSHOME 'powershell.exe'
+    if (-not (Test-Path -LiteralPath $powerShellExe)) { throw "Windows PowerShell executable not found: $powerShellExe" }
+
+    $buildStartedUtc = [DateTime]::UtcNow
+    Write-Host ''
+    Write-Host '[1/3] Building application in an isolated PowerShell process...' -ForegroundColor Cyan
+    & $powerShellExe -NoProfile -ExecutionPolicy Bypass -File $buildScript
+    $buildExitCode = $LASTEXITCODE
+    if ($buildExitCode -ne 0) {
+        throw "Build process failed with exit code $buildExitCode. Signing, publishing and deployment were stopped."
+    }
 }
 
 if (-not (Test-Path -LiteralPath $bundleDir)) { throw "Bundle output directory not found: $bundleDir" }
-$bundleFile = Get-ChildItem -LiteralPath $bundleDir -Filter 'ESP32AIControl.UWP_*_ARM_x86_Debug.appxbundle' -File |
-    Where-Object { $_.Name -ne 'ESP32AIControl.UWP_1.0.0.0_ARM_x86_Debug.appxbundle' } |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $bundleFile) { throw "ARM/x86 Debug bundle not found in $bundleDir" }
-$bundle = $bundleFile.FullName
-Write-Host "Selected bundle: $bundle" -ForegroundColor Cyan
 
-Write-Host "`n[2/3] Signing bundle..." -ForegroundColor Cyan
+# Only the full three-architecture bundle is eligible for deployment.
+$bundleFiles = @(Get-ChildItem -LiteralPath $bundleDir -Filter 'ESP32AIControl.UWP_*_ARM_x86_x64_Debug.appxbundle' -File)
+if ($bundleFiles.Count -eq 0) {
+    throw "Three-architecture ARM/x86/x64 Debug bundle not found in $bundleDir. The ARM_x86 compatibility alias and fixed 1.0.0.0 legacy alias are not deployment inputs."
+}
+
+if ($SkipBuild) {
+    $bundleFile = $bundleFiles | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+}
+else {
+    $bundleFile = $bundleFiles |
+        Where-Object { $_.LastWriteTimeUtc -ge $buildStartedUtc.AddSeconds(-2) } |
+        Sort-Object LastWriteTimeUtc -Descending |
+        Select-Object -First 1
+    if (-not $bundleFile) {
+        throw 'The build process exited successfully, but no three-architecture bundle created by this build was found. Deployment was stopped.'
+    }
+}
+
+if ($bundleFile.Name -notmatch '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_ARM_x86_x64_Debug\.appxbundle$') {
+    throw "Unexpected bundle name: $($bundleFile.Name)"
+}
+$packageVersion = $Matches[1]
+$bundle = $bundleFile.FullName
+Write-Host "Selected verified-format bundle: $bundle" -ForegroundColor Cyan
+Write-Host "Package version: $packageVersion" -ForegroundColor Cyan
+
+# Verify that the bundle really contains ARM, x86 and x64 application payloads.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$expectedMachines = @{ ARM = 0x01C4; x86 = 0x014C; x64 = 0x8664 }
+function Get-AppxExecutableMachine([string]$AppxPath) {
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($AppxPath)
+    try {
+        $entry = $zip.GetEntry('ESP32-AI-Control-UWP.exe')
+        if (-not $entry) { throw "Executable ESP32-AI-Control-UWP.exe is missing from $AppxPath" }
+        $input = $entry.Open()
+        $memory = New-Object System.IO.MemoryStream
+        try {
+            $input.CopyTo($memory)
+            $bytes = $memory.ToArray()
+        }
+        finally {
+            $memory.Dispose()
+            $input.Dispose()
+        }
+        if ($bytes.Length -lt 0x40) { throw "Executable is too small to contain a PE header: $AppxPath" }
+        $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+        if ($peOffset -lt 0x40 -or $peOffset -gt ($bytes.Length - 6)) { throw "Invalid PE header offset in $AppxPath" }
+        if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw "Invalid PE signature in $AppxPath" }
+        return [int][BitConverter]::ToUInt16($bytes, $peOffset + 4)
+    }
+    finally { $zip.Dispose() }
+}
+
+$bundleZip = [System.IO.Compression.ZipFile]::OpenRead($bundle)
+try {
+    $manifestEntry = $bundleZip.GetEntry('AppxMetadata/AppxBundleManifest.xml')
+    if (-not $manifestEntry) { throw 'Bundle manifest is missing.' }
+    $reader = New-Object System.IO.StreamReader($manifestEntry.Open())
+    try { [xml]$bundleManifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+
+    $bundlePackages = @($bundleManifest.SelectNodes("//*[local-name()='Package' and @Type='application']"))
+    foreach ($architecture in @('ARM', 'x86', 'x64')) {
+        $metadata = $bundlePackages |
+            Where-Object { $_.GetAttribute('Architecture') -ieq $architecture } |
+            Select-Object -First 1
+        if (-not $metadata) { throw "Bundle metadata is missing architecture $architecture." }
+
+        $embedded = $bundleZip.GetEntry($metadata.GetAttribute('FileName'))
+        if (-not $embedded) { throw "Bundle payload is missing $($metadata.GetAttribute('FileName'))." }
+        $tempAppx = Join-Path ([System.IO.Path]::GetTempPath()) ("wp10-verify-" + [guid]::NewGuid().ToString('N') + '.appx')
+        $input = $embedded.Open()
+        $output = [System.IO.File]::Open($tempAppx, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+        try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }
+        try {
+            $machine = Get-AppxExecutableMachine $tempAppx
+            if ($machine -ne $expectedMachines[$architecture]) {
+                throw ("Bundle contains wrong {0} PE machine: expected 0x{1:X4}, found 0x{2:X4}" -f $architecture, $expectedMachines[$architecture], $machine)
+            }
+        }
+        finally { Remove-Item -LiteralPath $tempAppx -Force -ErrorAction SilentlyContinue }
+    }
+}
+finally { $bundleZip.Dispose() }
+Write-Host 'Bundle architecture and executable checks passed (ARM, x86, x64).' -ForegroundColor Green
+
+Write-Host ''
+Write-Host '[2/3] Signing bundle...' -ForegroundColor Cyan
 if (-not (Test-Path -LiteralPath $signTool)) { throw "SignTool not found: $signTool" }
 $cert = Get-Item "Cert:\CurrentUser\My\$certificateThumbprint" -ErrorAction SilentlyContinue
 if (-not $cert) { throw "Certificate not found in CurrentUser\My: $certificateThumbprint" }
 if (-not $cert.HasPrivateKey) { throw 'Certificate has no private key.' }
 & $signTool sign /fd SHA256 /sha1 $certificateThumbprint /s My $bundle
 if ($LASTEXITCODE -ne 0) { throw "Signing failed: exit code $LASTEXITCODE" }
-Write-Host 'Bundle signed successfully.' -ForegroundColor Green
+& $signTool verify /pa /v $bundle
+if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: exit code $LASTEXITCODE" }
+Write-Host 'Bundle signed and signature verified successfully.' -ForegroundColor Green
 
 if ($Publish) {
-    Write-Host "`n=== Publishing OTA artifact ===" -ForegroundColor Cyan
+    Write-Host ''
+    Write-Host '=== Publishing OTA artifact ===' -ForegroundColor Cyan
     $git = Get-Command git.exe -ErrorAction SilentlyContinue
     if (-not $git) { throw 'Git executable was not found. Install Git for Windows and ensure git.exe is on PATH.' }
-    if ($bundleFile.Name -notmatch '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_ARM_x86_Debug\.appxbundle$') {
-        throw "Cannot extract package version from bundle filename: $($bundleFile.Name)"
-    }
-    $packageVersion = $Matches[1]
     $sha256 = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
     $repoUrl = 'https://github.com/yasn198020-jpg/ESP32-AI-Control-Updates.git'
     $branchName = 'windows-10-mobile'
@@ -67,9 +158,8 @@ if ($Publish) {
         $manifest.version = $packageVersion
         $manifest.package = 'app.appxbundle'
         $manifest.sha256 = $sha256
-        # Keep OTA enabled on every publication.
         $manifest.enabled = $true
-        $manifest.releaseNotes = "Debug build $packageVersion published; OTA updates are enabled."
+        $manifest.releaseNotes = "Debug build $packageVersion (ARM/x86/x64) published; OTA updates are enabled."
         $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $versionPath -Encoding UTF8
         & git.exe -C $tempRoot add app.appxbundle version.json
         if ($LASTEXITCODE -ne 0) { throw 'git add failed.' }
@@ -88,15 +178,18 @@ if ($Publish) {
 
 if ($SkipDeploy) {
     $msg = if ($Publish) { 'Build, signing and publication completed. Deployment skipped.' } else { 'Build and signing completed. Deployment skipped.' }
-    Write-Host "`n$msg" -ForegroundColor Green
+    Write-Host ''
+    Write-Host $msg -ForegroundColor Green
     Write-Host "Bundle: $bundle"
     exit 0
 }
 
-Write-Host "`n[3/3] Deploying to Lumia 830 via USB..." -ForegroundColor Cyan
+Write-Host ''
+Write-Host '[3/3] Deploying to Lumia 830 via USB...' -ForegroundColor Cyan
 if (-not (Test-Path -LiteralPath $deployTool)) { throw "WinAppDeployCmd not found: $deployTool" }
 if (-not (Test-Path -LiteralPath $coreRuntime)) { throw "Dependency not found: $coreRuntime" }
 if (-not (Test-Path -LiteralPath $vcLibs)) { throw "Dependency not found: $vcLibs" }
 & $deployTool install -file $bundle -ip $DeviceIp -dependency $coreRuntime $vcLibs
 if ($LASTEXITCODE -ne 0) { throw "Deployment failed: exit code $LASTEXITCODE" }
-Write-Host "`nSUCCESS: Application installed on Lumia 830." -ForegroundColor Green
+Write-Host ''
+Write-Host 'SUCCESS: Application installed on Lumia 830.' -ForegroundColor Green

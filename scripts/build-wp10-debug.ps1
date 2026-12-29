@@ -47,6 +47,16 @@ if ($latestVersion.Revision -ge 65535) { throw "Package revision limit reached f
 $nextVersion = '{0}.{1}.{2}.{3}' -f $latestVersion.Major, $latestVersion.Minor, $latestVersion.Build, ($latestVersion.Revision + 1)
 Write-Host "Package version: $nextVersion" -ForegroundColor Cyan
 
+# Reserve version-specific output names and remove only stale artifacts for this exact version.
+$bundleName = 'ESP32AIControl.UWP_{0}_ARM_x86_x64_Debug.appxbundle' -f $nextVersion
+$destination = Join-Path $dist $bundleName
+$versionedArmCompatibleBundle = Join-Path $dist ("ESP32AIControl.UWP_{0}_ARM_x86_Debug.appxbundle" -f $nextVersion)
+foreach ($staleOutput in @($destination, $versionedArmCompatibleBundle)) {
+    if (Test-Path -LiteralPath $staleOutput) {
+        Remove-Item -LiteralPath $staleOutput -Force
+    }
+}
+
 $expectedMachines = @{ ARM = 0x01C4; x86 = 0x014C; x64 = 0x8664 }
 function Get-AppxExecutableMachine([string]$AppxPath) {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($AppxPath)
@@ -130,7 +140,6 @@ try {
         Copy-Item -LiteralPath $appx.FullName -Destination (Join-Path $packageStaging $packageName) -Force
     }
 
-    $bundleName = 'ESP32AIControl.UWP_{0}_ARM_x86_x64_Debug.appxbundle' -f $nextVersion
     $bundlePath = Join-Path $stagingRoot $bundleName
     & $makeAppx.FullName bundle /d $packageStaging /p $bundlePath /bv $nextVersion
     if ($LASTEXITCODE -ne 0) { throw "MakeAppx bundle failed with exit code $LASTEXITCODE" }
@@ -169,7 +178,6 @@ try {
 finally { $bundleZip.Dispose() }
 
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
-$destination = Join-Path $dist $bundleName
 Copy-Item -LiteralPath $bundlePath -Destination $destination -Force
 
 # Sign with the already-installed certificate from the Windows certificate store.
@@ -279,7 +287,6 @@ if ($LASTEXITCODE -ne 0) { throw "Signature verification failed with exit code $
 Write-Host "Bundle signature verified." -ForegroundColor Green
 Write-Host "Public certificate exported for device trust: $certificateOutput" -ForegroundColor Green
 
-$versionedArmCompatibleBundle = Join-Path $dist ("ESP32AIControl.UWP_{0}_ARM_x86_Debug.appxbundle" -f $nextVersion)
 Copy-Item -LiteralPath $destination -Destination $versionedArmCompatibleBundle -Force
 $legacyBundle = Join-Path $dist 'ESP32AIControl.UWP_1.0.0.0_ARM_x86_Debug.appxbundle'
 Copy-Item -LiteralPath $destination -Destination $legacyBundle -Force
