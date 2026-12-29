@@ -41,18 +41,19 @@ namespace ESP32AIControl.UWP
                     long cadence = Math.Max(1000L, intervalMs(ordered[cursor].point));
                     long tolerance = cadence / 5L;
                     long expected = anchor + cadence;
-                    long lower = expected - tolerance;
                     long upper = expected + tolerance;
 
                     int inWindow = -1;
                     long bestDistance = Int64.MaxValue;
                     int scan = cursor;
+                    // Accept only samples from the expected cadence through the
+                    // positive tolerance. Earlier samples remain eligible as fallback.
                     while (scan < ordered.Count && timestamp(ordered[scan].point) <= upper)
                     {
                         long candidateTime = timestamp(ordered[scan].point);
-                        if (candidateTime >= lower)
+                        if (candidateTime >= expected)
                         {
-                            long distance = Math.Abs(candidateTime - expected);
+                            long distance = candidateTime - expected;
                             if (distance < bestDistance ||
                                 (distance == bestDistance && inWindow >= 0 &&
                                  candidateTime < timestamp(ordered[inWindow].point)))
@@ -64,15 +65,10 @@ namespace ESP32AIControl.UWP
                         scan++;
                     }
 
-                    // An empty tolerance window must not discard the rest of the
-                    // timeline: retain the first sample after the missed window.
+                    // If the expected + tolerance window is empty, keep the next
+                    // actual sample even when it arrived earlier than expected.
                     int chosen = inWindow;
-                    if (chosen < 0)
-                    {
-                        int later = cursor;
-                        while (later < ordered.Count && timestamp(ordered[later].point) < lower) later++;
-                        if (later < ordered.Count) chosen = later;
-                    }
+                    if (chosen < 0 && cursor < ordered.Count) chosen = cursor;
                     if (chosen < 0) break;
 
                     selected.Add(ordered[chosen].point);
