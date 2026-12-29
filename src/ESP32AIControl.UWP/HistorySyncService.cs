@@ -763,6 +763,7 @@ namespace ESP32AIControl.UWP
             var request = (JObject)msg.DeepClone();
             request["requestId"] = query;
             request["targetInstallationId"] = _installationId;
+            request["periodBroadcast"] = true;
             await HandleRequestAsync(requesterPeer, request);
         }
         private void HandleOffer(string peer, JObject msg)
@@ -943,7 +944,12 @@ namespace ESP32AIControl.UWP
             {
                 var points=await _history.ReadRangeExactAsync(ProfileDeviceKey(_profileId,device),widget,since,until);
                 if (points.Count == 0) points=await _history.ReadRangeExactAsync(device,widget,since,until);
-                if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
+                if (points.Count==0)
+                {
+                    if ((bool?)msg["periodBroadcast"] != true)
+                        await SendCancelAsync(_profileId,peer,request,"range_empty");
+                    return;
+                }
                 if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
                 { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
                 var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request,
