@@ -183,11 +183,16 @@ namespace ESP32AIControl.UWP
         }
         private static string QueryLogDetails(JObject payload)
         {
-            if (payload == null || (string)payload["queryId"] == null) return "";
+            if (payload == null) return "";
             string device = (string)payload["deviceId"] ?? "";
             string widget = (string)payload["widgetId"] ?? "";
             long since = (long?)payload["since"] ?? 0;
             long until = (long?)payload["until"] ?? 0;
+            if ((string)payload["queryId"] == null)
+                return device.Length == 0 && widget.Length == 0 ? "" :
+                    " series=" + device + "/" + widget +
+                    " range=" + since.ToString(CultureInfo.InvariantCulture) +
+                    ".." + until.ToString(CultureInfo.InvariantCulture);
             int points = (int?)payload["sourcePointCount"] ?? 0;
             string fingerprint = (string)payload["sourceFingerprint"] ?? "";
             if (fingerprint.Length > 12) fingerprint = fingerprint.Substring(0, 12);
@@ -311,6 +316,15 @@ namespace ESP32AIControl.UWP
                 request["until"] = period.Item4;
                 if (await SendAsync("period_request", request)) published++;
             }
+            if (published == 0)
+            {
+                lock (_restoreBatchGate)
+                {
+                    _restoreBatchPoints.Clear();
+                    _restoreBatchStartedAt = 0;
+                    _restoreBatchLastAt = 0;
+                }
+            }
             Log("manual restore period broadcast profile=" + profile + " periods=" + published +
                 " peers=broadcast collectionWindowMs=" + RestoreMaxWaitMs);
             return published > 0;
@@ -330,6 +344,12 @@ namespace ESP32AIControl.UWP
                 _profileReady = false;
             }
             foreach (var transfer in interrupted) transfer.Completion.TrySetResult(false);
+            lock (_restoreBatchGate)
+            {
+                _restoreBatchPoints.Clear();
+                _restoreBatchStartedAt = 0;
+                _restoreBatchLastAt = 0;
+            }
             _profileId = "";
             Log("disconnected; profile state cleared");
         }
