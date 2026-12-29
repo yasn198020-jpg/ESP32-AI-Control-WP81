@@ -178,10 +178,12 @@ namespace ESP32AIControl.UWP
                 {
                     long previous = points[i - 1].Timestamp;
                     long next = points[i].Timestamp;
-                    if (next - previous > cadence + tolerance)
+                    // Two absent cadence points are tolerated; request only after a third point is also missing.
+                    if (next - previous > 3L * cadence + tolerance)
                         periods.Add(Tuple.Create(config.DeviceId, config.WidgetId, previous + 1L, next - 1L));
                 }
-                if (now - points[points.Count - 1].Timestamp > cadence + tolerance)
+                // Do not re-request a tail while only one or two expected points are absent.
+                if (now - points[points.Count - 1].Timestamp > 3L * cadence + tolerance)
                     periods.Add(Tuple.Create(config.DeviceId, config.WidgetId, points[points.Count - 1].Timestamp + 1L, now));
             }
 
