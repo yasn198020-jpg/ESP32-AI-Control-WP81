@@ -94,6 +94,8 @@ namespace ESP32AIControl.WP81
         private bool _restoringWidgetPageSelection;
         private readonly Dictionary<string, WidgetState> _widgetIndex =
             new Dictionary<string, WidgetState>();
+        private readonly Dictionary<string, string> _localScenarioWidgetSignatures =
+            new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly List<ScheduledCommand> _scheduleRows =
             new List<ScheduledCommand>();
         private readonly List<string> _graphCompareKeys = new List<string>();
@@ -119,6 +121,7 @@ namespace ESP32AIControl.WP81
         private bool _mqttReconnectInProgress;
         private bool _networkStatusSubscribed;
         private int _selectedSection = 0;
+        private string _pendingCompareCsvText;
 
         public MainPage()
         {
@@ -203,6 +206,11 @@ namespace ESP32AIControl.WP81
             _udpDiscovery.DeviceExpired += UdpDiscovery_DeviceExpired;
 
             _measurementStore = new LocalMeasurementStore();
+            _measurementStore.Diagnostic += message =>
+            {
+                var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
+                    () => Log(message));
+            };
             _recorder = new MeasurementRecorder(
                 _measurementStore,
                 delegate(WidgetState state)
@@ -460,6 +468,9 @@ namespace ESP32AIControl.WP81
                 .ThenBy(item => item.Page)
                 .ThenBy(item => item.Order)
                 .ToList();
+            _localScenarioWidgetSignatures.Clear();
+            foreach (var state in widgets)
+                _localScenarioWidgetSignatures[state.Key] = LocalScenarioWidgetSignature(state);
 
             LocalScenarioConditionWidgetBox.Items.Clear();
             foreach (var state in widgets.Where(IsValueWidget))
@@ -501,6 +512,23 @@ namespace ESP32AIControl.WP81
                     .FirstOrDefault(item => string.Equals(item.Tag as string, selectedAction, StringComparison.Ordinal));
                 LocalScenarioActionWidgetBox.SelectedItem = match ?? LocalScenarioActionWidgetBox.Items[0];
             }
+        }
+
+        private static string LocalScenarioWidgetSignature(WidgetState state)
+        {
+            return String.Join("\u001f", new[] {
+                state.DeviceId ?? "", state.Id ?? "", state.Description ?? "",
+                state.WidgetType ?? "", state.DefinitionName ?? "", state.Page ?? "",
+                state.Order.ToString(CultureInfo.InvariantCulture)
+            });
+        }
+
+        private bool LocalScenarioWidgetStructureChanged(WidgetState state)
+        {
+            if (state == null) return false;
+            string signature;
+            return !_localScenarioWidgetSignatures.TryGetValue(state.Key, out signature) ||
+                !String.Equals(signature, LocalScenarioWidgetSignature(state), StringComparison.Ordinal);
         }
 
         private void LocalScenarioAddConditionButton_Click(object sender, RoutedEventArgs e)
@@ -786,6 +814,19 @@ namespace ESP32AIControl.WP81
             UnsubscribeNetworkStatusChanged();
             _udpDiscovery.Stop();
             _webSocketFallback.SetMqttOnline(true);
+        }
+
+        public async Task FlushHistoryAsync()
+        {
+            try
+            {
+                await _measurementStore.FlushAsync();
+            }
+            catch (Exception ex)
+            {
+                Log("HISTORY FLUSH ERROR: " + ex.Message);
+                throw;
+            }
         }
 
         private void SubscribeNetworkStatusChanged()
@@ -1973,7 +2014,7 @@ namespace ESP32AIControl.WP81
             _settings.UseTls = MqttTlsCheckBox.IsChecked == true;
         }
 
-        private async void ImportScenarioButton_Click(object sender, RoutedEventArgs e)
+        private void ImportScenarioButton_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -1982,8 +2023,21 @@ namespace ESP32AIControl.WP81
                 picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
                 picker.FileTypeFilter.Add(".json");
                 picker.FileTypeFilter.Add(".txt");
+                picker.PickSingleFileAndContinue();
+            }
+            catch (Exception ex)
+            {
+                SettingsStatus.Text = "Ошибка импорта сценария: " + ex.Message;
+                Log("SCENARIO IMPORT ERROR: " + ex.Message);
+            }
+        }
 
-                var file = await picker.PickSingleFileAsync();
+        public async void ContinueScenarioImport(Windows.ApplicationModel.Activation.FileOpenPickerContinuationEventArgs args)
+        {
+            try
+            {
+                var file = args == null || args.Files == null || args.Files.Count == 0
+                    ? null : args.Files[0];
                 if (file == null)
                     return;
 
@@ -2127,17 +2181,21 @@ namespace ESP32AIControl.WP81
             return item == null ? "Never" : (string)item.Tag;
         }
 
-        private async void Mqtt_MessageReceived(object sender, Esp32Message e)
+        private void Mqtt_MessageReceived(object sender, Esp32Message e)
         {
             _localScenarioEngine.OnMessage(e, !e.Retained);
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
-            {
-                Log("RX [" + e.Kind + "] " + e.Topic + " = " + e.Value);
-            });
         }
 
         private async void Mqtt_WidgetChanged(object sender, WidgetState e)
         {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
+            {
+                UpdateWidgetVisual(e);
+                UpdateGraphWidget(e);
+                if (LocalScenarioWidgetStructureChanged(e))
+                    RefreshLocalScenarioBuilderOptions();
+            });
+
             try
             {
                 await _recorder.ObserveAsync(e);
@@ -2149,14 +2207,6 @@ namespace ESP32AIControl.WP81
                     Log("HISTORY ERROR: " + ex.Message);
                 });
             }
-
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
-            {
-                UpdateWidgetVisual(e);
-                UpdateGraphWidget(e);
-                RefreshLocalScenarioBuilderOptions();
-                Log("WIDGET " + e.DeviceId + "/" + e.Id + " = " + e.Value);
-            });
         }
 
         private async void Mqtt_WidgetAvailabilityChanged(object sender, WidgetState e)
@@ -3277,7 +3327,11 @@ namespace ESP32AIControl.WP81
         {
             var deviceOnline = visual.State == null || visual.State.IsOnline;
             if (visual.Control != null)
-                visual.Control.IsEnabled = deviceOnline;
+            {
+                var control = visual.Control as Windows.UI.Xaml.Controls.Control;
+                if (control != null)
+                    control.IsEnabled = deviceOnline;
+            }
 
             if (visual.ValueText != null)
             {
@@ -3639,7 +3693,7 @@ namespace ESP32AIControl.WP81
                 foreach (var p in points) _lastGraphPoints.Add(p);
                 _graphSelectedIndex = -1;
                 _graphZoom = 1.0;
-                if (GraphHorizontalScroll != null) GraphHorizontalScroll.ScrollToHorizontalOffset(0);
+                if (GraphHorizontalScroll != null) GraphHorizontalScroll.ChangeView(0, null, null);
 
                 DrawGraph(_lastGraphPoints);
                 GraphSummary.Text = points.Count < 2
@@ -3731,7 +3785,7 @@ namespace ESP32AIControl.WP81
                 GraphSavedSetsBox.Items.Add(set.Name);
         }
 
-        private async void LoadGraphSetButton_Click(object sender, RoutedEventArgs e)
+        private void LoadGraphSetButton_Click(object sender, RoutedEventArgs e)
         {
             var name = GraphSavedSetsBox.SelectedItem as string;
             var set = (_appSettings.SavedGraphSets ?? new List<SavedGraphSet>()).FirstOrDefault(s => s.Name == name);
@@ -4165,7 +4219,7 @@ namespace ESP32AIControl.WP81
                     DrawGraph(_lastGraphPoints);
                     var newOffset = (centerX + oldOffset) * ratio - centerX;
                     var maxOffset = Math.Max(0.0, GraphCanvas.Width - GraphHorizontalScroll.ViewportWidth);
-                    GraphHorizontalScroll.ScrollToHorizontalOffset(Math.Max(0.0, Math.Min(maxOffset, newOffset)));
+                    GraphHorizontalScroll.ChangeView(Math.Max(0.0, Math.Min(maxOffset, newOffset)), null, null);
                 }
             }
 
@@ -4173,7 +4227,7 @@ namespace ESP32AIControl.WP81
             {
                 var maxOffset = Math.Max(0.0, GraphCanvas.Width - GraphHorizontalScroll.ViewportWidth);
                 var offset = GraphHorizontalScroll.HorizontalOffset - e.Delta.Translation.X;
-                GraphHorizontalScroll.ScrollToHorizontalOffset(Math.Max(0.0, Math.Min(maxOffset, offset)));
+                GraphHorizontalScroll.ChangeView(Math.Max(0.0, Math.Min(maxOffset, offset)), null, null);
             }
 
             e.Handled = true;
@@ -4331,21 +4385,39 @@ namespace ESP32AIControl.WP81
                     SuggestedFileName = "ESP32-сравнение-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture)
                 };
                 picker.FileTypeChoices.Add("CSV", new List<string> { ".csv" });
-                var file = await picker.PickSaveFileAsync();
+                _pendingCompareCsvText = builder.ToString();
+                picker.PickSaveFileAndContinue();
+            }
+            catch (Exception ex)
+            {
+                GraphSummary.Text = "Ошибка CSV-экспорта: " + ex.Message;
+                Log("COMPARE CSV EXPORT ERROR: " + ex.Message);
+            }
+        }
+
+        public async void ContinueCompareCsvExport(
+            Windows.ApplicationModel.Activation.FileSavePickerContinuationEventArgs args)
+        {
+            try
+            {
+                var file = args == null ? null : args.File;
                 if (file == null)
                 {
                     GraphSummary.Text = "Экспорт отменён.";
                     return;
                 }
 
-                await FileIO.WriteTextAsync(file, builder.ToString(), Windows.Storage.Streams.UnicodeEncoding.Utf8);
-                GraphSummary.Text = "CSV сохранён: " + file.Name + " • датчиков: " +
-                    exportKeys.Count.ToString(CultureInfo.InvariantCulture) +
-                    " • строк: " + rows.Count.ToString(CultureInfo.InvariantCulture);
+                await Windows.Storage.FileIO.WriteTextAsync(
+                    file,
+                    _pendingCompareCsvText ?? string.Empty,
+                    Windows.Storage.Streams.UnicodeEncoding.Utf8);
+                _pendingCompareCsvText = null;
+                GraphSummary.Text = "CSV сохранён: " + file.Name;
                 Log("COMPARE CSV EXPORTED: " + file.Name);
             }
             catch (Exception ex)
             {
+                _pendingCompareCsvText = null;
                 GraphSummary.Text = "Ошибка CSV-экспорта: " + ex.Message;
                 Log("COMPARE CSV EXPORT ERROR: " + ex.Message);
             }

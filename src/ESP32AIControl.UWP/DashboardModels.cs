@@ -238,6 +238,27 @@ namespace ESP32AIControl.UWP
                 }).ToList();
         }
 
+        private static WidgetModel CloneWidget(WidgetModel widget)
+        {
+            return new WidgetModel {
+                Id = widget.Id ?? "", Title = widget.Title ?? "", Type = widget.Type ?? "STATUS",
+                DefinitionName = widget.DefinitionName ?? "", Value = widget.Value ?? "", Unit = widget.Unit ?? "",
+                Page = widget.Page ?? "", Order = widget.Order, LastUpdatedUnixMs = widget.LastUpdatedUnixMs,
+                ConfigJson = widget.ConfigJson ?? "{}", CommandState = widget.CommandState ?? "",
+                CommandId = widget.CommandId ?? "", ExpectedCommandValue = widget.ExpectedCommandValue ?? "",
+                StatusInfo = widget.StatusInfo ?? "", StatusColor = widget.StatusColor ?? "",
+                StatusTopic = widget.StatusTopic ?? ""
+            };
+        }
+
+        private void PublishWidgetChangedLocked(DeviceModel device, WidgetModel widget)
+        {
+            PersistSnapshotLocked();
+            var handler = WidgetChanged;
+            if (handler != null)
+                handler(device.Id, device.Online, CloneWidget(widget));
+        }
+
         private void LoadPersistedSnapshot()
         {
             string path = Path.Combine(ApplicationData.Current.LocalFolder.Path, DashboardSnapshotFileName);
@@ -313,6 +334,7 @@ namespace ESP32AIControl.UWP
         public event Action SubscriptionsReady;
         public event Action<string> Log;
         public event Action<IList<DeviceModel>> DevicesChanged;
+        public event Action<string, bool, WidgetModel> WidgetChanged;
         // Reserved app-to-app history protocol. Service packets are intercepted before device parsing.
         public event Action<string, string, string, bool> HistorySyncMessage;
 
@@ -1093,12 +1115,16 @@ namespace ESP32AIControl.UWP
             {
                 DeviceModel device;
                 string leaf = parts[parts.Length - 1];
+                bool deviceCreated = false;
                 if (!_devices.TryGetValue(deviceId, out device))
                 {
                     device = new DeviceModel { Id = deviceId, Name = deviceId, Online = false };
                     _devices.Add(deviceId, device);
+                    deviceCreated = true;
                 }
                 bool wasOnline = device.Online;
+                bool widgetBelongsToSourceDevice = true;
+                WidgetModel changedWidget = null;
                 try
                 {
                     JObject json = null;
@@ -1250,6 +1276,7 @@ namespace ESP32AIControl.UWP
                                     {
                                         pendingDevice.Online = true;
                                         widget = pendingWidget;
+                                        widgetBelongsToSourceDevice = false;
                                     }
                                 }
                             }
@@ -1269,6 +1296,7 @@ namespace ESP32AIControl.UWP
                         }
                         widget.Value = value;
                         widget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(widget);
+                        changedWidget = widget;
                         if (leaf == "status")
                         {
                             PendingCommand pending = null;
@@ -1308,6 +1336,8 @@ namespace ESP32AIControl.UWP
                                         commandWidget.CommandId = pending.Id;
                                         commandWidget.Value = value;
                                         commandWidget.LastUpdatedUnixMs = NextWidgetUpdateTimestamp(commandWidget);
+                                        if (!Object.ReferenceEquals(commandDevice, device))
+                                            widgetBelongsToSourceDevice = false;
                                         ScheduleCommandStateClear(commandDeviceId, widgetId, pending.Id, CommandResultVisibleMs);
                                     }
                                 }
@@ -1349,7 +1379,11 @@ namespace ESP32AIControl.UWP
                     }
                 }
                 catch (Exception ex) { WriteLog("MQTT parse " + topic + ": " + ex.Message); }
-                PublishSnapshotLocked();
+                if (changedWidget != null && !deviceCreated && wasOnline &&
+                    widgetBelongsToSourceDevice)
+                    PublishWidgetChangedLocked(device, changedWidget);
+                else
+                    PublishSnapshotLocked();
             }
         }
 

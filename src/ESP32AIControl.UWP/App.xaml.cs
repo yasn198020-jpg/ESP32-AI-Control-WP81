@@ -221,11 +221,11 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private void OnResuming(object sender, object e)
+        private async void OnResuming(object sender, object e)
         {
             var frame = GetMainFrame();
             var page = frame == null ? null : frame.Content as MainPage;
-            if (page != null) page.OnAppResuming();
+            if (page != null) await page.OnAppResumingAsync();
         }
     }
 }

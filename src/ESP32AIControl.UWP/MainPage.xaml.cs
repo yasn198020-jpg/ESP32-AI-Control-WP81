@@ -365,10 +365,7 @@ namespace ESP32AIControl.UWP
             _dashboardRenderTimer.Tick += (sender, args) => {
                 _dashboardRenderTimer.Stop();
                 if (PageTitle.Text == "Главная" && _dashboardRenderer != null)
-                {
                     _dashboardRenderer.Render();
-                    ApplyTextScaleToTree(DashboardHost);
-                }
             };
             object showUpdated;
             if (ApplicationData.Current.LocalSettings.Values.TryGetValue("show_last_updated", out showUpdated))
@@ -430,6 +427,11 @@ namespace ESP32AIControl.UWP
             _mqtt.DevicesChanged += devices =>
             {
                 var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => SetDeviceSnapshot(devices));
+            };
+            _mqtt.WidgetChanged += (deviceId, online, widget) =>
+            {
+                var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
+                    () => ApplyMqttWidgetUpdate(deviceId, online, widget));
             };
 
             App.SetStartupStage("11d. Подписка на список UDP-устройств");
@@ -542,15 +544,15 @@ namespace ESP32AIControl.UWP
             _udpPruneTimer.Start();
             App.SetStartupStage("Запуск UDP-обнаружения устройств");
             await System.Threading.Tasks.Task.Yield();
-            var udpStart = _udpDiscovery.StartAsync();
-            udpStart.ContinueWith(task =>
+            try
             {
-                if (task.IsFaulted)
-                {
-                    var error = task.Exception == null ? "неизвестная ошибка" : task.Exception.GetBaseException().Message;
-                    var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => StatusText.Text = "UDP: " + error);
-                }
-            });
+                await _udpDiscovery.StartAsync();
+            }
+            catch (Exception ex)
+            {
+                var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
+                    () => StatusText.Text = "UDP: " + ex.Message);
+            }
             App.SetStartupStage("Завершение создания главного экрана");
             await System.Threading.Tasks.Task.Yield();
         }
@@ -609,7 +611,7 @@ namespace ESP32AIControl.UWP
             _diagnostics.Add("Lifecycle", "Приложение приостановлено; распознаватель и сетевые службы остановлены.");
         }
 
-        public void OnAppResuming()
+        public async Task OnAppResumingAsync()
         {
             if (!_isSuspended) return;
             _isSuspended = false;
@@ -631,30 +633,28 @@ namespace ESP32AIControl.UWP
             if ((_marfaWasListeningBeforeSuspend || IsMarfaAutoStartEnabled() || _marfaPendingSmartRule != null) && _marfaOutput != null)
             {
                 _marfaWasListeningBeforeSuspend = false;
-                var restartMarfa = StartMarfaContinuousAsync(_marfaOutput);
-                restartMarfa.ContinueWith(async task =>
+                try
                 {
-                    if (task.IsFaulted)
-                        MarfaCoreDiagnostics.Log("MARFA resume failed: " + task.Exception.GetBaseException().Message);
-                    else if (_marfaPendingSmartRule != null)
-                    {
-                        await Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
-                            async () => await ResumePendingMarfaSmartRuleAsync(_marfaOutput));
-                    }
-                });
+                    await StartMarfaContinuousAsync(_marfaOutput);
+                    if (_marfaPendingSmartRule != null)
+                        await ResumePendingMarfaSmartRuleAsync(_marfaOutput);
+                }
+                catch (Exception ex)
+                {
+                    MarfaCoreDiagnostics.Log("MARFA resume failed: " + ex.Message);
+                }
             }
 
-            var udpStart = _udpDiscovery.StartAsync();
-            udpStart.ContinueWith(task =>
+            try
             {
-                if (task.IsFaulted)
-                {
-                    var error = task.Exception == null ? "неизвестная ошибка" : task.Exception.GetBaseException().Message;
-                    _diagnostics.Add("UDP", "Не удалось восстановить UDP после возобновления: " + error);
-                    var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
-                        () => StatusText.Text = "UDP: " + error);
-                }
-            });
+                await _udpDiscovery.StartAsync();
+            }
+            catch (Exception ex)
+            {
+                _diagnostics.Add("UDP", "Не удалось восстановить UDP после возобновления: " + ex.Message);
+                var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
+                    () => StatusText.Text = "UDP: " + ex.Message);
+            }
         }
 
         private void DashboardHost_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -676,7 +676,6 @@ namespace ESP32AIControl.UWP
             if (PageTitle.Text == "Главная")
             {
                 _dashboardRenderer.Render();
-                ApplyTextScaleToTree(DashboardHost);
             }
         }
 
@@ -810,6 +809,8 @@ namespace ESP32AIControl.UWP
         private void SetSection(string title, string heading, string description)
         {
             _pendingCommandUiTimer.Stop();
+            if (_dashboardRenderer != null)
+                _dashboardRenderer.InvalidateRenderedState();
             PageTitle.Text = title;
             DashboardTabsHost.Visibility = Visibility.Collapsed;
             // Android keeps the current page name in the compact app bar and
@@ -877,7 +878,6 @@ namespace ESP32AIControl.UWP
                 : "Нет сохранённых данных. Подключитесь к MQTT — приложение запросит конфигурацию устройств.";
             DashboardHost.Visibility = Visibility.Visible;
             _dashboardRenderer.Render();
-            ApplyTextScaleToTree(DashboardHost);
             if (_dashboardRenderer.ShowLastUpdated) _dashboardAgeRefreshTimer.Start();
             _menuOpen = false;
             if (ActualWidth < 720)
@@ -938,6 +938,7 @@ namespace ESP32AIControl.UWP
                     _historyDeviceOnlineStates[device.Id] = device.Online;
                 }
             }
+            bool dashboardWidgetChanged = HasDashboardWidgetChanged(incomingDevices);
             _dashboardSnapshot.Devices.Clear();
             foreach (var device in incomingDevices)
                 {
@@ -971,12 +972,131 @@ namespace ESP32AIControl.UWP
             }
             if (PageTitle.Text == "Главная")
             {
-                // MQTT may deliver a burst of widget updates. Keep processing every
-                // snapshot for history and scenarios, but coalesce expensive visual
-                // tree reconstruction into one render after the burst settles.
+                if (dashboardWidgetChanged)
+                {
+                    // MQTT snapshots may contain many unchanged widgets. The renderer
+                    // compares row signatures and rebuilds only widgets whose data changed.
+                    // Debounce bursts so a burst of packets causes one DOM update pass.
+                    _dashboardRenderTimer.Stop();
+                    _dashboardRenderTimer.Start();
+                }
+            }
+        }
+
+        private void ApplyMqttWidgetUpdate(string deviceId, bool online, WidgetModel update)
+        {
+            if (String.IsNullOrWhiteSpace(deviceId) || update == null) return;
+            var device = _dashboardSnapshot.Devices.FirstOrDefault(item =>
+                String.Equals(item.Id, deviceId, StringComparison.Ordinal));
+            var widget = device == null ? null : device.Widgets.FirstOrDefault(item =>
+                String.Equals(item.Id, update.Id, StringComparison.Ordinal));
+            if (device == null || widget == null)
+            {
+                SetDeviceSnapshot(_mqtt.GetSnapshot());
+                return;
+            }
+
+            long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            bool previousOnline;
+            if (_historyDeviceOnlineStates.TryGetValue(deviceId, out previousOnline) &&
+                previousOnline != online)
+                _historyStore.RecordDeviceAvailability(HistoryDeviceKey(deviceId), online, observedAt);
+            _historyDeviceOnlineStates[deviceId] = online;
+            device.Online = online;
+
+            widget.Title = update.Title;
+            widget.Type = update.Type;
+            widget.DefinitionName = update.DefinitionName;
+            widget.Value = update.Value;
+            widget.Unit = update.Unit;
+            widget.Page = update.Page;
+            widget.Order = update.Order;
+            widget.LastUpdatedUnixMs = update.LastUpdatedUnixMs;
+            widget.ConfigJson = update.ConfigJson;
+            widget.CommandState = update.CommandState;
+            widget.CommandId = update.CommandId;
+            widget.ExpectedCommandValue = update.ExpectedCommandValue;
+            widget.StatusInfo = update.StatusInfo;
+            widget.StatusColor = update.StatusColor;
+            widget.StatusTopic = update.StatusTopic;
+
+            if (widget.Type == "VALUE" || widget.Type == "INPUT" ||
+                widget.Type == "TOGGLE" || widget.Type == "BUTTON")
+            {
+                string historyKey = HistoryDeviceKey(deviceId) + "/" + widget.Id;
+                long previousTimestamp;
+                if (!_historyWidgetLastProcessed.TryGetValue(historyKey, out previousTimestamp))
+                    previousTimestamp = 0L;
+                if (widget.LastUpdatedUnixMs > previousTimestamp && widget.LastUpdatedUnixMs > 0)
+                {
+                    _historyWidgetLastProcessed[historyKey] = widget.LastUpdatedUnixMs;
+                    _historyStore.UpdateLatest(HistoryDeviceKey(deviceId), widget.Id,
+                        widget.Value, widget.LastUpdatedUnixMs);
+                }
+            }
+
+            CheckScenarioVerifications(_dashboardSnapshot.Devices);
+            var triggered = _scenarioStore.Evaluate(_dashboardSnapshot.Devices, _mqtt.IsConnected);
+            if (triggered.Count > 0) _ = ExecuteScenariosAsync(triggered);
+            var deviations = _marfaScenarioMonitor.OnDevicesUpdated(BuildMarfaDeviceSnapshot());
+            if (deviations.Count > 0) _ = ExecuteScenarioDeviationsAsync(deviations);
+
+            if (PageTitle.Text == "Главная")
+            {
                 _dashboardRenderTimer.Stop();
                 _dashboardRenderTimer.Start();
             }
+        }
+
+        private bool HasDashboardWidgetChanged(IEnumerable<DeviceModel> incomingDevices)
+        {
+            var incoming = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var device in incomingDevices)
+            {
+                if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
+                foreach (var widget in device.Widgets)
+                {
+                    if (widget == null || String.IsNullOrWhiteSpace(widget.Id)) continue;
+                    string key = device.Id + "\u001f" + widget.Id;
+                    incoming[key] = String.Join("\u001e", new[] {
+                        widget.Title ?? "", widget.Type ?? "", widget.DefinitionName ?? "",
+                        widget.Value ?? "", widget.Unit ?? "", widget.Page ?? "", widget.ConfigJson ?? "",
+                        widget.CommandState ?? "", widget.CommandId ?? "", widget.ExpectedCommandValue ?? "",
+                        widget.StatusInfo ?? "", widget.StatusColor ?? "", widget.StatusTopic ?? "",
+                        widget.LastUpdatedUnixMs.ToString(CultureInfo.InvariantCulture),
+                        device.Online ? "1" : "0"
+                    });
+                }
+            }
+
+            var previous = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var device in _dashboardSnapshot.Devices)
+            {
+                if (device == null || String.IsNullOrWhiteSpace(device.Id)) continue;
+                foreach (var widget in device.Widgets)
+                {
+                    if (widget == null || String.IsNullOrWhiteSpace(widget.Id)) continue;
+                    string key = device.Id + "\u001f" + widget.Id;
+                    previous[key] = String.Join("\u001e", new[] {
+                        widget.Title ?? "", widget.Type ?? "", widget.DefinitionName ?? "",
+                        widget.Value ?? "", widget.Unit ?? "", widget.Page ?? "", widget.ConfigJson ?? "",
+                        widget.CommandState ?? "", widget.CommandId ?? "", widget.ExpectedCommandValue ?? "",
+                        widget.StatusInfo ?? "", widget.StatusColor ?? "", widget.StatusTopic ?? "",
+                        widget.LastUpdatedUnixMs.ToString(CultureInfo.InvariantCulture),
+                        device.Online ? "1" : "0"
+                    });
+                }
+            }
+
+            if (incoming.Count != previous.Count) return true;
+            foreach (var item in incoming)
+            {
+                string oldValue;
+                if (!previous.TryGetValue(item.Key, out oldValue) ||
+                    !String.Equals(oldValue, item.Value, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         private void StartScenarioVerification(AutomationScenario scenario)
@@ -1774,7 +1894,7 @@ namespace ESP32AIControl.UWP
                     ShowMarfa();
                 }
             };
-            autoStart.Unchecked += async (sender, args) =>
+            autoStart.Unchecked += (sender, args) =>
             {
                 ApplicationData.Current.LocalSettings.Values["marfa_auto_start"] = false;
             };

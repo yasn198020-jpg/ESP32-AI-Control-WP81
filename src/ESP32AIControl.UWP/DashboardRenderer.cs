@@ -74,6 +74,15 @@ namespace ESP32AIControl.UWP
 
         public string ActivePage { get { return _activePage; } set { _activePage = value; } }
 
+        public void InvalidateRenderedState()
+        {
+            _dashboardAgeLabels.Clear();
+            _renderedWidgetRows.Clear();
+            _renderedWidgetSignatures.Clear();
+            _renderedWidgetOrder.Clear();
+            _renderedPageTabsSignature = "";
+        }
+
         private async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
         {
             if (_showDialog != null) return await _showDialog(dialog);

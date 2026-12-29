@@ -4,16 +4,34 @@ VisualStudioVersion = 12.0.31101.0
 MinimumVisualStudioVersion = 12.0.21005.1
 Project("{BC8A1FFA-BEE3-4634-8014-F334798102B}") = "ESP32-AI-Control-WP81", "src\ESP32AIControl.WP81\ESP32-AI-Control-WP81.csproj", "{9A7C6E32-7B8D-4DCE-9B0A-4D9B9B8B0A81}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ESP32AIControl.UWP", "src\ESP32AIControl.UWP\ESP32AIControl.UWP.csproj", "{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM = Debug|ARM
+		Debug|x86 = Debug|x86
+		Debug|x64 = Debug|x64
 		Release|ARM = Release|ARM
+		Release|x86 = Release|x86
+		Release|x64 = Release|x64
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{9A7C6E32-7B8D-4DCE-9B0A-4D9B9B8B0A81}.Debug|ARM.ActiveCfg = Debug|ARM
 		{9A7C6E32-7B8D-4DCE-9B0A-4D9B9B8B0A81}.Debug|ARM.Build.0 = Debug|ARM
 		{9A7C6E32-7B8D-4DCE-9B0A-4D9B9B8B0A81}.Release|ARM.ActiveCfg = Release|ARM
 		{9A7C6E32-7B8D-4DCE-9B0A-4D9B9B8B0A81}.Release|ARM.Build.0 = Release|ARM
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Debug|ARM.ActiveCfg = Debug|ARM
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Debug|ARM.Build.0 = Debug|ARM
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Debug|x86.ActiveCfg = Debug|x86
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Debug|x86.Build.0 = Debug|x86
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Debug|x64.ActiveCfg = Debug|x64
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Debug|x64.Build.0 = Debug|x64
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Release|ARM.ActiveCfg = Release|ARM
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Release|ARM.Build.0 = Release|ARM
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Release|x86.ActiveCfg = Release|x86
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Release|x86.Build.0 = Release|x86
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Release|x64.ActiveCfg = Release|x64
+		{B7F8D8A1-2A6D-4A8E-9F2C-10A7E3D5C821}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -43,7 +43,6 @@ namespace ESP32AIControl.UWP
         {
             public string Profile, Peer, RequestId, Device, Widget, StagingKey;
             public long Since, Until;
-            public int SourceCount;
             public int ChunkCount, TotalPoints;
             public readonly Dictionary<int, string> Hashes = new Dictionary<int, string>();
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();

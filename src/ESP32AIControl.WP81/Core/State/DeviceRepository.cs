@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using ESP32AIControl.WP81.Core.Protocol;
 using ESP32AIControl.WP81.Models;
+using Windows.System.Threading;
 
 namespace ESP32AIControl.WP81.Core.State
 {
@@ -16,7 +17,7 @@ namespace ESP32AIControl.WP81.Core.State
 
         private readonly HashSet<string> _pendingOfflineDevices =
             new HashSet<string>(StringComparer.Ordinal);
-        private Timer _offlineTimer;
+        private ThreadPoolTimer _offlineTimer;
         private const int OfflineGracePeriodMs = 60000;
 
         // Raised once when the shared OFFLINE grace period expires.
@@ -50,7 +51,7 @@ namespace ESP32AIControl.WP81.Core.State
                     _pendingOfflineDevices.Remove(deviceId);
                     if (_pendingOfflineDevices.Count == 0 && _offlineTimer != null)
                     {
-                        _offlineTimer.Dispose();
+                        _offlineTimer.Cancel();
                         _offlineTimer = null;
                     }
 
@@ -71,8 +72,9 @@ namespace ESP32AIControl.WP81.Core.State
                     {
                         // One shared grace timer and one HELLO for a burst of
                         // offline Last Will packets, matching Android behavior.
-                        _offlineTimer = new Timer(ConfirmPendingDevicesOffline,
-                            null, OfflineGracePeriodMs, Timeout.Infinite);
+                        _offlineTimer = ThreadPoolTimer.CreatePeriodicTimer(
+                            ConfirmPendingDevicesOffline,
+                            TimeSpan.FromMilliseconds(OfflineGracePeriodMs));
                     }
                 }
             }
@@ -80,7 +82,7 @@ namespace ESP32AIControl.WP81.Core.State
             RaiseAvailabilityChanges(changed);
         }
 
-        private void ConfirmPendingDevicesOffline(object stateObject)
+        private void ConfirmPendingDevicesOffline(ThreadPoolTimer timer)
         {
             List<WidgetState> changed = null;
             lock (_widgets)
@@ -88,7 +90,7 @@ namespace ESP32AIControl.WP81.Core.State
                 if (_offlineTimer == null)
                     return;
 
-                _offlineTimer.Dispose();
+                _offlineTimer.Cancel();
                 _offlineTimer = null;
 
                 var offlineIds = new HashSet<string>(_pendingOfflineDevices, StringComparer.Ordinal);
