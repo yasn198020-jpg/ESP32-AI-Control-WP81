@@ -351,7 +351,6 @@ namespace ESP32AIControl.UWP
             try { await SendCancelAsync(t.Profile, t.Peer, t.RequestId, "receiver_timeout"); }
             catch (Exception ex) { Log("receiver timeout cancel failed request=" + t.RequestId + " error=" + ex.Message); }
             Log("incoming transfer expired request=" + t.RequestId);
-            t.FailureReason = "receiver_timeout";
             t.Completion.TrySetResult(false);
         }
 
