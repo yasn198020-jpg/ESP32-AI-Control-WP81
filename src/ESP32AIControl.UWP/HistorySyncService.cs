@@ -94,22 +94,6 @@ namespace ESP32AIControl.UWP
             return String.IsNullOrWhiteSpace(profile) ? (rawDeviceId ?? "") : profile + "::" + (rawDeviceId ?? "");
         }
         private static string TransferKey(string profile, string peer, string request) { return (profile ?? "") + "\0" + (peer ?? "") + "\0" + (request ?? ""); }
-        // Incoming and outgoing work share one bidirectional slot for each peer.
-        private HashSet<string> ActiveChannelPeersLocked(string profile, string excludePreparingKey = null)
-        {
-            var peers = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var item in _incoming.Values) if (item.Profile == profile) peers.Add(item.Peer);
-            foreach (var item in _outgoing.Values) if (item.Profile == profile) peers.Add(item.Peer);
-            string prefix = (profile ?? "") + "\0";
-            foreach (var item in _preparingOutgoing)
-                if (item.Key.StartsWith(prefix, StringComparison.Ordinal) && item.Key != excludePreparingKey)
-                    peers.Add(item.Value);
-            return peers;
-        }
-        private bool IsPeerChannelBusyLocked(string profile, string peer, string excludePreparingKey = null)
-        {
-            return ActiveChannelPeersLocked(profile, excludePreparingKey).Contains(peer);
-        }
         private JObject Envelope()
         {
             return new JObject { ["protocolVersion"] = ProtocolVersion, ["installationId"] = _installationId,
