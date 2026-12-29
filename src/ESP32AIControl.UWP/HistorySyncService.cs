@@ -1003,9 +1003,11 @@ namespace ESP32AIControl.UWP
                 else if (!_peers.ContainsKey(Key(_profileId,peer))) rejectReason = "peer_not_discovered";
                 else
                 {
-                    if (IsPeerChannelBusyLocked(_profileId, peer))
+                    var activePeers = ActiveChannelPeersLocked(_profileId, transferKey);
+                    bool periodBroadcast = (bool?)msg["periodBroadcast"] == true;
+                    if (!periodBroadcast && IsPeerChannelBusyLocked(_profileId, peer))
                         rejectReason = "source_busy";
-                    else if (ActiveChannelPeersLocked(_profileId, transferKey).Count >= MaxActiveChannels)
+                    else if (!activePeers.Contains(peer) && activePeers.Count >= MaxActiveChannels)
                         rejectReason = "channel_limit";
                     else
                     {
