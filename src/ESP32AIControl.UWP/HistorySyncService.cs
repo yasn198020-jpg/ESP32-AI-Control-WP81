@@ -39,6 +39,7 @@ namespace ESP32AIControl.UWP
         private readonly HashSet<string> _catalogSending = new HashSet<string>(StringComparer.Ordinal);
         private readonly object _restoreBatchGate = new object();
         private readonly List<HistoryPoint> _restoreBatchPoints = new List<HistoryPoint>();
+        private readonly List<string> _restoreBatchStagingKeys = new List<string>();
         private long _restoreBatchStartedAt, _restoreBatchLastAt;
         private CancellationTokenSource _lifetime;
         private bool _restoreQueueRunning;
@@ -295,6 +296,7 @@ namespace ESP32AIControl.UWP
                     return false;
                 }
                 _restoreBatchPoints.Clear();
+                _restoreBatchStagingKeys.Clear();
                 _restoreBatchStartedAt = now;
                 _restoreBatchLastAt = 0;
             }
@@ -321,6 +323,7 @@ namespace ESP32AIControl.UWP
                 lock (_restoreBatchGate)
                 {
                     _restoreBatchPoints.Clear();
+                    _restoreBatchStagingKeys.Clear();
                     _restoreBatchStartedAt = 0;
                     _restoreBatchLastAt = 0;
                 }
@@ -347,6 +350,7 @@ namespace ESP32AIControl.UWP
             lock (_restoreBatchGate)
             {
                 _restoreBatchPoints.Clear();
+                _restoreBatchStagingKeys.Clear();
                 _restoreBatchStartedAt = 0;
                 _restoreBatchLastAt = 0;
             }
@@ -1417,7 +1421,6 @@ namespace ESP32AIControl.UWP
             }
             if (t.PeriodBroadcast)
             {
-                await _history.DeleteStagedPointsAsync(t.StagingKey);
                 int batchPointCount;
                 lock (_restoreBatchGate)
                 {
@@ -1427,6 +1430,7 @@ namespace ESP32AIControl.UWP
                         return;
                     }
                     _restoreBatchPoints.AddRange(stagedPoints);
+                    _restoreBatchStagingKeys.Add(t.StagingKey);
                     _restoreBatchLastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     batchPointCount = _restoreBatchPoints.Count;
                 }
@@ -1494,6 +1498,7 @@ namespace ESP32AIControl.UWP
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(RestoreQuietMs));
                 List<HistoryPoint> collected = null;
+                List<string> stagingKeys = null;
                 lock (_restoreBatchGate)
                 {
                     if (_restoreBatchStartedAt == 0) return;
@@ -1502,7 +1507,9 @@ namespace ESP32AIControl.UWP
                     bool quiet = _restoreBatchLastAt > 0 && now - _restoreBatchLastAt >= RestoreQuietMs;
                     if (!maxElapsed && !quiet) continue;
                     collected = _restoreBatchPoints.ToList();
+                    stagingKeys = _restoreBatchStagingKeys.ToList();
                     _restoreBatchPoints.Clear();
+                    _restoreBatchStagingKeys.Clear();
                     _restoreBatchStartedAt = 0;
                     _restoreBatchLastAt = 0;
                 }
@@ -1539,11 +1546,25 @@ namespace ESP32AIControl.UWP
                             return config == null ? 1800000L : config.IntervalMs;
                         },
                         series => anchors.ContainsKey(series) ? anchors[series] : null);
-                    var merged = await _history.ImportPointsAsync(selected.ToList());
+                    HistoryImportResult merged = null;
+                    for (int attempt = 0; attempt < 3; attempt++)
+                    {
+                        merged = await _history.ImportPointsAsync(selected.ToList());
+                        if (merged.FailedCount == 0 && merged.RejectedCount == 0) break;
+                        if (attempt < 2) await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
+                    }
+                    bool imported = merged != null && merged.FailedCount == 0 && merged.RejectedCount == 0;
+                    if (imported)
+                    {
+                        foreach (string stagingKey in stagingKeys)
+                            await _history.DeleteStagedPointsAsync(stagingKey);
+                    }
                     Log("period batch finalized profile=" + profile + " received=" + collected.Count +
-                        " selected=" + selected.Count + " imported=" + merged.ImportedCount +
-                        " duplicates=" + merged.DuplicateCount + " rejected=" + merged.RejectedCount +
-                        " failed=" + merged.FailedCount);
+                        " selected=" + selected.Count + " imported=" + (merged == null ? 0 : merged.ImportedCount) +
+                        " duplicates=" + (merged == null ? 0 : merged.DuplicateCount) +
+                        " rejected=" + (merged == null ? 0 : merged.RejectedCount) +
+                        " failed=" + (merged == null ? 0 : merged.FailedCount) +
+                        " stagingRetained=" + (!imported));
                 }
                 catch (Exception ex) { Log("period batch finalize failed profile=" + profile + " error=" + ex.Message); }
                 return;
