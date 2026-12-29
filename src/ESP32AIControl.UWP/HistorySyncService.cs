@@ -26,6 +26,11 @@ namespace ESP32AIControl.UWP
         private readonly HistoryStore _history;
         private readonly string _installationId;
         private readonly object _gate = new object();
+        private readonly object _restoreBatchGate = new object();
+        private readonly List<string> _restoreBatchStagingKeys = new List<string>();
+        private DateTime _restoreBatchStartedUtc;
+        private DateTime _restoreBatchLastUtc;
+        private Task _restoreBatchFinalizeTask;
         private readonly Dictionary<string, Peer> _peers = new Dictionary<string, Peer>(StringComparer.Ordinal);
         private readonly Dictionary<string, CatalogAssembly> _assemblies = new Dictionary<string, CatalogAssembly>(StringComparer.Ordinal);
         private readonly Dictionary<string, Incoming> _incoming = new Dictionary<string, Incoming>(StringComparer.Ordinal);
@@ -1246,22 +1251,83 @@ namespace ESP32AIControl.UWP
                 t.Completion.TrySetResult(false);
                 return;
             }
-            var merged = await _history.ImportPointsAsync(stagedPoints);
-            if (merged.FailedCount > 0 || merged.RejectedCount > 0)
+            // A source completion closes only that peer's transfer. Keep its verified
+            // staging data in the shared restore batch until the broadcast collection
+            // window has elapsed; never import one peer ahead of the others.
+            lock (_restoreBatchGate)
             {
-                Log("primary merge failed request=" + request + " imported=" + merged.ImportedCount +
-                    " failed=" + merged.FailedCount + " rejected=" + merged.RejectedCount);
-                return;
+                if (_restoreBatchStagingKeys.Count == 0) _restoreBatchStartedUtc = DateTime.UtcNow;
+                if (!_restoreBatchStagingKeys.Contains(t.StagingKey))
+                    _restoreBatchStagingKeys.Add(t.StagingKey);
+                _restoreBatchLastUtc = DateTime.UtcNow;
+                if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
+                    _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
             }
-            t.Imported = merged.ImportedCount; t.Duplicates = merged.DuplicateCount;
-            await _history.DeleteStagedPointsAsync(t.StagingKey);
-            lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,t.Peer,request)); }
+            lock (_gate)
+            {
+                if (!String.IsNullOrEmpty(t.ArchiveKey))
+                    _completedArchives[t.ArchiveKey] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                _incoming.Remove(TransferKey(t.Profile, t.Peer, request));
+            }
+            if (!String.IsNullOrEmpty(t.ArchiveKey)) SaveCompletedArchives();
             var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
             await SendAsync("ack",ack);
-            Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
+            Log("source transfer staged request="+request+" points="+total+
+                " peers are collected together before primary import");
             t.Completion.TrySetResult(true);
             _localCatalog=null;
         }
+        private async Task FinalizeRestoreBatchAsync()
+        {
+            while (true)
+            {
+                await Task.Delay(1000);
+                List<string> keys = null;
+                lock (_restoreBatchGate)
+                {
+                    if (_restoreBatchStagingKeys.Count == 0) { _restoreBatchFinalizeTask = null; return; }
+                    var now = DateTime.UtcNow;
+                    if ((now - _restoreBatchLastUtc).TotalMilliseconds >= 5000 ||
+                        (now - _restoreBatchStartedUtc).TotalMilliseconds >= 20000)
+                    {
+                        keys = _restoreBatchStagingKeys.ToList();
+                        _restoreBatchStagingKeys.Clear();
+                        _restoreBatchFinalizeTask = null;
+                    }
+                }
+                if (keys == null) continue;
+                try
+                {
+                    var allPoints = new List<HistoryPoint>();
+                    foreach (string key in keys)
+                        allPoints.AddRange(await _history.ReadStagedPointsAsync(key));
+                    if (allPoints.Count == 0)
+                    {
+                        foreach (string key in keys) await _history.DeleteStagedPointsAsync(key);
+                        Log("restore batch finished empty");
+                        return;
+                    }
+                    var merged = await _history.ImportPointsAsync(allPoints);
+                    if (merged.FailedCount > 0 || merged.RejectedCount > 0)
+                    {
+                        Log("restore batch import failed points=" + allPoints.Count +
+                            " imported=" + merged.ImportedCount + " failed=" + merged.FailedCount +
+                            " rejected=" + merged.RejectedCount + "; staging retained");
+                        return;
+                    }
+                    foreach (string key in keys) await _history.DeleteStagedPointsAsync(key);
+                    _localCatalog = null;
+                    Log("restore batch imported sources=" + keys.Count + " received=" + allPoints.Count +
+                        " imported=" + merged.ImportedCount + " duplicates=" + merged.DuplicateCount);
+                }
+                catch (Exception ex)
+                {
+                    Log("restore batch finalization failed: " + ex.Message + "; staging retained");
+                }
+                return;
+            }
+        }
+
         private void HandleCancel(string peer,JObject msg)
         {
             if((string)msg["targetInstallationId"]!=_installationId)return;
