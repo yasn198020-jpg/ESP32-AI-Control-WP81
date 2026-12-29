@@ -3179,7 +3179,11 @@ namespace ESP32AIControl.UWP
                 long currentTimestamp = points[currentIndex].Timestamp;
                 long target = currentTimestamp > Int64.MaxValue - periodMs
                     ? Int64.MaxValue : currentTimestamp + periodMs;
-                int low = currentIndex + 1, high = points.Count;
+                int firstLater = currentIndex + 1;
+                while (firstLater < points.Count && points[firstLater].Timestamp <= currentTimestamp)
+                    firstLater++;
+                if (firstLater >= points.Count) break;
+                int low = firstLater, high = points.Count;
                 while (low < high)
                 {
                     int middle = low + (high - low) / 2;
@@ -3190,14 +3194,14 @@ namespace ESP32AIControl.UWP
                 int beforeIndex = afterIndex - 1;
                 int nextIndex;
                 if (afterIndex >= points.Count) nextIndex = points.Count - 1;
-                else if (beforeIndex <= currentIndex) nextIndex = afterIndex;
+                else if (beforeIndex < firstLater) nextIndex = afterIndex;
                 else
                 {
                     long beforeDistance = target - points[beforeIndex].Timestamp;
                     long afterDistance = points[afterIndex].Timestamp - target;
                     nextIndex = beforeDistance <= afterDistance ? beforeIndex : afterIndex;
                 }
-                if (nextIndex <= currentIndex) break;
+                if (nextIndex <= currentIndex || points[nextIndex].Timestamp <= currentTimestamp) break;
                 sampled.Add(points[nextIndex]);
                 currentIndex = nextIndex;
             }
@@ -3222,7 +3226,7 @@ namespace ESP32AIControl.UWP
                 long cutoff = RetentionCutoff();
                 var collected = requested.ToDictionary(
                     key => key, key => new List<HistoryPoint>());
-                foreach (string line in text.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     try
                     {
