@@ -254,7 +254,7 @@ namespace ESP32AIControl.UWP
                 {
                     long segmentUntil = Math.Min(until, segmentSince + MaxRequestRangeMs);
                     var query = Envelope();
-                    query["queryId"] = Guid.NewGuid().ToString("D").ToLowerInvariant();
+                    query["requestId"] = Guid.NewGuid().ToString("D").ToLowerInvariant();
                     query["deviceId"] = graph.DeviceId;
                     query["widgetId"] = graph.WidgetId;
                     query["since"] = segmentSince;
@@ -842,9 +842,9 @@ namespace ESP32AIControl.UWP
         {
             // Period broadcast is the request itself. A peer with no matching
             // points sends nothing; peers with data stream chunks immediately.
-            string query = (string)msg["queryId"] ?? "";
+            string requestId = (string)msg["requestId"] ?? (string)msg["queryId"] ?? "";
             var request = (JObject)msg.DeepClone();
-            request["requestId"] = query;
+            request["requestId"] = requestId;
             request["targetInstallationId"] = _installationId;
             request["periodBroadcast"] = true;
             await HandleRequestAsync(requesterPeer, request);
