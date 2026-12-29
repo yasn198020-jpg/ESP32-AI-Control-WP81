@@ -527,7 +527,6 @@ namespace ESP32AIControl.UWP
             }
             lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
             Log("completion ack timeout " + t.RequestId);
-            _ = PumpRestoreQueueAsync();
         }
 
         private async Task<bool> SendChunkAndWaitAsync(Outgoing t, int index)
@@ -793,7 +792,6 @@ namespace ESP32AIControl.UWP
             }
             string reason=(string)msg["reason"] ?? "";
             Log("transfer cancelled request="+request+" reason="+reason);
-            _ = PumpRestoreQueueAsync();
             if (incoming != null)
             {
                 _ = _history.DeleteStagedPointsAsync(incoming.StagingKey);
