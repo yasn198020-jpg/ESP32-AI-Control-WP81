@@ -1322,20 +1322,33 @@ namespace ESP32AIControl.UWP
                         intervals[key] = config.IntervalMs;
                         intervals[ProfileDeviceKey(_profileId, config.DeviceId) + "\u001f" + config.WidgetId] = config.IntervalMs;
                     }
-                    var configured = allPoints.Where(point =>
-                        intervals.ContainsKey(point.DeviceId + "\u001f" + point.WidgetId)).ToList();
-                    var unconfigured = allPoints.Where(point =>
-                        !intervals.ContainsKey(point.DeviceId + "\u001f" + point.WidgetId)).ToList();
-                    var reduced = HistorySyncPointReducer.Select(
-                        configured,
-                        point => point.Timestamp,
-                        point => point.DeviceId + "\u001f" + point.WidgetId,
-                        point => intervals[point.DeviceId + "\u001f" + point.WidgetId]);
-                    var importPoints = reduced.Concat(unconfigured)
-                        .OrderBy(point => point.Timestamp)
+                    var importPoints = new List<HistoryPoint>();
+                    foreach (var group in allPoints.GroupBy(point => point.DeviceId + "\u001f" + point.WidgetId))
+                    {
+                        long cadence;
+                        var remotePoints = group.ToList();
+                        if (!intervals.TryGetValue(group.Key, out cadence))
+                        {
+                            importPoints.AddRange(remotePoints);
+                            continue;
+                        }
+                        string deviceId = remotePoints[0].DeviceId;
+                        string widgetId = remotePoints[0].WidgetId;
+                        // Existing local records participate as anchors, so each
+                        // next slot is measured from the last real saved point.
+                        var localAnchors = await _history.ReadRangeExactAsync(
+                            deviceId, widgetId, 0, remotePoints.Max(point => point.Timestamp));
+                        var reduced = HistorySyncPointReducer.Select(
+                            localAnchors.Concat(remotePoints),
+                            point => point.Timestamp,
+                            point => point.DeviceId + "\u001f" + point.WidgetId,
+                            point => cadence);
+                        importPoints.AddRange(reduced.Where(point =>
+                            remotePoints.Any(remote => Object.ReferenceEquals(remote, point))));
+                    }
+                    importPoints = importPoints.OrderBy(point => point.Timestamp)
                         .ThenBy(point => point.DeviceId, StringComparer.Ordinal)
-                        .ThenBy(point => point.WidgetId, StringComparer.Ordinal)
-                        .ToList();
+                        .ThenBy(point => point.WidgetId, StringComparer.Ordinal).ToList();
                     var merged = await _history.ImportPointsAsync(importPoints);
                     if (merged.FailedCount > 0 || merged.RejectedCount > 0)
                     {
