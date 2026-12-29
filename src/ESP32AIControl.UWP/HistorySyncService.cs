@@ -17,10 +17,9 @@ namespace ESP32AIControl.UWP
     public sealed class HistorySyncService : IDisposable
     {
         private const int ProtocolVersion = 1;
-        private const int CatalogPageSize = 48, CatalogMaxPages = 256;
         private const int ChunkPoints = 24, MaxChunks = 4096, MaxPoints = ChunkPoints * MaxChunks;
-        private const int MaxRawLength = 256, MaxActiveChannels = 3, MaxRetries = 6;
-        private const long PeerTtlMs = 180000, RetryMs = 5000, CatalogCacheMs = 300000;
+        private const int MaxRawLength = 256, MaxRetries = 6;
+        private const long RetryMs = 5000;
         private const long RestoreQuietMs = 15000, RestoreMaxWaitMs = 60000;
         private const long MaxRequestRangeMs = 48L * 60L * 60L * 1000L;
         private readonly MqttDeviceService _mqtt;
@@ -123,13 +122,13 @@ namespace ESP32AIControl.UWP
             payload["installationId"] = _installationId;
             payload["sentAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             string target = (string)payload["targetInstallationId"] ?? "broadcast";
-            string request = (string)payload["requestId"] ?? (string)payload["queryId"] ?? "";
+            string request = (string)payload["requestId"] ?? "";
             string index = payload["chunkIndex"] == null ? "-" : Convert.ToString(payload["chunkIndex"]);
             Log("TX type=" + type + " from=" + _installationId + " to=" + target +
-                " request=" + request + " index=" + index + QueryLogDetails(payload));
+                " request=" + request + " index=" + index + PacketLogDetails(payload));
             return _mqtt.PublishHistorySyncMessageAsync(_installationId, type, payload.ToString(Formatting.None));
         }
-        private static string QueryLogDetails(JObject payload)
+        private static string PacketLogDetails(JObject payload)
         {
             if (payload == null) return "";
             string device = (string)payload["deviceId"] ?? "";
@@ -332,10 +331,10 @@ namespace ESP32AIControl.UWP
                 return;
             }
             string target = (string)msg["targetInstallationId"] ?? "broadcast";
-            string request = (string)msg["requestId"] ?? (string)msg["queryId"] ?? "";
+            string request = (string)msg["requestId"] ?? "";
             string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
             Log("RX type=" + type + " from=" + peerId + " to=" + target +
-                " request=" + request + " index=" + index + QueryLogDetails(msg));
+                " request=" + request + " index=" + index + PacketLogDetails(msg));
             switch (type)
             {
                 case "period_request":
@@ -382,7 +381,6 @@ namespace ESP32AIControl.UWP
                 since <= 0 || until < since || until - since > MaxRequestRangeMs) return;
             var direct = (JObject)msg.DeepClone();
             direct["targetInstallationId"] = _installationId;
-            direct["periodBroadcast"] = true;
             await HandleRequestAsync(peer, direct);
         }
 
@@ -391,7 +389,6 @@ namespace ESP32AIControl.UWP
             string request=(string)msg["requestId"] ?? "", target=(string)msg["targetInstallationId"] ?? "";
             string device=(string)msg["deviceId"] ?? "", widget=(string)msg["widgetId"] ?? "";
             long since=(long?)msg["since"] ?? 0, until=(long?)msg["until"] ?? 0;
-            bool periodBroadcast = (bool?)msg["periodBroadcast"] ?? false;
             if (target != _installationId || !ValidUuid(request) || device.Length==0 || widget.Length==0 ||
                 since<=0 || until<since || until-since>MaxRequestRangeMs) return;
 
@@ -433,13 +430,12 @@ namespace ESP32AIControl.UWP
                 if (points.Count == 0) points=await _history.ReadRangeExactAsync(device,widget,since,until);
                 if (points.Count==0)
                 {
-                    if (!periodBroadcast) await SendCancelAsync(_profileId,peer,request,"range_empty");
-                    else Log("period request silent empty peer=" + peer + " request=" + request);
+                    Log("period request silent empty peer=" + peer + " request=" + request);
                     return;
                 }
                 if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
                 {
-                    if (!periodBroadcast) await SendCancelAsync(_profileId,peer,request,"range_too_large");
+                    await SendCancelAsync(_profileId,peer,request,"range_too_large");
                     return;
                 }
                 var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request,
