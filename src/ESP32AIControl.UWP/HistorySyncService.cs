@@ -1310,9 +1310,17 @@ namespace ESP32AIControl.UWP
                     var merged = await _history.ImportPointsAsync(allPoints);
                     if (merged.FailedCount > 0 || merged.RejectedCount > 0)
                     {
+                        lock (_restoreBatchGate)
+                        {
+                            _restoreBatchStagingKeys.AddRange(keys.Where(key => !_restoreBatchStagingKeys.Contains(key)));
+                            if (_restoreBatchStartedUtc == DateTime.MinValue) _restoreBatchStartedUtc = DateTime.UtcNow;
+                            _restoreBatchLastUtc = DateTime.UtcNow;
+                            if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
+                                _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
+                        }
                         Log("restore batch import failed points=" + allPoints.Count +
                             " imported=" + merged.ImportedCount + " failed=" + merged.FailedCount +
-                            " rejected=" + merged.RejectedCount + "; staging retained");
+                            " rejected=" + merged.RejectedCount + "; staging retained for retry");
                         return;
                     }
                     foreach (string key in keys) await _history.DeleteStagedPointsAsync(key);
@@ -1322,7 +1330,15 @@ namespace ESP32AIControl.UWP
                 }
                 catch (Exception ex)
                 {
-                    Log("restore batch finalization failed: " + ex.Message + "; staging retained");
+                    lock (_restoreBatchGate)
+                    {
+                        _restoreBatchStagingKeys.AddRange(keys.Where(key => !_restoreBatchStagingKeys.Contains(key)));
+                        if (_restoreBatchStartedUtc == DateTime.MinValue) _restoreBatchStartedUtc = DateTime.UtcNow;
+                        _restoreBatchLastUtc = DateTime.UtcNow;
+                        if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
+                            _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
+                    }
+                    Log("restore batch finalization failed: " + ex.Message + "; staging retained for retry");
                 }
                 return;
             }
