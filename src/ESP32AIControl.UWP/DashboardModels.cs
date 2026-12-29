@@ -2843,16 +2843,6 @@ namespace ESP32AIControl.UWP
         }
     }
 
-    public sealed class HistoryAvailabilityRange
-    {
-        public string DeviceId { get; set; }
-        public string WidgetId { get; set; }
-        public long Since { get; set; }
-        public long Until { get; set; }
-        public int PointCount { get; set; }
-        public string Fingerprint { get; set; }
-    }
-
     public sealed class HistoryImportResult
     {
         public int ImportedCount { get; set; }
@@ -3272,67 +3262,6 @@ namespace ESP32AIControl.UWP
                     catch { }
                 }
                 return result.OrderBy(point => point.Timestamp).ToList();
-            }
-            finally { _fileGate.Release(); }
-        }
-
-        // Catalog mirrors Android: one fingerprinted availability envelope per UTC day and series.
-        public async Task<IList<HistoryAvailabilityRange>> AvailabilityCatalogAsync()
-        {
-            await EnsureLoadedAsync();
-            await _fileGate.WaitAsync();
-            try
-            {
-                string text = await Windows.Storage.FileIO.ReadTextAsync(_file);
-                long cutoff = RetentionCutoff();
-                var points = new List<HistoryPoint>();
-                foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                {
-                    try
-                    {
-                        JObject json = JObject.Parse(line);
-                        var point = new HistoryPoint {
-                            Timestamp = (long?)json["t"] ?? 0,
-                            DeviceId = (string)json["d"] ?? "",
-                            WidgetId = (string)json["w"] ?? "",
-                            RawValue = (string)json["r"] ?? "",
-                            Value = (double?)json["v"] ?? 0
-                        };
-                        if (point.Timestamp > 0 && point.DeviceId.Length > 0 && point.WidgetId.Length > 0 &&
-                            (cutoff <= 0 || point.Timestamp >= cutoff) &&
-                            !Double.IsNaN(point.Value) && !Double.IsInfinity(point.Value)) points.Add(point);
-                    }
-                    catch { }
-                }
-                var result = new List<HistoryAvailabilityRange>();
-                foreach (var day in points.GroupBy(point =>
-                    Tuple.Create(point.DeviceId, point.WidgetId,
-                        DateTimeOffset.FromUnixTimeMilliseconds(point.Timestamp).ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))))
-                {
-                    var unique = day.GroupBy(HistoryPointIdentity).Select(group => group.First())
-                        .OrderBy(point => point.Timestamp).ThenBy(HistoryPointIdentity).ToList();
-                    if (unique.Count == 0) continue;
-                    using (var sha = System.Security.Cryptography.SHA256.Create())
-                    {
-                        var digestInput = new MemoryStream();
-                        foreach (var point in unique)
-                        {
-                            byte[] identity = Encoding.UTF8.GetBytes(HistoryPointIdentity(point));
-                            digestInput.Write(identity, 0, identity.Length);
-                            digestInput.WriteByte(0);
-                        }
-                        string fingerprint = BitConverter.ToString(sha.ComputeHash(digestInput.ToArray()))
-                            .Replace("-", "").ToLowerInvariant();
-                        result.Add(new HistoryAvailabilityRange {
-                            DeviceId = day.Key.Item1, WidgetId = day.Key.Item2,
-                            Since = unique.Min(point => point.Timestamp),
-                            Until = unique.Max(point => point.Timestamp),
-                            PointCount = unique.Count, Fingerprint = fingerprint
-                        });
-                    }
-                }
-                return result.OrderBy(item => item.DeviceId, StringComparer.Ordinal)
-                    .ThenBy(item => item.WidgetId, StringComparer.Ordinal).ThenBy(item => item.Since).ToList();
             }
             finally { _fileGate.Release(); }
         }
