@@ -1293,8 +1293,8 @@ namespace ESP32AIControl.UWP
                 {
                     if (_restoreBatchStagingKeys.Count == 0) { _restoreBatchFinalizeTask = null; return; }
                     var now = DateTime.UtcNow;
-                    if ((now - _restoreBatchLastUtc).TotalMilliseconds >= 5000 ||
-                        (now - _restoreBatchStartedUtc).TotalMilliseconds >= 20000)
+                    if ((now - _restoreBatchLastUtc).TotalMilliseconds >= 8000 ||
+                        (now - _restoreBatchStartedUtc).TotalMilliseconds >= 60000)
                     {
                         keys = _restoreBatchStagingKeys.ToList();
                         _restoreBatchStagingKeys.Clear();
