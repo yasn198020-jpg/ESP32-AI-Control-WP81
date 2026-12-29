@@ -27,6 +27,8 @@ $manifestPath = Join-Path $projectRoot 'Package.appxmanifest'
 $knownVersions = @([version]$manifestXml.Package.Identity.Version)
 $packagesRoot = Join-Path $projectRoot 'AppPackages'
 $dist = Join-Path $projectRoot 'BuildOutput'
+$buildReceipt = Join-Path $dist 'last-successful-build.json'
+if (Test-Path -LiteralPath $buildReceipt) { Remove-Item -LiteralPath $buildReceipt -Force }
 
 if (Test-Path -LiteralPath $packagesRoot) {
     Get-ChildItem -LiteralPath $packagesRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
@@ -295,3 +297,12 @@ Write-Host ''
 Write-Host 'Build succeeded: independently compiled ARM, x86 and x64 packages verified.' -ForegroundColor Green
 Write-Host "Multi-architecture bundle: $destination" -ForegroundColor Green
 Write-Host "Lumia-compatible bundle: $versionedArmCompatibleBundle" -ForegroundColor Green
+$receipt = [ordered]@{
+    version = [string]$nextVersion
+    bundle = [System.IO.Path]::GetFileName($destination)
+    sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+    completedUtc = [DateTime]::UtcNow.ToString('o')
+}
+$receipt | ConvertTo-Json -Depth 4 |
+    Set-Content -LiteralPath $buildReceipt -Encoding UTF8
+Write-Host "Successful build receipt: $buildReceipt" -ForegroundColor Green

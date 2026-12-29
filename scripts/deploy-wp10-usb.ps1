@@ -12,7 +12,6 @@ $projectRoot = Join-Path $root 'src\ESP32AIControl.UWP'
 $buildScript = Join-Path $PSScriptRoot 'build-wp10-debug.ps1'
 $bundleDir = Join-Path $projectRoot 'BuildOutput'
 
-$certificateThumbprint = '9A3E64A7F1078FBBCD17BC732AA59397BDFF49B6'
 $signTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64\signtool.exe'
 $deployTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x86\WinAppDeployCmd.exe'
 $coreRuntime = 'C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.NET.CoreRuntime\1.1\AppX\arm\Microsoft.NET.CoreRuntime.1.1.appx'
@@ -21,13 +20,11 @@ $vcLibs = 'C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\M
 Write-Host ''
 Write-Host '=== Windows 10 Mobile: ARM ===' -ForegroundColor Cyan
 
-$buildStartedUtc = $null
 if (-not $SkipBuild) {
     if (-not (Test-Path -LiteralPath $buildScript)) { throw "Build script not found: $buildScript" }
     $powerShellExe = Join-Path $PSHOME 'powershell.exe'
     if (-not (Test-Path -LiteralPath $powerShellExe)) { throw "Windows PowerShell executable not found: $powerShellExe" }
 
-    $buildStartedUtc = [DateTime]::UtcNow
     Write-Host ''
     Write-Host '[1/3] Building application in an isolated PowerShell process...' -ForegroundColor Cyan
     & $powerShellExe -NoProfile -ExecutionPolicy Bypass -File $buildScript
@@ -42,26 +39,50 @@ if (-not (Test-Path -LiteralPath $bundleDir)) { throw "Bundle output directory n
 # Only the full three-architecture bundle is eligible for deployment.
 $bundleFiles = @(Get-ChildItem -LiteralPath $bundleDir -Filter 'ESP32AIControl.UWP_*_ARM_x86_x64_Debug.appxbundle' -File)
 if ($bundleFiles.Count -eq 0) {
-    throw "Three-architecture ARM/x86/x64 Debug bundle not found in $bundleDir. The ARM_x86 compatibility alias and fixed 1.0.0.0 legacy alias are not deployment inputs."
+    throw "Three-architecture ARM/x86/x64 Debug bundle not found in $bundleDir."
 }
 
 if ($SkipBuild) {
-    $bundleFile = $bundleFiles | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-}
-else {
     $bundleFile = $bundleFiles |
-        Where-Object { $_.LastWriteTimeUtc -ge $buildStartedUtc.AddSeconds(-2) } |
         Sort-Object LastWriteTimeUtc -Descending |
         Select-Object -First 1
-    if (-not $bundleFile) {
-        throw 'The build process exited successfully, but no three-architecture bundle created by this build was found. Deployment was stopped.'
+}
+else {
+    $buildReceipt = Join-Path $bundleDir 'last-successful-build.json'
+    if (-not (Test-Path -LiteralPath $buildReceipt)) {
+        throw 'Build receipt is missing. Deployment stopped.'
+    }
+
+    $receipt = Get-Content -LiteralPath $buildReceipt -Raw | ConvertFrom-Json
+    if ([string]::IsNullOrWhiteSpace([string]$receipt.bundle) -or
+        [string]$receipt.bundle -notmatch '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_ARM_x86_x64_Debug\.appxbundle$') {
+        throw 'Build receipt contains an invalid bundle name. Deployment stopped.'
+    }
+
+    $packageVersion = $Matches[1]
+    if ([string]$receipt.version -ne $packageVersion) {
+        throw 'Build receipt version does not match bundle name. Deployment stopped.'
+    }
+
+    $expectedHash = [string]$receipt.sha256
+    if ($expectedHash -notmatch '^[0-9a-fA-F]{64}$') {
+        throw 'Build receipt contains an invalid SHA-256 hash. Deployment stopped.'
+    }
+
+    $bundleFile = Get-Item -LiteralPath (Join-Path $bundleDir $receipt.bundle) -ErrorAction Stop
+    $actualHash = (Get-FileHash -LiteralPath $bundleFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualHash -ne $expectedHash.ToLowerInvariant()) {
+        throw 'Bundle SHA-256 does not match build receipt. Deployment stopped.'
     }
 }
 
-if ($bundleFile.Name -notmatch '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_ARM_x86_x64_Debug\.appxbundle$') {
-    throw "Unexpected bundle name: $($bundleFile.Name)"
+if (-not $packageVersion) {
+    if ($bundleFile.Name -notmatch '^ESP32AIControl\.UWP_(\d+\.\d+\.\d+\.\d+)_ARM_x86_x64_Debug\.appxbundle$') {
+        throw "Unexpected bundle name: $($bundleFile.Name)"
+    }
+    $packageVersion = $Matches[1]
 }
-$packageVersion = $Matches[1]
+
 $bundle = $bundleFile.FullName
 Write-Host "Selected verified-format bundle: $bundle" -ForegroundColor Cyan
 Write-Host "Package version: $packageVersion" -ForegroundColor Cyan
@@ -127,16 +148,11 @@ finally { $bundleZip.Dispose() }
 Write-Host 'Bundle architecture and executable checks passed (ARM, x86, x64).' -ForegroundColor Green
 
 Write-Host ''
-Write-Host '[2/3] Signing bundle...' -ForegroundColor Cyan
+Write-Host '[2/3] Verifying bundle signature...' -ForegroundColor Cyan
 if (-not (Test-Path -LiteralPath $signTool)) { throw "SignTool not found: $signTool" }
-$cert = Get-Item "Cert:\CurrentUser\My\$certificateThumbprint" -ErrorAction SilentlyContinue
-if (-not $cert) { throw "Certificate not found in CurrentUser\My: $certificateThumbprint" }
-if (-not $cert.HasPrivateKey) { throw 'Certificate has no private key.' }
-& $signTool sign /fd SHA256 /sha1 $certificateThumbprint /s My $bundle
-if ($LASTEXITCODE -ne 0) { throw "Signing failed: exit code $LASTEXITCODE" }
 & $signTool verify /pa /v $bundle
 if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: exit code $LASTEXITCODE" }
-Write-Host 'Bundle signed and signature verified successfully.' -ForegroundColor Green
+Write-Host 'Bundle signature verified successfully.' -ForegroundColor Green
 
 if ($Publish) {
     Write-Host ''
