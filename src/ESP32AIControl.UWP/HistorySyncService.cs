@@ -244,7 +244,8 @@ namespace ESP32AIControl.UWP
 
             var periods = new List<Tuple<string, string, long, long>>();
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            long retentionSince = now - 30L * 86400000L;
+            long retentionDays = _history.RetentionDays > 0 ? _history.RetentionDays : 30;
+            long retentionSince = now - Math.Max(1L, retentionDays) * 86400000L;
             foreach (var config in configs)
             {
                 long cadence = Math.Max(1000L, config.IntervalMs);
