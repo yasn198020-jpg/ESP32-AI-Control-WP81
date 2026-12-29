@@ -244,7 +244,7 @@ namespace ESP32AIControl.UWP
                 query["until"] = range.Until;
                 query["sourcePointCount"] = 0;
                 query["sourceFingerprint"] = "";
-                if (await SendAsync("query", query)) sentCount++;
+                if (await SendAsync("period_request", query)) sentCount++;
             }
             Log("manual period broadcasts sent=" + sentCount + " profile=" + profile +
                 " targets=broadcast; peers with no matching points remain silent");
@@ -306,7 +306,7 @@ namespace ESP32AIControl.UWP
                 return;
             }
             if (type != "hello" && type != "announce" && type != "catalog" &&
-                type != "query" && type != "offer" && type != "request" && type != "chunk" &&
+                type != "query" && type != "period_request" && type != "offer" && type != "request" && type != "chunk" &&
                 type != "ack" && type != "complete" && type != "cancel")
             {
                 Log("RX rejected type=" + type + " from=" + peerId + " reason=unknown_type");
@@ -342,6 +342,9 @@ namespace ESP32AIControl.UWP
                     break;
                 case "query":
                     _ = HandleQueryAsync(peerId, msg);
+                    break;
+                case "period_request":
+                    _ = HandlePeriodRequestAsync(peerId, msg);
                     break;
                 case "offer":
                     HandleOffer(peerId, msg);
@@ -757,8 +760,68 @@ namespace ESP32AIControl.UWP
 
         private async Task HandleQueryAsync(string requesterPeer, JObject msg)
         {
-            // Broadcast period request: every receiver immediately streams matching points.
-            // No availability/offer packet is sent; peers without points remain silent.
+            string query = (string)msg["queryId"] ?? "", device = (string)msg["deviceId"] ?? "";
+            string widget = (string)msg["widgetId"] ?? "", fingerprint = (string)msg["sourceFingerprint"] ?? "";
+            long since = (long?)msg["since"] ?? 0, until = (long?)msg["until"] ?? 0;
+            string queryDetails = " query=" + query + " series=" + device + "/" + widget +
+                " since=" + since.ToString(CultureInfo.InvariantCulture) +
+                " until=" + until.ToString(CultureInfo.InvariantCulture);
+            if (!ValidUuid(query) || device.Length == 0 || widget.Length == 0 ||
+                since <= 0 || until < since || until - since > MaxRequestRangeMs)
+            {
+                Log("query ignored from=" + requesterPeer + " reason=invalid_query" + queryDetails);
+                return;
+            }
+            var catalog = await LocalCatalogAsync();
+            // The requested interval may span several daily archive files and this
+            // peer may only hold a partial subset. Offer the aggregate availability
+            // of every overlapping archive segment; the request handler reads the
+            // actual points across all files with ReadRangeExactAsync.
+            // A catalog fingerprint identifies one segment, not the peer's complete
+            // series, so it must not prevent a partial or multi-file offer.
+            var matchingRanges = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
+                x.Until >= since && x.Since <= until).ToList();
+            long availableCount = matchingRanges.Sum(x => (long)x.PointCount);
+            int availablePointCount = (int)Math.Min(Int32.MaxValue, availableCount);
+            if (matchingRanges.Count == 0 || availablePointCount <= 0)
+            {
+                Log("query no offer from=" + requesterPeer + " reason=no_overlapping_local_points" + queryDetails);
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, "",
+                    "no_overlapping_local_points");
+                return;
+            }
+            long availableSince = matchingRanges.Min(x => Math.Max(x.Since, since));
+            long availableUntil = matchingRanges.Max(x => Math.Min(x.Until, until));
+            string busyReason = null;
+            lock (_gate)
+            {
+                if (IsPeerChannelBusyLocked(_profileId, requesterPeer)) busyReason = "peer_channel_busy";
+                else if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) busyReason = "channel_limit";
+            }
+            if (busyReason != null)
+            {
+                Log("query no offer from=" + requesterPeer + " reason=" + busyReason + queryDetails);
+                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, fingerprint, busyReason);
+                return;
+            }
+            var offer = Envelope();
+            offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
+            offer["deviceId"] = device; offer["widgetId"] = widget;
+            offer["since"] = availableSince; offer["until"] = availableUntil;
+            offer["sourcePointCount"] = availablePointCount;
+            // Empty fingerprint means this offer aggregates one or more local files.
+            offer["sourceFingerprint"] = "";
+            offer["available"] = true;
+            if (await SendAsync("offer", offer))
+                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + availablePointCount + " ranges=" + matchingRanges.Count +
+                    " availableSince=" + availableSince + " availableUntil=" + availableUntil);
+            else
+                Log("offer publish failed query=" + query + " to=" + requesterPeer);
+        }
+        private async Task HandlePeriodRequestAsync(string requesterPeer, JObject msg)
+        {
+            // Period broadcast is the request itself. A peer with no matching
+            // points sends nothing; peers with data stream chunks immediately.
             string query = (string)msg["queryId"] ?? "";
             var request = (JObject)msg.DeepClone();
             request["requestId"] = query;
@@ -766,6 +829,7 @@ namespace ESP32AIControl.UWP
             request["periodBroadcast"] = true;
             await HandleRequestAsync(requesterPeer, request);
         }
+
         private void HandleOffer(string peer, JObject msg)
         {
             string query = (string)msg["queryId"] ?? "";
