@@ -226,25 +226,31 @@ namespace ESP32AIControl.UWP
                 return false;
             }
             string profile = _profileId;
-            IList<HistoryAvailabilityRange> ranges;
-            try { ranges = await LocalCatalogAsync(true); }
-            catch (Exception ex) { Log("manual restore local range read failed: " + ex.Message); return false; }
-            if (_disposed || !_mqtt.IsConnected || profile != _profileId) return false;
+            IList<HistoryGraphConfig> graphs = _history.GraphConfigs();
+            long until = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            long displayPeriod = Math.Max(1, _history.DisplayPeriodMs);
+            long since = Math.Max(1, until - displayPeriod);
             int sentCount = 0;
-            foreach (var range in ranges)
+            foreach (var graph in graphs)
             {
-                if (range == null || String.IsNullOrEmpty(range.DeviceId) ||
-                    String.IsNullOrEmpty(range.WidgetId) || range.Since <= 0 ||
-                    range.Until < range.Since || range.Until - range.Since > MaxRequestRangeMs) continue;
-                var query = Envelope();
-                query["queryId"] = Guid.NewGuid().ToString("D").ToLowerInvariant();
-                query["deviceId"] = range.DeviceId;
-                query["widgetId"] = range.WidgetId;
-                query["since"] = range.Since;
-                query["until"] = range.Until;
-                query["sourcePointCount"] = 0;
-                query["sourceFingerprint"] = "";
-                if (await SendAsync("period_request", query)) sentCount++;
+                if (graph == null || String.IsNullOrEmpty(graph.DeviceId) ||
+                    String.IsNullOrEmpty(graph.WidgetId)) continue;
+                long segmentSince = since;
+                while (segmentSince <= until)
+                {
+                    long segmentUntil = Math.Min(until, segmentSince + MaxRequestRangeMs);
+                    var query = Envelope();
+                    query["queryId"] = Guid.NewGuid().ToString("D").ToLowerInvariant();
+                    query["deviceId"] = graph.DeviceId;
+                    query["widgetId"] = graph.WidgetId;
+                    query["since"] = segmentSince;
+                    query["until"] = segmentUntil;
+                    query["sourcePointCount"] = 0;
+                    query["sourceFingerprint"] = "";
+                    if (await SendAsync("period_request", query)) sentCount++;
+                    if (segmentUntil == until) break;
+                    segmentSince = segmentUntil + 1;
+                }
             }
             Log("manual period broadcasts sent=" + sentCount + " profile=" + profile +
                 " targets=broadcast; peers with no matching points remain silent");
