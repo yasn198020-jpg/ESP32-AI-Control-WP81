@@ -15,8 +15,7 @@ namespace ESP32AIControl.UWP
             IEnumerable<T> points,
             Func<T, long> timestamp,
             Func<T, string> seriesKey,
-            Func<T, long> intervalMs,
-            Func<string, long?> initialAnchor = null)
+            Func<T, long> intervalMs)
         {
             if (points == null) return new List<T>();
             if (timestamp == null) throw new ArgumentNullException(nameof(timestamp));
@@ -32,13 +31,9 @@ namespace ESP32AIControl.UWP
                 if (ordered.Count == 0) continue;
 
                 int cursor = 0;
-                long? savedAnchor = initialAnchor == null ? (long?)null : initialAnchor(group.Key);
-                long anchor = savedAnchor ?? timestamp(ordered[0].point);
-                if (!savedAnchor.HasValue)
-                {
-                    selected.Add(ordered[0].point);
-                    cursor = 1;
-                }
+                long anchor = timestamp(ordered[0].point);
+                selected.Add(ordered[0].point);
+                cursor = 1;
 
                 while (cursor < ordered.Count)
                 {

@@ -227,6 +227,20 @@ namespace ESP32AIControl.UWP
             }
             string profile = _profileId;
             IList<HistoryGraphConfig> graphs = _history.GraphConfigs();
+            if (graphs.Any(graph => graph != null &&
+                !String.IsNullOrEmpty(graph.DeviceId) && !String.IsNullOrEmpty(graph.WidgetId)))
+            {
+                lock (_restoreBatchGate)
+                {
+                    if (_restoreBatchStartedUtc == DateTime.MinValue)
+                    {
+                        _restoreBatchStartedUtc = DateTime.UtcNow;
+                        _restoreBatchLastUtc = _restoreBatchStartedUtc;
+                    }
+                    if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
+                        _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
+                }
+            }
             long until = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             long displayPeriod = Math.Max(1, _history.DisplayPeriodMs);
             long since = Math.Max(1, until - displayPeriod);
@@ -1332,7 +1346,7 @@ namespace ESP32AIControl.UWP
             // window has elapsed; never import one peer ahead of the others.
             lock (_restoreBatchGate)
             {
-                if (_restoreBatchStagingKeys.Count == 0) _restoreBatchStartedUtc = DateTime.UtcNow;
+                if (_restoreBatchStartedUtc == DateTime.MinValue) _restoreBatchStartedUtc = DateTime.UtcNow;
                 if (!_restoreBatchStagingKeys.Contains(t.StagingKey))
                     _restoreBatchStagingKeys.Add(t.StagingKey);
                 _restoreBatchLastUtc = DateTime.UtcNow;
@@ -1361,13 +1375,28 @@ namespace ESP32AIControl.UWP
                 List<string> keys = null;
                 lock (_restoreBatchGate)
                 {
-                    if (_restoreBatchStagingKeys.Count == 0) { _restoreBatchFinalizeTask = null; return; }
                     var now = DateTime.UtcNow;
-                    if ((now - _restoreBatchLastUtc).TotalMilliseconds >= 8000 ||
-                        (now - _restoreBatchStartedUtc).TotalMilliseconds >= 60000)
+                    bool collecting = _restoreBatchStartedUtc != DateTime.MinValue;
+                    bool maximum = collecting &&
+                        (now - _restoreBatchStartedUtc).TotalMilliseconds >= 60000;
+                    if (_restoreBatchStagingKeys.Count == 0)
+                    {
+                        // No source has completed yet: keep waiting for the full
+                        // broadcast window instead of closing on an empty quiet period.
+                        if (!maximum) continue;
+                        _restoreBatchStartedUtc = DateTime.MinValue;
+                        _restoreBatchLastUtc = DateTime.MinValue;
+                        _restoreBatchFinalizeTask = null;
+                        Log("restore broadcast collection window expired without source data");
+                        return;
+                    }
+                    bool quiet = (now - _restoreBatchLastUtc).TotalMilliseconds >= 15000;
+                    if (quiet || maximum)
                     {
                         keys = _restoreBatchStagingKeys.ToList();
                         _restoreBatchStagingKeys.Clear();
+                        _restoreBatchStartedUtc = DateTime.MinValue;
+                        _restoreBatchLastUtc = DateTime.MinValue;
                         _restoreBatchFinalizeTask = null;
                     }
                 }
