@@ -48,7 +48,6 @@ namespace ESP32AIControl.UWP
             public readonly Dictionary<int, string> Hashes = new Dictionary<int, string>();
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
             public int Imported, Duplicates;
-            public bool PeriodBroadcast;
             public DateTime StartedAt = DateTime.UtcNow;
             public readonly TaskCompletionSource<bool> Completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly SemaphoreSlim ImportGate = new SemaphoreSlim(1, 1);
@@ -602,7 +601,7 @@ namespace ESP32AIControl.UWP
                     { Log("chunk ignored request=" + request + " reason=no_matching_incoming_transfer"); return; }
                     t = new Incoming { Profile = _profileId, Peer = peer, RequestId = request,
                         Device = device, Widget = widget, Since = since, Until = until,
-                        StagingKey = Guid.NewGuid().ToString("D").ToLowerInvariant(), PeriodBroadcast = true };
+                        StagingKey = Guid.NewGuid().ToString("D").ToLowerInvariant() };
                     _incoming[TransferKey(t.Profile, t.Peer, t.RequestId)] = t;
                     _ = ExpireIncomingAsync(t);
                     Log("period transfer opened request=" + request + " peer=" + peer +
@@ -743,7 +742,6 @@ namespace ESP32AIControl.UWP
                 t.Completion.TrySetResult(false);
                 return;
             }
-            if (t.PeriodBroadcast)
             {
                 int batchPointCount;
                 lock (_restoreBatchGate)
@@ -768,7 +766,6 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
-            Log("non-period transfer completion ignored request=" + request);
         }
         private void HandleCancel(string peer,JObject msg)
         {
