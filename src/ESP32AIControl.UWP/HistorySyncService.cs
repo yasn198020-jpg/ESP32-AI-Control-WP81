@@ -886,32 +886,6 @@ namespace ESP32AIControl.UWP
 
         public void Dispose()
         {
-            try
-            {
-                object raw;
-                if(!ApplicationData.Current.LocalSettings.Values.TryGetValue("history_sync_completed_archives_v1",out raw))return;
-                foreach(var item in JArray.Parse(Convert.ToString(raw) ?? "[]").OfType<JObject>())
-                {
-                    string key=(string)item["k"] ?? ""; long at=(long?)item["t"] ?? 0;
-                    if(key.Length>0 && at>0)_completedArchives[key]=at;
-                }
-            }
-            catch { }
-        }
-        private void SaveCompletedArchives()
-        {
-            try
-            {
-                // LocalSettings values have a small per-value limit. Keep a compact
-                // recent dedupe window rather than silently losing every marker write.
-                var array=new JArray(_completedArchives.OrderByDescending(x=>x.Value).Take(48)
-                    .Select(x=>(JObject)new JObject { ["k"]=x.Key, ["t"]=x.Value }));
-                ApplicationData.Current.LocalSettings.Values["history_sync_completed_archives_v1"]=array.ToString(Formatting.None);
-            }
-            catch { }
-        }
-        public void Dispose()
-        {
             if(_disposed)return; _disposed=true; OnDisconnected();
             _mqtt.HistorySyncMessage-=OnMqttMessage;
         }
