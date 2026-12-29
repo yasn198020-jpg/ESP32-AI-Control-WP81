@@ -19,6 +19,7 @@ namespace ESP32AIControl.UWP
         private const int ProtocolVersion = 1;
         private const int ChunkPoints = 24, MaxChunks = 4096, MaxPoints = ChunkPoints * MaxChunks;
         private const int MaxRawLength = 256, MaxRetries = 6;
+        private const int SendWindow = 4;
         private const long RetryMs = 5000;
         private const long RestoreQuietMs = 15000, RestoreMaxWaitMs = 60000;
         private const long MaxRequestRangeMs = 48L * 60L * 60L * 1000L;
@@ -474,16 +475,14 @@ namespace ESP32AIControl.UWP
 
         private async Task SendOutgoingAsync(Outgoing t)
         {
-            for(int index=0;index<t.ChunkCount;index++)
+            if (!IsOutgoingActive(t)) return;
+            var indices = Enumerable.Range(0, t.ChunkCount).ToList();
+            if (!await SendChunkWindowAsync(t, indices))
             {
                 if (!IsOutgoingActive(t)) return;
-                if(!await SendChunkAndWaitAsync(t,index))
-                {
-                    if (!IsOutgoingActive(t)) return;
-                    await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
-                    lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
-                            return;
-                }
+                await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
+                lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
+                return;
             }
             for(int attempt=0;attempt<MaxRetries;attempt++)
             {
@@ -506,6 +505,27 @@ namespace ESP32AIControl.UWP
             }
             lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
             Log("completion ack timeout " + t.RequestId);
+        }
+
+        private async Task<bool> SendChunkWindowAsync(Outgoing t, IList<int> indices)
+        {
+            using (var window = new SemaphoreSlim(SendWindow, SendWindow))
+            {
+                var sends = indices.Distinct().Select(async index =>
+                {
+                    await window.WaitAsync();
+                    try
+                    {
+                        return await SendChunkAndWaitAsync(t, index);
+                    }
+                    finally
+                    {
+                        window.Release();
+                    }
+                }).ToList();
+                var results = await Task.WhenAll(sends);
+                return results.All(success => success);
+            }
         }
 
         private async Task<bool> SendChunkAndWaitAsync(Outgoing t, int index)
@@ -538,16 +558,13 @@ namespace ESP32AIControl.UWP
         }
         private async Task ResendMissingChunksAsync(Outgoing t, IList<int> indices)
         {
-            foreach(int index in indices)
+            if (!IsOutgoingActive(t)) return;
+            if (!await SendChunkWindowAsync(t, indices))
             {
                 if (!IsOutgoingActive(t)) return;
-                if(!await SendChunkAndWaitAsync(t,index))
-                {
-                    if (!IsOutgoingActive(t)) return;
-                    await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
-                    lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
-                    return;
-                }
+                await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
+                lock(_gate) _outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
+                return;
             }
             for(int attempt=0;attempt<MaxRetries;attempt++)
             {
