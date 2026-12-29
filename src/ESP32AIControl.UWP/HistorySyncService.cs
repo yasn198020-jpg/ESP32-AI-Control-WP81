@@ -27,55 +27,28 @@ namespace ESP32AIControl.UWP
         private readonly HistoryStore _history;
         private readonly string _installationId;
         private readonly object _gate = new object();
-        private readonly Dictionary<string, Peer> _peers = new Dictionary<string, Peer>(StringComparer.Ordinal);
-        private readonly Dictionary<string, CatalogAssembly> _assemblies = new Dictionary<string, CatalogAssembly>(StringComparer.Ordinal);
         private readonly Dictionary<string, Incoming> _incoming = new Dictionary<string, Incoming>(StringComparer.Ordinal);
         private readonly Dictionary<string, Outgoing> _outgoing = new Dictionary<string, Outgoing>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _preparingOutgoing = new Dictionary<string, string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, long> _completedArchives = new Dictionary<string, long>(StringComparer.Ordinal);
-        private readonly Dictionary<string, long> _catalogSentAt = new Dictionary<string, long>(StringComparer.Ordinal);
-        private readonly Dictionary<string, PendingQuery> _pendingQueries = new Dictionary<string, PendingQuery>(StringComparer.Ordinal);
-        private readonly Dictionary<string, string> _pendingQueryKeys = new Dictionary<string, string>(StringComparer.Ordinal);
-        private readonly HashSet<string> _catalogSending = new HashSet<string>(StringComparer.Ordinal);
         private readonly object _restoreBatchGate = new object();
         private readonly List<HistoryPoint> _restoreBatchPoints = new List<HistoryPoint>();
         private readonly List<string> _restoreBatchStagingKeys = new List<string>();
         private long _restoreBatchStartedAt, _restoreBatchLastAt;
         private CancellationTokenSource _lifetime;
-        private bool _restoreQueueRunning;
-        private readonly Queue<QueuedRange> _restoreQueue = new Queue<QueuedRange>();
-        private readonly HashSet<string> _restoreQueuedKeys = new HashSet<string>(StringComparer.Ordinal);
         private bool _profileReady;
         private string _profileId = "";
         private bool _disposed;
-        private IList<HistoryAvailabilityRange> _localCatalog;
-        private long _localCatalogAt;
 
-        private sealed class Peer
-        {
-            public string Id;
-            public long LastSeen;
-            public IList<HistoryAvailabilityRange> Catalog = new List<HistoryAvailabilityRange>();
-            public long CatalogVersion;
-            public bool Truncated;
-        }
-        private sealed class CatalogAssembly
-        {
-            public long Version;
-            public int PageCount, TotalRanges;
-            public bool Truncated;
-            public readonly Dictionary<int, IList<HistoryAvailabilityRange>> Pages = new Dictionary<int, IList<HistoryAvailabilityRange>>();
-        }
         private sealed class Incoming
         {
-            public string Profile, Peer, RequestId, Device, Widget, ArchiveKey, StagingKey;
+            public string Profile, Peer, RequestId, Device, Widget, StagingKey;
             public long Since, Until;
             public int SourceCount;
             public string SourceFingerprint, FailureReason;
             public int ChunkCount, TotalPoints;
             public readonly Dictionary<int, string> Hashes = new Dictionary<int, string>();
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
-            public int Imported, Duplicates, RequestAttempts;
+            public int Imported, Duplicates;
             public bool PeriodBroadcast;
             public DateTime StartedAt = DateTime.UtcNow;
             public readonly TaskCompletionSource<bool> Completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -92,30 +65,6 @@ namespace ESP32AIControl.UWP
             public TaskCompletionSource<bool> CompleteAck = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly object Sync = new object();
         }
-        private sealed class QueryOffer
-        {
-            public string Peer, Fingerprint, Reason;
-            public int PointCount;
-            public long Since, Until;
-            public bool Available = true;
-        }
-        private sealed class PendingQuery
-        {
-            public string Id, Key, FallbackPeer, Device, Widget, Fingerprint;
-            public long Since, Until;
-            public int SourceCount;
-            public bool Truncated;
-            public readonly Dictionary<string, QueryOffer> Offers = new Dictionary<string, QueryOffer>(StringComparer.Ordinal);
-        }
-        private sealed class QueuedRange
-        {
-            public string Profile, Peer, Key;
-            public HistoryAvailabilityRange Range;
-            public int Attempts;
-            public long NotBefore;
-            public long RetryDelayMs = 15000;
-        }
-
         public event Action<string> Diagnostic;
         public string InstallationId { get { return _installationId; } }
 
@@ -138,12 +87,10 @@ namespace ESP32AIControl.UWP
                 ApplicationData.Current.LocalSettings.Values["history_sync_installation_id_v1"] = id;
             }
             _installationId = id.ToLowerInvariant();
-            LoadCompletedArchives();
             _mqtt.HistorySyncMessage += OnMqttMessage;
         }
 
         private void Log(string value) { try { Diagnostic?.Invoke("HISTORY_SYNC " + value); } catch { } }
-        private static string Key(string profile, string peer) { return (profile ?? "") + "\0" + (peer ?? ""); }
         private static string ProfileDeviceKey(string profile, string rawDeviceId)
         {
             return String.IsNullOrWhiteSpace(profile) ? (rawDeviceId ?? "") : profile + "::" + (rawDeviceId ?? "");
@@ -189,26 +136,12 @@ namespace ESP32AIControl.UWP
             string widget = (string)payload["widgetId"] ?? "";
             long since = (long?)payload["since"] ?? 0;
             long until = (long?)payload["until"] ?? 0;
-            if ((string)payload["queryId"] == null)
-                return device.Length == 0 && widget.Length == 0 ? "" :
-                    " series=" + device + "/" + widget +
-                    " range=" + since.ToString(CultureInfo.InvariantCulture) +
-                    ".." + until.ToString(CultureInfo.InvariantCulture);
-            int points = (int?)payload["sourcePointCount"] ?? 0;
-            string fingerprint = (string)payload["sourceFingerprint"] ?? "";
-            if (fingerprint.Length > 12) fingerprint = fingerprint.Substring(0, 12);
-            return " query=" + ((string)payload["queryId"] ?? "") +
+            return device.Length == 0 && widget.Length == 0 ? "" :
                 " series=" + device + "/" + widget +
-                " since=" + since.ToString(CultureInfo.InvariantCulture) +
-                " until=" + until.ToString(CultureInfo.InvariantCulture) +
-                " points=" + points + (fingerprint.Length == 0 ? "" : " fingerprint=" + fingerprint);
+                " range=" + since.ToString(CultureInfo.InvariantCulture) +
+                ".." + until.ToString(CultureInfo.InvariantCulture);
         }
         private static bool ValidUuid(string value) { Guid g; return Guid.TryParse(value, out g) && g.ToString("D").Equals(value, StringComparison.OrdinalIgnoreCase); }
-        private static bool IntervalsOverlap(long requestedSince, long requestedUntil, long offeredSince, long offeredUntil)
-        {
-            return requestedSince > 0 && requestedUntil >= requestedSince && offeredSince > 0 &&
-                offeredUntil >= offeredSince && offeredSince <= requestedUntil && offeredUntil >= requestedSince;
-        }
         private static bool ValidHash(string value) { return !String.IsNullOrEmpty(value) && value.Length == 64 && value.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')); }
 
         public void OnConnected(string profileId, IList<DeviceModel> devices)
@@ -217,7 +150,7 @@ namespace ESP32AIControl.UWP
             if (_lifetime != null) { _lifetime.Cancel(); _lifetime.Dispose(); }
             _profileId = profileId ?? "";
             _lifetime = new CancellationTokenSource();
-            lock (_gate) { _profileReady = false; _localCatalog = null; _localCatalogAt = 0; }
+            lock (_gate) _profileReady = false;
             Log("identity platform=Windows installation=" + _installationId);
             Log("connected profile=" + _profileId + " installation=" + _installationId);
             _ = PrepareProfileAsync(_profileId, devices, _lifetime.Token);
@@ -341,10 +274,7 @@ namespace ESP32AIControl.UWP
             lock (_gate)
             {
                 interrupted = _incoming.Values.ToList();
-                _peers.Clear(); _assemblies.Clear(); _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
-                _catalogSentAt.Clear(); _catalogSending.Clear();
-                _pendingQueries.Clear(); _pendingQueryKeys.Clear();
-                _localCatalog = null; _localCatalogAt = 0;
+                _incoming.Clear(); _outgoing.Clear(); _preparingOutgoing.Clear();
                 _profileReady = false;
             }
             foreach (var transfer in interrupted) transfer.Completion.TrySetResult(false);
@@ -395,8 +325,7 @@ namespace ESP32AIControl.UWP
                     " reason=installation_id payload=" + (payloadInstallationId ?? "missing"));
                 return;
             }
-            if (type != "hello" && type != "announce" && type != "catalog" &&
-                type != "query" && type != "period_request" && type != "offer" && type != "request" && type != "chunk" &&
+            if (type != "period_request" && type != "chunk" &&
                 type != "ack" && type != "complete" && type != "cancel")
             {
                 Log("RX rejected type=" + type + " from=" + peerId + " reason=unknown_type");
@@ -407,40 +336,10 @@ namespace ESP32AIControl.UWP
             string index = msg["chunkIndex"] == null ? "-" : Convert.ToString(msg["chunkIndex"]);
             Log("RX type=" + type + " from=" + peerId + " to=" + target +
                 " request=" + request + " index=" + index + QueryLogDetails(msg));
-            lock (_gate)
-            {
-                Peer existing;
-                if (!_peers.TryGetValue(Key(_profileId, peerId), out existing))
-                    _peers[Key(_profileId, peerId)] = existing = new Peer { Id = peerId };
-                existing.LastSeen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            }
             switch (type)
             {
-                case "hello":
-                    Log("legacy History Sync hello ignored; manual catalogRequest required peer=" + peerId);
-                    break;
-                case "announce":
-                    bool catalogRequested = (bool?)msg["catalogRequest"] ?? false;
-                    Log("peer discovered " + peerId + " catalogRequested=" + catalogRequested);
-                    // A manual graph restore explicitly requests a fresh catalog.
-                    // Bypass both the per-peer publish throttle and the local catalog cache,
-                    // otherwise a recent catalog can suppress the only response to this request.
-                    if (catalogRequested) _ = SendCatalogAsync(peerId, force: true);
-                    break;
-                case "catalog":
-                    ReceiveCatalog(peerId, msg);
-                    break;
-                case "query":
-                    _ = HandleQueryAsync(peerId, msg);
-                    break;
                 case "period_request":
                     _ = HandlePeriodRequestAsync(peerId, msg);
-                    break;
-                case "offer":
-                    HandleOffer(peerId, msg);
-                    break;
-                case "request":
-                    _ = HandleRequestAsync(peerId, msg);
                     break;
                 case "chunk":
                     _ = HandleChunkAsync(peerId, msg);
@@ -455,550 +354,8 @@ namespace ESP32AIControl.UWP
                     HandleCancel(peerId, msg);
                     break;
             }
-            // Restore planning is started only by RequestManualRestoreAsync; inbound packets only serve that session or answer peers.
-            // Running it for every chunk/ACK caused a request storm.
         }
 
-        private async Task<IList<HistoryAvailabilityRange>> LocalCatalogAsync(bool force = false)
-        {
-            if (!force && _localCatalog != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _localCatalogAt < CatalogCacheMs)
-                return _localCatalog;
-            var allRanges = await _history.AvailabilityCatalogAsync();
-            string prefix = String.IsNullOrWhiteSpace(_profileId) ? "" : _profileId + "::";
-            _localCatalog = allRanges.Where(range => prefix.Length == 0
-                    ? range.DeviceId.IndexOf("::", StringComparison.Ordinal) < 0
-                    : range.DeviceId.StartsWith(prefix, StringComparison.Ordinal))
-                .Select(range => new HistoryAvailabilityRange {
-                    DeviceId = prefix.Length == 0 ? range.DeviceId : range.DeviceId.Substring(prefix.Length),
-                    WidgetId = range.WidgetId, Since = range.Since, Until = range.Until,
-                    PointCount = range.PointCount, Fingerprint = range.Fingerprint
-                }).ToList();
-            _localCatalogAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            return _localCatalog;
-        }
-        private async Task SendCatalogAsync(string peerId, bool force = false)
-        {
-            string key = Key(_profileId, peerId);
-            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            lock (_gate)
-            {
-                long last;
-                if (!force && _catalogSentAt.TryGetValue(key, out last) && now - last < CatalogCacheMs) return;
-                // hello, announce and inventory updates can overlap while catalog
-                // pages are being prepared. Only one publisher per peer is allowed.
-                if (!_catalogSending.Add(key)) return;
-            }
-            try
-            {
-                var ranges = await LocalCatalogAsync(force);
-                int pages = Math.Max(1, Math.Min(CatalogMaxPages, (ranges.Count + CatalogPageSize - 1) / CatalogPageSize));
-                for (int page = 0; page < pages; page++)
-                {
-                    var array = new JArray();
-                    foreach (var item in ranges.Skip(page * CatalogPageSize).Take(CatalogPageSize))
-                        array.Add(new JObject { ["d"] = item.DeviceId, ["w"] = item.WidgetId, ["s"] = item.Since,
-                            ["e"] = item.Until, ["n"] = item.PointCount, ["h"] = item.Fingerprint });
-                    var message = Envelope();
-                    message["catalogVersion"] = now; message["pageIndex"] = page; message["pageCount"] = pages;
-                    message["totalRanges"] = ranges.Count; message["truncated"] = ranges.Count > CatalogPageSize * CatalogMaxPages;
-                    message["ranges"] = array;
-                    if (!await SendAsync("catalog", message)) { Log("catalog publish failed peer=" + peerId + " page=" + page); return; }
-                }
-                lock (_gate) _catalogSentAt[key] = now;
-                Log("catalog sent peer=" + peerId + " ranges=" + ranges.Count + " pages=" + pages);
-            }
-            finally
-            {
-                lock (_gate) _catalogSending.Remove(key);
-            }
-        }
-        private async Task SendCatalogToPeersAsync(string profile)
-        {
-            List<string> peers;
-            lock (_gate) peers = _peers.Values.Where(p => p.LastSeen + PeerTtlMs > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Select(p => p.Id).Distinct().ToList();
-            foreach (string peer in peers) await SendCatalogAsync(peer);
-        }
-        private void ReceiveCatalog(string peerId, JObject msg)
-        {
-            long version = (long?)msg["catalogVersion"] ?? 0;
-            int index = (int?)msg["pageIndex"] ?? -1, count = (int?)msg["pageCount"] ?? 0;
-            int total = (int?)msg["totalRanges"] ?? -1;
-            bool truncated = (bool?)msg["truncated"] ?? false;
-            var array = msg["ranges"] as JArray;
-            if (version <= 0 || count < 1 || count > CatalogMaxPages || index < 0 || index >= count ||
-                total < 0 || total > CatalogPageSize * CatalogMaxPages * 100 || array == null || array.Count > CatalogPageSize ||
-                truncated != (total > CatalogPageSize * CatalogMaxPages)) return;
-            var ranges = new List<HistoryAvailabilityRange>();
-            foreach (JObject item in array.OfType<JObject>())
-            {
-                string d = (string)item["d"] ?? "", w = (string)item["w"] ?? "", hash = (string)item["h"] ?? "";
-                long s = (long?)item["s"] ?? 0, e = (long?)item["e"] ?? 0;
-                int n = (int?)item["n"] ?? 0;
-                if (d.Length == 0 || w.Length == 0 || s <= 0 || e < s || n <= 0 || (hash.Length > 0 && !ValidHash(hash))) return;
-                ranges.Add(new HistoryAvailabilityRange { DeviceId=d, WidgetId=w, Since=s, Until=e, PointCount=n, Fingerprint=hash });
-            }
-            string key = Key(_profileId, peerId);
-            IList<HistoryAvailabilityRange> ready = null;
-            lock (_gate)
-            {
-                CatalogAssembly assembly;
-                if (!_assemblies.TryGetValue(key, out assembly) || assembly.Version != version ||
-                    assembly.PageCount != count || assembly.TotalRanges != total || assembly.Truncated != truncated)
-                    _assemblies[key] = assembly = new CatalogAssembly { Version=version, PageCount=count, TotalRanges=total, Truncated=truncated };
-                assembly.Pages[index] = ranges;
-                if (assembly.Pages.Count == count)
-                {
-                    ready = Enumerable.Range(0,count).SelectMany(i => assembly.Pages[i]).Take(CatalogPageSize * CatalogMaxPages).ToList();
-                    _assemblies.Remove(key);
-                }
-            }
-            if (ready == null || (!truncated && ready.Count != total) ||
-                (truncated && ready.Count != CatalogPageSize * CatalogMaxPages)) return;
-            lock (_gate)
-            {
-                Peer peer; if (!_peers.TryGetValue(key, out peer)) _peers[key] = peer = new Peer { Id=peerId };
-                peer.Catalog = ready; peer.CatalogVersion = version; peer.Truncated = truncated; peer.LastSeen = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            }
-            Log("catalog received peer=" + peerId + " ranges=" + ready.Count);
-            WakeRestoreQueueForCatalog(ready);
-            _ = PumpRestoreQueueAsync();
-        }
-
-        private void WakeRestoreQueueForCatalog(IList<HistoryAvailabilityRange> catalog)
-        {
-            int awakened = 0;
-            lock (_gate)
-            {
-                foreach (var queued in _restoreQueue)
-                {
-                    if (queued.Profile != _profileId) continue;
-                    bool advertised = catalog.Any(range =>
-                        range.DeviceId == queued.Range.DeviceId &&
-                        range.WidgetId == queued.Range.WidgetId &&
-                        range.Since <= queued.Range.Until &&
-                        range.Until >= queued.Range.Since);
-                    if (advertised && queued.NotBefore > 0)
-                    {
-                        queued.NotBefore = 0;
-                        awakened++;
-                    }
-                }
-            }
-            if (awakened > 0)
-                Log("queue awakened by catalog peerRanges=" + catalog.Count + " items=" + awakened);
-        }
-
-        private async Task PlanAsync()
-        {
-            if (!_mqtt.IsConnected || String.IsNullOrEmpty(_profileId)) return;
-            var local = await LocalCatalogAsync(true);
-            List<Peer> peers;
-            lock (_gate) peers = _peers.Values.Where(p => p.LastSeen + PeerTtlMs > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() && p.CatalogVersion > 0).ToList();
-            if (peers.Count == 0) return;
-            var localGroups = local.GroupBy(x => x.DeviceId + "\u001f" + x.WidgetId).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-            var candidates = new List<Tuple<string,HistoryAvailabilityRange>>();
-            foreach (var peer in peers)
-                foreach (var range in peer.Catalog)
-                    candidates.Add(Tuple.Create(peer.Id, range));
-            var selected = candidates.GroupBy(x => x.Item1 + "\u001f" + x.Item2.DeviceId + "\u001f" + x.Item2.WidgetId + "\u001f" +
-                x.Item2.Since.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Until.ToString(CultureInfo.InvariantCulture) + "\u001f" + x.Item2.Fingerprint)
-                .Select(g => g.OrderByDescending(x => x.Item2.PointCount).First()).ToList();
-            var queued = new List<QueuedRange>();
-            foreach (var candidate in selected)
-            {
-                var range = candidate.Item2;
-                string series = range.DeviceId + "\u001f" + range.WidgetId;
-                List<HistoryAvailabilityRange> localSeries;
-                if (localGroups.TryGetValue(series, out localSeries) &&
-                    localSeries.Any(x => x.Since == range.Since && x.Until == range.Until &&
-                        String.Equals(x.Fingerprint, range.Fingerprint, StringComparison.Ordinal))) continue;
-                string archiveKey = ArchiveKey(_profileId, candidate.Item1, range);
-                lock (_gate) if (_completedArchives.ContainsKey(archiveKey)) continue;
-                if (range.Until - range.Since > MaxRequestRangeMs) continue;
-                string queueKey = RestoreQueueKey(_profileId, candidate.Item1, range);
-                queued.Add(new QueuedRange { Profile = _profileId, Peer = candidate.Item1, Range = range, Key = queueKey });
-            }
-            EnqueueRestoreRanges(queued);
-        }
-
-        private static string QueryKey(string profile, string device, string widget, long since, long until, string fingerprint)
-        {
-            return String.Join("\0", new[] { profile ?? "", device ?? "", widget ?? "",
-                since.ToString(CultureInfo.InvariantCulture), until.ToString(CultureInfo.InvariantCulture), fingerprint ?? "" });
-        }
-        private static string RestoreQueueKey(string profile, string peer, HistoryAvailabilityRange range)
-        {
-            return String.Join("\0", new[] { profile ?? "", peer ?? "", range.DeviceId ?? "", range.WidgetId ?? "",
-                range.Since.ToString(CultureInfo.InvariantCulture), range.Until.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
-        }
-        private void EnqueueRestoreRanges(IEnumerable<QueuedRange> ranges)
-        {
-            int added = 0;
-            int pending;
-            lock (_gate)
-            {
-                foreach (var item in ranges)
-                {
-                    if (_restoreQueuedKeys.Add(item.Key))
-                    {
-                        _restoreQueue.Enqueue(item);
-                        added++;
-                    }
-                }
-                pending = _restoreQueue.Count;
-            }
-            if (added > 0) Log("queue enqueue added=" + added + " pending=" + pending);
-            _ = PumpRestoreQueueAsync();
-        }
-
-        private async Task PumpRestoreQueueAsync()
-        {
-            lock (_gate)
-            {
-                if (_restoreQueueRunning || _disposed || !_mqtt.IsConnected) return;
-                _restoreQueueRunning = true;
-            }
-            try
-            {
-                while (!_disposed && _mqtt.IsConnected && !String.IsNullOrEmpty(_profileId))
-                {
-                    QueuedRange item = null;
-                    long waitMs = 0;
-                    lock (_gate)
-                    {
-                        int count = _restoreQueue.Count;
-                        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                        for (int i = 0; i < count; i++)
-                        {
-                            var candidate = _restoreQueue.Dequeue();
-                            if (item == null && candidate.Profile == _profileId && candidate.NotBefore <= now) item = candidate;
-                            else
-                            {
-                                _restoreQueue.Enqueue(candidate);
-                                long delay = candidate.Profile == _profileId
-                                    ? Math.Max(1, candidate.NotBefore - now)
-                                    : RetryMs;
-                                if (waitMs == 0 || delay < waitMs) waitMs = delay;
-                            }
-                        }
-                    }
-                    if (item == null)
-                    {
-                        if (waitMs > 0) _ = Task.Delay((int)Math.Min(Int32.MaxValue, waitMs)).ContinueWith(_ => PumpRestoreQueueAsync());
-                        break;
-                    }
-
-                    bool completed = false;
-                    try { completed = await StartQueryAsync(item); }
-                    catch (Exception ex) { Log("queue dispatch failed: " + ex.Message); }
-                    lock (_gate)
-                    {
-                        if (completed)
-                        {
-                            _restoreQueuedKeys.Remove(item.Key);
-                            Log("queue completed series=" + item.Range.DeviceId + "/" + item.Range.WidgetId);
-                        }
-                        else
-                        {
-                            item.Attempts++;
-                            item.NotBefore = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + item.RetryDelayMs;
-                            _restoreQueue.Enqueue(item);
-                            Log("queue deferred series=" + item.Range.DeviceId + "/" + item.Range.WidgetId +
-                                " attempts=" + item.Attempts + " pending=" + _restoreQueue.Count);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                long waitMs = 0;
-                lock (_gate)
-                {
-                    _restoreQueueRunning = false;
-                    var currentProfileItems = _restoreQueue.Where(x => x.Profile == _profileId).ToList();
-                    if (currentProfileItems.Count > 0)
-                    {
-                        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                        waitMs = Math.Max(1, currentProfileItems.Min(x => x.NotBefore) - now);
-                    }
-                }
-                if (waitMs > 0 && !_disposed && _mqtt.IsConnected)
-                    _ = Task.Delay((int)Math.Min(Int32.MaxValue, waitMs)).ContinueWith(_ => PumpRestoreQueueAsync());
-            }
-        }
-
-        private async Task<bool> StartQueryAsync(QueuedRange item)
-        {
-            item.RetryDelayMs = 15000;
-            string completedArchiveKey = ArchiveKey(_profileId, item.Peer, item.Range);
-            lock (_gate) if (_completedArchives.ContainsKey(completedArchiveKey)) return true;
-            string fallbackPeer = item.Peer;
-            HistoryAvailabilityRange range = item.Range;
-            string key = QueryKey(_profileId, range.DeviceId, range.WidgetId, range.Since, range.Until, range.Fingerprint);
-            var pending = new PendingQuery {
-                Id = Guid.NewGuid().ToString("D").ToLowerInvariant(), Key = key,
-                FallbackPeer = fallbackPeer, Device = range.DeviceId, Widget = range.WidgetId,
-                Since = range.Since, Until = range.Until, SourceCount = range.PointCount,
-                Fingerprint = range.Fingerprint ?? "", Truncated = false
-            };
-            lock (_gate)
-            {
-                if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels ||
-                    _pendingQueries.Count >= MaxActiveChannels || _pendingQueryKeys.ContainsKey(key)) return false;
-                _pendingQueries[pending.Id] = pending;
-                _pendingQueryKeys[key] = pending.Id;
-            }
-            var msg = Envelope();
-            msg["queryId"] = pending.Id; msg["deviceId"] = range.DeviceId; msg["widgetId"] = range.WidgetId;
-            msg["since"] = range.Since; msg["until"] = range.Until;
-            msg["sourcePointCount"] = range.PointCount; msg["sourceFingerprint"] = range.Fingerprint ?? "";
-            bool querySent = false;
-            try { querySent = await SendAsync("query", msg); }
-            catch (Exception ex) { Log("query publish failed query=" + pending.Id + " error=" + ex.Message); }
-            if (!querySent)
-            {
-                lock (_gate) { _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(key); }
-                return false;
-            }
-            Log("query broadcast query=" + pending.Id + " series=" + range.DeviceId + "/" + range.WidgetId +
-                " since=" + range.Since + " until=" + range.Until);
-            return await CompleteQueryAfterWindowAsync(pending, item);
-        }
-        private async Task<bool> CompleteQueryAfterWindowAsync(PendingQuery pending, QueuedRange item)
-        {
-            await Task.Delay(1200);
-            QueryOffer selected;
-            string peer;
-            List<QueuedRange> additional;
-            lock (_gate)
-            {
-                PendingQuery current;
-                if (!_pendingQueries.TryGetValue(pending.Id, out current) || !Object.ReferenceEquals(current, pending)) return false;
-                _pendingQueries.Remove(pending.Id); _pendingQueryKeys.Remove(pending.Key);
-                var availableOffers = pending.Offers.Values.Where(x => x.Available).Where(offer =>
-                {
-                    var candidateRange = new HistoryAvailabilityRange {
-                        DeviceId = pending.Device, WidgetId = pending.Widget,
-                        Since = pending.Since, Until = pending.Until,
-                        PointCount = offer.PointCount, Fingerprint = offer.Fingerprint ?? ""
-                    };
-                    return !_completedArchives.ContainsKey(ArchiveKey(_profileId, offer.Peer, candidateRange));
-                }).ToList();
-                selected = availableOffers.FirstOrDefault(x => x.Peer == item.Peer) ??
-                    availableOffers.OrderByDescending(x => x.PointCount)
-                        .ThenBy(x => x.Peer, StringComparer.Ordinal).FirstOrDefault();
-                bool busyResponses = pending.Offers.Values.Any(x =>
-                    x.Reason == "peer_channel_busy" || x.Reason == "channel_limit");
-                bool catalogSourceResponded = pending.Offers.ContainsKey(pending.FallbackPeer);
-                if (selected == null && pending.Offers.Count > 0 &&
-                    (busyResponses || catalogSourceResponded))
-                {
-                    item.RetryDelayMs = busyResponses ? 15000 : 300000;
-                    Log("queue query unavailable series=" + pending.Device + "/" + pending.Widget +
-                        " responses=" + pending.Offers.Count + " reason=" + (busyResponses ? "channels_busy" : "no_data"));
-                    return false;
-                }
-                peer = selected == null ? pending.FallbackPeer : selected.Peer;
-                additional = availableOffers.Where(x => x.Peer != peer).Where(offer =>
-                {
-                    var candidateRange = new HistoryAvailabilityRange {
-                        DeviceId = pending.Device, WidgetId = pending.Widget,
-                        Since = pending.Since, Until = pending.Until,
-                        PointCount = offer.PointCount, Fingerprint = offer.Fingerprint ?? ""
-                    };
-                    return !_completedArchives.ContainsKey(ArchiveKey(_profileId, offer.Peer, candidateRange));
-                }).Select(offer =>
-                {
-                    var offeredRange = new HistoryAvailabilityRange {
-                        DeviceId = pending.Device, WidgetId = pending.Widget,
-                        Since = pending.Since, Until = pending.Until,
-                        PointCount = offer.PointCount, Fingerprint = offer.Fingerprint ?? ""
-                    };
-                    return new QueuedRange {
-                        Profile = _profileId, Peer = offer.Peer, Range = offeredRange,
-                        Key = RestoreQueueKey(_profileId, offer.Peer, offeredRange)
-                    };
-                }).ToList();
-            }
-            if (additional.Count > 0)
-            {
-                EnqueueRestoreRanges(additional);
-                Log("query queued additional peers query=" + pending.Id + " peers=" + additional.Count);
-            }
-            var range = new HistoryAvailabilityRange {
-                DeviceId = pending.Device, WidgetId = pending.Widget, Since = pending.Since, Until = pending.Until,
-                PointCount = selected == null ? pending.SourceCount : selected.PointCount,
-                Fingerprint = selected == null ? pending.Fingerprint : selected.Fingerprint
-            };
-            Log("query selected query=" + pending.Id + " offers=" + pending.Offers.Count +
-                " peer=" + peer + " fallback=" + (selected == null));
-            return await RequestAsync(peer, range, ArchiveKey(_profileId, peer, range), item);
-        }
-        private async Task SendUnavailableOfferAsync(string requesterPeer, string query, string device,
-            string widget, long since, long until, string fingerprint, string reason)
-        {
-            var offer = Envelope();
-            offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
-            offer["deviceId"] = device; offer["widgetId"] = widget;
-            offer["since"] = since; offer["until"] = until;
-            offer["sourcePointCount"] = 0; offer["sourceFingerprint"] = fingerprint ?? "";
-            offer["available"] = false; offer["reason"] = reason;
-            bool sent = await SendAsync("offer", offer);
-            Log("offer unavailable query=" + query + " to=" + requesterPeer +
-                " reason=" + reason + " published=" + sent);
-        }
-
-        private async Task HandleQueryAsync(string requesterPeer, JObject msg)
-        {
-            string query = (string)msg["queryId"] ?? "", device = (string)msg["deviceId"] ?? "";
-            string widget = (string)msg["widgetId"] ?? "", fingerprint = (string)msg["sourceFingerprint"] ?? "";
-            long since = (long?)msg["since"] ?? 0, until = (long?)msg["until"] ?? 0;
-            string queryDetails = " query=" + query + " series=" + device + "/" + widget +
-                " since=" + since.ToString(CultureInfo.InvariantCulture) +
-                " until=" + until.ToString(CultureInfo.InvariantCulture);
-            if (!ValidUuid(query) || device.Length == 0 || widget.Length == 0 ||
-                since <= 0 || until < since || until - since > MaxRequestRangeMs)
-            {
-                Log("query ignored from=" + requesterPeer + " reason=invalid_query" + queryDetails);
-                return;
-            }
-            var catalog = await LocalCatalogAsync();
-            // The requested interval may span several daily archive files and this
-            // peer may only hold a partial subset. Offer the aggregate availability
-            // of every overlapping archive segment; the request handler reads the
-            // actual points across all files with ReadRangeExactAsync.
-            // A catalog fingerprint identifies one segment, not the peer's complete
-            // series, so it must not prevent a partial or multi-file offer.
-            var matchingRanges = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
-                x.Until >= since && x.Since <= until).ToList();
-            long availableCount = matchingRanges.Sum(x => (long)x.PointCount);
-            int availablePointCount = (int)Math.Min(Int32.MaxValue, availableCount);
-            if (matchingRanges.Count == 0 || availablePointCount <= 0)
-            {
-                Log("query no offer from=" + requesterPeer + " reason=no_overlapping_local_points" + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, "",
-                    "no_overlapping_local_points");
-                return;
-            }
-            long availableSince = matchingRanges.Min(x => Math.Max(x.Since, since));
-            long availableUntil = matchingRanges.Max(x => Math.Min(x.Until, until));
-            string busyReason = null;
-            lock (_gate)
-            {
-                if (IsPeerChannelBusyLocked(_profileId, requesterPeer)) busyReason = "peer_channel_busy";
-                else if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) busyReason = "channel_limit";
-            }
-            if (busyReason != null)
-            {
-                Log("query no offer from=" + requesterPeer + " reason=" + busyReason + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, fingerprint, busyReason);
-                return;
-            }
-            var offer = Envelope();
-            offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
-            offer["deviceId"] = device; offer["widgetId"] = widget;
-            offer["since"] = availableSince; offer["until"] = availableUntil;
-            offer["sourcePointCount"] = availablePointCount;
-            // Empty fingerprint means this offer aggregates one or more local files.
-            offer["sourceFingerprint"] = "";
-            offer["available"] = true;
-            if (await SendAsync("offer", offer))
-                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + availablePointCount + " ranges=" + matchingRanges.Count +
-                    " availableSince=" + availableSince + " availableUntil=" + availableUntil);
-            else
-                Log("offer publish failed query=" + query + " to=" + requesterPeer);
-        }
-        private void HandleOffer(string peer, JObject msg)
-        {
-            string query = (string)msg["queryId"] ?? "";
-            int count = (int?)msg["sourcePointCount"] ?? 0;
-            string fingerprint = (string)msg["sourceFingerprint"] ?? "";
-            bool available = (bool?)msg["available"] ?? true;
-            string reason = (string)msg["reason"] ?? "";
-            long offeredSince = (long?)msg["since"] ?? 0;
-            long offeredUntil = (long?)msg["until"] ?? 0;
-            string rejectReason = null;
-            lock (_gate)
-            {
-                if ((string)msg["targetInstallationId"] != _installationId)
-                    rejectReason = "target_mismatch";
-                else if (!ValidUuid(query))
-                    rejectReason = "invalid_query_id";
-                else if ((available && count <= 0) || (!available && count != 0))
-                    rejectReason = "invalid_point_count";
-                else
-                {
-                    PendingQuery pending;
-                    if (!_pendingQueries.TryGetValue(query, out pending))
-                        rejectReason = "no_pending_query";
-                    else if ((string)msg["deviceId"] != pending.Device ||
-                        (string)msg["widgetId"] != pending.Widget ||
-                        !IntervalsOverlap(pending.Since, pending.Until, offeredSince, offeredUntil) ||
-                        (fingerprint.Length > 0 && pending.Fingerprint.Length > 0 &&
-                            fingerprint != pending.Fingerprint))
-                        rejectReason = "query_mismatch";
-                    else
-                        pending.Offers[peer] = new QueryOffer {
-                            Peer = peer, PointCount = count, Fingerprint = fingerprint,
-                            Since = offeredSince, Until = offeredUntil,
-                            Available = available, Reason = reason
-                        };
-                }
-            }
-            if (rejectReason != null)
-            {
-                Log("offer ignored query=" + query + " from=" + peer + " reason=" + rejectReason +
-                    (rejectReason == "target_mismatch" ? " expected=" + _installationId + " actual=" + ((string)msg["targetInstallationId"] ?? "") : "") +
-                    " requestedSince=" + (msg["since"] == null ? "-" : Convert.ToString(msg["since"], CultureInfo.InvariantCulture)) +
-                    " requestedUntil=" + (msg["until"] == null ? "-" : Convert.ToString(msg["until"], CultureInfo.InvariantCulture)));
-                return;
-            }
-            Log("offer " + (available ? "received" : "unavailable") + " query=" + query +
-                " from=" + peer + " points=" + count + " reason=" + reason);
-        }
-        private static string ArchiveKey(string profile, string peer, HistoryAvailabilityRange range)
-        {
-            string source = String.IsNullOrEmpty(range.Fingerprint) ? peer : "";
-            string value = String.Join("\0", new[] { profile, source, range.DeviceId, range.WidgetId,
-                range.Since.ToString(CultureInfo.InvariantCulture), range.Until.ToString(CultureInfo.InvariantCulture),
-                range.PointCount.ToString(CultureInfo.InvariantCulture), range.Fingerprint ?? "" });
-            using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
-        }
-        private async Task<bool> RequestAsync(string peer, HistoryAvailabilityRange range, string archiveKey, QueuedRange item)
-        {
-            var transfer = new Incoming { Profile=_profileId, Peer=peer, RequestId=Guid.NewGuid().ToString("D").ToLowerInvariant(),
-                Device=range.DeviceId, Widget=range.WidgetId, Since=range.Since, Until=range.Until,
-                SourceCount=range.PointCount, SourceFingerprint=range.Fingerprint, ArchiveKey=archiveKey,
-                StagingKey=Guid.NewGuid().ToString("D").ToLowerInvariant() };
-            lock (_gate)
-            {
-                if (IsPeerChannelBusyLocked(_profileId, peer)) return false;
-                if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) return false;
-                _incoming[TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId)] = transfer;
-            }
-            bool sent = false;
-            try { sent = await SendRequestAsync(transfer); }
-            catch (Exception ex) { Log("request publish failed request=" + transfer.RequestId + " error=" + ex.Message); }
-            if (!sent)
-            {
-                lock (_gate) _incoming.Remove(TransferKey(transfer.Profile,transfer.Peer,transfer.RequestId));
-                transfer.Completion.TrySetResult(false);
-                return false;
-            }
-            _ = RetryRequestAsync(transfer);
-            _ = ExpireIncomingAsync(transfer);
-            bool completed = await transfer.Completion.Task;
-            if (!completed)
-                item.RetryDelayMs = transfer.FailureReason == "range_empty" ? 300000 : 15000;
-            return completed;
-        }
-        private Task<bool> SendRequestAsync(Incoming t)
-        {
-            var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
-            msg["deviceId"]=t.Device; msg["widgetId"]=t.Widget; msg["since"]=t.Since; msg["until"]=t.Until;
-            msg["sourcePointCount"]=t.SourceCount; msg["sourceFingerprint"]=t.SourceFingerprint ?? "";
-            return SendAsync("request",msg);
-        }
         private async Task ExpireIncomingAsync(Incoming t)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(90000));
@@ -1012,25 +369,6 @@ namespace ESP32AIControl.UWP
             catch (Exception ex) { Log("receiver timeout cancel failed request=" + t.RequestId + " error=" + ex.Message); }
             Log("incoming transfer expired request=" + t.RequestId);
             t.FailureReason = "receiver_timeout";
-            t.Completion.TrySetResult(false);
-        }
-
-        private async Task RetryRequestAsync(Incoming t)
-        {
-            while (true)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
-                lock (_gate)
-                {
-                    if (!_incoming.ContainsKey(TransferKey(t.Profile,t.Peer,t.RequestId)) || t.ChunkCount > 0) return;
-                    if (t.RequestAttempts++ >= 4) { _incoming.Remove(TransferKey(t.Profile,t.Peer,t.RequestId)); break; }
-                }
-                await SendRequestAsync(t);
-            }
-            await _history.DeleteStagedPointsAsync(t.StagingKey);
-            await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"request_timeout");
-            Log("request timeout " + t.RequestId);
-            t.FailureReason = "request_timeout";
             t.Completion.TrySetResult(false);
         }
 
@@ -1073,18 +411,10 @@ namespace ESP32AIControl.UWP
                     if (preparingPeer != peer) rejectReason = "request_id_conflict";
                     else return;
                 }
-                else if (!_peers.ContainsKey(Key(_profileId,peer))) rejectReason = "peer_not_discovered";
                 else
                 {
-                    if (!periodBroadcast && IsPeerChannelBusyLocked(_profileId, peer))
-                        rejectReason = "source_busy";
-                    else if (!periodBroadcast && ActiveChannelPeersLocked(_profileId, transferKey).Count >= MaxActiveChannels)
-                        rejectReason = "channel_limit";
-                    else
-                    {
-                        _preparingOutgoing[transferKey] = peer;
-                        reserved = true;
-                    }
+                    _preparingOutgoing[transferKey] = peer;
+                    reserved = true;
                 }
             }
             if (!reserved)
@@ -1173,8 +503,7 @@ namespace ESP32AIControl.UWP
                     if (!IsOutgoingActive(t)) return;
                     await SendCancelAsync(t.Profile,t.Peer,t.RequestId,"chunk_retry_exhausted");
                     lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
-                    _ = PumpRestoreQueueAsync();
-                    return;
+                            return;
                 }
             }
             for(int attempt=0;attempt<MaxRetries;attempt++)
@@ -1193,8 +522,7 @@ namespace ESP32AIControl.UWP
                 if(done==t.CompleteAck.Task)
                 {
                     lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
-                    _ = PumpRestoreQueueAsync();
-                    return;
+                            return;
                 }
             }
             lock(_gate)_outgoing.Remove(TransferKey(t.Profile,t.Peer,t.RequestId));
@@ -1328,7 +656,6 @@ namespace ESP32AIControl.UWP
                     t.ChunkCount=count; t.TotalPoints=total; t.Hashes[index]=hash; t.PointCounts[index]=points.Count;
                     t.Imported+=points.Count;
                 }
-                _localCatalog=null;
                 bool ackSent = await SendChunkAckAsync(peer,request,index,hash);
                 Log("chunk ACK sent request=" + request + " index=" + index +
                     " duplicate=false published=" + ackSent +
@@ -1446,21 +773,7 @@ namespace ESP32AIControl.UWP
                 return;
             }
 
-            var merged = await _history.ImportPointsAsync(stagedPoints);
-            if (merged.FailedCount > 0 || merged.RejectedCount > 0)
-            {
-                Log("primary merge failed request=" + request + " imported=" + merged.ImportedCount +
-                    " failed=" + merged.FailedCount + " rejected=" + merged.RejectedCount);
-                return;
-            }
-            t.Imported = merged.ImportedCount; t.Duplicates = merged.DuplicateCount;
-            await _history.DeleteStagedPointsAsync(t.StagingKey);
-            lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,t.Peer,request)); }
-            var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
-            await SendAsync("ack",ack);
-            Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
-            t.Completion.TrySetResult(true);
-            _localCatalog=null;
+            Log("non-period transfer completion ignored request=" + request);
         }
         private void HandleCancel(string peer,JObject msg)
         {
@@ -1573,7 +886,7 @@ namespace ESP32AIControl.UWP
             }
         }
 
-        private void LoadCompletedArchives()
+        public void Dispose()
         {
             try
             {
