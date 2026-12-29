@@ -1267,7 +1267,9 @@ namespace ESP32AIControl.UWP
                     string device = (string)msg["deviceId"] ?? "";
                     string widget = (string)msg["widgetId"] ?? "";
                     long since = (long?)msg["since"] ?? 0, until = (long?)msg["until"] ?? 0;
-                    if (_restoreBatchStartedAt == 0 || device.Length == 0 || widget.Length == 0 ||
+                    bool collecting;
+                    lock (_restoreBatchGate) collecting = _restoreBatchStartedAt != 0;
+                    if (!collecting || device.Length == 0 || widget.Length == 0 ||
                         since <= 0 || until < since)
                     { Log("chunk ignored request=" + request + " reason=no_matching_incoming_transfer"); return; }
                     t = new Incoming { Profile = _profileId, Peer = peer, RequestId = request,
@@ -1416,6 +1418,7 @@ namespace ESP32AIControl.UWP
             if (t.PeriodBroadcast)
             {
                 await _history.DeleteStagedPointsAsync(t.StagingKey);
+                int batchPointCount;
                 lock (_restoreBatchGate)
                 {
                     if (_restoreBatchStartedAt == 0)
@@ -1425,13 +1428,14 @@ namespace ESP32AIControl.UWP
                     }
                     _restoreBatchPoints.AddRange(stagedPoints);
                     _restoreBatchLastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    batchPointCount = _restoreBatchPoints.Count;
                 }
                 lock (_gate) _incoming.Remove(TransferKey(t.Profile,t.Peer,request));
                 var periodAck = Envelope(); periodAck["requestId"] = request;
                 periodAck["targetInstallationId"] = peer; periodAck["complete"] = true;
                 await SendAsync("ack", periodAck);
                 Log("period transfer collected request=" + request + " peer=" + peer +
-                    " points=" + total + " batchPoints=" + _restoreBatchPoints.Count);
+                    " points=" + total + " batchPoints=" + batchPointCount);
                 t.Completion.TrySetResult(true);
                 return;
             }
