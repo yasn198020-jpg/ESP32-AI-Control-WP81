@@ -809,35 +809,12 @@ namespace ESP32AIControl.UWP
 
                 try
                 {
-                    var configs = _history.GraphConfigs();
-                    var anchors = new Dictionary<string, long?>(StringComparer.Ordinal);
-                    foreach (var group in collected.GroupBy(p => p.DeviceId + "\u001f" + p.WidgetId))
-                    {
-                        var first = group.First();
-                        var saved = await _history.LoadAsync(first.DeviceId, first.WidgetId, 0);
-                        anchors[group.Key] = saved.Count == 0 ? (long?)null : saved.Max(p => p.Timestamp);
-                    }
-                    var selected = HistorySyncPointReducer.Select(
-                        collected,
-                        point => point.Timestamp,
-                        point => point.DeviceId + "\u001f" + point.WidgetId,
-                        point => {
-                            var config = configs.FirstOrDefault(x =>
-                                x.DeviceId == point.DeviceId && x.WidgetId == point.WidgetId);
-                            if (config == null)
-                            {
-                                string prefix = String.IsNullOrWhiteSpace(profile) ? "" : profile + "::";
-                                string raw = point.DeviceId.StartsWith(prefix, StringComparison.Ordinal)
-                                    ? point.DeviceId.Substring(prefix.Length) : point.DeviceId;
-                                config = configs.FirstOrDefault(x => x.DeviceId == raw && x.WidgetId == point.WidgetId);
-                            }
-                            return config == null ? 1800000L : config.IntervalMs;
-                        },
-                        series => anchors.ContainsKey(series) ? anchors[series] : null);
+                    // Import every received point. Cadence is used only when deciding
+                    // which missing periods to request, never to reduce restored history.
                     HistoryImportResult merged = null;
                     for (int attempt = 0; attempt < 3; attempt++)
                     {
-                        merged = await _history.ImportPointsAsync(selected.ToList());
+                        merged = await _history.ImportPointsAsync(collected.ToList());
                         if (merged.FailedCount == 0 && merged.RejectedCount == 0) break;
                         if (attempt < 2) await Task.Delay(TimeSpan.FromMilliseconds(RetryMs));
                     }
@@ -848,7 +825,7 @@ namespace ESP32AIControl.UWP
                             await _history.DeleteStagedPointsAsync(stagingKey);
                     }
                     Log("period batch finalized profile=" + profile + " received=" + collected.Count +
-                        " selected=" + selected.Count + " imported=" + (merged == null ? 0 : merged.ImportedCount) +
+                        " imported=" + (merged == null ? 0 : merged.ImportedCount) +
                         " duplicates=" + (merged == null ? 0 : merged.DuplicateCount) +
                         " rejected=" + (merged == null ? 0 : merged.RejectedCount) +
                         " failed=" + (merged == null ? 0 : merged.FailedCount) +
