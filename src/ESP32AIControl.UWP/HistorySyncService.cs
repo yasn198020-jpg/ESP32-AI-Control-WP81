@@ -26,11 +26,6 @@ namespace ESP32AIControl.UWP
         private readonly HistoryStore _history;
         private readonly string _installationId;
         private readonly object _gate = new object();
-        private readonly object _restoreBatchGate = new object();
-        private readonly List<string> _restoreBatchStagingKeys = new List<string>();
-        private DateTime _restoreBatchStartedUtc;
-        private DateTime _restoreBatchLastUtc;
-        private Task _restoreBatchFinalizeTask;
         private readonly Dictionary<string, Peer> _peers = new Dictionary<string, Peer>(StringComparer.Ordinal);
         private readonly Dictionary<string, CatalogAssembly> _assemblies = new Dictionary<string, CatalogAssembly>(StringComparer.Ordinal);
         private readonly Dictionary<string, Incoming> _incoming = new Dictionary<string, Incoming>(StringComparer.Ordinal);
@@ -82,8 +77,7 @@ namespace ESP32AIControl.UWP
         }
         private sealed class Outgoing
         {
-            public string Profile, Peer, RequestId, Device, Widget;
-            public long Since, Until;
+            public string Profile, Peer, RequestId;
             public IList<HistoryPoint> Points;
             public int ChunkCount, TotalPoints;
             public readonly HashSet<int> Acked = new HashSet<int>();
@@ -226,49 +220,21 @@ namespace ESP32AIControl.UWP
                 return false;
             }
             string profile = _profileId;
-            IList<HistoryGraphConfig> graphs = _history.GraphConfigs();
-            if (graphs.Any(graph => graph != null &&
-                !String.IsNullOrEmpty(graph.DeviceId) && !String.IsNullOrEmpty(graph.WidgetId)))
+            var announce = Envelope();
+            announce["catalogRequest"] = true;
+            bool sent = await SendAsync("announce", announce);
+            if (!sent)
             {
-                lock (_restoreBatchGate)
-                {
-                    if (_restoreBatchStartedUtc == DateTime.MinValue)
-                    {
-                        _restoreBatchStartedUtc = DateTime.UtcNow;
-                        _restoreBatchLastUtc = _restoreBatchStartedUtc;
-                    }
-                    if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
-                        _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
-                }
+                Log("manual restore discovery publish failed profile=" + profile);
+                return false;
             }
-            long until = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            long displayPeriod = Math.Max(1, _history.DisplayPeriodMs);
-            long since = Math.Max(1, until - displayPeriod);
-            int sentCount = 0;
-            foreach (var graph in graphs)
-            {
-                if (graph == null || String.IsNullOrEmpty(graph.DeviceId) ||
-                    String.IsNullOrEmpty(graph.WidgetId)) continue;
-                long segmentSince = since;
-                while (segmentSince <= until)
-                {
-                    long segmentUntil = Math.Min(until, segmentSince + MaxRequestRangeMs);
-                    var query = Envelope();
-                    query["requestId"] = Guid.NewGuid().ToString("D").ToLowerInvariant();
-                    query["deviceId"] = graph.DeviceId;
-                    query["widgetId"] = graph.WidgetId;
-                    query["since"] = segmentSince;
-                    query["until"] = segmentUntil;
-                    query["sourcePointCount"] = 0;
-                    query["sourceFingerprint"] = "";
-                    if (await SendAsync("period_request", query)) sentCount++;
-                    if (segmentUntil == until) break;
-                    segmentSince = segmentUntil + 1;
-                }
-            }
-            Log("manual period broadcasts sent=" + sentCount + " profile=" + profile +
-                " targets=broadcast; peers with no matching points remain silent");
-            return sentCount > 0;
+            Log("manual restore discovery requested profile=" + profile);
+            // Give peers time to return their complete paged catalogs before planning this one manual run.
+            await Task.Delay(2500);
+            if (_disposed || !_mqtt.IsConnected || profile != _profileId) return false;
+            await PlanAsync();
+            Log("manual restore planning dispatched profile=" + profile);
+            return true;
         }
 
         public void OnDisconnected()
@@ -326,7 +292,7 @@ namespace ESP32AIControl.UWP
                 return;
             }
             if (type != "hello" && type != "announce" && type != "catalog" &&
-                type != "query" && type != "period_request" && type != "offer" && type != "request" && type != "chunk" &&
+                type != "query" && type != "offer" && type != "request" && type != "chunk" &&
                 type != "ack" && type != "complete" && type != "cancel")
             {
                 Log("RX rejected type=" + type + " from=" + peerId + " reason=unknown_type");
@@ -362,9 +328,6 @@ namespace ESP32AIControl.UWP
                     break;
                 case "query":
                     _ = HandleQueryAsync(peerId, msg);
-                    break;
-                case "period_request":
-                    _ = HandlePeriodRequestAsync(peerId, msg);
                     break;
                 case "offer":
                     HandleOffer(peerId, msg);
@@ -838,18 +801,6 @@ namespace ESP32AIControl.UWP
             else
                 Log("offer publish failed query=" + query + " to=" + requesterPeer);
         }
-        private async Task HandlePeriodRequestAsync(string requesterPeer, JObject msg)
-        {
-            // Period broadcast is the request itself. A peer with no matching
-            // points sends nothing; peers with data stream chunks immediately.
-            string requestId = (string)msg["requestId"] ?? (string)msg["queryId"] ?? "";
-            var request = (JObject)msg.DeepClone();
-            request["requestId"] = requestId;
-            request["targetInstallationId"] = _installationId;
-            request["periodBroadcast"] = true;
-            await HandleRequestAsync(requesterPeer, request);
-        }
-
         private void HandleOffer(string peer, JObject msg)
         {
             string query = (string)msg["queryId"] ?? "";
@@ -1003,11 +954,9 @@ namespace ESP32AIControl.UWP
                 else if (!_peers.ContainsKey(Key(_profileId,peer))) rejectReason = "peer_not_discovered";
                 else
                 {
-                    var activePeers = ActiveChannelPeersLocked(_profileId, transferKey);
-                    bool periodBroadcast = (bool?)msg["periodBroadcast"] == true;
-                    if (!periodBroadcast && IsPeerChannelBusyLocked(_profileId, peer))
+                    if (IsPeerChannelBusyLocked(_profileId, peer))
                         rejectReason = "source_busy";
-                    else if (!activePeers.Contains(peer) && activePeers.Count >= MaxActiveChannels)
+                    else if (ActiveChannelPeersLocked(_profileId, transferKey).Count >= MaxActiveChannels)
                         rejectReason = "channel_limit";
                     else
                     {
@@ -1030,16 +979,10 @@ namespace ESP32AIControl.UWP
             {
                 var points=await _history.ReadRangeExactAsync(ProfileDeviceKey(_profileId,device),widget,since,until);
                 if (points.Count == 0) points=await _history.ReadRangeExactAsync(device,widget,since,until);
-                if (points.Count==0)
-                {
-                    if ((bool?)msg["periodBroadcast"] != true)
-                        await SendCancelAsync(_profileId,peer,request,"range_empty");
-                    return;
-                }
+                if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
                 if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
                 { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
-                var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request,
-                    Device=device, Widget=widget, Since=since, Until=until, Points=points,
+                var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request, Points=points,
                     TotalPoints=points.Count, ChunkCount=(points.Count+ChunkPoints-1)/ChunkPoints };
                 lock (_gate)
                 {
@@ -1137,7 +1080,6 @@ namespace ESP32AIControl.UWP
                 var part=t.Points.Skip(start).Take(take).ToList();
                 var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
                 msg["chunkIndex"]=index; msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
-                msg["deviceId"]=t.Device; msg["widgetId"]=t.Widget; msg["since"]=t.Since; msg["until"]=t.Until;
                 msg["fingerprint"]=ChunkFingerprint(part);
                 msg["points"]=new JArray(part.Select(p=>(JObject)new JObject {
                     ["t"]=p.Timestamp, ["v"]=p.Value, ["r"]=p.RawValue ?? ""
@@ -1193,20 +1135,8 @@ namespace ESP32AIControl.UWP
             Incoming t;
             lock(_gate)
             {
-                if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t))
-                {
-                    string device=(string)msg["deviceId"] ?? "", widget=(string)msg["widgetId"] ?? "";
-                    long since=(long?)msg["since"] ?? 0, until=(long?)msg["until"] ?? 0;
-                    if (!ValidUuid(request) || device.Length==0 || widget.Length==0 ||
-                        since<=0 || until<since || until-since>MaxRequestRangeMs)
-                    { Log("chunk ignored request=" + request + " reason=invalid_period_metadata"); return; }
-                    t = new Incoming { Profile=_profileId, Peer=peer, RequestId=request,
-                        Device=device, Widget=widget, Since=since, Until=until,
-                        SourceCount=0, SourceFingerprint="", ArchiveKey="", StagingKey=Guid.NewGuid().ToString("D") };
-                    _incoming[TransferKey(_profileId,peer,request)] = t;
-                    Log("period response registered request=" + request + " peer=" + peer);
-                }
-                if (t.Peer!=peer) return;
+                if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t) || t.Peer!=peer)
+                { Log("chunk ignored request=" + request + " reason=no_matching_incoming_transfer"); return; }
             }
             int index=(int?)msg["chunkIndex"] ?? -1, count=(int?)msg["chunkCount"] ?? 0, total=(int?)msg["totalPoints"] ?? -1;
             Log("chunk received request=" + request + " peer=" + peer + " index=" + index);
@@ -1343,155 +1273,22 @@ namespace ESP32AIControl.UWP
                 t.Completion.TrySetResult(false);
                 return;
             }
-            // A source completion closes only that peer's transfer. Keep its verified
-            // staging data in the shared restore batch until the broadcast collection
-            // window has elapsed; never import one peer ahead of the others.
-            lock (_restoreBatchGate)
+            var merged = await _history.ImportPointsAsync(stagedPoints);
+            if (merged.FailedCount > 0 || merged.RejectedCount > 0)
             {
-                if (_restoreBatchStartedUtc == DateTime.MinValue) _restoreBatchStartedUtc = DateTime.UtcNow;
-                if (!_restoreBatchStagingKeys.Contains(t.StagingKey))
-                    _restoreBatchStagingKeys.Add(t.StagingKey);
-                _restoreBatchLastUtc = DateTime.UtcNow;
-                if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
-                    _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
+                Log("primary merge failed request=" + request + " imported=" + merged.ImportedCount +
+                    " failed=" + merged.FailedCount + " rejected=" + merged.RejectedCount);
+                return;
             }
-            lock (_gate)
-            {
-                if (!String.IsNullOrEmpty(t.ArchiveKey))
-                    _completedArchives[t.ArchiveKey] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                _incoming.Remove(TransferKey(t.Profile, t.Peer, request));
-            }
-            if (!String.IsNullOrEmpty(t.ArchiveKey)) SaveCompletedArchives();
+            t.Imported = merged.ImportedCount; t.Duplicates = merged.DuplicateCount;
+            await _history.DeleteStagedPointsAsync(t.StagingKey);
+            lock(_gate) { _completedArchives[t.ArchiveKey]=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); SaveCompletedArchives(); _incoming.Remove(TransferKey(t.Profile,t.Peer,request)); }
             var ack=Envelope(); ack["requestId"]=request; ack["targetInstallationId"]=peer; ack["complete"]=true;
             await SendAsync("ack",ack);
-            Log("source transfer staged request="+request+" points="+total+
-                " peers are collected together before primary import");
+            Log("transfer complete request="+request+" points="+total+" imported="+t.Imported+" duplicates="+t.Duplicates);
             t.Completion.TrySetResult(true);
             _localCatalog=null;
         }
-        private async Task FinalizeRestoreBatchAsync()
-        {
-            while (true)
-            {
-                await Task.Delay(1000);
-                List<string> keys = null;
-                lock (_restoreBatchGate)
-                {
-                    var now = DateTime.UtcNow;
-                    bool collecting = _restoreBatchStartedUtc != DateTime.MinValue;
-                    bool maximum = collecting &&
-                        (now - _restoreBatchStartedUtc).TotalMilliseconds >= 60000;
-                    if (_restoreBatchStagingKeys.Count == 0)
-                    {
-                        // No source has completed yet: keep waiting for the full
-                        // broadcast window instead of closing on an empty quiet period.
-                        if (!maximum) continue;
-                        _restoreBatchStartedUtc = DateTime.MinValue;
-                        _restoreBatchLastUtc = DateTime.MinValue;
-                        _restoreBatchFinalizeTask = null;
-                        Log("restore broadcast collection window expired without source data");
-                        return;
-                    }
-                    bool quiet = (now - _restoreBatchLastUtc).TotalMilliseconds >= 15000;
-                    if (quiet || maximum)
-                    {
-                        keys = _restoreBatchStagingKeys.ToList();
-                        _restoreBatchStagingKeys.Clear();
-                        _restoreBatchStartedUtc = DateTime.MinValue;
-                        _restoreBatchLastUtc = DateTime.MinValue;
-                        _restoreBatchFinalizeTask = null;
-                    }
-                }
-                if (keys == null) continue;
-                try
-                {
-                    var allPoints = new List<HistoryPoint>();
-                    foreach (string key in keys)
-                        allPoints.AddRange(await _history.ReadStagedPointsAsync(key));
-                    if (allPoints.Count == 0)
-                    {
-                        foreach (string key in keys) await _history.DeleteStagedPointsAsync(key);
-                        Log("restore batch finished empty");
-                        return;
-                    }
-                    var intervals = new Dictionary<string, long>(StringComparer.Ordinal);
-                    foreach (var config in _history.GraphConfigs())
-                    {
-                        if (config == null || String.IsNullOrEmpty(config.DeviceId) ||
-                            String.IsNullOrEmpty(config.WidgetId) || config.IntervalMs <= 0) continue;
-                        string key = config.DeviceId + "\u001f" + config.WidgetId;
-                        intervals[key] = config.IntervalMs;
-                        intervals[ProfileDeviceKey(_profileId, config.DeviceId) + "\u001f" + config.WidgetId] = config.IntervalMs;
-                    }
-                    var importPoints = new List<HistoryPoint>();
-                    foreach (var group in allPoints.GroupBy(point => point.DeviceId + "\u001f" + point.WidgetId))
-                    {
-                        long cadence;
-                        var remotePoints = group.ToList();
-                        if (!intervals.TryGetValue(group.Key, out cadence))
-                        {
-                            importPoints.AddRange(remotePoints);
-                            continue;
-                        }
-                        string deviceId = remotePoints[0].DeviceId;
-                        string widgetId = remotePoints[0].WidgetId;
-                        // Existing local records participate as anchors, so each
-                        // next slot is measured from the last real saved point.
-                        var localHistory = await _history.ReadRangeExactAsync(
-                            deviceId, widgetId, 0, remotePoints.Max(point => point.Timestamp));
-                        long firstRemoteAt = remotePoints.Min(point => point.Timestamp);
-                        long? savedAnchor = localHistory.Where(point => point.Timestamp < firstRemoteAt)
-                            .Select(point => (long?)point.Timestamp).OrderByDescending(value => value).FirstOrDefault();
-                        var localAnchorsInRange = localHistory.Where(point => point.Timestamp >= firstRemoteAt);
-                        var reduced = HistorySyncPointReducer.Select(
-                            localAnchorsInRange.Concat(remotePoints),
-                            point => point.Timestamp,
-                            point => point.DeviceId + "\u001f" + point.WidgetId,
-                            point => cadence,
-                            series => savedAnchor);
-                        importPoints.AddRange(reduced.Where(point =>
-                            remotePoints.Any(remote => Object.ReferenceEquals(remote, point))));
-                    }
-                    importPoints = importPoints.OrderBy(point => point.Timestamp)
-                        .ThenBy(point => point.DeviceId, StringComparer.Ordinal)
-                        .ThenBy(point => point.WidgetId, StringComparer.Ordinal).ToList();
-                    var merged = await _history.ImportPointsAsync(importPoints);
-                    if (merged.FailedCount > 0 || merged.RejectedCount > 0)
-                    {
-                        lock (_restoreBatchGate)
-                        {
-                            _restoreBatchStagingKeys.AddRange(keys.Where(key => !_restoreBatchStagingKeys.Contains(key)));
-                            if (_restoreBatchStartedUtc == DateTime.MinValue) _restoreBatchStartedUtc = DateTime.UtcNow;
-                            _restoreBatchLastUtc = DateTime.UtcNow;
-                            if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
-                                _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
-                        }
-                        Log("restore batch import failed points=" + allPoints.Count +
-                            " imported=" + merged.ImportedCount + " failed=" + merged.FailedCount +
-                            " rejected=" + merged.RejectedCount + "; staging retained for retry");
-                        return;
-                    }
-                    foreach (string key in keys) await _history.DeleteStagedPointsAsync(key);
-                    _localCatalog = null;
-                    Log("restore batch imported sources=" + keys.Count + " received=" + allPoints.Count +
-                        " cadenceSelected=" + importPoints.Count + " imported=" + merged.ImportedCount + " duplicates=" + merged.DuplicateCount);
-                }
-                catch (Exception ex)
-                {
-                    lock (_restoreBatchGate)
-                    {
-                        _restoreBatchStagingKeys.AddRange(keys.Where(key => !_restoreBatchStagingKeys.Contains(key)));
-                        if (_restoreBatchStartedUtc == DateTime.MinValue) _restoreBatchStartedUtc = DateTime.UtcNow;
-                        _restoreBatchLastUtc = DateTime.UtcNow;
-                        if (_restoreBatchFinalizeTask == null || _restoreBatchFinalizeTask.IsCompleted)
-                            _restoreBatchFinalizeTask = Task.Run(() => FinalizeRestoreBatchAsync());
-                    }
-                    Log("restore batch finalization failed: " + ex.Message + "; staging retained for retry");
-                }
-                return;
-            }
-        }
-
         private void HandleCancel(string peer,JObject msg)
         {
             if((string)msg["targetInstallationId"]!=_installationId)return;
