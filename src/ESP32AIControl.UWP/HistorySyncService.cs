@@ -221,21 +221,29 @@ namespace ESP32AIControl.UWP
                 return false;
             }
             string profile = _profileId;
-            var announce = Envelope();
-            announce["catalogRequest"] = true;
-            bool sent = await SendAsync("announce", announce);
-            if (!sent)
-            {
-                Log("manual restore discovery publish failed profile=" + profile);
-                return false;
-            }
-            Log("manual restore discovery requested profile=" + profile);
-            // Give peers time to return their complete paged catalogs before planning this one manual run.
-            await Task.Delay(2500);
+            IList<HistoryAvailabilityRange> ranges;
+            try { ranges = await LocalCatalogAsync(true); }
+            catch (Exception ex) { Log("manual restore local range read failed: " + ex.Message); return false; }
             if (_disposed || !_mqtt.IsConnected || profile != _profileId) return false;
-            await PlanAsync();
-            Log("manual restore planning dispatched profile=" + profile);
-            return true;
+            int sentCount = 0;
+            foreach (var range in ranges)
+            {
+                if (range == null || String.IsNullOrEmpty(range.DeviceId) ||
+                    String.IsNullOrEmpty(range.WidgetId) || range.Since <= 0 ||
+                    range.Until < range.Since || range.Until - range.Since > MaxRequestRangeMs) continue;
+                var query = Envelope();
+                query["queryId"] = Guid.NewGuid().ToString("D").ToLowerInvariant();
+                query["deviceId"] = range.DeviceId;
+                query["widgetId"] = range.WidgetId;
+                query["since"] = range.Since;
+                query["until"] = range.Until;
+                query["sourcePointCount"] = 0;
+                query["sourceFingerprint"] = "";
+                if (await SendAsync("query", query)) sentCount++;
+            }
+            Log("manual period broadcasts sent=" + sentCount + " profile=" + profile +
+                " targets=broadcast; peers with no matching points remain silent");
+            return sentCount > 0;
         }
 
         public void OnDisconnected()
