@@ -43,11 +43,10 @@ namespace ESP32AIControl.UWP
             public string Profile, Peer, RequestId, Device, Widget, StagingKey;
             public long Since, Until;
             public int SourceCount;
-            public string SourceFingerprint, FailureReason;
             public int ChunkCount, TotalPoints;
             public readonly Dictionary<int, string> Hashes = new Dictionary<int, string>();
             public readonly Dictionary<int, int> PointCounts = new Dictionary<int, int>();
-            public int Imported, Duplicates;
+            public int Imported;
             public DateTime StartedAt = DateTime.UtcNow;
             public readonly TaskCompletionSource<bool> Completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly SemaphoreSlim ImportGate = new SemaphoreSlim(1, 1);
@@ -722,7 +721,6 @@ namespace ESP32AIControl.UWP
                 await SendCancelAsync(t.Profile, peer, request, "staging_point_count_mismatch");
                 await _history.DeleteStagedPointsAsync(t.StagingKey);
                 lock (_gate) _incoming.Remove(TransferKey(t.Profile, t.Peer, request));
-                t.FailureReason = "staging_point_count_mismatch";
                 t.Completion.TrySetResult(false);
                 return;
             }
@@ -772,8 +770,7 @@ namespace ESP32AIControl.UWP
             if (incoming != null)
             {
                 _ = _history.DeleteStagedPointsAsync(incoming.StagingKey);
-                incoming.FailureReason = reason;
-                incoming.Completion.TrySetResult(false);
+                    incoming.Completion.TrySetResult(false);
             }
         }
         private Task<bool> SendCancelAsync(string profile,string peer,string request,string reason)
