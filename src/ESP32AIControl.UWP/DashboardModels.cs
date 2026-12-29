@@ -321,7 +321,7 @@ namespace ESP32AIControl.UWP
             if (!IsConnected || String.IsNullOrWhiteSpace(installationId) ||
                 !System.Text.RegularExpressions.Regex.IsMatch(installationId,
                     @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$") ||
-                !(new[] { "hello", "announce", "catalog", "query", "period_request", "offer", "request", "chunk", "ack", "complete", "cancel" })
+                !(new[] { "period_request", "chunk", "ack", "complete", "cancel" })
                     .Contains(messageType ?? "", StringComparer.Ordinal)) return false;
             JObject envelope;
             try { envelope = JObject.Parse(payload ?? "{}"); } catch { envelope = new JObject(); }
@@ -1021,7 +1021,7 @@ namespace ESP32AIControl.UWP
                 string messageType = serviceParts.Length > 1 ? serviceParts[1] : "";
                 bool validPeer = System.Text.RegularExpressions.Regex.IsMatch(peerId,
                     @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
-                bool validType = new[] { "hello", "announce", "catalog", "query", "period_request", "offer", "request", "chunk", "ack", "complete", "cancel" }
+                bool validType = new[] { "period_request", "chunk", "ack", "complete", "cancel" }
                     .Contains(messageType, StringComparer.Ordinal);
                 if (serviceParts.Length == 2 && validPeer && validType && !retained)
                 {
