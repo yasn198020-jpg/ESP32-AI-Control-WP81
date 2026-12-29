@@ -1281,6 +1281,7 @@ namespace ESP32AIControl.UWP
                         Device = device, Widget = widget, Since = since, Until = until,
                         StagingKey = Guid.NewGuid().ToString("D").ToLowerInvariant(), PeriodBroadcast = true };
                     _incoming[TransferKey(t.Profile, t.Peer, t.RequestId)] = t;
+                    _ = ExpireIncomingAsync(t);
                     Log("period transfer opened request=" + request + " peer=" + peer +
                         " series=" + device + "/" + widget + " range=" + since + ".." + until);
                 }
