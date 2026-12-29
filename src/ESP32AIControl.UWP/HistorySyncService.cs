@@ -77,7 +77,8 @@ namespace ESP32AIControl.UWP
         }
         private sealed class Outgoing
         {
-            public string Profile, Peer, RequestId;
+            public string Profile, Peer, RequestId, Device, Widget;
+            public long Since, Until;
             public IList<HistoryPoint> Points;
             public int ChunkCount, TotalPoints;
             public readonly HashSet<int> Acked = new HashSet<int>();
@@ -743,63 +744,13 @@ namespace ESP32AIControl.UWP
 
         private async Task HandleQueryAsync(string requesterPeer, JObject msg)
         {
-            string query = (string)msg["queryId"] ?? "", device = (string)msg["deviceId"] ?? "";
-            string widget = (string)msg["widgetId"] ?? "", fingerprint = (string)msg["sourceFingerprint"] ?? "";
-            long since = (long?)msg["since"] ?? 0, until = (long?)msg["until"] ?? 0;
-            string queryDetails = " query=" + query + " series=" + device + "/" + widget +
-                " since=" + since.ToString(CultureInfo.InvariantCulture) +
-                " until=" + until.ToString(CultureInfo.InvariantCulture);
-            if (!ValidUuid(query) || device.Length == 0 || widget.Length == 0 ||
-                since <= 0 || until < since || until - since > MaxRequestRangeMs)
-            {
-                Log("query ignored from=" + requesterPeer + " reason=invalid_query" + queryDetails);
-                return;
-            }
-            var catalog = await LocalCatalogAsync();
-            // The requested interval may span several daily archive files and this
-            // peer may only hold a partial subset. Offer the aggregate availability
-            // of every overlapping archive segment; the request handler reads the
-            // actual points across all files with ReadRangeExactAsync.
-            // A catalog fingerprint identifies one segment, not the peer's complete
-            // series, so it must not prevent a partial or multi-file offer.
-            var matchingRanges = catalog.Where(x => x.DeviceId == device && x.WidgetId == widget &&
-                x.Until >= since && x.Since <= until).ToList();
-            long availableCount = matchingRanges.Sum(x => (long)x.PointCount);
-            int availablePointCount = (int)Math.Min(Int32.MaxValue, availableCount);
-            if (matchingRanges.Count == 0 || availablePointCount <= 0)
-            {
-                Log("query no offer from=" + requesterPeer + " reason=no_overlapping_local_points" + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, "",
-                    "no_overlapping_local_points");
-                return;
-            }
-            long availableSince = matchingRanges.Min(x => Math.Max(x.Since, since));
-            long availableUntil = matchingRanges.Max(x => Math.Min(x.Until, until));
-            string busyReason = null;
-            lock (_gate)
-            {
-                if (IsPeerChannelBusyLocked(_profileId, requesterPeer)) busyReason = "peer_channel_busy";
-                else if (ActiveChannelPeersLocked(_profileId).Count >= MaxActiveChannels) busyReason = "channel_limit";
-            }
-            if (busyReason != null)
-            {
-                Log("query no offer from=" + requesterPeer + " reason=" + busyReason + queryDetails);
-                await SendUnavailableOfferAsync(requesterPeer, query, device, widget, since, until, fingerprint, busyReason);
-                return;
-            }
-            var offer = Envelope();
-            offer["targetInstallationId"] = requesterPeer; offer["queryId"] = query;
-            offer["deviceId"] = device; offer["widgetId"] = widget;
-            offer["since"] = availableSince; offer["until"] = availableUntil;
-            offer["sourcePointCount"] = availablePointCount;
-            // Empty fingerprint means this offer aggregates one or more local files.
-            offer["sourceFingerprint"] = "";
-            offer["available"] = true;
-            if (await SendAsync("offer", offer))
-                Log("offer sent query=" + query + " to=" + requesterPeer + " points=" + availablePointCount + " ranges=" + matchingRanges.Count +
-                    " availableSince=" + availableSince + " availableUntil=" + availableUntil);
-            else
-                Log("offer publish failed query=" + query + " to=" + requesterPeer);
+            // Broadcast period request: every receiver immediately streams matching points.
+            // No availability/offer packet is sent; peers without points remain silent.
+            string query = (string)msg["queryId"] ?? "";
+            var request = (JObject)msg.DeepClone();
+            request["requestId"] = query;
+            request["targetInstallationId"] = _installationId;
+            await HandleRequestAsync(requesterPeer, request);
         }
         private void HandleOffer(string peer, JObject msg)
         {
@@ -982,7 +933,8 @@ namespace ESP32AIControl.UWP
                 if (points.Count==0) { await SendCancelAsync(_profileId,peer,request,"range_empty"); return; }
                 if (points.Count>MaxPoints || points.Any(p=>(p.RawValue ?? "").Length>MaxRawLength))
                 { await SendCancelAsync(_profileId,peer,request,"range_too_large"); return; }
-                var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request, Points=points,
+                var outgoing=new Outgoing { Profile=_profileId, Peer=peer, RequestId=request,
+                    Device=device, Widget=widget, Since=since, Until=until, Points=points,
                     TotalPoints=points.Count, ChunkCount=(points.Count+ChunkPoints-1)/ChunkPoints };
                 lock (_gate)
                 {
@@ -1080,6 +1032,7 @@ namespace ESP32AIControl.UWP
                 var part=t.Points.Skip(start).Take(take).ToList();
                 var msg=Envelope(); msg["requestId"]=t.RequestId; msg["targetInstallationId"]=t.Peer;
                 msg["chunkIndex"]=index; msg["chunkCount"]=t.ChunkCount; msg["totalPoints"]=t.TotalPoints;
+                msg["deviceId"]=t.Device; msg["widgetId"]=t.Widget; msg["since"]=t.Since; msg["until"]=t.Until;
                 msg["fingerprint"]=ChunkFingerprint(part);
                 msg["points"]=new JArray(part.Select(p=>(JObject)new JObject {
                     ["t"]=p.Timestamp, ["v"]=p.Value, ["r"]=p.RawValue ?? ""
@@ -1135,8 +1088,20 @@ namespace ESP32AIControl.UWP
             Incoming t;
             lock(_gate)
             {
-                if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t) || t.Peer!=peer)
-                { Log("chunk ignored request=" + request + " reason=no_matching_incoming_transfer"); return; }
+                if(!_incoming.TryGetValue(TransferKey(_profileId,peer,request),out t))
+                {
+                    string device=(string)msg["deviceId"] ?? "", widget=(string)msg["widgetId"] ?? "";
+                    long since=(long?)msg["since"] ?? 0, until=(long?)msg["until"] ?? 0;
+                    if (!ValidUuid(request) || device.Length==0 || widget.Length==0 ||
+                        since<=0 || until<since || until-since>MaxRequestRangeMs)
+                    { Log("chunk ignored request=" + request + " reason=invalid_period_metadata"); return; }
+                    t = new Incoming { Profile=_profileId, Peer=peer, RequestId=request,
+                        Device=device, Widget=widget, Since=since, Until=until,
+                        SourceCount=0, SourceFingerprint="", ArchiveKey="", StagingKey=Guid.NewGuid().ToString("D") };
+                    _incoming[TransferKey(_profileId,peer,request)] = t;
+                    Log("period response registered request=" + request + " peer=" + peer);
+                }
+                if (t.Peer!=peer) return;
             }
             int index=(int?)msg["chunkIndex"] ?? -1, count=(int?)msg["chunkCount"] ?? 0, total=(int?)msg["totalPoints"] ?? -1;
             Log("chunk received request=" + request + " peer=" + peer + " index=" + index);
