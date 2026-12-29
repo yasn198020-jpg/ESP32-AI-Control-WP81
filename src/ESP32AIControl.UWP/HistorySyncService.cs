@@ -1406,13 +1406,18 @@ namespace ESP32AIControl.UWP
                         string widgetId = remotePoints[0].WidgetId;
                         // Existing local records participate as anchors, so each
                         // next slot is measured from the last real saved point.
-                        var localAnchors = await _history.ReadRangeExactAsync(
+                        var localHistory = await _history.ReadRangeExactAsync(
                             deviceId, widgetId, 0, remotePoints.Max(point => point.Timestamp));
+                        long firstRemoteAt = remotePoints.Min(point => point.Timestamp);
+                        long? savedAnchor = localHistory.Where(point => point.Timestamp < firstRemoteAt)
+                            .Select(point => (long?)point.Timestamp).OrderByDescending(value => value).FirstOrDefault();
+                        var localAnchorsInRange = localHistory.Where(point => point.Timestamp >= firstRemoteAt);
                         var reduced = HistorySyncPointReducer.Select(
-                            localAnchors.Concat(remotePoints),
+                            localAnchorsInRange.Concat(remotePoints),
                             point => point.Timestamp,
                             point => point.DeviceId + "\u001f" + point.WidgetId,
-                            point => cadence);
+                            point => cadence,
+                            series => savedAnchor);
                         importPoints.AddRange(reduced.Where(point =>
                             remotePoints.Any(remote => Object.ReferenceEquals(remote, point))));
                     }
