@@ -4001,7 +4001,7 @@ namespace ESP32AIControl.UWP
                 .Select(member => Tuple.Create(HistoryDeviceKey(member.DeviceId), member.WidgetId)).ToList();
             long since = _historyStore.DisplaySince();
             if (graph.ClearedBefore > since) since = graph.ClearedBefore;
-            var histories = await _historyStore.LoadManyAsync(members, since, 1200);
+            var histories = await _historyStore.LoadManyAsync(members, since, 1200, _historyStore.SamplePeriodMs);
             var result = new List<HistoryCompositeSeries>();
             Color[] palette = {
                 Color.FromArgb(255, 33, 150, 243),
