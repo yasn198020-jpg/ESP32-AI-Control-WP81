@@ -1313,7 +1313,30 @@ namespace ESP32AIControl.UWP
                         Log("restore batch finished empty");
                         return;
                     }
-                    var merged = await _history.ImportPointsAsync(allPoints);
+                    var intervals = new Dictionary<string, long>(StringComparer.Ordinal);
+                    foreach (var config in _history.GraphConfigs())
+                    {
+                        if (config == null || String.IsNullOrEmpty(config.DeviceId) ||
+                            String.IsNullOrEmpty(config.WidgetId) || config.IntervalMs <= 0) continue;
+                        string key = config.DeviceId + "\u001f" + config.WidgetId;
+                        intervals[key] = config.IntervalMs;
+                        intervals[ProfileDeviceKey(_profileId, config.DeviceId) + "\u001f" + config.WidgetId] = config.IntervalMs;
+                    }
+                    var configured = allPoints.Where(point =>
+                        intervals.ContainsKey(point.DeviceId + "\u001f" + point.WidgetId)).ToList();
+                    var unconfigured = allPoints.Where(point =>
+                        !intervals.ContainsKey(point.DeviceId + "\u001f" + point.WidgetId)).ToList();
+                    var reduced = HistorySyncPointReducer.Select(
+                        configured,
+                        point => point.Timestamp,
+                        point => point.DeviceId + "\u001f" + point.WidgetId,
+                        point => intervals[point.DeviceId + "\u001f" + point.WidgetId]);
+                    var importPoints = reduced.Concat(unconfigured)
+                        .OrderBy(point => point.Timestamp)
+                        .ThenBy(point => point.DeviceId, StringComparer.Ordinal)
+                        .ThenBy(point => point.WidgetId, StringComparer.Ordinal)
+                        .ToList();
+                    var merged = await _history.ImportPointsAsync(importPoints);
                     if (merged.FailedCount > 0 || merged.RejectedCount > 0)
                     {
                         lock (_restoreBatchGate)
@@ -1332,7 +1355,7 @@ namespace ESP32AIControl.UWP
                     foreach (string key in keys) await _history.DeleteStagedPointsAsync(key);
                     _localCatalog = null;
                     Log("restore batch imported sources=" + keys.Count + " received=" + allPoints.Count +
-                        " imported=" + merged.ImportedCount + " duplicates=" + merged.DuplicateCount);
+                        " cadenceSelected=" + importPoints.Count + " imported=" + merged.ImportedCount + " duplicates=" + merged.DuplicateCount);
                 }
                 catch (Exception ex)
                 {
